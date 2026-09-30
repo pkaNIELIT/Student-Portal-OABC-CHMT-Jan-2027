@@ -82,10 +82,10 @@
 
     <asp:Label ID="lblMessage" runat="server" Font-Bold="true" ForeColor="Green"></asp:Label>
 
-    <div class="form-section-header">City Name &amp; Centre Code</div>
+    <div class="form-section-header">CITY NAME &amp; CENTRE CODE</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">City Name &amp; Centre Code <span class="required">*</span></td>
+            <td class="field-label">CITY NAME &amp; CENTRE CODE <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtCityNameCentreCode" runat="server" MaxLength="50"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCityCentre" runat="server" ControlToValidate="txtCityNameCentreCode"
@@ -94,10 +94,10 @@
         </tr>
     </table>
 
-    <div class="form-section-header">1&ndash;3. Examination Superintendent (ES) Details</div>
+    <div class="form-section-header">1&ndash;3. EXAMINATION SUPERINTENDENT (ES) DETAILS</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">1. Name of the Examination Superintendent <span class="required">*</span></td>
+            <td class="field-label">1. NAME OF THE EXAMINATION SUPERINTENDENT (IN CAPITAL LETTERS) <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtEsName" runat="server" MaxLength="150"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvEsName" runat="server" ControlToValidate="txtEsName"
@@ -105,7 +105,7 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">2. Designation <span class="required">*</span></td>
+            <td class="field-label">2. DESIGNATION <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtEsDesignation" runat="server" MaxLength="150"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvEsDesig" runat="server" ControlToValidate="txtEsDesignation"
@@ -113,7 +113,7 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">3. Name of Identity Card and Mobile Number of ES</td>
+            <td class="field-label">3. NAME OF IDENTITY CARD AND MOBILE NUMBER OF ES</td>
             <td>
                 <asp:TextBox ID="txtEsIdCardName" runat="server" MaxLength="150" placeholder="ID Card Name"></asp:TextBox>
                 <asp:TextBox ID="txtEsMobile" runat="server" MaxLength="20" placeholder="Mobile Number" style="margin-top: 4px;"></asp:TextBox>
@@ -124,130 +124,137 @@
         </tr>
     </table>
 
-    <div class="form-section-header">4&ndash;5. NIELIT Regional Centre / Communication Address</div>
-    <table class="form-table">
-        <tr>
-            <td class="field-label">4. Name of NIELIT Regional Centre/School/College/Institute</td>
-            <td>
-                <asp:TextBox ID="txtNielitRcNameComm" runat="server" MaxLength="250"></asp:TextBox>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">5. Address for Communication (Complete Address)</td>
-            <td>
-                <asp:TextBox ID="txtCommAddress1" runat="server" MaxLength="300" placeholder="Address Line 1"
-                    TextMode="MultiLine" Rows="2"></asp:TextBox>
-                <asp:TextBox ID="txtCommAddress2" runat="server" MaxLength="300" placeholder="Address Line 2"
-                    style="margin-top: 4px;"></asp:TextBox>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">City / State / Pincode</td>
-            <td>
-                <asp:TextBox ID="txtCommCity" runat="server" MaxLength="100" placeholder="City"
-                    style="width: 31%; display: inline-block;"></asp:TextBox>
-                <asp:TextBox ID="txtCommState" runat="server" MaxLength="100" placeholder="State"
-                    style="width: 31%; display: inline-block;"></asp:TextBox>
-                <asp:TextBox ID="txtCommPincode" runat="server" MaxLength="10" placeholder="Pincode"
-                    style="width: 31%; display: inline-block;"></asp:TextBox>
-            </td>
-        </tr>
-    </table>
+    <div class="form-section-header">4&ndash;5. NIELIT REGIONAL CENTRE / COMMUNICATION ADDRESS</div>
+<table class="form-table">
+    <tr>
+        <td class="field-label">4. NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE</td>
+        <td>
+            <asp:TextBox ID="txtNielitRcNameComm" runat="server" MaxLength="250"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">5. ADDRESS FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (COMPLETE ADDRESS)</td>
+        <td>
+            <asp:TextBox ID="txtCommAddress1" runat="server" MaxLength="300" placeholder="Address Line 1"
+                TextMode="MultiLine" Rows="2"></asp:TextBox>
+            <asp:TextBox ID="txtCommAddress2" runat="server" MaxLength="300" placeholder="Address Line 2"
+                style="margin-top: 4px;"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE</td>
+        <td>
+            <asp:TextBox ID="txtNielitRcNameCommRepeat" runat="server" MaxLength="250"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">STATUS OF VENUE <span class="required">*</span></td>
+        <td>
+            <asp:DropDownList ID="ddlVenueStatus" runat="server">
+                <asp:ListItem Text="-- Select --" Value=""></asp:ListItem>
+                <asp:ListItem Text="Govt." Value="Govt."></asp:ListItem>
+                <asp:ListItem Text="Semi-Govt." Value="Semi-Govt."></asp:ListItem>
+                <asp:ListItem Text="Aided" Value="Aided"></asp:ListItem>
+                <asp:ListItem Text="Autonomous Body" Value="Autonomous Body"></asp:ListItem>
+                <asp:ListItem Text="Private" Value="Private"></asp:ListItem>
+                <asp:ListItem Text="Others" Value="Others"></asp:ListItem>
+            </asp:DropDownList>
+            <asp:RequiredFieldValidator ID="rfvVenueStatus" runat="server" ControlToValidate="ddlVenueStatus"
+                ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">ADDRESS1</td>
+        <td>
+            <asp:TextBox ID="txtCommAddr1Extra" runat="server" MaxLength="300"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">ADDRESS2</td>
+        <td>
+            <asp:TextBox ID="txtCommAddr2Extra" runat="server" MaxLength="300"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">CITY | STATE | PINCODE</td>
+        <td>
+            <asp:TextBox ID="txtCommCity" runat="server" MaxLength="100" placeholder="City"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtCommState" runat="server" MaxLength="100" placeholder="State"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtCommPincode" runat="server" MaxLength="10" placeholder="Pincode"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+        </td>
+    </tr>
+</table>
 
-    <div class="form-section-header">Status of Venue</div>
-    <table class="form-table">
-        <tr>
-            <td class="field-label">Status of Venue <span class="required">*</span></td>
-            <td>
-                <asp:DropDownList ID="ddlVenueStatus" runat="server">
-                    <asp:ListItem Text="-- Select --" Value=""></asp:ListItem>
-                    <asp:ListItem Text="Govt." Value="Govt."></asp:ListItem>
-                    <asp:ListItem Text="Semi-Govt." Value="Semi-Govt."></asp:ListItem>
-                    <asp:ListItem Text="Aided" Value="Aided"></asp:ListItem>
-                    <asp:ListItem Text="Autonomous Body" Value="Autonomous Body"></asp:ListItem>
-                    <asp:ListItem Text="Private" Value="Private"></asp:ListItem>
-                    <asp:ListItem Text="Others" Value="Others"></asp:ListItem>
-                </asp:DropDownList>
-                <asp:RequiredFieldValidator ID="rfvVenueStatus" runat="server" ControlToValidate="ddlVenueStatus"
-                    ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">If Others, please specify</td>
-            <td>
-                <asp:TextBox ID="txtVenueStatusOthers" runat="server" MaxLength="150"></asp:TextBox>
-            </td>
-        </tr>
-    </table>
-
-    <div class="form-section-header">6. Complete Address of Venue (Where Examination Would Be Held)</div>
-    <table class="form-table">
-        <tr>
-            <td class="field-label">Organization Name</td>
-            <td>
-                <asp:TextBox ID="txtVenueOrgName" runat="server" MaxLength="250"></asp:TextBox>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">Address (with landmark, if any)</td>
-            <td>
-                <asp:TextBox ID="txtVenueAddress1" runat="server" MaxLength="300" placeholder="Address Line 1"
-                    TextMode="MultiLine" Rows="2"></asp:TextBox>
-                <asp:TextBox ID="txtVenueAddress2" runat="server" MaxLength="300" placeholder="Address Line 2"
-                    style="margin-top: 4px;"></asp:TextBox>
-                <asp:TextBox ID="txtVenueLandmark" runat="server" MaxLength="200" placeholder="Landmark"
-                    style="margin-top: 4px;"></asp:TextBox>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">Name of NIELIT RC/School/College/Institute</td>
-            <td>
-                <asp:TextBox ID="txtNielitRcNameVenue" runat="server" MaxLength="250"></asp:TextBox>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">Address1 / Address2 (Venue)</td>
-            <td>
-                <asp:TextBox ID="txtVenueAddr1Repeat" runat="server" MaxLength="300" placeholder="Address Line 1"></asp:TextBox>
-                <asp:TextBox ID="txtVenueAddr2Repeat" runat="server" MaxLength="300" placeholder="Address Line 2"
-                    style="margin-top: 4px;"></asp:TextBox>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">City / State / Pincode (Venue)</td>
-            <td>
-                <asp:TextBox ID="txtVenueCity" runat="server" MaxLength="100" placeholder="City"
-                    style="width: 31%; display: inline-block;"></asp:TextBox>
-                <asp:TextBox ID="txtVenueState" runat="server" MaxLength="100" placeholder="State"
-                    style="width: 31%; display: inline-block;"></asp:TextBox>
-                <asp:TextBox ID="txtVenuePincode" runat="server" MaxLength="10" placeholder="Pincode"
-                    style="width: 31%; display: inline-block;"></asp:TextBox>
-            </td>
-        </tr>
-    </table>
+    <div class="form-section-header">6. COMPLETE ADDRESS OF VENUE WHERE THE EXAMINATION WOULD BE HELD</div>
+<table class="form-table">
+    <tr>
+        <td class="field-label">COMPLETE ADDRESS OF VENUE (WITH ORGANIZATION NAME), WHERE THE EXAMINATION WOULD BE HELD ALONG WITH A PERMANENT LAND MARK (IF ANY)</td>
+        <td>
+            <asp:TextBox ID="txtVenueOrgName" runat="server" MaxLength="250" placeholder="Organization Name"></asp:TextBox>
+            <asp:TextBox ID="txtVenueAddress1" runat="server" MaxLength="300" placeholder="Address Line 1"
+                TextMode="MultiLine" Rows="2" style="margin-top: 4px;"></asp:TextBox>
+            <asp:TextBox ID="txtVenueAddress2" runat="server" MaxLength="300" placeholder="Address Line 2"
+                style="margin-top: 4px;"></asp:TextBox>
+            <asp:TextBox ID="txtVenueLandmark" runat="server" MaxLength="200" placeholder="Landmark (if any)"
+                style="margin-top: 4px;"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE</td>
+        <td>
+            <asp:TextBox ID="txtNielitRcNameVenue" runat="server" MaxLength="250"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">ADDRESS1</td>
+        <td>
+            <asp:TextBox ID="txtVenueAddr1Repeat" runat="server" MaxLength="300"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">ADDRESS2</td>
+        <td>
+            <asp:TextBox ID="txtVenueAddr2Repeat" runat="server" MaxLength="300"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">CITY | STATE | PINCODE</td>
+        <td>
+            <asp:TextBox ID="txtVenueCity" runat="server" MaxLength="100" placeholder="City"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtVenueState" runat="server" MaxLength="100" placeholder="State"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtVenuePincode" runat="server" MaxLength="10" placeholder="Pincode"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+        </td>
+    </tr>
+</table>
 
     <div class="form-section-header">7. Telephone Numbers (with STD Code)</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">Office</td>
+            <td class="field-label">OFFICE</td>
             <td>
                 <asp:TextBox ID="txtTelOffice" runat="server" MaxLength="50"></asp:TextBox>
             </td>
         </tr>
         <tr>
-            <td class="field-label">Mobile</td>
+            <td class="field-label">MOBILE</td>
             <td>
                 <asp:TextBox ID="txtTelMobile" runat="server" MaxLength="20"></asp:TextBox>
             </td>
         </tr>
         <tr>
-            <td class="field-label">Alternate Mobile</td>
+            <td class="field-label">ALTERNATE MOBILE  </td>
             <td>
                 <asp:TextBox ID="txtTelAltMobile" runat="server" MaxLength="20"></asp:TextBox>
             </td>
         </tr>
         <tr>
-            <td class="field-label">Email</td>
+            <td class="field-label">EMAIL</td>
             <td>
                 <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" TextMode="Email"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revTelEmail" runat="server" ControlToValidate="txtTelEmail"
@@ -256,54 +263,126 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">Alternate Email</td>
+            <td class="field-label">ALTERNATE EMAIL</td>
             <td>
                 <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" TextMode="Email"></asp:TextBox>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">8. Details of District Magistrate Under Whose Jurisdiction the Exam Venue Falls</div>
-    <table class="form-table">
-        <tr>
-            <td class="field-label">District Magistrate / Collector Office Address</td>
-            <td>
-                <asp:TextBox ID="txtDmOfficeAddress" runat="server" MaxLength="400" TextMode="MultiLine" Rows="2"></asp:TextBox>
-            </td>
-        </tr>
-    </table>
+    <div class="form-section-header">8. DETAILS OF DISTRICT MAGISTRATE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS</div>
+<table class="form-table">
+    <tr>
+        <td class="field-label">ADDRESS</td>
+        <td>
+            <asp:TextBox ID="txtDmOfficeAddress" runat="server" MaxLength="400" TextMode="MultiLine" Rows="2"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">CITY | STATE | PINCODE</td>
+        <td>
+            <asp:TextBox ID="txtDmCity" runat="server" MaxLength="100" placeholder="City"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtDmState" runat="server" MaxLength="100" placeholder="State"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtDmPincode" runat="server" MaxLength="10" placeholder="Pincode"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+        </td>
+    </tr>
+</table>
 
-    <div class="form-section-header">Institute Contact / Address (Header)</div>
-    <table class="form-table">
-        <tr>
-            <td class="field-label">Telephone No. (Landline)</td>
-            <td>
-                <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="50"></asp:TextBox>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">Address</td>
-            <td>
-                <asp:TextBox ID="txtTopAddress" runat="server" MaxLength="400" TextMode="MultiLine" Rows="2"></asp:TextBox>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">City / State / Pincode</td>
-            <td>
-                <asp:TextBox ID="txtTopCity" runat="server" MaxLength="100" placeholder="City"
-                    style="width: 31%; display: inline-block;"></asp:TextBox>
-                <asp:TextBox ID="txtTopState" runat="server" MaxLength="100" placeholder="State"
-                    style="width: 31%; display: inline-block;"></asp:TextBox>
-                <asp:TextBox ID="txtTopPincode" runat="server" MaxLength="10" placeholder="Pincode"
-                    style="width: 31%; display: inline-block;"></asp:TextBox>
-            </td>
-        </tr>
-    </table>
+    <div class="form-section-header">9. DETAILS OF NEAREST POLICE STATION UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS</div>
+<table class="form-table">
+    <tr>
+        <td class="field-label">ADDRESS</td>
+        <td>
+            <asp:TextBox ID="txtPoliceAddress" runat="server" MaxLength="400" TextMode="MultiLine" Rows="2"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">CITY | STATE | PINCODE</td>
+        <td>
+            <asp:TextBox ID="txtPoliceCity" runat="server" MaxLength="100" placeholder="City"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtPoliceState" runat="server" MaxLength="100" placeholder="State"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtPolicePincode" runat="server" MaxLength="10" placeholder="Pincode"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">CONTACT NUMBER</td>
+        <td>
+            <asp:TextBox ID="txtPoliceContact" runat="server" MaxLength="50"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">EMAIL ID</td>
+        <td>
+            <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" TextMode="Email"></asp:TextBox>
+        </td>
+    </tr>
+</table>
 
-    <div class="form-section-header">12. Electronic Fund Transfer (Bank) Details</div>
+<div class="form-section-header">10. DETAILS OF NEAREST POST OFFICE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS</div>
+<table class="form-table">
+    <tr>
+        <td class="field-label">BOOKING OFFICE</td>
+        <td>
+            <asp:TextBox ID="txtPostOfficeBooking" runat="server" MaxLength="300"></asp:TextBox>
+        </td>
+    </tr>
+</table>
+
+<div class="form-section-header">TELEPHONE NO. (LANDLINE) &amp; ADDRESS</div>
+<table class="form-table">
+    <tr>
+        <td class="field-label">TELEPHONE NO. (LANDLINE)</td>
+        <td>
+            <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="50"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">ADDRESS</td>
+        <td>
+            <asp:TextBox ID="txtTopAddress" runat="server" MaxLength="400" TextMode="MultiLine" Rows="2"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">CITY | STATE | PINCODE</td>
+        <td>
+            <asp:TextBox ID="txtTopCity" runat="server" MaxLength="100" placeholder="City"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtTopState" runat="server" MaxLength="100" placeholder="State"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtTopPincode" runat="server" MaxLength="10" placeholder="Pincode"
+                style="width: 31%; display: inline-block;"></asp:TextBox>
+        </td>
+    </tr>
+</table>
+
+
+<div class="form-section-header">11. NOTE</div>
+<table class="form-table">
+    <tr>
+        <td style="padding: 12px; line-height: 1.7; background-color: #fffde7; text-transform: uppercase;">
+            IN CASE WHERE THE EXAMINATION SUPERINTENDENT <b>DOES NOT BELONG TO THE SAME ORGANIZATION / INSTITUTE,</b> 
+            WHERE EXAMINATION ARE TO BE CONDUCTED, THEN A PERMISSION LETTER OR A NO OBJECTION CERTIFICATE (NOC) 
+            MUST BE OBTAINED FROM THE COMPETENT AUTHORITY OF THE ORGANIZATION / INSTITUTE WHERE EXAMINATION 
+            WILL BE SCHEDULED.<br /><br />
+            IN THAT CASE, ADVANCE AMOUNT AND FINAL SETTLEMENT SHALL BE DONE WITH BANK DETAILS OF EXAM. <br /><br />
+            SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED BELOW AT POINT 11. <br /><br />HOWEVER PAYMENT IN 
+            RESPECT OF CENTRE CHARGES WILL BE SETTLED IN FAVOR OF EXAM. <br /><br />CENTRE ACCOUNT ONLY AND THEREFORE 
+            BANK DETAILS OF EXAM. <br /><br />CENTRE IS TO BE FURNISHED IN CLAIM FORM WHILE SUBMITTING THE FINAL CLAIM 
+            AFTER CONDUCT OF THE EXAMINATION.
+        </td>
+    </tr>
+</table>
+
+    <div class="form-section-header">12. PROVIDE COMPLETE DETAILS FOR ELECTRONIC TRANSFER OF FUND (CORE BANKING SYSTEM) ALONG WITH A COPY OF CANCELLED CHEQUE OR COPY OF PASSBOOK OF EXAMINATION SUPERINTENDENT (ES).</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">(I) Name of the A/C Holder <span class="required">*</span></td>
+            <td class="field-label">(I) NAME OF A/C HOLDER<span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtBankAcHolderName" runat="server" MaxLength="200"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvBankAcHolder" runat="server" ControlToValidate="txtBankAcHolderName"
@@ -311,7 +390,7 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">(II) PAN Card Number</td>
+            <td class="field-label">(II) PAN CARD NUMBER</td>
             <td>
                 <asp:TextBox ID="txtBankPanNumber" runat="server" MaxLength="10" style="text-transform: uppercase;"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revPan" runat="server" ControlToValidate="txtBankPanNumber"
@@ -321,7 +400,7 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">(II) Account Type</td>
+            <td class="field-label">(II) ACCOUNT TYPE (SB/CURRENT)</td>
             <td>
                 <asp:DropDownList ID="ddlAccountType" runat="server">
                     <asp:ListItem Text="-- Select --" Value=""></asp:ListItem>
@@ -331,7 +410,7 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">(III) Account Number <span class="required">*</span></td>
+            <td class="field-label">(III) ACCOUNT NUMBER <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtBankAccountNumber" runat="server" MaxLength="50"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvAccNo" runat="server" ControlToValidate="txtBankAccountNumber"
@@ -339,19 +418,19 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">(IV) Name of the Bank</td>
+            <td class="field-label">(IV) NAME OF THE BANK</td>
             <td>
                 <asp:TextBox ID="txtBankName" runat="server" MaxLength="150"></asp:TextBox>
             </td>
         </tr>
         <tr>
-            <td class="field-label">(V) Branch Name</td>
+            <td class="field-label">(V) BRANCH NAME</td>
             <td>
                 <asp:TextBox ID="txtBankBranchName" runat="server" MaxLength="200"></asp:TextBox>
             </td>
         </tr>
         <tr>
-            <td class="field-label">(VI) IFSC Code <span class="required">*</span></td>
+            <td class="field-label">(VI) IFSC CODE <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtBankIfscCode" runat="server" MaxLength="11" style="text-transform: uppercase;"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revIfsc" runat="server" ControlToValidate="txtBankIfscCode"
@@ -361,22 +440,22 @@
         </tr>
     </table>
 
-    <div class="form-section-header">13. Assistant Examination Superintendent (AES) Details</div>
+    <div class="form-section-header">13. NAME OF THE ASSISTANT EXAMINATION SUPERINTENDENT (AES) WHO WILL BE LOOKING AFTER EXAMINATION IN THE ABSENCE OF THE EXAMINATION SUPERINTENDENT.</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">Name</td>
+            <td class="field-label">NAME</td>
             <td>
                 <asp:TextBox ID="txtAesName" runat="server" MaxLength="150"></asp:TextBox>
             </td>
         </tr>
         <tr>
-            <td class="field-label">Designation</td>
+            <td class="field-label">DESIGNATION</td>
             <td>
                 <asp:TextBox ID="txtAesDesignation" runat="server" MaxLength="150"></asp:TextBox>
             </td>
         </tr>
         <tr>
-            <td class="field-label">Mobile</td>
+            <td class="field-label">MOBILE</td>
             <td>
                 <asp:TextBox ID="txtAesMobile" runat="server" MaxLength="20"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revAesMobile" runat="server" ControlToValidate="txtAesMobile"
@@ -385,28 +464,28 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">Email</td>
+            <td class="field-label">EMAIL</td>
             <td>
                 <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" TextMode="Email"></asp:TextBox>
             </td>
         </tr>
         <tr>
-            <td class="field-label">ID Card Name &amp; Number</td>
+            <td class="field-label">ID CARD NAME &amp; NUMBER</td>
             <td>
                 <asp:TextBox ID="txtAesIdCardNameNumber" runat="server" MaxLength="150"></asp:TextBox>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">14. Maximum Number of Candidates Which Can Be Accommodated Each Day (Session Wise Compulsory)</div>
+    <div class="form-section-header">14. MAXIMUM NUMBER OF CANDIDATES WHICH CAN BE ACCOMMODATED EACH DAY (SESSION WISE COMPULSORY)</div>
     <table class="day-table" style="width: 100%;">
         <tr>
-            <th rowspan="2">Session</th>
-            <th colspan="2">Day 1</th>
-            <th colspan="2">Day 2</th>
-            <th colspan="2">Day 3</th>
-            <th colspan="2">Day 4</th>
-            <th colspan="2">Day 5</th>
+            <th rowspan="2">SESSION</th>
+            <th colspan="2">DAY 1</th>
+            <th colspan="2">DAY 2</th>
+            <th colspan="2">DAY 3</th>
+            <th colspan="2">DAY 4</th>
+            <th colspan="2">DAY 5</th>
         </tr>
         <tr>
             <th>FN</th>
@@ -434,6 +513,62 @@
             <td><asp:TextBox ID="txtDay5An" runat="server" MaxLength="4"></asp:TextBox></td>
         </tr>
     </table>
+
+
+  <div class="form-section-header">15. UNDERTAKING</div>
+<table class="form-table">
+    <tr>
+        <td colspan="2" style="padding: 12px; line-height: 1.7;">
+            <asp:CheckBox ID="chkUndertaking1" runat="server"
+                Text=" I DO NOT HAVE ANY PERSONAL INTEREST IN ANY INSTITUTE(S) OR STUDENT(S) CONNECTED WITH NIELIT EXAMINATIONS TO BE HELD IN THE CURRENT EXAMINATION CYCLE. IN THE EVENT OF HAVING ANY PERSONAL INTEREST, IN ANY INSTITUTE(S) OR STUDENT(S), CONNECTED WITH THE EXAMINATION, I SHALL INFORM NIELIT AND FORTHWITH NOT SERVE WITH THE SAID EXAMINATION." />
+            <br /><br />
+            <asp:CheckBox ID="chkUndertaking2" runat="server"
+                Text=" IN CASE, ANY EVENT OF UNFAIR MEANS AS INDICATED IN THE SOP FOR THE CONDUCT OF THEORY EXAMINATIONS TOOK PLACE AT MY INSTITUTE, THE PENALTIES AS MENTIONED IN THE SOP MAY BE IMPOSED ON THE INSTITUTE. ALSO, IF ANY STAFF OF EXAMINATION CENTRE IS FOUND INDULGED IN MALPRACTICES/IRREGULARITIES AT EXAMINATION CENTRE DIRECTLY/INDIRECTLY DURING EXAMINATION, I UNDERTAKE THAT I SHALL REFUND THE ENTIRE ADVANCE AMOUNT AND ACCEPT THE PENALTY AS DECIDED BY NIELIT WITHOUT FAIL. NIELIT SHALL HAVE FULL RIGHT TO INITIATE ACTION AS DEEMED FIT UNDER LAW OF LAND." />
+            <br /><br />
+            <asp:CustomValidator ID="cvUndertaking" runat="server"
+                ErrorMessage="Please accept both Undertaking points"
+                ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"
+                OnServerValidate="cvUndertaking_ServerValidate"></asp:CustomValidator>
+        </td>
+    </tr>
+
+    <!-- Signature Box (for print / physical sign) -->
+    <tr>
+        <td class="field-label">SIGNATURE</td>
+        <td>
+            <div style="border: 2px solid #333; width: 320px; height: 100px; background-color: #fff; margin-bottom: 8px;">
+                <!-- Empty box – user can sign here when form is printed -->
+            </div>
+            <span style="font-size: 12px; color: #555;">(Sign inside the box when printing)</span>
+        </td>
+    </tr>
+
+
+
+    <!-- Name -->
+    <tr>
+        <td class="field-label">NAME</td>
+        <td>
+            <asp:TextBox ID="txtUndertakingName" runat="server" MaxLength="200"></asp:TextBox>
+        </td>
+    </tr>
+
+    <!-- Place -->
+    <tr>
+        <td class="field-label">PLACE</td>
+        <td>
+            <asp:TextBox ID="txtUndertakingPlace" runat="server" MaxLength="100"></asp:TextBox>
+        </td>
+    </tr>
+
+    <!-- Date -->
+    <tr>
+        <td class="field-label">DATE</td>
+        <td>
+            <asp:TextBox ID="txtUndertakingDate" runat="server" MaxLength="20" placeholder="dd/mm/yyyy"></asp:TextBox>
+        </td>
+    </tr>
+</table>
 
     <div style="text-align: center;">
         <asp:Button ID="btnSubmit" runat="server" Text="Submit &amp; Generate PDF" CssClass="btn-submit"

@@ -138,4 +138,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         if (int.TryParse(value, out result)) return result;
         return DBNull.Value;
     }
+
+    protected void txtVenueStatusOthers_TextChanged(object sender, EventArgs e)
+    {
+
+    }
 }
