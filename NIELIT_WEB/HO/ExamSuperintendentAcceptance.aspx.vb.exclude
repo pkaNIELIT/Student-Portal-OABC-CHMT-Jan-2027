@@ -1,0 +1,132 @@
+Imports System.Data
+Imports System.Data.SqlClient
+Imports System.Configuration
+
+Partial Public Class ExamSuperintendentAcceptance
+    Inherits System.Web.UI.Page
+
+    Private ReadOnly connStr As String = ConfigurationManager.ConnectionStrings("ExamConnectionString").ConnectionString
+
+    Protected Sub Page_Load(ByVal sender As Object, ByVal e As EventArgs) Handles Me.Load
+        If Session("kxyz") Is Nothing OrElse Request.Cookies("kxyz") Is Nothing OrElse
+           Session("kxyz").ToString() <> Request.Cookies("kxyz").Value Then
+            Response.Redirect("~/e_loginform.aspx", False)
+            Return
+        End If
+    End Sub
+
+    Protected Sub btnSubmit_Click(ByVal sender As Object, ByVal e As EventArgs)
+        If Not Page.IsValid Then Return
+
+        Dim newId As Integer = 0
+
+        Using conn As New SqlConnection(connStr)
+            Using cmd As New SqlCommand("USP_InsertExamSuperintendentAcceptance", conn)
+                cmd.CommandType = CommandType.StoredProcedure
+
+                cmd.Parameters.AddWithValue("@city_name_centre_code", txtCityNameCentreCode.Text.Trim())
+                cmd.Parameters.AddWithValue("@es_name", txtEsName.Text.Trim())
+                cmd.Parameters.AddWithValue("@es_designation", txtEsDesignation.Text.Trim())
+                cmd.Parameters.AddWithValue("@es_id_card_name", EmptyToDbNull(txtEsIdCardName.Text))
+                cmd.Parameters.AddWithValue("@es_mobile", EmptyToDbNull(txtEsMobile.Text))
+
+                cmd.Parameters.AddWithValue("@nielit_rc_name_comm", EmptyToDbNull(txtNielitRcNameComm.Text))
+                cmd.Parameters.AddWithValue("@comm_address1", EmptyToDbNull(txtCommAddress1.Text))
+                cmd.Parameters.AddWithValue("@comm_address2", EmptyToDbNull(txtCommAddress2.Text))
+                cmd.Parameters.AddWithValue("@comm_city", EmptyToDbNull(txtCommCity.Text))
+                cmd.Parameters.AddWithValue("@comm_state", EmptyToDbNull(txtCommState.Text))
+                cmd.Parameters.AddWithValue("@comm_pincode", EmptyToDbNull(txtCommPincode.Text))
+
+                cmd.Parameters.AddWithValue("@venue_status", EmptyToDbNull(ddlVenueStatus.SelectedValue))
+                cmd.Parameters.AddWithValue("@venue_status_others_spec", EmptyToDbNull(txtVenueStatusOthers.Text))
+
+                cmd.Parameters.AddWithValue("@venue_org_name", EmptyToDbNull(txtVenueOrgName.Text))
+                cmd.Parameters.AddWithValue("@venue_address1", EmptyToDbNull(txtVenueAddress1.Text))
+                cmd.Parameters.AddWithValue("@venue_address2", EmptyToDbNull(txtVenueAddress2.Text))
+                cmd.Parameters.AddWithValue("@venue_landmark", EmptyToDbNull(txtVenueLandmark.Text))
+                cmd.Parameters.AddWithValue("@nielit_rc_name_venue", EmptyToDbNull(txtNielitRcNameVenue.Text))
+                cmd.Parameters.AddWithValue("@venue_addr1_repeat", EmptyToDbNull(txtVenueAddr1Repeat.Text))
+                cmd.Parameters.AddWithValue("@venue_addr2_repeat", EmptyToDbNull(txtVenueAddr2Repeat.Text))
+                cmd.Parameters.AddWithValue("@venue_city", EmptyToDbNull(txtVenueCity.Text))
+                cmd.Parameters.AddWithValue("@venue_state", EmptyToDbNull(txtVenueState.Text))
+                cmd.Parameters.AddWithValue("@venue_pincode", EmptyToDbNull(txtVenuePincode.Text))
+
+                cmd.Parameters.AddWithValue("@tel_office", EmptyToDbNull(txtTelOffice.Text))
+                cmd.Parameters.AddWithValue("@tel_mobile", EmptyToDbNull(txtTelMobile.Text))
+                cmd.Parameters.AddWithValue("@tel_alt_mobile", EmptyToDbNull(txtTelAltMobile.Text))
+                cmd.Parameters.AddWithValue("@tel_email", EmptyToDbNull(txtTelEmail.Text))
+                cmd.Parameters.AddWithValue("@tel_alt_email", EmptyToDbNull(txtTelAltEmail.Text))
+
+                cmd.Parameters.AddWithValue("@dm_office_address", EmptyToDbNull(txtDmOfficeAddress.Text))
+
+                cmd.Parameters.AddWithValue("@landline_no", EmptyToDbNull(txtLandlineNo.Text))
+                cmd.Parameters.AddWithValue("@top_address", EmptyToDbNull(txtTopAddress.Text))
+                cmd.Parameters.AddWithValue("@top_city", EmptyToDbNull(txtTopCity.Text))
+                cmd.Parameters.AddWithValue("@top_state", EmptyToDbNull(txtTopState.Text))
+                cmd.Parameters.AddWithValue("@top_pincode", EmptyToDbNull(txtTopPincode.Text))
+
+                cmd.Parameters.AddWithValue("@bank_ac_holder_name", txtBankAcHolderName.Text.Trim())
+                cmd.Parameters.AddWithValue("@bank_pan_number", EmptyToDbNull(txtBankPanNumber.Text.ToUpper()))
+                cmd.Parameters.AddWithValue("@bank_account_type", EmptyToDbNull(ddlAccountType.SelectedValue))
+                cmd.Parameters.AddWithValue("@bank_account_number", txtBankAccountNumber.Text.Trim())
+                cmd.Parameters.AddWithValue("@bank_name", EmptyToDbNull(txtBankName.Text))
+                cmd.Parameters.AddWithValue("@bank_branch_name", EmptyToDbNull(txtBankBranchName.Text))
+                cmd.Parameters.AddWithValue("@bank_ifsc_code", txtBankIfscCode.Text.Trim().ToUpper())
+
+                cmd.Parameters.AddWithValue("@aes_name", EmptyToDbNull(txtAesName.Text))
+                cmd.Parameters.AddWithValue("@aes_designation", EmptyToDbNull(txtAesDesignation.Text))
+                cmd.Parameters.AddWithValue("@aes_mobile", EmptyToDbNull(txtAesMobile.Text))
+                cmd.Parameters.AddWithValue("@aes_email", EmptyToDbNull(txtAesEmail.Text))
+                cmd.Parameters.AddWithValue("@aes_id_card_name_number", EmptyToDbNull(txtAesIdCardNameNumber.Text))
+
+                cmd.Parameters.AddWithValue("@day1_fn", IntOrDbNull(txtDay1Fn.Text))
+                cmd.Parameters.AddWithValue("@day1_an", IntOrDbNull(txtDay1An.Text))
+                cmd.Parameters.AddWithValue("@day2_fn", IntOrDbNull(txtDay2Fn.Text))
+                cmd.Parameters.AddWithValue("@day2_an", IntOrDbNull(txtDay2An.Text))
+                cmd.Parameters.AddWithValue("@day3_fn", IntOrDbNull(txtDay3Fn.Text))
+                cmd.Parameters.AddWithValue("@day3_an", IntOrDbNull(txtDay3An.Text))
+                cmd.Parameters.AddWithValue("@day4_fn", IntOrDbNull(txtDay4Fn.Text))
+                cmd.Parameters.AddWithValue("@day4_an", IntOrDbNull(txtDay4An.Text))
+                cmd.Parameters.AddWithValue("@day5_fn", IntOrDbNull(txtDay5Fn.Text))
+                cmd.Parameters.AddWithValue("@day5_an", IntOrDbNull(txtDay5An.Text))
+
+                Dim createdByValue As String = "SYSTEM"
+                If Session("username") IsNot Nothing Then
+                    createdByValue = Session("username").ToString()
+                End If
+                cmd.Parameters.AddWithValue("@created_by", createdByValue)
+
+                Dim outParam As New SqlParameter("@NewAcceptanceId", SqlDbType.Int)
+                outParam.Direction = ParameterDirection.Output
+                cmd.Parameters.Add(outParam)
+
+                conn.Open()
+                cmd.ExecuteNonQuery()
+                newId = Convert.ToInt32(outParam.Value)
+            End Using
+        End Using
+
+        If newId > 0 Then
+            Response.Redirect("~/exam_5/ExamSuperintendentAcceptance_Pdf.aspx?id=" & newId, False)
+        Else
+            lblMessage.ForeColor = Drawing.Color.Red
+            lblMessage.Text = "Something went wrong while saving. Please try again."
+        End If
+    End Sub
+
+    Protected Sub btnClear_Click(ByVal sender As Object, ByVal e As EventArgs)
+        Response.Redirect(Request.Url.ToString(), False)
+    End Sub
+
+    Private Function EmptyToDbNull(ByVal value As String) As Object
+        If String.IsNullOrWhiteSpace(value) Then Return DBNull.Value
+        Return value.Trim()
+    End Function
+
+    Private Function IntOrDbNull(ByVal value As String) As Object
+        Dim result As Integer
+        If Integer.TryParse(value, result) Then Return result
+        Return DBNull.Value
+    End Function
+
+End Class
