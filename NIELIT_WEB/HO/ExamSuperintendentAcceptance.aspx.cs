@@ -22,7 +22,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     protected void btnSubmit_Click(object sender, EventArgs e)
     {
-        if (!Page.IsValid) return;
+        //if (!Page.IsValid) return;
 
         int newId = 0;
 
@@ -154,6 +154,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             lblMessage.ForeColor = Color.Red;
             lblMessage.Text = "Something went wrong while saving. Please try again.";
         }
+    
     }
 
     protected void btnClear_Click(object sender, EventArgs e)

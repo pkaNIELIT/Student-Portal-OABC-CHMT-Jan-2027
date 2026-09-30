@@ -233,7 +233,7 @@
     </tr>
 </table>
 
-    <div class="form-section-header">7. Telephone Numbers (with STD Code)</div>
+    <div class="form-section-header">7. TELEPHONE NUMBERS (WITH STD CODE)</div>
     <table class="form-table">
         <tr>
             <td class="field-label">OFFICE</td>
@@ -332,33 +332,29 @@
             <asp:TextBox ID="txtPostOfficeBooking" runat="server" MaxLength="300"></asp:TextBox>
         </td>
     </tr>
-</table>
-
-<div class="form-section-header">TELEPHONE NO. (LANDLINE) &amp; ADDRESS</div>
-<table class="form-table">
     <tr>
-        <td class="field-label">TELEPHONE NO. (LANDLINE)</td>
-        <td>
-            <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="50"></asp:TextBox>
-        </td>
-    </tr>
-    <tr>
-        <td class="field-label">ADDRESS</td>
-        <td>
-            <asp:TextBox ID="txtTopAddress" runat="server" MaxLength="400" TextMode="MultiLine" Rows="2"></asp:TextBox>
-        </td>
-    </tr>
-    <tr>
-        <td class="field-label">CITY | STATE | PINCODE</td>
-        <td>
-            <asp:TextBox ID="txtTopCity" runat="server" MaxLength="100" placeholder="City"
-                style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtTopState" runat="server" MaxLength="100" placeholder="State"
-                style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtTopPincode" runat="server" MaxLength="10" placeholder="Pincode"
-                style="width: 31%; display: inline-block;"></asp:TextBox>
-        </td>
-    </tr>
+    <td class="field-label">TELEPHONE NO. (LANDLINE)</td>
+    <td>
+        <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="50"></asp:TextBox>
+    </td>
+</tr>
+<tr>
+    <td class="field-label">ADDRESS</td>
+    <td>
+        <asp:TextBox ID="txtTopAddress" runat="server" MaxLength="400" TextMode="MultiLine" Rows="2"></asp:TextBox>
+    </td>
+</tr>
+<tr>
+    <td class="field-label">CITY | STATE | PINCODE</td>
+    <td>
+        <asp:TextBox ID="txtTopCity" runat="server" MaxLength="100" placeholder="City"
+            style="width: 31%; display: inline-block;"></asp:TextBox>
+        <asp:TextBox ID="txtTopState" runat="server" MaxLength="100" placeholder="State"
+            style="width: 31%; display: inline-block;"></asp:TextBox>
+        <asp:TextBox ID="txtTopPincode" runat="server" MaxLength="10" placeholder="Pincode"
+            style="width: 31%; display: inline-block;"></asp:TextBox>
+    </td>
+</tr>
 </table>
 
 

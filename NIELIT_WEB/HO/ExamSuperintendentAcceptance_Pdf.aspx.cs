@@ -135,15 +135,18 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
               Combine(V(row, "comm_address1"), V(row, "comm_address2")) }
         }, fontLabel, fontValue);
 
-        AddSectionRow(doc, "NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE:", V(row, "nielit_rc_name_comm"), fontLabel, fontValue);
+
+        AddSectionRow(doc, "NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE:", V(row, "nielit_rc_name_comm_repeat"), fontLabel, fontValue);
 
         string statusText = V(row, "venue_status");
         if (statusText == "Others" && V(row, "venue_status_others_spec") != "")
             statusText += " (" + V(row, "venue_status_others_spec") + ")";
         AddSectionRow(doc, "STATUS OF VENUE: Govt. / Semi-Govt. / Aided / Autonomous Body / Private / Others:", statusText, fontLabel, fontValue);
 
-        AddSectionRow(doc, "ADDRESS1:", V(row, "comm_address1"), fontLabel, fontValue);
-        AddSectionRow(doc, "ADDRESS2:", V(row, "comm_address2"), fontLabel, fontValue);
+
+        AddSectionRow(doc, "ADDRESS1:", V(row, "comm_addr1_extra"), fontLabel, fontValue);
+        AddSectionRow(doc, "ADDRESS2:", V(row, "comm_addr2_extra"), fontLabel, fontValue);
+
         AddCityStateRow(doc, V(row, "comm_city"), V(row, "comm_state"), V(row, "comm_pincode"), fontLabel, fontValue);
 
         AddFullWidthTable(doc, new string[,] {
@@ -167,7 +170,27 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             { "8. DETAILS OF DISTRICT MAGISTRATE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", V(row, "dm_office_address") }
         }, fontLabel, fontValue);
 
-        doc.NewPage();
+
+        AddCityStateRow(doc, V(row, "dm_city"), V(row, "dm_state"), V(row, "dm_pincode"), fontLabel, fontValue);
+
+
+        // Point 9 - Police Station
+        AddSubSectionHeader(doc, "9. DETAILS OF NEAREST POLICE STATION UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", navy, fontSectionHeader);
+        AddFullWidthTable(doc, new string[,] {
+    { "ADDRESS:", V(row, "police_address") }
+}, fontLabel, fontValue);
+        AddCityStateRow(doc, V(row, "police_city"), V(row, "police_state"), V(row, "police_pincode"), fontLabel, fontValue);
+        AddSectionRow(doc, "CONTACT NUMBER:", V(row, "police_contact"), fontLabel, fontValue);
+        AddSectionRow(doc, "EMAIL ID:", V(row, "police_email"), fontLabel, fontValue);
+
+        // Point 10 - Post Office
+        AddSubSectionHeader(doc, "10. DETAILS OF NEAREST POST OFFICE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", navy, fontSectionHeader);
+        AddSectionRow(doc, "BOOKING OFFICE:", V(row, "post_office_booking"), fontLabel, fontValue);
+
+
+     
+
+
 
         AddSectionRow(doc, "TELEPHONE NO. (LANDLINE):", V(row, "landline_no"), fontLabel, fontValue);
         AddFullWidthTable(doc, new string[,] {
@@ -195,7 +218,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
         AddSubSectionHeader(doc, "14. MAXIMUM NUMBER OF CANDIDATES WHICH CAN BE ACCOMMODATED EACH DAY (SESSION WISE COMPULSORY).", navy, fontSectionHeader);
         AddDayTable(doc, row, fontLabel, fontValue, lightGray);
-        AddUndertakingSection(doc, navy, fontSectionHeader, fontLabel, fontValue);
+        AddUndertakingSection(doc, row, navy, fontSectionHeader, fontLabel, fontValue);
 
         doc.Close();
         Response.Flush();
@@ -321,7 +344,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         doc.Add(p);
     }
 
-    private void AddUndertakingSection(Document doc, BaseColor bg, Font fontSectionHeader, Font fontLabel, Font fontValue)
+    private void AddUndertakingSection(Document doc, DataRow row, BaseColor bg, Font fontSectionHeader, Font fontLabel, Font fontValue)
     {
         AddSubSectionHeader(doc, "15. UNDERTAKING", bg, fontSectionHeader);
 
@@ -355,20 +378,23 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         tblSign.KeepTogether = true;
         tblSign.SpacingBefore = 0;
 
+        // You need to pass the DataRow into AddUndertakingSection – see note below
         string[] labels = { "SIGNATURE", "NAME", "PLACE", "DATE" };
-        foreach (string lbl in labels)
+        string[] values = { "", V(row, "undertaking_name"), V(row, "undertaking_place"), V(row, "undertaking_date") };
+
+        for (int i = 0; i < labels.Length; i++)
         {
-            PdfPCell cLabel = new PdfPCell(new Phrase(lbl, fontLabel));
+            PdfPCell cLabel = new PdfPCell(new Phrase(labels[i], fontLabel));
             cLabel.BackgroundColor = new BaseColor(242, 242, 242);
             cLabel.Padding = 6;
             cLabel.MinimumHeight = 24;
             cLabel.VerticalAlignment = Element.ALIGN_MIDDLE;
             tblSign.AddCell(cLabel);
 
-            PdfPCell cBlank = new PdfPCell(new Phrase("", fontValue));
-            cBlank.Padding = 6;
-            cBlank.MinimumHeight = 24;
-            tblSign.AddCell(cBlank);
+            PdfPCell cVal = new PdfPCell(new Phrase(values[i], fontValue));
+            cVal.Padding = 6;
+            cVal.MinimumHeight = 24;
+            tblSign.AddCell(cVal);
         }
 
         doc.Add(tblSign);
