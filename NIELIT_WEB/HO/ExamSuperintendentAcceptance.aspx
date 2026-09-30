@@ -94,7 +94,7 @@
         </tr>
     </table>
 
-    <div class="form-section-header">1&ndash;3. EXAMINATION SUPERINTENDENT (ES) DETAILS</div>
+    <div class="form-section-header">1 TO 3. EXAMINATION SUPERINTENDENT (ES) DETAILS</div>
     <table class="form-table">
         <tr>
             <td class="field-label">1. NAME OF THE EXAMINATION SUPERINTENDENT (IN CAPITAL LETTERS) <span class="required">*</span></td>
@@ -124,7 +124,7 @@
         </tr>
     </table>
 
-    <div class="form-section-header">4&ndash;5. NIELIT REGIONAL CENTRE / COMMUNICATION ADDRESS</div>
+    <div class="form-section-header">4 AND 5. NIELIT REGIONAL CENTRE / COMMUNICATION ADDRESS</div>
 <table class="form-table">
     <tr>
         <td class="field-label">4. NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE</td>
