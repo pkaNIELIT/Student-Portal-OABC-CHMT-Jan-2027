@@ -77,8 +77,8 @@
 
 <asp:Content ID="Content5" ContentPlaceHolderID="cphContents" runat="Server">
 
-    <h2 style="text-align: center;">Annexure 13 &ndash; Proforma for Acceptance by Examination Superintendent (ES)</h2>
-    <h4 style="text-align: center;">NIELIT O/A (IT) Level &amp; CHMT - O Level Examination</h4>
+    <h2 style="text-align: center;">ANNEXURE 13 &ndash; PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES)</h2>
+    <h4 style="text-align: center;">NIELIT O/A (IT) LEVEL &amp; CHMT - O LEVEL EXAMINATION</h4>
 
     <asp:Label ID="lblMessage" runat="server" Font-Bold="true" ForeColor="Green"></asp:Label>
 
