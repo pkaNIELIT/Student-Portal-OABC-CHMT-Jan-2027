@@ -24,6 +24,15 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         //if (!Page.IsValid) return;
 
+        string validationMessage = ValidateForm();
+
+        if (!string.IsNullOrEmpty(validationMessage))
+        {
+            lblMessage.ForeColor = Color.Red;
+            lblMessage.Text = validationMessage;
+            return;
+        }
+
         int newId = 0;
 
         using (SqlConnection conn = new SqlConnection(connStr))
@@ -162,10 +171,175 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Response.Redirect(Request.Url.ToString(), false);
     }
 
+    private string ValidateForm()
+    {
+        // 1. Mobile numbers - exactly 10 digits
+        if (!IsValidDigits(txtEsMobile.Text, 10))
+            return "ES Mobile Number must be exactly 10 digits.";
+
+        if (!IsValidDigits(txtTelMobile.Text, 10))
+            return "Mobile Number must be exactly 10 digits.";
+
+        if (!IsValidDigits(txtTelAltMobile.Text, 10))
+            return "Alternate Mobile Number must be exactly 10 digits.";
+
+        if (!IsValidDigits(txtAesMobile.Text, 10))
+            return "AES Mobile Number must be exactly 10 digits.";
+
+        // 2. State - maximum 30 characters
+        if (txtCommState.Text.Trim().Length > 30)
+            return "Communication State cannot exceed 30 characters.";
+
+        if (txtVenueState.Text.Trim().Length > 30)
+            return "Venue State cannot exceed 30 characters.";
+
+        if (txtDmState.Text.Trim().Length > 30)
+            return "District Magistrate State cannot exceed 30 characters.";
+
+        if (txtPoliceState.Text.Trim().Length > 30)
+            return "Police Station State cannot exceed 30 characters.";
+
+        if (txtTopState.Text.Trim().Length > 30)
+            return "State cannot exceed 30 characters.";
+
+        // 3. Pincode - maximum 6 digits
+        if (!IsValidDigitsMax(txtCommPincode.Text, 6))
+            return "Communication Pincode must contain digits only and cannot exceed 6 digits.";
+
+        if (!IsValidDigitsMax(txtVenuePincode.Text, 6))
+            return "Venue Pincode must contain digits only and cannot exceed 6 digits.";
+
+        if (!IsValidDigitsMax(txtDmPincode.Text, 6))
+            return "District Magistrate Pincode must contain digits only and cannot exceed 6 digits.";
+
+        if (!IsValidDigitsMax(txtPolicePincode.Text, 6))
+            return "Police Station Pincode must contain digits only and cannot exceed 6 digits.";
+
+        if (!IsValidDigitsMax(txtTopPincode.Text, 6))
+            return "Pincode must contain digits only and cannot exceed 6 digits.";
+
+        // 4. Telephone - maximum 10 digits
+        if (!IsValidDigitsMax(txtTelOffice.Text, 10))
+            return "Office Telephone cannot exceed 10 digits.";
+
+        if (!IsValidDigitsMax(txtLandlineNo.Text, 10))
+            return "Landline Number cannot exceed 10 digits.";
+
+        if (!IsValidDigitsMax(txtPoliceContact.Text, 10))
+            return "Police Contact Number cannot exceed 10 digits.";
+
+
+        // 5. PAN Card - maximum 10 characters (letters + digits only)
+        if (!IsValidAlphaNumericMax(txtBankPanNumber.Text, 10))
+            return "PAN Card must contain only letters and digits and cannot exceed 10 characters.";
+
+        // 6. Account Number - maximum 30 characters
+        if (txtBankAccountNumber.Text.Trim().Length > 30)
+            return "Account Number cannot exceed 30 characters.";
+
+        // 7. IFSC Code - maximum 11 characters (letters + digits only)
+        if (!IsValidAlphaNumericMax(txtBankIfscCode.Text, 11))
+            return "IFSC Code must contain only letters and digits and cannot exceed 11 characters.";
+
+
+        // 8. Email - must contain @ in the middle
+        if (!IsValidEmail(txtTelEmail.Text))
+            return "Telephone Email must contain @ in the middle.";
+
+        if (!IsValidEmail(txtTelAltEmail.Text))
+            return "Alternate Email must contain @ in the middle.";
+
+        if (!IsValidEmail(txtPoliceEmail.Text))
+            return "Police Station Email must contain @ in the middle.";
+
+        if (!IsValidEmail(txtAesEmail.Text))
+            return "AES Email must contain @ in the middle.";
+
+        return "";
+    }
+
+
     // Custom validator for Undertaking checkboxes
+
     protected void cvUndertaking_ServerValidate(object source, ServerValidateEventArgs args)
     {
         args.IsValid = chkUndertaking1.Checked && chkUndertaking2.Checked;
+    }
+
+    private bool IsValidDigits(string value, int exactLength)
+    {
+        if (string.IsNullOrEmpty(value))
+            return true;
+
+        value = value.Trim();
+
+        if (value.Length != exactLength)
+            return false;
+
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (!char.IsDigit(value[i]))
+                return false;
+        }
+
+        return true;
+    }
+
+    private bool IsValidAlphaNumericMax(string value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value))
+            return true;
+
+        value = value.Trim();
+
+        if (value.Length > maxLength)
+            return false;
+
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (!char.IsLetterOrDigit(value[i]))
+                return false;
+        }
+
+        return true;
+    }
+
+    private bool IsValidDigitsMax(string value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value))
+            return true;
+
+        value = value.Trim();
+
+        // Maximum length check
+        if (value.Length > maxLength)
+            return false;
+
+        // Digits only check
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (value[i] < '0' || value[i] > '9')
+                return false;
+        }
+
+        return true;
+    }
+    private bool IsValidEmail(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return true;
+
+        value = value.Trim();
+
+        int atPosition = value.IndexOf('@');
+
+        if (atPosition <= 0 || atPosition >= value.Length - 1)
+            return false;
+
+        if (value.IndexOf('@', atPosition + 1) != -1)
+            return false;
+
+        return true;
     }
 
     private object EmptyToDbNull(string value)
@@ -173,6 +347,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         if (string.IsNullOrWhiteSpace(value)) return DBNull.Value;
         return value.Trim();
     }
+
+
+  
 
     private object IntOrDbNull(string value)
     {
