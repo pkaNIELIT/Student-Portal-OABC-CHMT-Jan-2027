@@ -116,7 +116,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
         // ===== CITY NAME & CENTRE CODE =====
         AddBlueHeader(doc, "CITY NAME & CENTRE CODE", navy, fontSectionHeader);
-        AddRow(doc, "CITY NAME & CENTRE CODE:", V(row, "city_name_centre_code"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "CITY NAME & CENTRE CODE", V(row, "city_name_centre_code"), fontLabel, fontValue, lightGray);
 
         // ===== 1–3. ES DETAILS =====
         AddBlueHeader(doc, "1 TO 3. EXAMINATION SUPERINTENDENT (ES) DETAILS", navy, fontSectionHeader);
@@ -324,11 +324,11 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         tbl.WidthPercentage = 100;
         tbl.SetWidths(new float[] { 10, 24, 10, 24, 12, 20 });
 
-        tbl.AddCell(Cell("CITY:", fontLabel, true, gray));
+        tbl.AddCell(Cell("CITY", fontLabel, true, gray));
         tbl.AddCell(Cell(city, fontValue, false, gray));
-        tbl.AddCell(Cell("STATE:", fontLabel, true, gray));
+        tbl.AddCell(Cell("STATE", fontLabel, true, gray));
         tbl.AddCell(Cell(state, fontValue, false, gray));
-        tbl.AddCell(Cell("PINCODE:", fontLabel, true, gray));
+        tbl.AddCell(Cell("PINCODE", fontLabel, true, gray));
         tbl.AddCell(Cell(pin, fontValue, false, gray));
 
         doc.Add(tbl);
