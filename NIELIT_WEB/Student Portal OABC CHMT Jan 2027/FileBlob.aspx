@@ -1,5 +1,5 @@
 <%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/main.master" AutoEventWireup="true"
-    Src="FileBlob.aspx.cs" Inherits="BLOB_Security_FileBlob" %>
+    CodeFile="FileBlob.aspx.cs" Inherits="BLOB_Security_FileBlob" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
 </asp:Content>
