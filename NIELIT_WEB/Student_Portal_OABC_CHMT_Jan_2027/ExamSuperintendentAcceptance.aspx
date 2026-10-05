@@ -63,6 +63,15 @@
         .address-line {
             margin-top: 4px;
         }
+        .auto-style1 {
+            font-weight: bold;
+            width: 30%;
+            background-color: #f2f2f2;
+            height: 58px;
+        }
+        .auto-style2 {
+            height: 58px;
+        }
     </style>
     <script type="text/javascript">
         // Final changes: client-side helpers keep ES name uppercase letters only, numeric fields digits only,
@@ -122,8 +131,8 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">2. DESIGNATION <span class="required">*</span></td>
-            <td>
+            <td class="auto-style1">2. DESIGNATION <span class="required">*</span></td>
+            <td class="auto-style2">
                 <asp:TextBox ID="txtEsDesignation" runat="server" MaxLength="150"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvEsDesig" runat="server" ControlToValidate="txtEsDesignation"
                     ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>

@@ -1,17 +1,27 @@
-﻿using System;
+﻿using EConnect;
+using EConnect.DAL;
+using EConnect.NIELIT;
+using EConnect.URM;
+using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
-using System.Configuration;
-using System.Web.UI.WebControls;
-using System.Web.UI;
-using EConnect.URM;
 using System.Web;
+using System.Web.UI;
+using System.Web.UI.WebControls;
 
 public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 {
     private string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
     private const int CourseIdForStates = 7;
+
+    // DLT template ID of the login OTP message. The SMS text sent with this ID
+    // MUST be the registered OTP wording (see BuildOtpSmsText). Do not send any other text with it.
+    private const string SmsTemplateId = "1007885424031416341";
+
+    // Collects the real error text from SendEmail / SendSms so it can be shown on the page.
+    private string _sendErr = "";
 
     Int32 loginUserNo = 0;
 
@@ -21,7 +31,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         if (Session["UserID"] == null) { Response.Redirect("../Index.aspx"); return; }
         loginUserNo = Convert.ToInt32(Session["UserID"]);
 
-        //loginUserNo = 43746; // test only — remove for UAT
+        // loginUserNo = 43746; // test only — remove for UAT
 
         if (!IsPostBack)
         {
@@ -31,11 +41,13 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             BindExamCentreForDropdown();
             phVenuePanel.Visible = false;
             phPrevCentresPanel.Visible = false;
+            string rcCode = GetRcCodeByUserId(loginUserNo);   // ← change to wherever you store it
+            string rcName = GetRegionalCenterName(rcCode);
 
+            litRCName.Text = "NIELIT " + (string.IsNullOrEmpty(rcName) ? "RC Login" : rcName);
         }
         else
         {
-
             lblSendLinkMsg.Visible = false;
             string cityCode = "";
             if (hdnCityCode != null && !string.IsNullOrEmpty(hdnCityCode.Value))
@@ -93,7 +105,24 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         }
         return null;
     }
+    private string GetRegionalCenterName(string rcCode)
+    {
+        if (string.IsNullOrEmpty(rcCode)) return null;
 
+        using (SqlConnection conn = new SqlConnection(connStr))
+        {
+            string sql = "SELECT Name FROM Regional_Center WHERE Code = @rc_code";
+            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            {
+                cmd.Parameters.AddWithValue("@rc_code", rcCode);
+                conn.Open();
+                object result = cmd.ExecuteScalar();
+                if (result != null && result != DBNull.Value)
+                    return result.ToString();
+            }
+        }
+        return null;
+    }
     private int? GetExamCentreId(string cityCode)
     {
         if (string.IsNullOrEmpty(cityCode)) return null;
@@ -296,7 +325,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     /// <summary>
     /// 1st: full city code (e.g. MZAZW).
-    /// Next: first 3 of city CODE + 2 letters from CITY NAME (e.g. AIZWAL → MZAAL).
+    /// Next: first 3 of city CODE + 2 letters from CITY NAME (e.g. AIZWAL -> MZAAL).
     /// Unique for Exam_Centre_ID + exam_month + exam_year.
     /// </summary>
     private string GenerateVenueCode(string cityCode, int? examCentreId, int examMonth, int examYear)
@@ -433,10 +462,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             lblNoData.Visible = true;
             return;
         }
-
-
         loginUserNo = Convert.ToInt32(Session["UserID"]);
-        //loginUserNo = 43746;
+        //  loginUserNo = 43746;
         string rcCode = GetRcCodeByUserId(loginUserNo);
         if (string.IsNullOrEmpty(rcCode))
         {
@@ -482,7 +509,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         string cityCode = args[1];
 
         loginUserNo = Convert.ToInt32(Session["UserID"]);
-       // loginUserNo = 43746;
+        // loginUserNo = 43746;
 
         if (e.CommandName == "ToggleVenues")
         {
@@ -567,7 +594,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             string sql =
                 "SELECT v.venue_id, v.es_name, v.es_phone, v.es_mail, v.venue_name AS centre_name, " +
                 "       v.district_name, v.state_id, loc.Name AS state_name, v.capacity, " +
-                "       v.district_id, v.venue_code, v.OTP_GeneratedOn " +   // ← added
+                "       v.district_id, v.venue_code " +
                 "FROM Exam_Venues v " +
                 "LEFT JOIN Location loc ON loc.ID = v.state_id " +
                 "WHERE v.RC_IsActive = 1 " +
@@ -606,47 +633,53 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         }
     }
 
+    #region Send consent link (Email to ES + RC, OTP SMS to ES)
+
     private void SendConsentLinkToEsAndRc(int venueId)
     {
-        string esName = "", esMail = "", esPhone = "", consentLink = "", venueName = "";
-        int rcId = 0;
+        _sendErr = "";
 
+        string esName = "", esMobile = "", esMail = "", consentLink = "", venueName = "";
+        int examMonth = 0, examYear = 0, rcId = 0;
+
+        // ---- Read venue + Consent_Link from Exam_Venues for the clicked venue_id ----
         using (SqlConnection conn = new SqlConnection(connStr))
         {
             string sql =
-                @"SELECT es_name, es_mail, es_phone, consent_link, venue_name, Rc_ID
-              FROM Exam_Venues
-              WHERE venue_id = @venue_id AND RC_IsActive = 1";
+                @"SELECT ES_Name, ES_Phone, ES_Mail, Consent_Link, Venue_Name,
+                         Exam_Month, Exam_Year, Rc_ID
+                  FROM Exam_Venues
+                  WHERE Venue_ID = @venue_id AND RC_IsActive = 1";
             using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
                 cmd.Parameters.AddWithValue("@venue_id", venueId);
                 conn.Open();
                 using (SqlDataReader rdr = cmd.ExecuteReader())
                 {
-                    if (!rdr.Read()) return;
+                    if (!rdr.Read()) return; // venue not found / inactive
 
-                    esName = rdr["es_name"] == DBNull.Value ? "" : rdr["es_name"].ToString();
-                    esMail = rdr["es_mail"] == DBNull.Value ? "" : rdr["es_mail"].ToString();
-                    esPhone = rdr["es_phone"] == DBNull.Value ? "" : rdr["es_phone"].ToString();
-                    consentLink = rdr["consent_link"] == DBNull.Value ? "" : rdr["consent_link"].ToString();
-                    venueName = rdr["venue_name"] == DBNull.Value ? "" : rdr["venue_name"].ToString();
-                    if (rdr["Rc_ID"] != DBNull.Value)
-                        int.TryParse(rdr["Rc_ID"].ToString(), out rcId);
+                    esName = rdr["ES_Name"] == DBNull.Value ? "" : rdr["ES_Name"].ToString();
+                    esMobile = rdr["ES_Phone"] == DBNull.Value ? "" : rdr["ES_Phone"].ToString();
+                    esMail = rdr["ES_Mail"] == DBNull.Value ? "" : rdr["ES_Mail"].ToString();
+                    consentLink = rdr["Consent_Link"] == DBNull.Value ? "" : rdr["Consent_Link"].ToString();
+                    venueName = rdr["Venue_Name"] == DBNull.Value ? "" : rdr["Venue_Name"].ToString();
+                    if (rdr["Exam_Month"] != DBNull.Value) int.TryParse(rdr["Exam_Month"].ToString(), out examMonth);
+                    if (rdr["Exam_Year"] != DBNull.Value) int.TryParse(rdr["Exam_Year"].ToString(), out examYear);
+                    if (rdr["Rc_ID"] != DBNull.Value) int.TryParse(rdr["Rc_ID"].ToString(), out rcId);
                 }
             }
         }
 
-        // Rebuild encrypted link if missing
+        // ---- Make sure link exists and is absolute ----
+        string baseUrl = Request.Url.GetLeftPart(UriPartial.Authority);
         if (string.IsNullOrWhiteSpace(consentLink))
         {
             string token = EncryptDecrypt.EncryptString(venueId.ToString());
-            string urlToken = HttpUtility.UrlEncode(token);
-            consentLink = Request.Url.GetLeftPart(UriPartial.Authority)
-                + ResolveUrl("~/HO/ExamCentreConsent.aspx") + "?v=" + urlToken;
+            consentLink = baseUrl + ResolveUrl("~/HO/ExamCentreConsent.aspx") + "?v=" + HttpUtility.UrlEncode(token);
 
             using (SqlConnection conn = new SqlConnection(connStr))
             using (SqlCommand cmd = new SqlCommand(
-                "UPDATE Exam_Venues SET consent_link = @link WHERE venue_id = @id", conn))
+                "UPDATE Exam_Venues SET Consent_Link = @link WHERE Venue_ID = @id", conn))
             {
                 cmd.Parameters.AddWithValue("@link", consentLink);
                 cmd.Parameters.AddWithValue("@id", venueId);
@@ -654,140 +687,248 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                 cmd.ExecuteNonQuery();
             }
         }
-
-        // ---- Generate OTPs ----
-        // Test fixed values you asked for earlier; for production use random:
-        // string otpEs = new Random().Next(100000, 999999).ToString();
-        // string otpRc = new Random().Next(100000, 999999).ToString();
-        string otpEs = "1234";   // ES
-        string otpRc = "2345";   // RC
-
-        // ---- Save OTP_Es and OTP_RC ----
-        using (SqlConnection conn = new SqlConnection(connStr))
+        else if (!consentLink.StartsWith("http", StringComparison.OrdinalIgnoreCase))
         {
-            string sql =
-                @"UPDATE Exam_Venues
-              SET OTP_Es = @otp_es,
-                  OTP_RC = @otp_rc,
-                  OTP_GeneratedOn = GETDATE()
-              WHERE venue_id = @venue_id";
-            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            consentLink = baseUrl + consentLink;
+        }
+
+        string examCycle = GetExamCycleLabel(examMonth) + " " + examYear;
+
+        // ---- Email to ES (carries the consent link) ----
+        bool emailSent = false;
+        if (!string.IsNullOrWhiteSpace(esMail))
+        {
+            string esEmailBody =
+                "Dear " + esName + ",<br/><br/>" +
+                "Examination for OABC for the exam cycle " + examCycle +
+                " is going to conduct on time, kindly provide your consent by filling the form given in the link:<br/>" +
+                "<a href='" + consentLink + "'>" + consentLink + "</a><br/><br/>" +
+                "Venue: " + venueName + "<br/><br/>" +
+                "Regards,<br/>NIELIT";
+            emailSent = SendEmail(esMail, "NIELIT OABC Exam Centre Consent - " + examCycle, esEmailBody);
+        }
+        else
+        {
+            _sendErr += " [ES email is empty]";
+        }
+
+        // ---- SMS to ES: the registered OTP wording with the registered DLT ID ----
+        // The SMS cannot carry the link (the DLT template has no link), so the link goes by email.
+        bool smsEsSent = false;
+        if (!string.IsNullOrWhiteSpace(esMobile))
+        {
+            try
             {
-                cmd.Parameters.AddWithValue("@otp_es", otpEs);
-                cmd.Parameters.AddWithValue("@otp_rc", otpRc);
-                cmd.Parameters.AddWithValue("@venue_id", venueId);
+                int otp = Convert.ToInt32(EConnect.CommonFunctions.GenerateRandomNumber(6));
+                Int64 otpRefNo = CreateOtpRecord("ES" + venueId, otp);
+                string smsText = BuildOtpSmsText(esName, otp, otpRefNo);
+                smsEsSent = SendSms(esMobile, smsText);
+            }
+            catch (Exception ex)
+            {
+                _sendErr += " [OTP: " + ex.Message + "]";
+            }
+        }
+        else
+        {
+            _sendErr += " [ES mobile is empty]";
+        }
+
+        // ---- RC details from URM_USER_MASTER (USER_TYPE = 5, USER_REF_NO = Rc_ID) ----
+        // If the venue has no Rc_ID, fall back to the logged-in user's RC.
+        if (rcId <= 0)
+        {
+            int? loginRcId = GetRegionalCenterId(GetRcCodeByUserId(loginUserNo));
+            if (loginRcId.HasValue) rcId = loginRcId.Value;
+        }
+
+        string rcName, rcMobile, rcMail;
+        bool rcFound = GetRcContact(rcId, out rcName, out rcMobile, out rcMail);
+
+        // ---- Email to RC (copy) ----
+        bool emailRcSent = false;
+        if (rcFound && !string.IsNullOrWhiteSpace(rcMail))
+        {
+            string rcEmailBody =
+                "Dear " + rcName + ",<br/><br/>" +
+                "Consent link has been sent to ES (" + esName + ") for venue " + venueName +
+                ", exam cycle " + examCycle + ".<br/>" +
+                "Consent form link:<br/>" +
+                "<a href='" + consentLink + "'>" + consentLink + "</a><br/><br/>" +
+                "Regards,<br/>NIELIT";
+            emailRcSent = SendEmail(rcMail, "NIELIT OABC Exam Centre Consent (RC copy) - " + examCycle, rcEmailBody);
+        }
+
+        // RC gets email only (no SMS): the only SMS template available is the login OTP one.
+
+        // ---- Mark as sent ONLY if something was really delivered (drives Send / Resend label) ----
+        if (emailSent || smsEsSent || emailRcSent)
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand(
+                "UPDATE Exam_Venues SET OTP_GeneratedOn = GETDATE() WHERE Venue_ID = @id", conn))
+            {
+                cmd.Parameters.AddWithValue("@id", venueId);
                 conn.Open();
                 cmd.ExecuteNonQuery();
             }
         }
 
-        // ---- Email to ES ----
-        if (!string.IsNullOrWhiteSpace(esMail))
-        {
-            string esBody =
-                "Dear " + esName + ",\n\n" +
-                "Consent form link:\n" + consentLink + "\n\n" +
-                "Your OTP: " + otpEs + "\n\n" +
-                "Venue: " + venueName + "\n\n" +
-                "Regards,\nNIELIT";
-            SendEmail(esMail, "NIELIT – Consent Link & OTP", esBody);
-        }
-
-        // ---- SMS: test numbers 1234 (ES) and 2345 (RC) ----
-        SendSms("1234", "NIELIT OTP: " + otpEs + " Link: " + consentLink);
-        SendSms("2345", "NIELIT RC OTP: " + otpRc + " ES: " + esName + " Link: " + consentLink);
-
-        // Production (optional):
-        // if (!string.IsNullOrWhiteSpace(esPhone))
-        //     SendSms(esPhone, "NIELIT OTP: " + otpEs + " Link: " + consentLink);
-        // string rcMobile = GetRcMobile(rcId);
-        // if (!string.IsNullOrWhiteSpace(rcMobile))
-        //     SendSms(rcMobile, "NIELIT RC OTP: " + otpRc + " Link: " + consentLink);
-
-
-        bool emailSent = !string.IsNullOrWhiteSpace(esMail);
-        // assume SMS attempted to test numbers 1234 / 2345
-        bool smsEsSent = true;
-        bool smsRcSent = true;
-
-        ShowSendLinkMessage(emailSent, smsEsSent, smsRcSent, esName, esMail);
+        ShowSendLinkMessage(emailSent, smsEsSent, emailRcSent, esName, esMail);
     }
-    private void ShowSendLinkMessage(bool emailSent, bool smsEsSent, bool smsRcSent,
-    string esName, string esMail)
+
+    /// <summary>
+    /// Stores the OTP exactly like the login page does (UserLoginOtpDetails) and returns its reference number.
+    /// </summary>
+    private Int64 CreateOtpRecord(string loginId, int otp)
     {
-        string msg = "    ";
+        using (EConnectContext context = new EConnectContext())
+        {
+            UserLoginOtpDetail rec = new UserLoginOtpDetail();
+            rec.LoginID = loginId;
+            rec.UserTypeID = 0;
+            rec.OtpNumber = otp;
+            rec.CreatedOn = DateTime.Now;
+            context.UserLoginOtpDetails.Add(rec);
+            context.SaveChanges();
+            return rec.Id;
+        }
+    }
+
+    /// <summary>
+    /// Must match the text registered on DLT for SmsTemplateId, character for character.
+    /// (\\\\ in C# = \\ in the SMS, same as the login page.)
+    /// </summary>
+    private string BuildOtpSmsText(string name, int otp, Int64 otpRefNo)
+    {
+        return "Dear " + name + ", " + otp +
+               " is One Time Password for login in https:\\\\student.nielit.gov.in. OTP Reference Number: " + otpRefNo;
+    }
+
+    private string GetExamCycleLabel(int month)
+    {
+        return month == 1 ? "January" : month == 7 ? "July" : month.ToString();
+    }
+
+    private void ShowSendLinkMessage(bool emailSent, bool smsEsSent, bool emailRcSent,
+        string esName, string esMail)
+    {
+        string msg = "";
 
         if (emailSent)
             msg += " Email sent to ES (" + esName +
-                   (string.IsNullOrEmpty(esMail) ? "" : " – " + esMail) + ").";
+                   (string.IsNullOrEmpty(esMail) ? "" : " - " + esMail) + ").";
         else
-            msg += " Email could not be sent to ES (email missing).";
+            msg += " Email could not be sent to ES (email missing or sending failed).";
 
-        if (smsEsSent)
-            msg += " SMS sent to ES.";
-        if (smsRcSent)
-            msg += " SMS sent to RC.";
+        msg += smsEsSent ? " OTP SMS sent to ES." : " SMS could not be sent to ES.";
+        msg += emailRcSent ? " Email sent to RC." : " Email could not be sent to RC.";
 
-        msg += " OTP has been generated for ES and RC.";
+        // Real reasons collected from SendEmail / SendSms
+        if (_sendErr.Length > 0)
+            msg += " Details:" + _sendErr;
 
-        lblSendLinkMsg.Text = msg;
-        lblSendLinkMsg.ForeColor = System.Drawing.Color.Green;
+        lblSendLinkMsg.Text = Server.HtmlEncode(msg);
+        lblSendLinkMsg.ForeColor = (emailSent || smsEsSent || emailRcSent)
+            ? System.Drawing.Color.Green
+            : System.Drawing.Color.Red;
         lblSendLinkMsg.Visible = true;
     }
-    private void SendEmail(string toEmail, string subject, string body)
+
+    private bool SendEmail(string toEmail, string subject, string body)
     {
         try
         {
-            // Use your existing mail helper / SMTP config
-            // Example:
-            // System.Net.Mail.MailMessage msg = new System.Net.Mail.MailMessage();
-            // msg.To.Add(toEmail);
-            // msg.Subject = subject;
-            // msg.Body = body;
-            // msg.IsBodyHtml = false;
-            // new System.Net.Mail.SmtpClient().Send(msg);
+            EConnect.NIELIT.Email mail = new EConnect.NIELIT.Email(subject, body, toEmail);
+            mail.Send();
+            return true;
         }
-        catch
+        catch (Exception ex)
         {
-            // log error
+            _sendErr += " [Email to " + toEmail + ": " + ex.Message + "]";
+            return false;
         }
     }
 
-    private void SendSms(string mobile, string message)
+    private bool SendSms(string mobile, string message)
     {
         try
         {
-            // Call your SMS gateway API here
-            // Example placeholder:
-            // string url = "https://yoursmsgateway/send?to=" + mobile + "&text=" + HttpUtility.UrlEncode(message);
-            // ...
+            // Keep digits only, use the last 10 (removes spaces, +91, 0 prefix)
+            string digits = "";
+            foreach (char c in mobile)
+                if (char.IsDigit(c)) digits += c;
+            if (digits.Length > 10) digits = digits.Substring(digits.Length - 10);
+
+            if (digits.Length != 10)
+            {
+                _sendErr += " [SMS: invalid mobile number '" + mobile + "']";
+                return false;
+            }
+
+            EConnect.NIELIT.SMS sms = new EConnect.NIELIT.SMS(
+                message, digits, SmsTemplateId, SmsServiceType.SignleSMS, false);
+            int sentCount;
+            sms.sendOTPMSG(out sentCount);
+
+            if (sentCount <= 0)
+            {
+                _sendErr += " [SMS: gateway sent 0 - text does not match DLT template?]";
+                return false;
+            }
+            return true;
         }
-        catch
+        catch (Exception ex)
         {
-            // log error
+            _sendErr += " [SMS: " + ex.Message + "]";
+            return false;
         }
     }
 
-    private string GetRcMobile(int rcId)
+    private const int UserTypeRC = 5; // URM_USER_MASTER.USER_TYPE = 5 means RC user
+
+    /// <summary>
+    /// Reads the RC user's EMAIL_ID and Mobile_no from URM_USER_MASTER
+    /// where USER_TYPE = 5 (RC) and USER_REF_NO = rcId.
+    /// If several RC users exist, the one having both email and mobile is preferred (then lowest USER_NO).
+    /// Returns false if no RC user exists for that id.
+    /// </summary>
+    private bool GetRcContact(int rcId, out string rcName, out string rcMobile, out string rcMail)
     {
-        if (rcId <= 0) return "";
+        rcName = ""; rcMobile = ""; rcMail = "";
+        if (rcId <= 0) return false;
+
         using (SqlConnection conn = new SqlConnection(connStr))
         {
             string sql =
-                @"SELECT TOP 1 ISNULL(mobile_no, '') AS mobile_no
-              FROM urm_user_master
-              WHERE user_ref_no = @rc_id
-                AND ISNULL(mobile_no, '') NOT IN ('', '0')
-              ORDER BY user_no";
+                @"SELECT TOP 1 USER_NAME, EMAIL_ID, Mobile_no
+                  FROM URM_USER_MASTER
+                  WHERE USER_TYPE = @user_type
+                    AND USER_REF_NO = @rc_id
+                  ORDER BY CASE WHEN ISNULL(LTRIM(RTRIM(EMAIL_ID)), '') <> ''
+                                 AND ISNULL(LTRIM(RTRIM(Mobile_no)), '') NOT IN ('', '0')
+                                THEN 0 ELSE 1 END,
+                           USER_NO";
             using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
+                cmd.Parameters.AddWithValue("@user_type", UserTypeRC);
                 cmd.Parameters.AddWithValue("@rc_id", rcId);
                 conn.Open();
-                object o = cmd.ExecuteScalar();
-                return o != null && o != DBNull.Value ? o.ToString() : "";
+                using (SqlDataReader rdr = cmd.ExecuteReader())
+                {
+                    if (!rdr.Read()) return false;
+
+                    rcName = rdr["USER_NAME"] == DBNull.Value ? "" : rdr["USER_NAME"].ToString().Trim();
+                    rcMail = rdr["EMAIL_ID"] == DBNull.Value ? "" : rdr["EMAIL_ID"].ToString().Trim();
+                    rcMobile = rdr["Mobile_no"] == DBNull.Value ? "" : rdr["Mobile_no"].ToString().Trim();
+                    if (rcMobile == "0") rcMobile = "";
+                    return true;
+                }
             }
         }
     }
+
+    #endregion
 
     protected void gvVenues_RowDataBound(object sender, GridViewRowEventArgs e)
     {
@@ -796,13 +937,13 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         DataRowView drv = e.Row.DataItem as DataRowView;
         if (drv == null) return;
 
-        bool alreadySent = drv["OTP_GeneratedOn"] != DBNull.Value;
+      
 
         LinkButton lnkSendLink = e.Row.FindControl("lnkSendLink") as LinkButton;
         if (lnkSendLink != null)
         {
-            lnkSendLink.CssClass = alreadySent ? "lnkSendLink-sent" : "lnkSendLink";
-            lnkSendLink.Text = alreadySent ? "Resend" : "Send";
+            //lnkSendLink.CssClass = alreadySent ? "lnkSendLink-sent" : "lnkSendLink";
+            //lnkSendLink.Text = alreadySent ? "Resend" : "Send";
         }
     }
 
@@ -819,16 +960,11 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
         int venueId = Convert.ToInt32(gvVenues.DataKeys[rowIndex].Value);
 
-
-
-
-
-
         if (e.CommandName == "SendLink")
         {
             SendConsentLinkToEsAndRc(venueId);
-            BindVenues();                 // ← re-bind so RowDataBound sees the new OTP_GeneratedOn
-            phVenuePanel.Visible = true;  // ← keep the venue panel open/visible after the postback
+            BindVenues();                 // re-bind so RowDataBound sees the new OTP_GeneratedOn
+            phVenuePanel.Visible = true;  // keep the venue panel open after the postback
             return;
         }
 
@@ -977,15 +1113,15 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     protected void gvPrevCentres_RowCommand(object sender, GridViewCommandEventArgs e)
     {
-
-      
-
-
-
-
         if (e.CommandName != "UsePrevCentre") return;
 
-        int venueId = Convert.ToInt32(e.CommandArgument);
+        int venueId;
+        if (!int.TryParse(Convert.ToString(e.CommandArgument), out venueId) || venueId <= 0)
+        {
+            // Optional: show message to user
+            // lblMessage.Text = "Invalid venue selected.";
+            return;
+        }
         int prefId;
         int.TryParse(hdnPrefId.Value, out prefId);
         int loadedStateId = 0;
@@ -1076,7 +1212,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             int.TryParse(ddlExamMonth.SelectedValue, out examMonth);
             int.TryParse(ddlExamYear.SelectedValue, out examYear);
         }
-        
+
         if (examMonth < 1 || examMonth > 12 || examYear < 1900)
         {
             lblNoData.Text = "Please click Show and select Exam Month / Year first.";
@@ -1089,14 +1225,14 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         Session["exam_month"] = examMonth;
         Session["exam_year"] = examYear;
 
-
         loginUserNo = Convert.ToInt32(Session["UserID"]);
-       // loginUserNo = 43746;
+        //    loginUserNo = 43746;
         int createdBy = loginUserNo;
 
         string cityCode = lblActiveCityCode.Text.Trim();
         if (string.IsNullOrEmpty(cityCode) && hdnCityCode != null)
             cityCode = hdnCityCode.Value;
+        string cityName = GetCityNameByCode(cityCode);
 
         int? examCentreId = GetExamCentreId(cityCode);
         string rcCode = GetRcCodeByUserId(loginUserNo);
@@ -1152,7 +1288,8 @@ SET es_name = @es_name,
     exam_centre_type_id = @exam_centre_type_id,
     exam_centre_for_id = @exam_centre_for_id,
     Exam_Centre_ID = @exam_centre_id,
-    Rc_ID = @regional_center_id
+    Rc_ID = @regional_center_id,
+	 City = @city 
 WHERE venue_id = @venue_id";
             }
             else
@@ -1160,13 +1297,13 @@ WHERE venue_id = @venue_id";
                 sql = @"INSERT INTO Exam_Venues
 (venue_id, pref_id, es_name, es_phone, es_mail, venue_name, district_name, district_id, state_id,
  capacity, venue_code, exam_centre_type_id, exam_centre_for_id,
- exam_month, exam_year, RC_IsActive, created_by, Exam_Centre_ID, Rc_ID)
+ exam_month, exam_year, RC_IsActive, created_by, Exam_Centre_ID, Rc_ID,City)
 VALUES
 (
     (SELECT ISNULL(MAX(venue_id), 0) + 1 FROM Exam_Venues WITH (UPDLOCK, HOLDLOCK)),
     @pref_id, @es_name, @es_phone, @es_mail, @centre_name, @district_name, @district_id, @state_id,
     @capacity, @venue_code, @exam_centre_type_id, @exam_centre_for_id,
-    @exam_month, @exam_year, 1, @created_by, @exam_centre_id, @regional_center_id
+    @exam_month, @exam_year, 1, @created_by, @exam_centre_id, @regional_center_id,@city
 )";
             }
 
@@ -1196,6 +1333,8 @@ VALUES
                     examCentreId.HasValue ? (object)examCentreId.Value : DBNull.Value);
                 cmd.Parameters.AddWithValue("@regional_center_id",
                     regionalCenterId.HasValue ? (object)regionalCenterId.Value : DBNull.Value);
+                cmd.Parameters.AddWithValue("@city",
+string.IsNullOrWhiteSpace(cityName) ? (object)DBNull.Value : cityName);
 
                 if (venueId > 0)
                     cmd.Parameters.AddWithValue("@venue_id", venueId);
@@ -1203,6 +1342,7 @@ VALUES
                 {
                     cmd.Parameters.AddWithValue("@pref_id", prefId);
                     cmd.Parameters.AddWithValue("@created_by", createdBy);
+                    cmd.Parameters.AddWithValue("@created_on", DateTime.Now);
                     cmd.Parameters.AddWithValue("@exam_month", examMonth);
                     cmd.Parameters.AddWithValue("@exam_year", examYear);
                 }
@@ -1236,9 +1376,11 @@ VALUES
             }
         }
 
+        // Store the FULL url (domain + path) so SMS/Email links work when sent later
         string token = EncryptDecrypt.EncryptString(venueIdForLink.ToString());
         string urlToken = HttpUtility.UrlEncode(token);
-        string consentLink = ResolveUrl("~/HO/ExamCentreConsent.aspx") + "?v=" + urlToken;
+        string consentLink = Request.Url.GetLeftPart(UriPartial.Authority)
+            + ResolveUrl("~/HO/ExamCentreConsent.aspx") + "?v=" + urlToken;
         txtConsentLink.Text = consentLink;
 
         using (SqlConnection conn = new SqlConnection(connStr))

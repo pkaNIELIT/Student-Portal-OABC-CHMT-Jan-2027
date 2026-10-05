@@ -750,7 +750,7 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
             // Open the Exam Superintendent Acceptance form
             string redirectToken = EncryptDecrypt.EncryptString(venueId.ToString());
-            string redirectUrl = ResolveUrl("~/HO/ExamSuperintendentAcceptance.aspx")
+            string redirectUrl = ResolveUrl("~/Student_Portal_OABC_CHMT_Jan_2027/ExamSuperintendentAcceptance.aspx")
                 + "?v=" + HttpUtility.UrlEncode(redirectToken)
                 + "&name=" + HttpUtility.UrlEncode(esName)
                 + "&email=" + HttpUtility.UrlEncode(esEmail)

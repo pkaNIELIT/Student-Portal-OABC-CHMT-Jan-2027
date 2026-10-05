@@ -60,7 +60,32 @@
         .required {
             color: red;
         }
+        .address-line {
+            margin-top: 4px;
+        }
+        .auto-style1 {
+            font-weight: bold;
+            width: 30%;
+            background-color: #f2f2f2;
+            height: 58px;
+        }
+        .auto-style2 {
+            height: 58px;
+        }
     </style>
+    <script type="text/javascript">
+        // Final changes: client-side helpers keep ES name uppercase letters only, numeric fields digits only,
+        // and alphanumeric fields free from special characters while placeholders/icons remain visible only when empty.
+        function keepDigitsOnly(input, maxLength) {
+            input.value = input.value.replace(/\D/g, '').substring(0, maxLength);
+        }
+        function keepAlphaNumeric(input, maxLength) {
+            input.value = input.value.replace(/[^a-zA-Z0-9]/g, '').substring(0, maxLength).toUpperCase();
+        }
+        function keepUpperLettersOnly(input) {
+            input.value = input.value.replace(/[^a-zA-Z ]/g, '').replace(/\s{2,}/g, ' ').toUpperCase();
+        }
+    </script>
 </asp:Content>
 
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
@@ -81,32 +106,33 @@
     <h4 style="text-align: center;">NIELIT O/A (IT) LEVEL &amp; CHMT - O LEVEL EXAMINATION</h4>
 
     <asp:Label ID="lblMessage" runat="server" Font-Bold="true" ForeColor="Green"></asp:Label>
-
+    <asp:HiddenField ID="hdnVenueId" runat="server" />
     <div class="form-section-header">CITY NAME &amp; CENTRE CODE</div>
     <table class="form-table">
         <tr>
             <td class="field-label">CITY NAME &amp; CENTRE CODE <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtCityNameCentreCode" runat="server" MaxLength="50"></asp:TextBox>
+                <asp:TextBox ID="txtCityNameCentreCode" runat="server" MaxLength="50" ReadOnly="true"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCityCentre" runat="server" ControlToValidate="txtCityNameCentreCode"
                     ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
     </table>
-
+    
     <div class="form-section-header">1 TO 3. EXAMINATION SUPERINTENDENT (ES) DETAILS</div>
     <table class="form-table">
         <tr>
             <td class="field-label">1. NAME OF THE EXAMINATION SUPERINTENDENT (IN CAPITAL LETTERS) <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtEsName" runat="server" MaxLength="150"></asp:TextBox>
+                <asp:TextBox ID="txtEsName" runat="server" MaxLength="150" style="text-transform: uppercase;"
+                    onkeyup="keepUpperLettersOnly(this);" onchange="keepUpperLettersOnly(this);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvEsName" runat="server" ControlToValidate="txtEsName"
                     ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">2. DESIGNATION <span class="required">*</span></td>
-            <td>
+            <td class="auto-style1">2. DESIGNATION <span class="required">*</span></td>
+            <td class="auto-style2">
                 <asp:TextBox ID="txtEsDesignation" runat="server" MaxLength="150"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvEsDesig" runat="server" ControlToValidate="txtEsDesignation"
                     ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
@@ -115,8 +141,11 @@
         <tr>
             <td class="field-label">3. NAME OF IDENTITY CARD AND MOBILE NUMBER OF ES</td>
             <td>
-                <asp:TextBox ID="txtEsIdCardName" runat="server" MaxLength="150" placeholder="ID Card Name"></asp:TextBox>
-                <asp:TextBox ID="txtEsMobile" runat="server" MaxLength="20" placeholder="Mobile Number" style="margin-top: 4px;"></asp:TextBox>
+                <asp:TextBox ID="txtEsIdCardName" runat="server" MaxLength="50" placeholder="🆔 Type of ID Card like Aadhaar, PAN, etc."></asp:TextBox>
+                <asp:TextBox ID="txtEsIdCardNumber" runat="server" MaxLength="30" placeholder="🪪 ID Card Number"
+                    CssClass="address-line" onkeyup="keepAlphaNumeric(this, 30);" onchange="keepAlphaNumeric(this, 30);"></asp:TextBox>
+                <asp:TextBox ID="txtEsMobile" runat="server" MaxLength="10" placeholder="☎ 10-digit Mobile Number"
+                    CssClass="address-line" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revEsMobile" runat="server" ControlToValidate="txtEsMobile"
                     ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red"
                     Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
@@ -136,9 +165,11 @@
         <td class="field-label">5. ADDRESS FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (COMPLETE ADDRESS)</td>
         <td>
             <asp:TextBox ID="txtCommAddress1" runat="server" MaxLength="300" placeholder="Address Line 1"
-                TextMode="MultiLine" Rows="2"></asp:TextBox>
+                TextMode="MultiLine" Rows="3"></asp:TextBox>
             <asp:TextBox ID="txtCommAddress2" runat="server" MaxLength="300" placeholder="Address Line 2"
-                style="margin-top: 4px;"></asp:TextBox>
+                TextMode="MultiLine" Rows="3" CssClass="address-line"></asp:TextBox>
+            <asp:TextBox ID="txtCommAddress3" runat="server" MaxLength="300" placeholder="Address Line 3"
+                TextMode="MultiLine" Rows="3" CssClass="address-line"></asp:TextBox>
         </td>
     </tr>
     <tr>
@@ -166,13 +197,15 @@
     <tr>
         <td class="field-label">ADDRESS1</td>
         <td>
-            <asp:TextBox ID="txtCommAddr1Extra" runat="server" MaxLength="300"></asp:TextBox>
+            <asp:TextBox ID="txtCommAddr1Extra" runat="server" MaxLength="300" TextMode="MultiLine" Rows="3" placeholder="Address Line 1"></asp:TextBox>
         </td>
     </tr>
     <tr>
         <td class="field-label">ADDRESS2</td>
         <td>
-            <asp:TextBox ID="txtCommAddr2Extra" runat="server" MaxLength="300"></asp:TextBox>
+            <asp:TextBox ID="txtCommAddr2Extra" runat="server" MaxLength="300" TextMode="MultiLine" Rows="3" placeholder="Address Line 2"></asp:TextBox>
+            <asp:TextBox ID="txtCommAddr3Extra" runat="server" MaxLength="300" TextMode="MultiLine" Rows="3" placeholder="Address Line 3"
+                CssClass="address-line"></asp:TextBox>
         </td>
     </tr>
     <tr>
@@ -180,10 +213,10 @@
         <td>
             <asp:TextBox ID="txtCommCity" runat="server" MaxLength="100" placeholder="City"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtCommState" runat="server" MaxLength="100" placeholder="State"
+            <asp:TextBox ID="txtCommState" runat="server" MaxLength="30" placeholder="State"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtCommPincode" runat="server" MaxLength="10" placeholder="Pincode"
-                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtCommPincode" runat="server" MaxLength="6" placeholder="⌖ Pincode"
+                style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
         </td>
     </tr>
 </table>
@@ -195,9 +228,11 @@
         <td>
             <asp:TextBox ID="txtVenueOrgName" runat="server" MaxLength="250" placeholder="Organization Name"></asp:TextBox>
             <asp:TextBox ID="txtVenueAddress1" runat="server" MaxLength="300" placeholder="Address Line 1"
-                TextMode="MultiLine" Rows="2" style="margin-top: 4px;"></asp:TextBox>
+                TextMode="MultiLine" Rows="3" style="margin-top: 4px;"></asp:TextBox>
             <asp:TextBox ID="txtVenueAddress2" runat="server" MaxLength="300" placeholder="Address Line 2"
-                style="margin-top: 4px;"></asp:TextBox>
+                TextMode="MultiLine" Rows="3" CssClass="address-line"></asp:TextBox>
+            <asp:TextBox ID="txtVenueAddress3" runat="server" MaxLength="300" placeholder="Address Line 3"
+                TextMode="MultiLine" Rows="3" CssClass="address-line"></asp:TextBox>
             <asp:TextBox ID="txtVenueLandmark" runat="server" MaxLength="200" placeholder="Landmark (if any)"
                 style="margin-top: 4px;"></asp:TextBox>
         </td>
@@ -211,13 +246,15 @@
     <tr>
         <td class="field-label">ADDRESS1</td>
         <td>
-            <asp:TextBox ID="txtVenueAddr1Repeat" runat="server" MaxLength="300"></asp:TextBox>
+            <asp:TextBox ID="txtVenueAddr1Repeat" runat="server" MaxLength="300" TextMode="MultiLine" Rows="3" placeholder="Address Line 1"></asp:TextBox>
         </td>
     </tr>
     <tr>
         <td class="field-label">ADDRESS2</td>
         <td>
-            <asp:TextBox ID="txtVenueAddr2Repeat" runat="server" MaxLength="300"></asp:TextBox>
+            <asp:TextBox ID="txtVenueAddr2Repeat" runat="server" MaxLength="300" TextMode="MultiLine" Rows="3" placeholder="Address Line 2"></asp:TextBox>
+            <asp:TextBox ID="txtVenueAddr3Repeat" runat="server" MaxLength="300" TextMode="MultiLine" Rows="3" placeholder="Address Line 3"
+                CssClass="address-line"></asp:TextBox>
         </td>
     </tr>
     <tr>
@@ -225,10 +262,10 @@
         <td>
             <asp:TextBox ID="txtVenueCity" runat="server" MaxLength="100" placeholder="City"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtVenueState" runat="server" MaxLength="100" placeholder="State"
+            <asp:TextBox ID="txtVenueState" runat="server" MaxLength="30" placeholder="State"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtVenuePincode" runat="server" MaxLength="10" placeholder="Pincode"
-                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtVenuePincode" runat="server" MaxLength="6" placeholder="⌖ Pincode"
+                style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
         </td>
     </tr>
 </table>
@@ -238,25 +275,28 @@
         <tr>
             <td class="field-label">OFFICE</td>
             <td>
-                <asp:TextBox ID="txtTelOffice" runat="server" MaxLength="50"></asp:TextBox>
+                <asp:TextBox ID="txtTelOffice" runat="server" MaxLength="10" placeholder="☎ Telephone Number"
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
             </td>
         </tr>
         <tr>
             <td class="field-label">MOBILE</td>
             <td>
-                <asp:TextBox ID="txtTelMobile" runat="server" MaxLength="20"></asp:TextBox>
+                <asp:TextBox ID="txtTelMobile" runat="server" MaxLength="10" placeholder="☎ 10-digit Mobile Number"
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
             </td>
         </tr>
         <tr>
             <td class="field-label">ALTERNATE MOBILE  </td>
             <td>
-                <asp:TextBox ID="txtTelAltMobile" runat="server" MaxLength="20"></asp:TextBox>
+                <asp:TextBox ID="txtTelAltMobile" runat="server" MaxLength="10" placeholder="☎ 10-digit Alternate Mobile"
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
             </td>
         </tr>
         <tr>
             <td class="field-label">EMAIL</td>
             <td>
-                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" TextMode="Email"></asp:TextBox>
+                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="✉ Email Address"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revTelEmail" runat="server" ControlToValidate="txtTelEmail"
                     ValidationExpression="^[^@\s]+@[^@\s]+\.[^@\s]+$" ErrorMessage="Enter valid email" ForeColor="Red"
                     Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
@@ -265,7 +305,7 @@
         <tr>
             <td class="field-label">ALTERNATE EMAIL</td>
             <td>
-                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" TextMode="Email"></asp:TextBox>
+                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="✉ Alternate Email Address"></asp:TextBox>
             </td>
         </tr>
     </table>
@@ -283,10 +323,10 @@
         <td>
             <asp:TextBox ID="txtDmCity" runat="server" MaxLength="100" placeholder="City"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtDmState" runat="server" MaxLength="100" placeholder="State"
+            <asp:TextBox ID="txtDmState" runat="server" MaxLength="30" placeholder="State"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtDmPincode" runat="server" MaxLength="10" placeholder="Pincode"
-                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtDmPincode" runat="server" MaxLength="6" placeholder="⌖ Pincode"
+                style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
         </td>
     </tr>
 </table>
@@ -304,22 +344,23 @@
         <td>
             <asp:TextBox ID="txtPoliceCity" runat="server" MaxLength="100" placeholder="City"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtPoliceState" runat="server" MaxLength="100" placeholder="State"
+            <asp:TextBox ID="txtPoliceState" runat="server" MaxLength="30" placeholder="State"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtPolicePincode" runat="server" MaxLength="10" placeholder="Pincode"
-                style="width: 31%; display: inline-block;"></asp:TextBox>
+            <asp:TextBox ID="txtPolicePincode" runat="server" MaxLength="6" placeholder="⌖ Pincode"
+                style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
         </td>
     </tr>
     <tr>
         <td class="field-label">CONTACT NUMBER</td>
         <td>
-            <asp:TextBox ID="txtPoliceContact" runat="server" MaxLength="50"></asp:TextBox>
+            <asp:TextBox ID="txtPoliceContact" runat="server" MaxLength="10" placeholder="☎ Contact Number"
+                onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
         </td>
     </tr>
     <tr>
         <td class="field-label">EMAIL ID</td>
         <td>
-            <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" TextMode="Email"></asp:TextBox>
+            <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="✉ Email Address"></asp:TextBox>
         </td>
     </tr>
 </table>
@@ -335,7 +376,8 @@
     <tr>
     <td class="field-label">TELEPHONE NO. (LANDLINE)</td>
     <td>
-        <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="50"></asp:TextBox>
+        <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="10" placeholder="☎ Telephone Number"
+            onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
     </td>
 </tr>
 <tr>
@@ -349,10 +391,10 @@
     <td>
         <asp:TextBox ID="txtTopCity" runat="server" MaxLength="100" placeholder="City"
             style="width: 31%; display: inline-block;"></asp:TextBox>
-        <asp:TextBox ID="txtTopState" runat="server" MaxLength="100" placeholder="State"
+        <asp:TextBox ID="txtTopState" runat="server" MaxLength="30" placeholder="State"
             style="width: 31%; display: inline-block;"></asp:TextBox>
-        <asp:TextBox ID="txtTopPincode" runat="server" MaxLength="10" placeholder="Pincode"
-            style="width: 31%; display: inline-block;"></asp:TextBox>
+        <asp:TextBox ID="txtTopPincode" runat="server" MaxLength="6" placeholder="⌖ Pincode"
+            style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
     </td>
 </tr>
 </table>
@@ -388,7 +430,8 @@
         <tr>
             <td class="field-label">(II) PAN CARD NUMBER</td>
             <td>
-                <asp:TextBox ID="txtBankPanNumber" runat="server" MaxLength="10" style="text-transform: uppercase;"></asp:TextBox>
+                <asp:TextBox ID="txtBankPanNumber" runat="server" MaxLength="10" style="text-transform: uppercase;"
+                    onkeyup="keepAlphaNumeric(this, 10);" onchange="keepAlphaNumeric(this, 10);"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revPan" runat="server" ControlToValidate="txtBankPanNumber"
                     ValidationExpression="^[A-Z]{5}[0-9]{4}[A-Z]{1}$"
                     ErrorMessage="Enter valid PAN (e.g. AAAAA0000A)" ForeColor="Red" Display="Dynamic"
@@ -408,7 +451,7 @@
         <tr>
             <td class="field-label">(III) ACCOUNT NUMBER <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtBankAccountNumber" runat="server" MaxLength="50"></asp:TextBox>
+                <asp:TextBox ID="txtBankAccountNumber" runat="server" MaxLength="30"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvAccNo" runat="server" ControlToValidate="txtBankAccountNumber"
                     ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
@@ -428,7 +471,8 @@
         <tr>
             <td class="field-label">(VI) IFSC CODE <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtBankIfscCode" runat="server" MaxLength="11" style="text-transform: uppercase;"></asp:TextBox>
+                <asp:TextBox ID="txtBankIfscCode" runat="server" MaxLength="11" style="text-transform: uppercase;"
+                    onkeyup="keepAlphaNumeric(this, 11);" onchange="keepAlphaNumeric(this, 11);"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revIfsc" runat="server" ControlToValidate="txtBankIfscCode"
                     ValidationExpression="^[A-Z]{4}0[A-Z0-9]{6}$" ErrorMessage="Enter valid IFSC" ForeColor="Red"
                     Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
@@ -453,7 +497,8 @@
         <tr>
             <td class="field-label">MOBILE</td>
             <td>
-                <asp:TextBox ID="txtAesMobile" runat="server" MaxLength="20"></asp:TextBox>
+                <asp:TextBox ID="txtAesMobile" runat="server" MaxLength="10" placeholder="☎ 10-digit Mobile Number"
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revAesMobile" runat="server" ControlToValidate="txtAesMobile"
                     ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red"
                     Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
@@ -462,7 +507,7 @@
         <tr>
             <td class="field-label">EMAIL</td>
             <td>
-                <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" TextMode="Email"></asp:TextBox>
+                <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="✉ Email Address"></asp:TextBox>
             </td>
         </tr>
         <tr>

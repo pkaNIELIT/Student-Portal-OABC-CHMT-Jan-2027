@@ -675,7 +675,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         if (string.IsNullOrWhiteSpace(consentLink))
         {
             string token = EncryptDecrypt.EncryptString(venueId.ToString());
-            consentLink = baseUrl + ResolveUrl("~/HO/ExamCentreConsent.aspx") + "?v=" + HttpUtility.UrlEncode(token);
+            consentLink = baseUrl + ResolveUrl("~/Student_Portal_OABC_CHMT_Jan_2027/ExamCentreConsent.aspx") + "?v=" + HttpUtility.UrlEncode(token);
 
             using (SqlConnection conn = new SqlConnection(connStr))
             using (SqlCommand cmd = new SqlCommand(
@@ -1380,7 +1380,7 @@ string.IsNullOrWhiteSpace(cityName) ? (object)DBNull.Value : cityName);
         string token = EncryptDecrypt.EncryptString(venueIdForLink.ToString());
         string urlToken = HttpUtility.UrlEncode(token);
         string consentLink = Request.Url.GetLeftPart(UriPartial.Authority)
-            + ResolveUrl("~/HO/ExamCentreConsent.aspx") + "?v=" + urlToken;
+            + ResolveUrl("~/Student_Portal_OABC_CHMT_Jan_2027/ExamCentreConsent.aspx") + "?v=" + urlToken;
         txtConsentLink.Text = consentLink;
 
         using (SqlConnection conn = new SqlConnection(connStr))

@@ -6,7 +6,7 @@
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
-    Exam Centre Identification &mdash; RC Login
+    Exam Centre Identification &mdash;<asp:Literal ID="litRCName" runat="server" />
 </asp:Content>
 <asp:Content ID="Content3" ContentPlaceHolderID="cphAddNew" runat="Server">
 </asp:Content>

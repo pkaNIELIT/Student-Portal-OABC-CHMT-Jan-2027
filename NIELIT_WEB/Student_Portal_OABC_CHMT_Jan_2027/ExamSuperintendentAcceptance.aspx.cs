@@ -35,7 +35,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
             if (venueId <= 0)
             {
-                Response.Redirect("~/HO/ExamCentreConsent.aspx", false);
+                Response.Redirect("~/Student_Portal_OABC_CHMT_Jan_2027/ExamCentreConsent.aspx", false);
                 Context.ApplicationInstance.CompleteRequest();
                 return;
             }
@@ -196,7 +196,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         if (newId > 0)
         {
-            Response.Redirect("~/HO/ExamSuperintendentAcceptance_Pdf.aspx?id=" + newId, false);
+            Response.Redirect("~/Student_Portal_OABC_CHMT_Jan_2027/ExamSuperintendentAcceptance_Pdf.aspx?id=" + newId, false);
         }
         else
         {

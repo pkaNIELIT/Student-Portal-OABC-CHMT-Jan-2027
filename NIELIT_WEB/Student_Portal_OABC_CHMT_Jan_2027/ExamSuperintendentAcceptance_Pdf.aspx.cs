@@ -52,9 +52,9 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     {
         string acceptanceId = e.CommandArgument.ToString();
         if (e.CommandName == "ViewPdf")
-            Response.Redirect("~/HO/ExamSuperintendentAcceptance_Pdf.aspx?id=" + acceptanceId + "&mode=view", false);
+            Response.Redirect("~/Student_Portal_OABC_CHMT_Jan_2027/ExamSuperintendentAcceptance_Pdf.aspx?id=" + acceptanceId + "&mode=view", false);
         else if (e.CommandName == "DownloadPdf")
-            Response.Redirect("~/HO/ExamSuperintendentAcceptance_Pdf.aspx?id=" + acceptanceId + "&mode=download", false);
+            Response.Redirect("~/Student_Portal_OABC_CHMT_Jan_2027/ExamSuperintendentAcceptance_Pdf.aspx?id=" + acceptanceId + "&mode=download", false);
     }
 
     private DataTable GetRecord(int acceptanceId)
