@@ -76,6 +76,7 @@
     <script type="text/javascript">
         // Final changes: client-side helpers keep ES name uppercase letters only, numeric fields digits only,
         // and alphanumeric fields free from special characters while placeholders/icons remain visible only when empty.
+        //
         function keepDigitsOnly(input, maxLength) {
             input.value = input.value.replace(/\D/g, '').substring(0, maxLength);
         }
