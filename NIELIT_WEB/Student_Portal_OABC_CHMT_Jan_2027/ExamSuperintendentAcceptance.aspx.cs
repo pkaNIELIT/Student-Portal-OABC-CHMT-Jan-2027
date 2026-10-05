@@ -42,11 +42,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
             hdnVenueId.Value = venueId.ToString();
 
-            // Name / email / mobile prefilled from the verified ES on the previous page
-            txtEsName.Text = Request.QueryString["name"] ?? "";
-            txtTelEmail.Text = Request.QueryString["email"] ?? "";
-            txtEsMobile.Text = Request.QueryString["mobile"] ?? "";
-            //txtTelMobile.Text = Request.QueryString["mobile"] ?? "";
+            // Final changes: city/centre, ES name, email and mobile are fetched directly from the saved venue record.
+            // Query-string values remain only as a fallback for old links.
+            LoadVenuePrefillData(venueId);
 
             txtEsName.ReadOnly = true;
             txtEsMobile.ReadOnly = true;
@@ -76,23 +74,25 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
             cmd.Parameters.AddWithValue("@venue_id", Convert.ToInt32(hdnVenueId.Value));
 
+            NormalizeFormValues();
+
             // City & ES details
             cmd.Parameters.AddWithValue("@city_name_centre_code", txtCityNameCentreCode.Text.Trim());
-            cmd.Parameters.AddWithValue("@es_name", txtEsName.Text.Trim());
+            cmd.Parameters.AddWithValue("@es_name", txtEsName.Text.Trim().ToUpperInvariant());
             cmd.Parameters.AddWithValue("@es_designation", txtEsDesignation.Text.Trim());
-            cmd.Parameters.AddWithValue("@es_id_card_name", EmptyToDbNull(txtEsIdCardName.Text));
+            cmd.Parameters.AddWithValue("@es_id_card_name", EmptyToDbNull(CombineIdCardDetails(txtEsIdCardName.Text, txtEsIdCardNumber.Text)));
             cmd.Parameters.AddWithValue("@es_mobile", EmptyToDbNull(txtEsMobile.Text));
 
             // Point 4-5 Communication Address
             cmd.Parameters.AddWithValue("@nielit_rc_name_comm", EmptyToDbNull(txtNielitRcNameComm.Text));
             cmd.Parameters.AddWithValue("@comm_address1", EmptyToDbNull(txtCommAddress1.Text));
-            cmd.Parameters.AddWithValue("@comm_address2", EmptyToDbNull(txtCommAddress2.Text));
+            cmd.Parameters.AddWithValue("@comm_address2", EmptyToDbNull(CombineAddressLines(txtCommAddress2.Text, txtCommAddress3.Text)));
             cmd.Parameters.AddWithValue("@nielit_rc_name_comm_repeat", EmptyToDbNull(txtNielitRcNameCommRepeat.Text));
             cmd.Parameters.AddWithValue("@venue_status", EmptyToDbNull(ddlVenueStatus.SelectedValue));
             // If you add "IF OTHERS" textbox later, uncomment next line:
             // cmd.Parameters.AddWithValue("@venue_status_others_spec", EmptyToDbNull(txtVenueStatusOthers.Text));
             cmd.Parameters.AddWithValue("@comm_addr1_extra", EmptyToDbNull(txtCommAddr1Extra.Text));
-            cmd.Parameters.AddWithValue("@comm_addr2_extra", EmptyToDbNull(txtCommAddr2Extra.Text));
+            cmd.Parameters.AddWithValue("@comm_addr2_extra", EmptyToDbNull(CombineAddressLines(txtCommAddr2Extra.Text, txtCommAddr3Extra.Text)));
             cmd.Parameters.AddWithValue("@comm_city", EmptyToDbNull(txtCommCity.Text));
             cmd.Parameters.AddWithValue("@comm_state", EmptyToDbNull(txtCommState.Text));
             cmd.Parameters.AddWithValue("@comm_pincode", EmptyToDbNull(txtCommPincode.Text));
@@ -100,11 +100,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             // Point 6 Venue Address
             cmd.Parameters.AddWithValue("@venue_org_name", EmptyToDbNull(txtVenueOrgName.Text));
             cmd.Parameters.AddWithValue("@venue_address1", EmptyToDbNull(txtVenueAddress1.Text));
-            cmd.Parameters.AddWithValue("@venue_address2", EmptyToDbNull(txtVenueAddress2.Text));
+            cmd.Parameters.AddWithValue("@venue_address2", EmptyToDbNull(CombineAddressLines(txtVenueAddress2.Text, txtVenueAddress3.Text)));
             cmd.Parameters.AddWithValue("@venue_landmark", EmptyToDbNull(txtVenueLandmark.Text));
             cmd.Parameters.AddWithValue("@nielit_rc_name_venue", EmptyToDbNull(txtNielitRcNameVenue.Text));
             cmd.Parameters.AddWithValue("@venue_addr1_repeat", EmptyToDbNull(txtVenueAddr1Repeat.Text));
-            cmd.Parameters.AddWithValue("@venue_addr2_repeat", EmptyToDbNull(txtVenueAddr2Repeat.Text));
+            cmd.Parameters.AddWithValue("@venue_addr2_repeat", EmptyToDbNull(CombineAddressLines(txtVenueAddr2Repeat.Text, txtVenueAddr3Repeat.Text)));
             cmd.Parameters.AddWithValue("@venue_city", EmptyToDbNull(txtVenueCity.Text));
             cmd.Parameters.AddWithValue("@venue_state", EmptyToDbNull(txtVenueState.Text));
             cmd.Parameters.AddWithValue("@venue_pincode", EmptyToDbNull(txtVenuePincode.Text));
@@ -211,9 +211,61 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Response.Redirect(Request.Url.ToString(), false);
     }
 
+    private void LoadVenuePrefillData(int venueId)
+    {
+        string fallbackName = Request.QueryString["name"] ?? "";
+        string fallbackEmail = Request.QueryString["email"] ?? "";
+        string fallbackMobile = Request.QueryString["mobile"] ?? "";
+
+        txtEsName.Text = fallbackName.ToUpperInvariant();
+        txtTelEmail.Text = fallbackEmail;
+        txtEsMobile.Text = DigitsOnly(fallbackMobile, 10);
+
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            @"SELECT v.es_name, v.es_mail, v.es_phone, v.venue_name, v.venue_code, v.City,
+                     ec.Code AS city_code, ec.Name AS city_name
+              FROM Exam_Venues v
+              LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID
+              WHERE v.venue_id = @venue_id AND v.RC_IsActive = 1", conn))
+        {
+            cmd.Parameters.AddWithValue("@venue_id", venueId);
+            conn.Open();
+            using (SqlDataReader rdr = cmd.ExecuteReader())
+            {
+                if (!rdr.Read()) return;
+
+                string esName = DbString(rdr["es_name"]);
+                string esMail = DbString(rdr["es_mail"]);
+                string esPhone = DbString(rdr["es_phone"]);
+                string venueName = DbString(rdr["venue_name"]);
+                string venueCode = DbString(rdr["venue_code"]);
+                string city = DbString(rdr["City"]);
+                string cityName = DbString(rdr["city_name"]);
+                string cityCode = DbString(rdr["city_code"]);
+
+                if (!string.IsNullOrWhiteSpace(esName)) txtEsName.Text = esName.ToUpperInvariant();
+                if (!string.IsNullOrWhiteSpace(esMail)) txtTelEmail.Text = esMail;
+                if (!string.IsNullOrWhiteSpace(esPhone)) txtEsMobile.Text = DigitsOnly(esPhone, 10);
+
+                // Final changes: City Name & Centre Code comes from RC dashboard venue data.
+                txtCityNameCentreCode.Text = BuildCityCentreDisplay(city, cityName, cityCode, venueName, venueCode);
+            }
+        }
+    }
+
 
     private string ValidateForm()
     {
+        NormalizeFormValues();
+
+        // Final changes: ES name is uppercase letters/spaces only. Digits and special characters are rejected server-side too.
+        if (!IsUpperLettersAndSpaces(txtEsName.Text))
+            return "ES Name must contain capital letters only. Digits and special characters are not allowed.";
+
+        if (!IsValidAlphaNumericMax(txtEsIdCardNumber.Text, 30))
+            return "ES ID Card Number must contain only letters and digits.";
+
         // 1. Mobile numbers - exactly 10 digits
         if (!IsValidDigits(txtEsMobile.Text, 10))
             return "ES Mobile Number must be exactly 10 digits.";
@@ -377,6 +429,123 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             return false;
 
         return true;
+    }
+
+    private void NormalizeFormValues()
+    {
+        // Final changes: server-side cleanup mirrors the browser restrictions so pasted values are also controlled.
+        txtEsName.Text = KeepUpperLettersAndSpaces(txtEsName.Text);
+        txtEsMobile.Text = DigitsOnly(txtEsMobile.Text, 10);
+        txtTelMobile.Text = DigitsOnly(txtTelMobile.Text, 10);
+        txtTelAltMobile.Text = DigitsOnly(txtTelAltMobile.Text, 10);
+        txtAesMobile.Text = DigitsOnly(txtAesMobile.Text, 10);
+        txtCommPincode.Text = DigitsOnly(txtCommPincode.Text, 6);
+        txtVenuePincode.Text = DigitsOnly(txtVenuePincode.Text, 6);
+        txtDmPincode.Text = DigitsOnly(txtDmPincode.Text, 6);
+        txtPolicePincode.Text = DigitsOnly(txtPolicePincode.Text, 6);
+        txtTopPincode.Text = DigitsOnly(txtTopPincode.Text, 6);
+        txtTelOffice.Text = DigitsOnly(txtTelOffice.Text, 10);
+        txtLandlineNo.Text = DigitsOnly(txtLandlineNo.Text, 10);
+        txtPoliceContact.Text = DigitsOnly(txtPoliceContact.Text, 10);
+        txtBankPanNumber.Text = AlphaNumericOnly(txtBankPanNumber.Text, 10);
+        txtBankIfscCode.Text = AlphaNumericOnly(txtBankIfscCode.Text, 11);
+        txtEsIdCardNumber.Text = AlphaNumericOnly(txtEsIdCardNumber.Text, 30);
+    }
+
+    private string BuildCityCentreDisplay(string city, string cityName, string cityCode, string venueName, string venueCode)
+    {
+        string resolvedCity = !string.IsNullOrWhiteSpace(city) ? city : cityName;
+        string resolvedCode = !string.IsNullOrWhiteSpace(venueCode) ? venueCode : cityCode;
+
+        if (!string.IsNullOrWhiteSpace(resolvedCity) && !string.IsNullOrWhiteSpace(resolvedCode))
+            return resolvedCity.Trim().ToUpperInvariant() + " - " + resolvedCode.Trim().ToUpperInvariant();
+        if (!string.IsNullOrWhiteSpace(venueName) && !string.IsNullOrWhiteSpace(resolvedCode))
+            return venueName.Trim().ToUpperInvariant() + " - " + resolvedCode.Trim().ToUpperInvariant();
+        if (!string.IsNullOrWhiteSpace(resolvedCity))
+            return resolvedCity.Trim().ToUpperInvariant();
+        return resolvedCode.Trim().ToUpperInvariant();
+    }
+
+    private string CombineIdCardDetails(string cardType, string cardNumber)
+    {
+        cardType = (cardType ?? "").Trim();
+        cardNumber = AlphaNumericOnly(cardNumber, 30);
+        if (cardType == "") return cardNumber;
+        if (cardNumber == "") return cardType;
+        return cardType + " - " + cardNumber;
+    }
+
+    private string CombineAddressLines(string line2, string line3)
+    {
+        line2 = (line2 ?? "").Trim();
+        line3 = (line3 ?? "").Trim();
+        if (line2 == "") return line3;
+        if (line3 == "") return line2;
+        return line2 + Environment.NewLine + line3;
+    }
+
+    private string DigitsOnly(string value, int maxLength)
+    {
+        string result = "";
+        foreach (char c in (value ?? ""))
+        {
+            if (char.IsDigit(c))
+            {
+                result += c;
+                if (result.Length == maxLength) break;
+            }
+        }
+        return result;
+    }
+
+    private string AlphaNumericOnly(string value, int maxLength)
+    {
+        string result = "";
+        foreach (char c in (value ?? ""))
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                result += char.ToUpperInvariant(c);
+                if (result.Length == maxLength) break;
+            }
+        }
+        return result;
+    }
+
+    private string KeepUpperLettersAndSpaces(string value)
+    {
+        string result = "";
+        bool lastWasSpace = false;
+        foreach (char c in (value ?? ""))
+        {
+            if (char.IsLetter(c))
+            {
+                result += char.ToUpperInvariant(c);
+                lastWasSpace = false;
+            }
+            else if (char.IsWhiteSpace(c) && !lastWasSpace)
+            {
+                result += " ";
+                lastWasSpace = true;
+            }
+        }
+        return result.Trim();
+    }
+
+    private bool IsUpperLettersAndSpaces(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        foreach (char c in value.Trim())
+        {
+            if (c != ' ' && (!char.IsLetter(c) || char.ToUpperInvariant(c) != c))
+                return false;
+        }
+        return true;
+    }
+
+    private string DbString(object value)
+    {
+        return value == null || value == DBNull.Value ? "" : value.ToString().Trim();
     }
 
     private object EmptyToDbNull(string value)
