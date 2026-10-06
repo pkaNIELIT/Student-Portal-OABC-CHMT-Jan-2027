@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
+using System.Text;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
@@ -28,10 +29,10 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     protected void Page_Load(object sender, EventArgs e)
     {
         // UAT: use Session
-        if (Session["UserID"] == null) { Response.Redirect("../Index.aspx"); return; }
-        loginUserNo = Convert.ToInt32(Session["UserID"]);
+        //if (Session["UserID"] == null) { Response.Redirect("../Index.aspx"); return; }
+        //loginUserNo = Convert.ToInt32(Session["UserID"]);
 
-        // loginUserNo = 43746; // test only — remove for UAT
+         loginUserNo = 43746; // test only — remove for UAT
 
         if (!IsPostBack)
         {
@@ -55,7 +56,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             else if (lblActiveCityCode != null)
                 cityCode = lblActiveCityCode.Text.Trim();
 
-            if (!string.IsNullOrEmpty(cityCode))
+            if (!string.IsNullOrEmpty(cityCode) && !phPriorityPanel.Visible)
             {
                 int m, y;
                 if (TryGetExamSession(out m, out y))
@@ -446,6 +447,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         Session["exam_year"] = examYear;
         phVenuePanel.Visible = false;
         phPrevCentresPanel.Visible = false;
+        phPriorityPanel.Visible = false;
         hdnPrefId.Value = "";
         hdnVenueId.Value = "0";
         if (hdnCityCode != null) hdnCityCode.Value = "";
@@ -462,8 +464,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             lblNoData.Visible = true;
             return;
         }
-        loginUserNo = Convert.ToInt32(Session["UserID"]);
-        //  loginUserNo = 43746;
+       // loginUserNo = Convert.ToInt32(Session["UserID"]);
+          loginUserNo = 43746;
         string rcCode = GetRcCodeByUserId(loginUserNo);
         if (string.IsNullOrEmpty(rcCode))
         {
@@ -508,15 +510,15 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         int prefId = Convert.ToInt32(args[0]);
         string cityCode = args[1];
 
-        loginUserNo = Convert.ToInt32(Session["UserID"]);
-        // loginUserNo = 43746;
-
+        //loginUserNo = Convert.ToInt32(Session["UserID"]);
+         loginUserNo = 43746;
+          string cityName = GetCityNameByCode(cityCode);
         if (e.CommandName == "ToggleVenues")
         {
             hdnPrefId.Value = prefId.ToString();
             hdnVenueId.Value = "0";
             if (hdnCityCode != null) hdnCityCode.Value = cityCode;
-            lblActiveCityCode.Text = cityCode;
+            lblActiveCityCode.Text = cityName;
             litFormTitle.Text = "Add Venue";
             ClearVenueForm();
             BindVenues();
@@ -538,6 +540,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
             phVenuePanel.Visible = true;
             phPrevCentresPanel.Visible = false;
+            phPriorityPanel.Visible = false;
         }
         else if (e.CommandName == "TogglePrevCentres")
         {
@@ -547,6 +550,12 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             BindPreviousCentres();
             phPrevCentresPanel.Visible = true;
             phVenuePanel.Visible = false;
+            phPriorityPanel.Visible = false;
+        }
+        else if (e.CommandName == "SetPriority")
+        {
+            lblPriorityMsg.Visible = false;
+            ShowPriorityPanel(cityCode);
         }
     }
 
@@ -593,8 +602,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         {
             string sql =
                 "SELECT v.venue_id, v.es_name, v.es_phone, v.es_mail, v.venue_name AS centre_name, " +
-                "       v.district_name, v.state_id, loc.Name AS state_name, v.capacity, " +
-                "       v.district_id, v.venue_code " +
+                "       v.district_name, v.state_id, loc.Name AS state_name, v.Tent_Capacity, " +
+                "       v.district_id, v.venue_code, v.pref_id " +
                 "FROM Exam_Venues v " +
                 "LEFT JOIN Location loc ON loc.ID = v.state_id " +
                 "WHERE v.RC_IsActive = 1 " +
@@ -618,6 +627,9 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                 da.Fill(dt);
             }
         }
+
+        // Show venues in the priority saved by "Set Priority" (no priority yet -> last, by venue_id)
+        dt = SortByPriority(dt, cityCode);
 
         if (dt.Rows.Count > 0)
         {
@@ -976,7 +988,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             using (SqlConnection conn = new SqlConnection(connStr))
             {
                 string sql =
-                    @"SELECT es_name, es_phone, es_mail, venue_name, district_name, state_id, capacity,
+                    @"SELECT es_name, es_phone, es_mail, venue_name, district_name, state_id, Tent_Capacity,
                              district_id, venue_code, exam_centre_type_id, exam_centre_for_id
                       FROM Exam_Venues WHERE venue_id = @venue_id";
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
@@ -991,7 +1003,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                             txtEsPhone.Text = rdr["es_phone"].ToString();
                             txtEsMail.Text = rdr["es_mail"].ToString();
                             txtCentreName.Text = rdr["venue_name"].ToString();
-                            txtCapacity.Text = rdr["capacity"] == DBNull.Value ? "" : rdr["capacity"].ToString();
+                            txtCapacity.Text = rdr["Tent_Capacity"] == DBNull.Value ? "" : rdr["Tent_Capacity"].ToString();
                             txtVenueCode.Text = rdr["venue_code"] == DBNull.Value ? "" : rdr["venue_code"].ToString();
                             txtVenueCode.Enabled = false;
                             hdnVenueId.Value = venueId.ToString();
@@ -1130,7 +1142,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         using (SqlConnection conn = new SqlConnection(connStr))
         {
             string sql =
-                @"SELECT es_name, es_phone, es_mail, venue_name, district_name, state_id, capacity,
+                @"SELECT es_name, es_phone, es_mail, venue_name, district_name, state_id, Tent_Capacity,
                          district_id, exam_centre_type_id, exam_centre_for_id
                   FROM Exam_Venues WHERE venue_id = @venue_id";
             using (SqlCommand cmd = new SqlCommand(sql, conn))
@@ -1145,7 +1157,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                         txtEsPhone.Text = rdr["es_phone"].ToString();
                         txtEsMail.Text = rdr["es_mail"].ToString();
                         txtCentreName.Text = rdr["venue_name"].ToString();
-                        txtCapacity.Text = rdr["capacity"] == DBNull.Value ? "" : rdr["capacity"].ToString();
+                        txtCapacity.Text = rdr["Tent_Capacity"] == DBNull.Value ? "" : rdr["Tent_Capacity"].ToString();
                         lblActiveCityCode.Text = lblPrevCityCode.Text;
                         if (hdnCityCode != null) hdnCityCode.Value = lblPrevCityCode.Text;
 
@@ -1225,8 +1237,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         Session["exam_month"] = examMonth;
         Session["exam_year"] = examYear;
 
-        loginUserNo = Convert.ToInt32(Session["UserID"]);
-        //    loginUserNo = 43746;
+        //loginUserNo = Convert.ToInt32(Session["UserID"]);
+            loginUserNo = 43746;
         int createdBy = loginUserNo;
 
         string cityCode = lblActiveCityCode.Text.Trim();
@@ -1283,7 +1295,7 @@ SET es_name = @es_name,
     district_name = @district_name,
     district_id = @district_id,
     state_id = @state_id,
-    capacity = @capacity,
+    Tent_Capacity = @capacity,
     venue_code = @venue_code,
     exam_centre_type_id = @exam_centre_type_id,
     exam_centre_for_id = @exam_centre_for_id,
@@ -1296,7 +1308,7 @@ WHERE venue_id = @venue_id";
             {
                 sql = @"INSERT INTO Exam_Venues
 (venue_id, pref_id, es_name, es_phone, es_mail, venue_name, district_name, district_id, state_id,
- capacity, venue_code, exam_centre_type_id, exam_centre_for_id,
+ Tent_Capacity, venue_code, exam_centre_type_id, exam_centre_for_id,
  exam_month, exam_year, RC_IsActive, created_by, Exam_Centre_ID, Rc_ID,City)
 VALUES
 (
@@ -1401,6 +1413,308 @@ string.IsNullOrWhiteSpace(cityName) ? (object)DBNull.Value : cityName);
         BindCityPreferenceGrid(examMonth, examYear);
         phVenuePanel.Visible = true;
     }
+
+    #region Venue priority (Exam_Venues.Pref_Id = city code + 2-digit priority, e.g. HKEKD01)
+
+    // Pref_Id "HKEKD07" (city code HKEKD) -> 7.
+    // Empty, or not starting with the city code (e.g. an old numeric pref id) -> int.MaxValue = "no priority yet".
+    private static int ParsePriority(string prefId, string cityCode)
+    {
+        if (string.IsNullOrEmpty(prefId) || string.IsNullOrEmpty(cityCode)) return int.MaxValue;
+        string p = prefId.Trim();
+        if (!p.StartsWith(cityCode, StringComparison.OrdinalIgnoreCase)) return int.MaxValue;
+        int n;
+        return int.TryParse(p.Substring(cityCode.Length), out n) ? n : int.MaxValue;
+    }
+
+    // Returns the venues ordered by priority (Pref_Id number part) and adds a "pri_text" column (01, 02 ...).
+    private DataTable SortByPriority(DataTable dt, string cityCode)
+    {
+        List<DataRow> rows = new List<DataRow>();
+        foreach (DataRow dr in dt.Rows) rows.Add(dr);
+        rows.Sort(delegate (DataRow x, DataRow y)
+        {
+            int px = ParsePriority(Convert.ToString(x["pref_id"]), cityCode);
+            int py = ParsePriority(Convert.ToString(y["pref_id"]), cityCode);
+            if (px != py) return px.CompareTo(py);
+            return Convert.ToInt32(x["venue_id"]).CompareTo(Convert.ToInt32(y["venue_id"]));
+        });
+
+        DataTable res = dt.Clone();
+        res.Columns.Add("pri_text", typeof(string));
+        foreach (DataRow dr in rows)
+        {
+            DataRow nr = res.NewRow();
+            foreach (DataColumn col in dt.Columns) nr[col.ColumnName] = dr[col];
+            int p = ParsePriority(Convert.ToString(dr["pref_id"]), cityCode);
+            nr["pri_text"] = p == int.MaxValue ? "" : p.ToString("00");
+            res.Rows.Add(nr);
+        }
+        return res;
+    }
+
+    // Same rule as the HO page: frozen when OABC_History has a FREEZE_CONFIRM row for the sitting.
+    private bool IsSittingFrozen(int examMonth, int examYear)
+    {
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "SELECT COUNT(1) FROM OABC_History WHERE Action_Type = 'FREEZE_CONFIRM' " +
+            "AND Exam_Month = @m AND Exam_Year = @y", conn))
+        {
+            cmd.Parameters.AddWithValue("@m", examMonth);
+            cmd.Parameters.AddWithValue("@y", examYear);
+            conn.Open();
+            return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+        }
+    }
+
+    private DataTable GetPriorityVenues(string cityCode, int examMonth, int examYear)
+    {
+        DataTable dt = new DataTable();
+        int? examCentreId = GetExamCentreId(cityCode);
+        using (SqlConnection conn = new SqlConnection(connStr))
+        {
+            string sql =
+                "SELECT v.venue_id, v.venue_code, v.es_name, v.es_phone, v.venue_name AS centre_name, " +
+                "       v.district_name, v.Tent_Capacity, v.pref_id " +
+                "FROM Exam_Venues v " +
+                "WHERE v.RC_IsActive = 1 " +
+                "  AND v.exam_month = @exam_month " +
+                "  AND v.exam_year = @exam_year " +
+                "  AND ( " +
+                "        (@exam_centre_id IS NOT NULL AND v.Exam_Centre_ID = @exam_centre_id) " +
+                "     OR (@exam_centre_id IS NULL AND EXISTS ( " +
+                "            SELECT 1 FROM Exam_Center ec " +
+                "            WHERE ec.id = v.Exam_Centre_ID AND ec.Code = @city_code)) " +
+                "      ) " +
+                "ORDER BY v.venue_id";
+            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            {
+                cmd.Parameters.AddWithValue("@exam_month", examMonth);
+                cmd.Parameters.AddWithValue("@exam_year", examYear);
+                cmd.Parameters.AddWithValue("@city_code", cityCode);
+                cmd.Parameters.AddWithValue("@exam_centre_id",
+                    examCentreId.HasValue ? (object)examCentreId.Value : DBNull.Value);
+                SqlDataAdapter da = new SqlDataAdapter(cmd);
+                da.Fill(dt);
+            }
+        }
+        return dt;
+    }
+
+    private void ShowPriorityPanel(string cityCode)
+    {
+        int examMonth, examYear;
+        if (!TryGetExamSession(out examMonth, out examYear))
+        {
+            lblNoData.Text = "Please click Show and select Exam Month / Year first.";
+            lblNoData.Visible = true;
+            return;
+        }
+
+        hdnPriCityCode.Value = cityCode;
+        lblPriorityCity.Text = GetCityNameByCode(cityCode);
+
+        bool frozen = IsSittingFrozen(examMonth, examYear);
+        DataTable dt = GetPriorityVenues(cityCode, examMonth, examYear);
+
+        if (dt.Rows.Count == 0)
+            litPriorityTable.Text = "<div class=\"pri-hint\">No venues added yet for this city code.</div>";
+        else
+            litPriorityTable.Text = BuildPriorityTable(dt, cityCode, frozen);
+
+        btnSavePriority.Visible = !frozen && dt.Rows.Count > 0;
+
+        phPriorityPanel.Visible = true;
+        phVenuePanel.Visible = false;
+        phPrevCentresPanel.Visible = false;
+    }
+
+    private string BuildPriorityTable(DataTable dt, string cityCode, bool readOnly)
+    {
+        List<DataRow> sorted = new List<DataRow>();
+        foreach (DataRow dr in dt.Rows) sorted.Add(dr);
+        sorted.Sort(delegate (DataRow x, DataRow y)
+        {
+            int px = ParsePriority(Convert.ToString(x["pref_id"]), cityCode);
+            int py = ParsePriority(Convert.ToString(y["pref_id"]), cityCode);
+            if (px != py) return px.CompareTo(py);
+            return Convert.ToInt32(x["venue_id"]).CompareTo(Convert.ToInt32(y["venue_id"]));
+        });
+
+        StringBuilder sb = new StringBuilder();
+        sb.Append("<div class=\"pri-wrap\">");
+
+        if (readOnly)
+            sb.Append("<div class=\"pri-hint\"><b>This exam sitting is frozen by HO - priority is read-only.</b></div>");
+        else
+            sb.Append("<div class=\"pri-hint\">Drag a row (&#9776;) to a new position, or use <b>Swap</b>, then press <b>Save Priority</b>. " +
+                      "Priority 01 is the first venue.</div>");
+
+        sb.Append("<table class=\"sample2 pri-table\" width=\"100%\" cellpadding=\"4\" cellspacing=\"0\">");
+        sb.Append("<tr><th>#</th><th>Priority</th><th>Venue ID</th><th>Venue Code</th><th>ES Name</th>" +
+                  "<th>Phone</th><th>Venue Name</th><th>District</th><th>Capacity</th></tr>");
+
+        int n = 0;
+        foreach (DataRow r in sorted)
+        {
+            n++;
+            string venueId = Convert.ToString(r["venue_id"]);
+            string origPref = Convert.ToString(r["pref_id"]).Trim();
+
+            sb.Append(readOnly
+                ? "<tr>"
+                : "<tr class=\"drag-row\" data-orig=\"" + n + "\" draggable=\"true\">");
+            sb.Append("<td class=\"rownum\">" + n + "</td>");
+
+            sb.Append("<td class=\"pri-cell\">");
+            if (!readOnly)
+            {
+                sb.Append("<span class=\"drag-handle\" title=\"Drag to change priority\">&#9776;</span> ");
+                sb.Append("<input type=\"hidden\" name=\"priVenueIds\" value=\"" + HttpUtility.HtmlEncode(venueId) + "\" />");
+                sb.Append("<input type=\"hidden\" class=\"pri-new\" name=\"prefNew_" + HttpUtility.HtmlEncode(venueId) + "\" value=\"" + n + "\" />");
+                sb.Append("<input type=\"hidden\" name=\"origPref_" + HttpUtility.HtmlEncode(venueId) + "\" value=\"" + HttpUtility.HtmlEncode(origPref) + "\" />");
+            }
+            sb.Append("<b class=\"pri-num\">" + n.ToString("00") + "</b></td>");
+
+            string[] cols = { "venue_id", "venue_code", "es_name", "es_phone", "centre_name", "district_name", "Tent_Capacity" };
+            foreach (string c in cols)
+            {
+                object v = r[c];
+                sb.Append("<td>" + (v == null || v == DBNull.Value ? "&ndash;" : HttpUtility.HtmlEncode(Convert.ToString(v))) + "</td>");
+            }
+            sb.Append("</tr>");
+        }
+        sb.Append("</table>");
+
+        if (!readOnly)
+        {
+            sb.Append("<div class=\"swap-box\"><b>Swap priority</b> ");
+            sb.Append("<input type=\"number\" min=\"1\" max=\"" + n + "\" class=\"swap-a\" placeholder=\"1\" /> <span>with</span> ");
+            sb.Append("<input type=\"number\" min=\"1\" max=\"" + n + "\" class=\"swap-b\" placeholder=\"8\" /> ");
+            sb.Append("<input type=\"button\" class=\"swap-btn\" value=\"Swap\" /> ");
+            sb.Append("<span class=\"pri-legend\"><i class=\"lg lg-mover\"></i> moved by you &nbsp; <i class=\"lg lg-moved\"></i> shifted</span>");
+            sb.Append("</div>");
+        }
+
+        sb.Append("</div>");
+        return sb.ToString();
+    }
+
+    protected void btnClosePriority_Click(object sender, EventArgs e)
+    {
+        phPriorityPanel.Visible = false;
+        lblPriorityMsg.Visible = false;
+    }
+
+    protected void btnSavePriority_Click(object sender, EventArgs e)
+    {
+        string cityCode = (hdnPriCityCode.Value ?? "").Trim();
+        int examMonth, examYear;
+        if (string.IsNullOrEmpty(cityCode) || !TryGetExamSession(out examMonth, out examYear)) return;
+
+        if (IsSittingFrozen(examMonth, examYear))
+        {
+            SetPriorityMessage("This exam sitting is frozen. No further changes are allowed.", false);
+            ShowPriorityPanel(cityCode);
+            return;
+        }
+
+        int? examCentreId = GetExamCentreId(cityCode);
+        string[] ids = Request.Form.GetValues("priVenueIds");
+        if (!examCentreId.HasValue || ids == null || ids.Length == 0) return;
+
+        // positions must be 1..n, each used once
+        Dictionary<int, int> newPos = new Dictionary<int, int>();
+        HashSet<int> used = new HashSet<int>();
+        foreach (string idText in ids)
+        {
+            int venueId, pos;
+            if (!int.TryParse(idText, out venueId)) continue;
+            if (!int.TryParse(Request.Form["prefNew_" + venueId], out pos) || pos < 1 || !used.Add(pos))
+            {
+                SetPriorityMessage("Priority numbers are not valid (each venue needs a different number). Nothing was saved.", false);
+                ShowPriorityPanel(cityCode);
+                return;
+            }
+            newPos[venueId] = pos;
+        }
+
+        List<string[]> changes = new List<string[]>();   // venueId, old, new
+        using (SqlConnection conn = new SqlConnection(connStr))
+        {
+            conn.Open();
+            foreach (KeyValuePair<int, int> kv in newPos)
+            {
+                string origPref = (Request.Form["origPref_" + kv.Key] ?? "").Trim();
+                string newPref = cityCode + kv.Value.ToString("00");
+                if (string.Equals(origPref, newPref, StringComparison.OrdinalIgnoreCase)) continue;
+
+                using (SqlCommand cmd = new SqlCommand(
+                    "UPDATE Exam_Venues SET Pref_Id = @pref " +
+                    "WHERE venue_id = @venue_id AND Exam_Centre_ID = @centre " +
+                    "  AND exam_month = @m AND exam_year = @y AND RC_IsActive = 1", conn))
+                {
+                    cmd.Parameters.AddWithValue("@pref", newPref);
+                    cmd.Parameters.AddWithValue("@venue_id", kv.Key);
+                    cmd.Parameters.AddWithValue("@centre", examCentreId.Value);
+                    cmd.Parameters.AddWithValue("@m", examMonth);
+                    cmd.Parameters.AddWithValue("@y", examYear);
+                    if (cmd.ExecuteNonQuery() > 0)
+                        changes.Add(new string[] { kv.Key.ToString(), origPref.Length == 0 ? "-" : origPref, newPref });
+                }
+            }
+        }
+
+        foreach (string[] ch in changes)
+        {
+            try { LogPriorityHistory(int.Parse(ch[0]), ch[1], ch[2], examCentreId.Value, examMonth, examYear); }
+            catch { /* history must never block saving the priority */ }
+        }
+
+        SetPriorityMessage(changes.Count > 0
+            ? "Priority saved for " + changes.Count + " venue(s)."
+            : "No priority changes to save.", changes.Count > 0);
+        ShowPriorityPanel(cityCode);
+    }
+
+    private void SetPriorityMessage(string text, bool ok)
+    {
+        lblPriorityMsg.Text = Server.HtmlEncode(text);
+        lblPriorityMsg.ForeColor = ok ? System.Drawing.Color.Green : System.Drawing.Color.Red;
+        lblPriorityMsg.Visible = true;
+    }
+
+    // Same OABC_History table the HO page writes to, so HO can see RC changes too.
+    private void LogPriorityHistory(int venueId, string oldVal, string newVal, int centreId, int examMonth, int examYear)
+    {
+        int? rcId = GetRegionalCenterId(GetRcCodeByUserId(loginUserNo));
+        string rcName = GetRegionalCenterName(GetRcCodeByUserId(loginUserNo));
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            @"INSERT INTO OABC_History
+                (Action_Type, Edit_User_Type, Edit_User_ID, Edit_User_Name, RC_ID, Exam_Centre_ID, Venue_Row_ID,
+                 Exam_Month, Exam_Year, Old_Value, New_Value, Remarks, Created_On)
+              VALUES
+                ('PRIORITY_CHANGE', 'RC', @uid, @uname, @rc, @centre,
+                 (SELECT TOP 1 ID FROM Exam_Venues WHERE Venue_ID = @venue),
+                 @m, @y, @old, @new, 'Venue priority changed by RC', GETDATE())", conn))
+        {
+            cmd.Parameters.AddWithValue("@uid", loginUserNo);
+            cmd.Parameters.AddWithValue("@uname", string.IsNullOrEmpty(rcName) ? "RC user" : rcName);
+            cmd.Parameters.AddWithValue("@rc", rcId.HasValue ? (object)rcId.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("@centre", centreId);
+            cmd.Parameters.AddWithValue("@venue", venueId);
+            cmd.Parameters.AddWithValue("@m", examMonth);
+            cmd.Parameters.AddWithValue("@y", examYear);
+            cmd.Parameters.AddWithValue("@old", oldVal);
+            cmd.Parameters.AddWithValue("@new", newVal);
+            conn.Open();
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    #endregion
 
     private void ClearVenueForm()
     {

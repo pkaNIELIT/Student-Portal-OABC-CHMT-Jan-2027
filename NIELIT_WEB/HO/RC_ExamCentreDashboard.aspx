@@ -57,6 +57,42 @@
         .lnkSendLink-sent:hover {
             color: #8e0000;
         }
+
+        /* ---- venue priority (drag & drop / swap) ---- */
+        .pri-hint { margin: 8px 0; color: #555; }
+        table.pri-table td.pri-cell { white-space: nowrap; }
+        .drag-handle { cursor: grab; color: #5c7690; font-size: 15px; user-select: none; margin-right: 4px; }
+        .drag-row { cursor: move; }
+        .drag-row.dragging { opacity: 0.4; }
+        .drag-row.drop-target td { box-shadow: inset 0 2px 0 #154a75; }
+        /* venue you moved = RED ; venues that only shifted = AMBER ; untouched = normal */
+        table.pri-table tr.pri-mover td { background: #fbd5d5 !important; color: #8a1c1c !important; }
+        table.pri-table tr.pri-moved td { background: #fff0b3 !important; }
+        .swap-box { margin-top: 12px; padding: 9px 12px; background: #eaf2fa; border: 1px solid #cfe1f2; }
+        .swap-box input[type="number"] { width: 70px; padding: 4px 6px; }
+        .pri-legend { margin-left: 16px; font-size: 11.5px; color: #5c7690; }
+        .pri-legend .lg { display: inline-block; width: 12px; height: 12px; border: 1px solid #b8c4cf; vertical-align: middle; margin-right: 3px; }
+        .pri-legend .lg-mover { background: #fbd5d5; border-color: #c62828; }
+        .pri-legend .lg-moved { background: #fff0b3; border-color: #c88a00; }
+
+        .gv-venues { table-layout: fixed; width: 100%; border-collapse: collapse; }
+    .gv-venues th {
+        white-space: normal;
+        word-wrap: break-word;
+        vertical-align: middle;
+        text-align: center;
+        padding: 6px 4px;
+        font-size: 11px;
+        line-height: 1.25;
+    }
+    .gv-venues td {
+        vertical-align: middle;
+        padding: 5px 4px;
+        font-size: 12px;
+        word-wrap: break-word;
+    }
+    .gv-venues .col-center { text-align: center; }
+    .gv-venues .col-left { text-align: left; }
     </style>
 
     <div>
@@ -96,13 +132,13 @@
             OnRowCommand="gvCityPreference_RowCommand">
             <Columns>
                 <asp:TemplateField HeaderText="City Code">
-                    <ItemTemplate>
+                   <%-- <ItemTemplate>
                         <%# Eval("city_code") %>&nbsp;(<%# Eval("city_name") %>)
-                    </ItemTemplate>
+                    </ItemTemplate>--%>
 
-             <%--        <ItemTemplate>
+                     <ItemTemplate>
     <%# Eval("city_name") %>
- </ItemTemplate>--%>
+ </ItemTemplate>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Per Session (Max) - Last 3 Exams">
                     <ItemTemplate>
@@ -123,7 +159,11 @@
                         <asp:LinkButton ID="btnPrevCentres" runat="server"
                             CommandName="TogglePrevCentres"
                             CommandArgument='<%# Eval("pref_id").ToString() + "|" + Eval("city_code").ToString() %>'
-                            Text="Previous Venues" CausesValidation ="false" />
+                            Text="Previous Venues" CausesValidation ="false" /><br />
+                        <asp:LinkButton ID="btnSetPriority" runat="server"
+                            CommandName="SetPriority"
+                            CommandArgument='<%# Eval("pref_id").ToString() + "|" + Eval("city_code").ToString() %>'
+                            Text="Set Priority" CausesValidation="false" />
                     </ItemTemplate>
                 </asp:TemplateField>
             </Columns>
@@ -169,12 +209,31 @@
         </div>
     </asp:Panel>
 
+    <asp:Panel ID="phPriorityPanel" runat="server" Visible="false">
+        <br />
+        <table class="sample2" width="100%" border="0" cellpadding="2" cellspacing="0">
+            <tr>
+                <td>
+                    <asp:Label ID="Label15" runat="server" SkinID="CaptionLabel" Text="Set Venue Priority &mdash; Exam City:" />
+                    <asp:Label ID="lblPriorityCity" runat="server" SkinID="CaptionLabel" />
+                </td>
+            </tr>
+        </table>
+        <asp:HiddenField ID="hdnPriCityCode" runat="server" />
+        <asp:Label ID="lblPriorityMsg" runat="server" SkinID="CaptionLabel" Font-Bold="true" Visible="false" />
+        <asp:Literal ID="litPriorityTable" runat="server" />
+        <div style="text-align: right; margin-top: 10px">
+            <asp:Button ID="btnClosePriority" runat="server" Text="Close" OnClick="btnClosePriority_Click" CausesValidation="false" />
+            <asp:Button ID="btnSavePriority" runat="server" Text="Save Priority" OnClick="btnSavePriority_Click" CausesValidation="false" />
+        </div>
+    </asp:Panel>
+
     <asp:Panel ID="phVenuePanel" runat="server" Visible="false">
         <br />
         <table class="sample2" width="100%" border="0" cellpadding="2" cellspacing="0">
             <tr>
                 <td>
-                    <asp:Label ID="Label4" runat="server" SkinID="CaptionLabel" Text="Venues for City Code:" />
+                    <asp:Label ID="Label4" runat="server" SkinID="CaptionLabel" Text="Venues for Exam City:" />
                     <asp:Label ID="lblActiveCityCode" runat="server" SkinID="CaptionLabel" />
                 </td>
             </tr>
@@ -187,40 +246,74 @@
         <asp:Label ID="lblSendLinkMsg" runat="server" SkinID="CaptionLabel"
     Font-Bold="true" Visible="false" />
   <asp:GridView ID="gvVenues" runat="server" AutoGenerateColumns="false"
-    CssClass="sample2" Width="100%" DataKeyNames="venue_id"
-    OnRowCommand="gvVenues_RowCommand"  OnRowDataBound="gvVenues_RowDataBound">
+    CssClass="sample2 gv-venues" Width="100%" DataKeyNames="venue_id"
+    OnRowCommand="gvVenues_RowCommand"
+    OnRowDataBound="gvVenues_RowDataBound">
+    <HeaderStyle HorizontalAlign="Center" VerticalAlign="Middle" />
+    <RowStyle VerticalAlign="Middle" />
+    <AlternatingRowStyle VerticalAlign="Middle" />
     <Columns>
+
+        <asp:BoundField HeaderText="Priority" DataField="pri_text"
+            ItemStyle-Width="5%" HeaderStyle-Width="5%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
+            ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
+
+        <asp:BoundField HeaderText="Venue Code" DataField="venue_code"
+            ItemStyle-Width="8%" HeaderStyle-Width="8%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
+            ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
+
         <asp:BoundField HeaderText="ES Name" DataField="es_name"
-            ItemStyle-Width="12%" HeaderStyle-Width="12%"
+            ItemStyle-Width="10%" HeaderStyle-Width="10%"
+            ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
             ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
+
         <asp:BoundField HeaderText="Phone" DataField="es_phone"
             ItemStyle-Width="9%" HeaderStyle-Width="9%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
+
         <asp:BoundField HeaderText="Email" DataField="es_mail"
             ItemStyle-Width="14%" HeaderStyle-Width="14%"
+            ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
             ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
+
         <asp:BoundField HeaderText="Venue Name" DataField="centre_name"
             ItemStyle-Width="12%" HeaderStyle-Width="12%"
+            ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
             ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
+
         <asp:BoundField HeaderText="District" DataField="district_name"
-            ItemStyle-Width="10%" HeaderStyle-Width="10%"
-            ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
-        <asp:BoundField HeaderText="State" DataField="state_name"
             ItemStyle-Width="9%" HeaderStyle-Width="9%"
+            ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
             ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
-        <asp:BoundField HeaderText="Capacity" DataField="capacity"
+
+        <asp:BoundField HeaderText="State" DataField="state_name"
+            ItemStyle-Width="8%" HeaderStyle-Width="8%"
+            ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
+            ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
+
+        <asp:BoundField HeaderText="Capacity" DataField="Tent_Capacity"
             ItemStyle-Width="7%" HeaderStyle-Width="7%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
+
         <asp:ButtonField ButtonType="Link" Text="Edit" CommandName="EditVenue"
             HeaderText="Edit"
-            ItemStyle-Width="6%" HeaderStyle-Width="6%"
+            ItemStyle-Width="5%" HeaderStyle-Width="5%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
+
         <asp:ButtonField ButtonType="Link" Text="Active/Inactive" CommandName="DeleteVenue"
             HeaderText="Status" CausesValidation="false"
-            ItemStyle-Width="9%" HeaderStyle-Width="9%"
+            ItemStyle-Width="7%" HeaderStyle-Width="7%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
-        <asp:TemplateField HeaderText="Send Link"
-            ItemStyle-Width="12%" HeaderStyle-Width="12%"
+
+        <asp:TemplateField HeaderText="Send"
+            ItemStyle-Width="6%" HeaderStyle-Width="6%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
             <ItemTemplate>
                 <asp:LinkButton ID="lnkSendLink" runat="server"
@@ -232,6 +325,7 @@
                     OnClientClick="return confirm('Send consent link by Email and SMS?');" />
             </ItemTemplate>
         </asp:TemplateField>
+
     </Columns>
 </asp:GridView>
         <asp:Label ID="lblNoVenues" runat="server" SkinID="CaptionLabel" Text="No venues added yet for this city code." Visible="false" />
@@ -405,6 +499,112 @@
             <asp:Button ID="btnSaveVenue" runat="server" Text="Save Venue" OnClick="btnSaveVenue_Click" ValidationGroup="VenueForm" />
         </div>
     </asp:Panel>
+
+    <script type="text/javascript">
+        // VENUE PRIORITY: drag & drop + swap (browser side). The database is written by "Save Priority".
+        (function () {
+            var dragRow = null;
+
+            function pad(n) { return n < 10 ? '0' + n : '' + n; }
+            function rowsOf(table) { return Array.prototype.slice.call(table.querySelectorAll('tr.drag-row')); }
+
+            // Renumber 1..n, write hidden values, colour rows.
+            // Same position as on load -> no colour. Moved by you -> red. Shifted -> amber.
+            function refresh(table) {
+                var rows = rowsOf(table);
+                for (var i = 0; i < rows.length; i++) {
+                    var r = rows[i], pos = i + 1;
+                    var orig = parseInt(r.getAttribute('data-orig'), 10);
+                    r.querySelector('.pri-num').textContent = pad(pos);
+                    r.querySelector('input.pri-new').value = pos;
+                    r.querySelector('td.rownum').textContent = pos;
+                    r.classList.remove('pri-mover', 'pri-moved');
+                    if (pos === orig) {
+                        r.removeAttribute('data-mover');
+                    } else if (r.getAttribute('data-mover') === '1') {
+                        r.classList.add('pri-mover');
+                    } else {
+                        r.classList.add('pri-moved');
+                    }
+                }
+            }
+
+            function clearTargets(table) {
+                var t = table.querySelectorAll('.drop-target');
+                for (var i = 0; i < t.length; i++) t[i].classList.remove('drop-target');
+            }
+
+            document.addEventListener('dragstart', function (e) {
+                var tr = e.target.closest ? e.target.closest('tr.drag-row') : null;
+                if (!tr) return;
+                dragRow = tr;
+                tr.classList.add('dragging');
+                if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'venue'); } catch (x) { } }
+            });
+
+            document.addEventListener('dragover', function (e) {
+                if (!dragRow) return;
+                var tr = e.target.closest ? e.target.closest('tr.drag-row') : null;
+                if (!tr || tr.parentNode !== dragRow.parentNode) return;
+                e.preventDefault();
+                var table = tr.closest('table');
+                clearTargets(table);
+                if (tr !== dragRow) tr.classList.add('drop-target');
+            });
+
+            document.addEventListener('drop', function (e) {
+                if (!dragRow) return;
+                var tr = e.target.closest ? e.target.closest('tr.drag-row') : null;
+                if (!tr || tr === dragRow || tr.parentNode !== dragRow.parentNode) return;
+                e.preventDefault();
+                var table = tr.closest('table');
+                var rows = rowsOf(table);
+                // dragged up -> take the target's place; dragged down -> go after the target
+                if (rows.indexOf(dragRow) > rows.indexOf(tr)) tr.parentNode.insertBefore(dragRow, tr);
+                else tr.parentNode.insertBefore(dragRow, tr.nextSibling);
+                dragRow.setAttribute('data-mover', '1');
+                clearTargets(table);
+                refresh(table);
+            });
+
+            document.addEventListener('dragend', function () {
+                if (!dragRow) return;
+                var table = dragRow.closest('table');
+                dragRow.classList.remove('dragging');
+                if (table) clearTargets(table);
+                dragRow = null;
+            });
+
+            // Swap box: priority number A <-> priority number B
+            document.addEventListener('click', function (e) {
+                var btn = e.target.closest ? e.target.closest('.swap-btn') : null;
+                if (!btn) return;
+                var box = btn.closest('.swap-box');
+                var table = box.parentNode.querySelector('table.pri-table');
+                var rows = rowsOf(table);
+                var a = parseInt(box.querySelector('.swap-a').value, 10);
+                var b = parseInt(box.querySelector('.swap-b').value, 10);
+                if (!(a >= 1 && a <= rows.length && b >= 1 && b <= rows.length) || a === b) {
+                    alert('Enter two different priority numbers between 1 and ' + rows.length + '.');
+                    return;
+                }
+                var ra = rows[a - 1], rb = rows[b - 1];
+                var marker = document.createElement('tr');
+                ra.parentNode.insertBefore(marker, ra);
+                rb.parentNode.insertBefore(ra, rb);
+                marker.parentNode.insertBefore(rb, marker);
+                marker.parentNode.removeChild(marker);
+                ra.setAttribute('data-mover', '1');
+                rb.setAttribute('data-mover', '1');
+                refresh(table);
+            });
+
+            // Enter inside the swap boxes must not submit the form
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' && e.target.closest && e.target.closest('.swap-box')) e.preventDefault();
+            });
+        })();
+    </script>
 
     <div id="consentOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.45); z-index:9999;">
         <div style="background:#fff; max-width:460px; width:90%; margin:100px auto; padding:20px; border-radius:4px;">

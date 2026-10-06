@@ -1,8 +1,7 @@
-<%@ Page Language="C#" MasterPageFile="~/MasterPages/MyInfo.master" AutoEventWireup="true"
+<%@ Page Language="C#" MasterPageFile="~/Master<%@ Page Language="C#" MasterPageFile="~/MasterPages/MyInfo.master" AutoEventWireup="true" EnableTheming="false"
     CodeFile="ExamSuperintendentAcceptance.aspx.cs" Inherits="ExamSuperintendentAcceptance" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
-    <link href="ExamSuperintendentAcceptanceSymbols.css" rel="stylesheet" type="text/css" />
     <style type="text/css">
         .form-section-header {
             background-color: #003366;
@@ -22,6 +21,7 @@
             border: 1px solid #999;
             padding: 6px 8px;
             vertical-align: top;
+            margin-left: 40px;
         }
         .field-label {
             font-weight: bold;
@@ -74,6 +74,55 @@
         .auto-style2 {
             height: 58px;
         }
+        .field-icon {
+            background-repeat: no-repeat;
+            background-position: 8px center;
+            background-size: 18px 18px !important;
+            padding-left: 32px !important;
+        }
+        .field-icon.has-value {
+            background-image: none !important;
+        }
+        .icon-id-card {
+            background-image: url("../images/id-card.png");
+        }
+        .icon-id-number {
+            background-image: url("../images/id-number.png");
+        }
+        .icon-phone {
+            background-image: url("../images/phone.png");
+        }
+        .icon-landline {
+            background-image: url("../images/landline.png");
+        }
+        .icon-city {
+            background-image: url("../images/city.png");
+        }
+        .icon-state {
+            background-image: url("../images/state.png");
+        }
+        .icon-pincode {
+            background-image: url("../images/pincode.png");
+        }
+        .icon-email {
+            background-image: url("../images/email.png");
+        }
+        /* Hardened icon rules: higher specificity + !important so master-page CSS cannot override them */
+        .form-table input.field-icon {
+            background-repeat: no-repeat !important;
+            background-position: 8px center !important;
+            background-size: 18px 18px !important;
+            padding-left: 32px !important;
+        }
+        .form-table input.field-icon.has-value { background-image: none !important; padding-left: 4px !important; }
+        .form-table input.icon-id-card:not(.has-value)  { background-image: url("../images/id-card.png") !important; }
+        .form-table input.icon-id-number:not(.has-value){ background-image: url("../images/id-number.png") !important; }
+        .form-table input.icon-phone:not(.has-value)    { background-image: url("../images/phone.png") !important; }
+        .form-table input.icon-landline:not(.has-value) { background-image: url("../images/landline.png") !important; }
+        .form-table input.icon-city:not(.has-value)     { background-image: url("../images/city.png") !important; }
+        .form-table input.icon-state:not(.has-value)    { background-image: url("../images/state.png") !important; }
+        .form-table input.icon-pincode:not(.has-value)  { background-image: url("../images/pincode.png") !important; }
+        .form-table input.icon-email:not(.has-value)    { background-image: url("../images/email.png") !important; }
     </style>
     <script type="text/javascript">
         // Final changes: client-side helpers keep ES name uppercase letters only, numeric fields digits only,
@@ -130,7 +179,7 @@
         <tr>
             <td class="field-label">CITY NAME &amp; CENTRE CODE <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtCityNameCentreCode" runat="server" MaxLength="50" ReadOnly="true"></asp:TextBox>
+                <asp:TextBox ID="txtCityNameCentreCode" runat="server" MaxLength="50" ReadOnly="true" CssClass="field-icon icon-city"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCityCentre" runat="server" ControlToValidate="txtCityNameCentreCode"
                     ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
@@ -230,9 +279,9 @@
     <tr>
         <td class="field-label">CITY | STATE | PINCODE</td>
         <td>
-            <asp:TextBox ID="txtCommCity" runat="server" MaxLength="100" placeholder="City"
+            <asp:TextBox ID="txtCommCity" runat="server" MaxLength="100" placeholder="City" CssClass="field-icon icon-city"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtCommState" runat="server" MaxLength="30" placeholder="State"
+            <asp:TextBox ID="txtCommState" runat="server" MaxLength="30" placeholder="State" CssClass="field-icon icon-state"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
             <asp:TextBox ID="txtCommPincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="field-icon icon-pincode"
                 style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
@@ -279,9 +328,9 @@
     <tr>
         <td class="field-label">CITY | STATE | PINCODE</td>
         <td>
-            <asp:TextBox ID="txtVenueCity" runat="server" MaxLength="100" placeholder="City"
+            <asp:TextBox ID="txtVenueCity" runat="server" MaxLength="100" placeholder="City" CssClass="field-icon icon-city"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtVenueState" runat="server" MaxLength="30" placeholder="State"
+            <asp:TextBox ID="txtVenueState" runat="server" MaxLength="30" placeholder="State" CssClass="field-icon icon-state"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
             <asp:TextBox ID="txtVenuePincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="field-icon icon-pincode"
                 style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
@@ -294,7 +343,7 @@
         <tr>
             <td class="field-label">OFFICE</td>
             <td>
-                <asp:TextBox ID="txtTelOffice" runat="server" MaxLength="10" placeholder="Telephone Number" CssClass="field-icon icon-phone"
+                <asp:TextBox ID="txtTelOffice" runat="server" MaxLength="10" placeholder="Telephone Number" CssClass="field-icon icon-landline"
                     onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
             </td>
         </tr>
@@ -315,7 +364,7 @@
         <tr>
             <td class="field-label">EMAIL</td>
             <td>
-                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Email Address" CssClass="field-icon icon-email" OnTextChanged="txtTelEmail_TextChanged"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revTelEmail" runat="server" ControlToValidate="txtTelEmail"
                     ValidationExpression="^[^@\s]+@[^@\s]+\.[^@\s]+$" ErrorMessage="Enter valid email" ForeColor="Red"
                     Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
@@ -340,12 +389,25 @@
     <tr>
         <td class="field-label">CITY | STATE | PINCODE</td>
         <td>
-            <asp:TextBox ID="txtDmCity" runat="server" MaxLength="100" placeholder="City"
+            <asp:TextBox ID="txtDmCity" runat="server" MaxLength="100" placeholder="City" CssClass="field-icon icon-city"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtDmState" runat="server" MaxLength="30" placeholder="State"
+            <asp:TextBox ID="txtDmState" runat="server" MaxLength="30" placeholder="State" CssClass="field-icon icon-state"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
             <asp:TextBox ID="txtDmPincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="field-icon icon-pincode"
                 style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">CONTACT NUMBER</td>
+        <td>
+            <asp:TextBox ID="txtDmContact" runat="server" MaxLength="10" placeholder="Contact Number" CssClass="field-icon icon-phone"
+                onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
+        </td>
+    </tr>
+    <tr>
+        <td class="field-label">EMAIL ID</td>
+        <td>
+            <asp:TextBox ID="txtDmEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
         </td>
     </tr>
 </table>
@@ -361,9 +423,9 @@
     <tr>
         <td class="field-label">CITY | STATE | PINCODE</td>
         <td>
-            <asp:TextBox ID="txtPoliceCity" runat="server" MaxLength="100" placeholder="City"
+            <asp:TextBox ID="txtPoliceCity" runat="server" MaxLength="100" placeholder="City" CssClass="field-icon icon-city"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtPoliceState" runat="server" MaxLength="30" placeholder="State"
+            <asp:TextBox ID="txtPoliceState" runat="server" MaxLength="30" placeholder="State" CssClass="field-icon icon-state"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
             <asp:TextBox ID="txtPolicePincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="field-icon icon-pincode"
                 style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
@@ -395,7 +457,7 @@
     <tr>
     <td class="field-label">TELEPHONE NO. (LANDLINE)</td>
     <td>
-        <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="10" placeholder="Telephone Number" CssClass="field-icon icon-phone"
+        <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="10" placeholder="Telephone Number" CssClass="field-icon icon-landline"
             onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
     </td>
 </tr>
@@ -408,12 +470,25 @@
 <tr>
     <td class="field-label">CITY | STATE | PINCODE</td>
     <td>
-        <asp:TextBox ID="txtTopCity" runat="server" MaxLength="100" placeholder="City"
+        <asp:TextBox ID="txtTopCity" runat="server" MaxLength="100" placeholder="City" CssClass="field-icon icon-city"
             style="width: 31%; display: inline-block;"></asp:TextBox>
-        <asp:TextBox ID="txtTopState" runat="server" MaxLength="30" placeholder="State"
+        <asp:TextBox ID="txtTopState" runat="server" MaxLength="30" placeholder="State" CssClass="field-icon icon-state"
             style="width: 31%; display: inline-block;"></asp:TextBox>
         <asp:TextBox ID="txtTopPincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="field-icon icon-pincode"
             style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
+    </td>
+</tr>
+<tr>
+    <td class="field-label">MOBILE / CONTACT NUMBER</td>
+    <td>
+        <asp:TextBox ID="txtTopMobile" runat="server" MaxLength="10" placeholder="Contact Number" CssClass="field-icon icon-phone"
+            onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
+    </td>
+</tr>
+<tr>
+    <td class="field-label">EMAIL ID</td>
+    <td>
+        <asp:TextBox ID="txtTopEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
     </td>
 </tr>
 </table>
@@ -527,12 +602,15 @@
             <td class="field-label">EMAIL</td>
             <td>
                 <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RegularExpressionValidator ID="revAesEmail" runat="server" ControlToValidate="txtAesEmail"
+                    ValidationExpression="^[^@\s]+@[^@\s]+\.[^@\s]+$" ErrorMessage="Enter valid email" ForeColor="Red"
+                    Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
             <td class="field-label">ID CARD NAME &amp; NUMBER</td>
             <td>
-                <asp:TextBox ID="txtAesIdCardNameNumber" runat="server" MaxLength="150"></asp:TextBox>
+                <asp:TextBox ID="txtAesIdCardNameNumber" runat="server" MaxLength="150" placeholder="ID Card Name & Number" CssClass="field-icon icon-id-card"></asp:TextBox>
             </td>
         </tr>
     </table>
