@@ -2,6 +2,7 @@
     CodeFile="ExamSuperintendentAcceptance.aspx.cs" Inherits="ExamSuperintendentAcceptance" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
+    <link href="ExamSuperintendentAcceptanceSymbols.css" rel="stylesheet" type="text/css" />
     <style type="text/css">
         .form-section-header {
             background-color: #003366;
@@ -28,6 +29,7 @@
             background-color: #f2f2f2;
         }
         .form-table input[type="text"],
+        .form-table input[type="email"],
         .form-table select,
         .form-table textarea {
             width: 98%;
@@ -79,13 +81,28 @@
         //
         function keepDigitsOnly(input, maxLength) {
             input.value = input.value.replace(/\D/g, '').substring(0, maxLength);
+            updateFieldSymbol(input);
         }
         function keepAlphaNumeric(input, maxLength) {
             input.value = input.value.replace(/[^a-zA-Z0-9]/g, '').substring(0, maxLength).toUpperCase();
+            updateFieldSymbol(input);
         }
         function keepUpperLettersOnly(input) {
             input.value = input.value.replace(/[^a-zA-Z ]/g, '').replace(/\s{2,}/g, ' ').toUpperCase();
         }
+        function updateFieldSymbol(input) {
+            if (!input) return;
+            if (input.value && input.value.length > 0) input.className += input.className.indexOf('has-value') === -1 ? ' has-value' : '';
+            else input.className = input.className.replace(/\s*has-value/g, '');
+        }
+        window.onload = function () {
+            var fields = document.querySelectorAll('.field-icon');
+            for (var i = 0; i < fields.length; i++) {
+                updateFieldSymbol(fields[i]);
+                fields[i].oninput = function () { updateFieldSymbol(this); };
+                fields[i].onblur = function () { updateFieldSymbol(this); };
+            }
+        };
     </script>
 </asp:Content>
 
@@ -142,11 +159,12 @@
         <tr>
             <td class="field-label">3. NAME OF IDENTITY CARD AND MOBILE NUMBER OF ES</td>
             <td>
-                <asp:TextBox ID="txtEsIdCardName" runat="server" MaxLength="50" placeholder="🆔 Type of ID Card like Aadhaar, PAN, etc."></asp:TextBox>
-                <asp:TextBox ID="txtEsIdCardNumber" runat="server" MaxLength="30" placeholder="🪪 ID Card Number"
-                    CssClass="address-line" onkeyup="keepAlphaNumeric(this, 30);" onchange="keepAlphaNumeric(this, 30);"></asp:TextBox>
-                <asp:TextBox ID="txtEsMobile" runat="server" MaxLength="10" placeholder="☎ 10-digit Mobile Number"
-                    CssClass="address-line" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
+                <asp:TextBox ID="txtEsIdCardName" runat="server" MaxLength="50" placeholder="Type of ID Card like Aadhaar, PAN, etc."
+                    CssClass="field-icon icon-id-card"></asp:TextBox>
+                <asp:TextBox ID="txtEsIdCardNumber" runat="server" MaxLength="30" placeholder="ID Card Number"
+                    CssClass="address-line field-icon icon-id-number" onkeyup="keepAlphaNumeric(this, 30);" onchange="keepAlphaNumeric(this, 30);"></asp:TextBox>
+                <asp:TextBox ID="txtEsMobile" runat="server" MaxLength="10" placeholder="10-digit Mobile Number"
+                    CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revEsMobile" runat="server" ControlToValidate="txtEsMobile"
                     ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red"
                     Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
@@ -216,7 +234,7 @@
                 style="width: 31%; display: inline-block;"></asp:TextBox>
             <asp:TextBox ID="txtCommState" runat="server" MaxLength="30" placeholder="State"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtCommPincode" runat="server" MaxLength="6" placeholder="⌖ Pincode"
+            <asp:TextBox ID="txtCommPincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="field-icon icon-pincode"
                 style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
         </td>
     </tr>
@@ -265,7 +283,7 @@
                 style="width: 31%; display: inline-block;"></asp:TextBox>
             <asp:TextBox ID="txtVenueState" runat="server" MaxLength="30" placeholder="State"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtVenuePincode" runat="server" MaxLength="6" placeholder="⌖ Pincode"
+            <asp:TextBox ID="txtVenuePincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="field-icon icon-pincode"
                 style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
         </td>
     </tr>
@@ -276,28 +294,28 @@
         <tr>
             <td class="field-label">OFFICE</td>
             <td>
-                <asp:TextBox ID="txtTelOffice" runat="server" MaxLength="10" placeholder="☎ Telephone Number"
+                <asp:TextBox ID="txtTelOffice" runat="server" MaxLength="10" placeholder="Telephone Number" CssClass="field-icon icon-phone"
                     onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
             </td>
         </tr>
         <tr>
             <td class="field-label">MOBILE</td>
             <td>
-                <asp:TextBox ID="txtTelMobile" runat="server" MaxLength="10" placeholder="☎ 10-digit Mobile Number"
+                <asp:TextBox ID="txtTelMobile" runat="server" MaxLength="10" placeholder="10-digit Mobile Number" CssClass="field-icon icon-phone"
                     onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
             </td>
         </tr>
         <tr>
             <td class="field-label">ALTERNATE MOBILE  </td>
             <td>
-                <asp:TextBox ID="txtTelAltMobile" runat="server" MaxLength="10" placeholder="☎ 10-digit Alternate Mobile"
+                <asp:TextBox ID="txtTelAltMobile" runat="server" MaxLength="10" placeholder="10-digit Alternate Mobile" CssClass="field-icon icon-phone"
                     onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
             </td>
         </tr>
         <tr>
             <td class="field-label">EMAIL</td>
             <td>
-                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="✉ Email Address"></asp:TextBox>
+                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revTelEmail" runat="server" ControlToValidate="txtTelEmail"
                     ValidationExpression="^[^@\s]+@[^@\s]+\.[^@\s]+$" ErrorMessage="Enter valid email" ForeColor="Red"
                     Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
@@ -306,7 +324,7 @@
         <tr>
             <td class="field-label">ALTERNATE EMAIL</td>
             <td>
-                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="✉ Alternate Email Address"></asp:TextBox>
+                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Alternate Email Address" CssClass="field-icon icon-email"></asp:TextBox>
             </td>
         </tr>
     </table>
@@ -326,7 +344,7 @@
                 style="width: 31%; display: inline-block;"></asp:TextBox>
             <asp:TextBox ID="txtDmState" runat="server" MaxLength="30" placeholder="State"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtDmPincode" runat="server" MaxLength="6" placeholder="⌖ Pincode"
+            <asp:TextBox ID="txtDmPincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="field-icon icon-pincode"
                 style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
         </td>
     </tr>
@@ -347,21 +365,21 @@
                 style="width: 31%; display: inline-block;"></asp:TextBox>
             <asp:TextBox ID="txtPoliceState" runat="server" MaxLength="30" placeholder="State"
                 style="width: 31%; display: inline-block;"></asp:TextBox>
-            <asp:TextBox ID="txtPolicePincode" runat="server" MaxLength="6" placeholder="⌖ Pincode"
+            <asp:TextBox ID="txtPolicePincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="field-icon icon-pincode"
                 style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
         </td>
     </tr>
     <tr>
         <td class="field-label">CONTACT NUMBER</td>
         <td>
-            <asp:TextBox ID="txtPoliceContact" runat="server" MaxLength="10" placeholder="☎ Contact Number"
+            <asp:TextBox ID="txtPoliceContact" runat="server" MaxLength="10" placeholder="Contact Number" CssClass="field-icon icon-phone"
                 onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
         </td>
     </tr>
     <tr>
         <td class="field-label">EMAIL ID</td>
         <td>
-            <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="✉ Email Address"></asp:TextBox>
+            <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
         </td>
     </tr>
 </table>
@@ -377,7 +395,7 @@
     <tr>
     <td class="field-label">TELEPHONE NO. (LANDLINE)</td>
     <td>
-        <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="10" placeholder="☎ Telephone Number"
+        <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="10" placeholder="Telephone Number" CssClass="field-icon icon-phone"
             onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
     </td>
 </tr>
@@ -394,7 +412,7 @@
             style="width: 31%; display: inline-block;"></asp:TextBox>
         <asp:TextBox ID="txtTopState" runat="server" MaxLength="30" placeholder="State"
             style="width: 31%; display: inline-block;"></asp:TextBox>
-        <asp:TextBox ID="txtTopPincode" runat="server" MaxLength="6" placeholder="⌖ Pincode"
+        <asp:TextBox ID="txtTopPincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="field-icon icon-pincode"
             style="width: 31%; display: inline-block;" onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
     </td>
 </tr>
@@ -498,7 +516,7 @@
         <tr>
             <td class="field-label">MOBILE</td>
             <td>
-                <asp:TextBox ID="txtAesMobile" runat="server" MaxLength="10" placeholder="☎ 10-digit Mobile Number"
+                <asp:TextBox ID="txtAesMobile" runat="server" MaxLength="10" placeholder="10-digit Mobile Number" CssClass="field-icon icon-phone"
                     onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
                 <asp:RegularExpressionValidator ID="revAesMobile" runat="server" ControlToValidate="txtAesMobile"
                     ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red"
@@ -508,7 +526,7 @@
         <tr>
             <td class="field-label">EMAIL</td>
             <td>
-                <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="✉ Email Address"></asp:TextBox>
+                <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
             </td>
         </tr>
         <tr>
