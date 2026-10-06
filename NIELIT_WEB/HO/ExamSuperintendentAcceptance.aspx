@@ -1,4 +1,4 @@
-<%@ Page Language="C#" MasterPageFile="~/Master<%@ Page Language="C#" MasterPageFile="~/MasterPages/MyInfo.master" AutoEventWireup="true" EnableTheming="false"
+<%@ Page Language="C#" MasterPageFile="~/MasterPages/MyInfo.master" AutoEventWireup="true"
     CodeFile="ExamSuperintendentAcceptance.aspx.cs" Inherits="ExamSuperintendentAcceptance" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">

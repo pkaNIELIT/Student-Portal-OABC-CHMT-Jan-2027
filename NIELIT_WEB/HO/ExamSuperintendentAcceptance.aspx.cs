@@ -179,7 +179,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             loginUserNo = 43746;
             int createdBy = loginUserNo;
 
-           // string createdByValue = "SYSTEM";
+            // string createdByValue = "SYSTEM";
             //if (Session["username"] != null)
             //    createdByValue = Session["username"].ToString();
             cmd.Parameters.AddWithValue("@created_by", createdBy);
@@ -525,7 +525,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             }
             else if (char.IsWhiteSpace(c) && !lastWasSpace)
             {
-                result += " ";  
+                result += " ";
                 lastWasSpace = true;
             }
         }
@@ -559,15 +559,5 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         int result;
         if (int.TryParse(value, out result)) return result;
         return DBNull.Value;
-    }
-
-    protected void txtTelEmail_TextChanged(object sender, EventArgs e)
-    {
-
-    }
-
-    protected void txtCityNameCentreCode_TextChanged(object sender, EventArgs e)
-    {
-
     }
 }
