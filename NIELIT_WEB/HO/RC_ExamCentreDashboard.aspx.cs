@@ -601,21 +601,32 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         using (SqlConnection conn = new SqlConnection(connStr))
         {
             string sql =
+                //"SELECT v.venue_id, v.es_name, v.es_phone, v.es_mail, v.venue_name AS centre_name, " +
+                //"       v.district_name, v.state_id, loc.Name AS state_name, v.Tent_Capacity, " +
+                //"       v.district_id, v.venue_code, v.pref_id " +
+                //"FROM Exam_Venues v " +
+                //"LEFT JOIN Location loc ON loc.ID = v.state_id " +
+                //"WHERE v.RC_IsActive = 1 " +
+                //"  AND v.exam_month = @exam_month " +
+                //"  AND v.exam_year = @exam_year " +
+                //"  AND ( " +
+                //"        (@exam_centre_id IS NOT NULL AND v.Exam_Centre_ID = @exam_centre_id) " +
+                //"     OR (@exam_centre_id IS NULL AND EXISTS ( " +
+                //"            SELECT 1 FROM Exam_Center ec " +
+                //"            WHERE ec.id = v.Exam_Centre_ID AND ec.Code = @city_code)) " +
+                //"      ) " +
+                //"ORDER BY v.venue_id";
+
                 "SELECT v.venue_id, v.es_name, v.es_phone, v.es_mail, v.venue_name AS centre_name, " +
-                "       v.district_name, v.state_id, loc.Name AS state_name, v.Tent_Capacity, " +
-                "       v.district_id, v.venue_code, v.pref_id " +
-                "FROM Exam_Venues v " +
-                "LEFT JOIN Location loc ON loc.ID = v.state_id " +
-                "WHERE v.RC_IsActive = 1 " +
-                "  AND v.exam_month = @exam_month " +
-                "  AND v.exam_year = @exam_year " +
-                "  AND ( " +
-                "        (@exam_centre_id IS NOT NULL AND v.Exam_Centre_ID = @exam_centre_id) " +
-                "     OR (@exam_centre_id IS NULL AND EXISTS ( " +
-                "            SELECT 1 FROM Exam_Center ec " +
-                "            WHERE ec.id = v.Exam_Centre_ID AND ec.Code = @city_code)) " +
-                "      ) " +
-                "ORDER BY v.venue_id";
+    "       v.district_name, v.state_id, loc.Name AS state_name, v.Tent_Capacity, " +
+    "       v.district_id, v.venue_code, v.pref_id " +
+    "FROM Exam_Venues v " +
+    "LEFT JOIN Location loc ON loc.ID = v.state_id " +
+    "WHERE v.RC_IsActive = 1 " +
+    "  AND v.exam_month = @exam_month " +
+    "  AND v.exam_year = @exam_year " +
+    "  AND v.Exam_Centre_ID = @exam_centre_id " +
+    "ORDER BY v.venue_id";
             using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
                 cmd.Parameters.AddWithValue("@exam_month", examMonth);
@@ -645,6 +656,103 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         }
     }
 
+    //private void BindVenues()
+    //{
+    //    DataTable dt = new DataTable();
+    //    int examMonth, examYear;
+    //    if (!TryGetExamSession(out examMonth, out examYear))
+    //    {
+    //        gvVenues.Visible = false;
+    //        lblNoVenues.Visible = true;
+    //        return;
+    //    }
+
+    //    // City CODE (from hidden) — for Exam_Centre_ID / GenerateVenueCode
+    //    string cityCode = "";
+    //    if (hdnCityCode != null && !string.IsNullOrEmpty(hdnCityCode.Value))
+    //        cityCode = hdnCityCode.Value.Trim();
+
+    //    // Exam CITY NAME — for display + bind filter
+    //    string cityName = "";
+    //    if (!string.IsNullOrEmpty(cityCode))
+    //        cityName = GetCityNameByCode(cityCode);
+    //    if (string.IsNullOrEmpty(cityName) && lblActiveCityCode != null)
+    //        cityName = lblActiveCityCode.Text.Trim();
+
+    //    if (string.IsNullOrEmpty(cityName) && string.IsNullOrEmpty(cityCode))
+    //    {
+    //        gvVenues.Visible = false;
+    //        lblNoVenues.Visible = true;
+    //        return;
+    //    }
+
+    //    int? examCentreId = GetExamCentreId(cityCode);
+
+    //    using (SqlConnection conn = new SqlConnection(connStr))
+    //    {
+    //        string sql =
+    //            @"SELECT v.venue_id, v.es_name, v.es_phone, v.es_mail,
+    //                 v.venue_name AS centre_name,
+    //                 v.district_name, v.state_id, loc.Name AS state_name,
+    //                 v.Tent_Capacity,
+    //                 v.district_id, v.venue_code, v.pref_id,
+    //                  v.City
+    //          FROM Exam_Venues v
+    //          LEFT JOIN Location loc ON loc.ID = v.state_id
+    //          WHERE v.RC_IsActive = 1
+    //            AND v.exam_month = @exam_month
+    //            AND v.exam_year  = @exam_year
+    //            AND (
+    //                  -- preferred: same exam centre
+    //                  (@exam_centre_id IS NOT NULL AND v.Exam_Centre_ID = @exam_centre_id)
+    //                  -- or match saved City name
+    //               OR (@city_name <> '' AND LTRIM(RTRIM(ISNULL(v.City, ''))) = @city_name)
+    //                  -- or match Exam_Center.Name
+    //               OR (@city_name <> '' AND EXISTS (
+    //                      SELECT 1 FROM Exam_Center ec
+    //                      WHERE ec.id = v.Exam_Centre_ID
+    //                        AND LTRIM(RTRIM(ec.Name)) = @city_name))
+    //                  -- fallback: code
+    //               OR (@city_code <> '' AND EXISTS (
+    //                      SELECT 1 FROM Exam_Center ec
+    //                      WHERE ec.id = v.Exam_Centre_ID
+    //                        AND ec.Code = @city_code))
+    //            )
+    //          ORDER BY v.venue_id";
+
+    //        using (SqlCommand cmd = new SqlCommand(sql, conn))
+    //        {
+    //            cmd.Parameters.AddWithValue("@exam_month", examMonth);
+    //            cmd.Parameters.AddWithValue("@exam_year", examYear);
+    //            cmd.Parameters.AddWithValue("@city_name",
+    //                string.IsNullOrEmpty(cityName) ? "" : cityName);
+    //            cmd.Parameters.AddWithValue("@city_code",
+    //                string.IsNullOrEmpty(cityCode) ? "" : cityCode);
+    //            cmd.Parameters.AddWithValue("@exam_centre_id",
+    //                examCentreId.HasValue ? (object)examCentreId.Value : DBNull.Value);
+
+    //            SqlDataAdapter da = new SqlDataAdapter(cmd);
+    //            da.Fill(dt);
+    //        }
+    //    }
+
+    //    // Sort by priority if you use SortByPriority
+    //    if (!string.IsNullOrEmpty(cityCode) && dt.Rows.Count > 0)
+    //        dt = SortByPriority(dt, cityCode);
+
+    //    if (dt.Rows.Count > 0)
+    //    {
+    //        gvVenues.Visible = true;
+    //        lblNoVenues.Visible = false;
+    //        gvVenues.DataSource = dt;
+    //        gvVenues.DataBind();
+    //    }
+    //    else
+    //    {
+    //        gvVenues.Visible = false;
+    //        lblNoVenues.Visible = true;
+    //    }
+    //}
     #region Send consent link (Email to ES + RC, OTP SMS to ES)
 
     private void SendConsentLinkToEsAndRc(int venueId)
@@ -1224,7 +1332,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             int.TryParse(ddlExamMonth.SelectedValue, out examMonth);
             int.TryParse(ddlExamYear.SelectedValue, out examYear);
         }
-
         if (examMonth < 1 || examMonth > 12 || examYear < 1900)
         {
             lblNoData.Text = "Please click Show and select Exam Month / Year first.";
@@ -1233,20 +1340,40 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             return;
         }
 
-        // Keep session in sync for later postbacks
         Session["exam_month"] = examMonth;
         Session["exam_year"] = examYear;
 
-        //loginUserNo = Convert.ToInt32(Session["UserID"]);
-            loginUserNo = 43746;
+        loginUserNo = 43746; // UAT: Convert.ToInt32(Session["UserID"]);
         int createdBy = loginUserNo;
 
-        string cityCode = lblActiveCityCode.Text.Trim();
-        if (string.IsNullOrEmpty(cityCode) && hdnCityCode != null)
-            cityCode = hdnCityCode.Value;
-        string cityName = GetCityNameByCode(cityCode);
+        // **** FIX: code from hidden, name from label / lookup ****
+        string cityCode = "";
+        if (hdnCityCode != null && !string.IsNullOrEmpty(hdnCityCode.Value))
+            cityCode = hdnCityCode.Value.Trim();
+
+        string cityName = "";
+        if (lblActiveCityCode != null && !string.IsNullOrEmpty(lblActiveCityCode.Text))
+            cityName = lblActiveCityCode.Text.Trim();
+        if (string.IsNullOrEmpty(cityName) && !string.IsNullOrEmpty(cityCode))
+            cityName = GetCityNameByCode(cityCode);
+
+        if (string.IsNullOrEmpty(cityCode))
+        {
+            lblNoData.Text = "Exam city is missing. Please open venues from the city list again.";
+            lblNoData.Visible = true;
+            phVenuePanel.Visible = true;
+            return;
+        }
 
         int? examCentreId = GetExamCentreId(cityCode);
+        if (!examCentreId.HasValue)
+        {
+            lblNoData.Text = "Exam centre not found for city code: " + cityCode;
+            lblNoData.Visible = true;
+            phVenuePanel.Visible = true;
+            return;
+        }
+
         string rcCode = GetRcCodeByUserId(loginUserNo);
         int? regionalCenterId = GetRegionalCenterId(rcCode);
 
@@ -1276,114 +1403,122 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         int examCentreForId = 0;
         int.TryParse(ddlExamCentreFor.SelectedValue, out examCentreForId);
 
-        // New venue: refresh unique code into textbox before save
         if (venueId == 0)
-            SetVenueCodeTextBox(cityCode);
+            SetVenueCodeTextBox(cityCode);   // uses real CODE
 
         string venueCode = txtVenueCode.Text.Trim();
-        if (string.IsNullOrWhiteSpace(venueCode) && venueId == 0)
-        {
-            venueCode = GenerateVenueCode(cityCode, examCentreId, examMonth, examYear);
-            txtVenueCode.Text = venueCode;
-        }
-        using (SqlConnection conn = new SqlConnection(connStr))
-        {
-            string sql;
-            if (venueId > 0)
-            {
-                sql = @"UPDATE Exam_Venues
-SET es_name = @es_name,
-    es_phone = @es_phone,
-    es_mail = @es_mail,
-    venue_name = @centre_name,
-    district_name = @district_name,
-    district_id = @district_id,
-    state_id = @state_id,
-    Tent_Capacity = @capacity,
-    venue_code = ISNULL(NULLIF(LTRIM(RTRIM(@venue_code)), ''), venue_code),
-    exam_centre_type_id = @exam_centre_type_id,
-    exam_centre_for_id = @exam_centre_for_id,
-    Exam_Centre_ID = @exam_centre_id,
-    Rc_ID = @regional_center_id,
-	 City = @city 
-WHERE venue_id = @venue_id";
-            }
-            else
-            {
-                sql = @"INSERT INTO Exam_Venues
-(venue_id, pref_id, es_name, es_phone, es_mail, venue_name, district_name, district_id, state_id,
- Tent_Capacity, venue_code, exam_centre_type_id, exam_centre_for_id,
- exam_month, exam_year, RC_IsActive, created_by, Exam_Centre_ID, Rc_ID,City)
-VALUES
-(
-    (SELECT ISNULL(MAX(venue_id), 0) + 1 FROM Exam_Venues WITH (UPDLOCK, HOLDLOCK)),
-    @pref_id, @es_name, @es_phone, @es_mail, @centre_name, @district_name, @district_id, @state_id,
-    @capacity, @venue_code, @exam_centre_type_id, @exam_centre_for_id,
-    @exam_month, @exam_year, 1, @created_by, @exam_centre_id, @regional_center_id,@city
-)";
-            }
 
-            using (SqlCommand cmd = new SqlCommand(sql, conn))
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
             {
-                cmd.Parameters.AddWithValue("@es_name", txtEsName.Text.Trim());
-                cmd.Parameters.AddWithValue("@es_phone",
-                    string.IsNullOrWhiteSpace(txtEsPhone.Text) ? (object)DBNull.Value : txtEsPhone.Text.Trim());
-                cmd.Parameters.AddWithValue("@es_mail",
-                    string.IsNullOrWhiteSpace(txtEsMail.Text) ? (object)DBNull.Value : txtEsMail.Text.Trim());
-                cmd.Parameters.AddWithValue("@centre_name",
-                    string.IsNullOrWhiteSpace(txtCentreName.Text) ? (object)DBNull.Value : txtCentreName.Text.Trim());
-                cmd.Parameters.AddWithValue("@district_name",
-                    string.IsNullOrWhiteSpace(districtName) ? (object)DBNull.Value : districtName);
-                cmd.Parameters.AddWithValue("@district_id",
-                    districtIdVal > 0 ? (object)districtIdVal : DBNull.Value);
-                cmd.Parameters.AddWithValue("@state_id",
-                    stateIdVal > 0 ? (object)stateIdVal : DBNull.Value);
-                cmd.Parameters.AddWithValue("@capacity", capacityValue);
-                cmd.Parameters.AddWithValue("@venue_code",
-    string.IsNullOrWhiteSpace(venueCode) ? (object)string.Empty : venueCode);
-                cmd.Parameters.AddWithValue("@exam_centre_type_id",
-                    examCentreTypeId > 0 ? (object)examCentreTypeId : DBNull.Value);
-                cmd.Parameters.AddWithValue("@exam_centre_for_id",
-                    examCentreForId > 0 ? (object)examCentreForId : DBNull.Value);
-                cmd.Parameters.AddWithValue("@exam_centre_id",
-                    examCentreId.HasValue ? (object)examCentreId.Value : DBNull.Value);
-                cmd.Parameters.AddWithValue("@regional_center_id",
-                    regionalCenterId.HasValue ? (object)regionalCenterId.Value : DBNull.Value);
-                cmd.Parameters.AddWithValue("@city",
-string.IsNullOrWhiteSpace(cityName) ? (object)DBNull.Value : cityName);
-
+                string sql;
                 if (venueId > 0)
-                    cmd.Parameters.AddWithValue("@venue_id", venueId);
+                {
+                    sql = @"UPDATE Exam_Venues SET
+                    es_name = @es_name,
+                    es_phone = @es_phone,
+                    es_mail = @es_mail,
+                    venue_name = @centre_name,
+                    district_name = @district_name,
+                    district_id = @district_id,
+                    state_id = @state_id,
+                    Tent_Capacity = @capacity,
+                    venue_code = @venue_code,
+                    exam_centre_type_id = @exam_centre_type_id,
+                    exam_centre_for_id = @exam_centre_for_id,
+                    Exam_Centre_ID = @exam_centre_id,
+                    Rc_ID = @regional_center_id,
+                    City = @city
+                WHERE venue_id = @venue_id";
+                }
                 else
                 {
-                    cmd.Parameters.AddWithValue("@pref_id", prefId);
-                    cmd.Parameters.AddWithValue("@created_by", createdBy);
-                    cmd.Parameters.AddWithValue("@created_on", DateTime.Now);
-                    cmd.Parameters.AddWithValue("@exam_month", examMonth);
-                    cmd.Parameters.AddWithValue("@exam_year", examYear);
+                    sql = @"INSERT INTO Exam_Venues
+                (venue_id, pref_id, es_name, es_phone, es_mail, venue_name, district_name, district_id, state_id,
+                 Tent_Capacity, venue_code, exam_centre_type_id, exam_centre_for_id,
+                 exam_month, exam_year, RC_IsActive, created_by, Exam_Centre_ID, Rc_ID, City)
+                VALUES
+                (
+                    (SELECT ISNULL(MAX(venue_id), 0) + 1 FROM Exam_Venues WITH (UPDLOCK, HOLDLOCK)),
+                    @pref_id, @es_name, @es_phone, @es_mail, @centre_name, @district_name, @district_id, @state_id,
+                    @capacity, @venue_code, @exam_centre_type_id, @exam_centre_for_id,
+                    @exam_month, @exam_year, 1, @created_by, @exam_centre_id, @regional_center_id, @city
+                )";
                 }
 
-                conn.Open();
-                cmd.ExecuteNonQuery();
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@es_name", txtEsName.Text.Trim());
+                    cmd.Parameters.AddWithValue("@es_phone",
+                        string.IsNullOrWhiteSpace(txtEsPhone.Text) ? (object)DBNull.Value : txtEsPhone.Text.Trim());
+                    cmd.Parameters.AddWithValue("@es_mail",
+                        string.IsNullOrWhiteSpace(txtEsMail.Text) ? (object)DBNull.Value : txtEsMail.Text.Trim());
+                    cmd.Parameters.AddWithValue("@centre_name",
+                        string.IsNullOrWhiteSpace(txtCentreName.Text) ? (object)DBNull.Value : txtCentreName.Text.Trim());
+                    cmd.Parameters.AddWithValue("@district_name",
+                        string.IsNullOrWhiteSpace(districtName) ? (object)DBNull.Value : districtName);
+                    cmd.Parameters.AddWithValue("@district_id",
+                        districtIdVal > 0 ? (object)districtIdVal : DBNull.Value);
+                    cmd.Parameters.AddWithValue("@state_id",
+                        stateIdVal > 0 ? (object)stateIdVal : DBNull.Value);
+                    cmd.Parameters.AddWithValue("@capacity", capacityValue);
+                    cmd.Parameters.AddWithValue("@venue_code",
+                        string.IsNullOrWhiteSpace(venueCode) ? (object)DBNull.Value : venueCode);
+                    cmd.Parameters.AddWithValue("@exam_centre_type_id",
+                        examCentreTypeId > 0 ? (object)examCentreTypeId : DBNull.Value);
+                    cmd.Parameters.AddWithValue("@exam_centre_for_id",
+                        examCentreForId > 0 ? (object)examCentreForId : DBNull.Value);
+                    cmd.Parameters.AddWithValue("@exam_centre_id", examCentreId.Value);
+                    cmd.Parameters.AddWithValue("@regional_center_id",
+                        regionalCenterId.HasValue ? (object)regionalCenterId.Value : DBNull.Value);
+                    cmd.Parameters.AddWithValue("@city",
+                        string.IsNullOrWhiteSpace(cityName) ? (object)DBNull.Value : cityName);
+
+                    if (venueId > 0)
+                    {
+                        cmd.Parameters.AddWithValue("@venue_id", venueId);
+                    }
+                    else
+                    {
+                        cmd.Parameters.AddWithValue("@pref_id", prefId);
+                        cmd.Parameters.AddWithValue("@created_by", createdBy);
+                        cmd.Parameters.AddWithValue("@exam_month", examMonth);
+                        cmd.Parameters.AddWithValue("@exam_year", examYear);
+                        // do not add @created_on unless the column is in the INSERT list
+                    }
+
+                    conn.Open();
+                    cmd.ExecuteNonQuery();
+                }
             }
         }
+        catch (Exception ex)
+        {
+            lblNoData.Text = "Save failed: " + ex.Message;
+            lblNoData.Visible = true;
+            phVenuePanel.Visible = true;
+            return;
+        }
 
+        // Resolve new venue_id
         int venueIdForLink = venueId;
         if (venueIdForLink == 0)
         {
             using (SqlConnection conn = new SqlConnection(connStr))
             {
                 string sql =
-                    "SELECT MAX(venue_id) FROM Exam_Venues " +
-                    "WHERE Exam_Centre_ID = @exam_centre_id " +
-                    "  AND exam_month = @exam_month " +
-                    "  AND exam_year = @exam_year";
+                    @"SELECT MAX(venue_id) FROM Exam_Venues
+                  WHERE Exam_Centre_ID = @exam_centre_id
+                    AND exam_month = @exam_month
+                    AND exam_year = @exam_year
+                    AND created_by = @created_by";
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
-                    cmd.Parameters.AddWithValue("@exam_centre_id",
-                        examCentreId.HasValue ? (object)examCentreId.Value : DBNull.Value);
+                    cmd.Parameters.AddWithValue("@exam_centre_id", examCentreId.Value);
                     cmd.Parameters.AddWithValue("@exam_month", examMonth);
                     cmd.Parameters.AddWithValue("@exam_year", examYear);
+                    cmd.Parameters.AddWithValue("@created_by", createdBy);
                     conn.Open();
                     object result = cmd.ExecuteScalar();
                     if (result != null && result != DBNull.Value)
@@ -1392,7 +1527,6 @@ string.IsNullOrWhiteSpace(cityName) ? (object)DBNull.Value : cityName);
             }
         }
 
-        // Store the FULL url (domain + path) so SMS/Email links work when sent later
         string token = EncryptDecrypt.EncryptString(venueIdForLink.ToString());
         string urlToken = HttpUtility.UrlEncode(token);
         string consentLink = Request.Url.GetLeftPart(UriPartial.Authority)
@@ -1400,16 +1534,15 @@ string.IsNullOrWhiteSpace(cityName) ? (object)DBNull.Value : cityName);
         txtConsentLink.Text = consentLink;
 
         using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "UPDATE Exam_Venues SET consent_link = @consent_link WHERE venue_id = @venue_id", conn))
         {
-            string sql = "UPDATE Exam_Venues SET consent_link = @consent_link WHERE venue_id = @venue_id";
-            using (SqlCommand cmd = new SqlCommand(sql, conn))
-            {
-                cmd.Parameters.AddWithValue("@consent_link", consentLink);
-                cmd.Parameters.AddWithValue("@venue_id", venueIdForLink);
-                conn.Open();
-                cmd.ExecuteNonQuery();
-            }
+            cmd.Parameters.AddWithValue("@consent_link", consentLink);
+            cmd.Parameters.AddWithValue("@venue_id", venueIdForLink);
+            conn.Open();
+            cmd.ExecuteNonQuery();
         }
+
         lblCopyStatus.Visible = false;
         hdnShowConsentPopup.Value = "1";
         ClearVenueForm();
