@@ -1281,7 +1281,11 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             SetVenueCodeTextBox(cityCode);
 
         string venueCode = txtVenueCode.Text.Trim();
-
+        if (string.IsNullOrWhiteSpace(venueCode) && venueId == 0)
+        {
+            venueCode = GenerateVenueCode(cityCode, examCentreId, examMonth, examYear);
+            txtVenueCode.Text = venueCode;
+        }
         using (SqlConnection conn = new SqlConnection(connStr))
         {
             string sql;
@@ -1296,7 +1300,7 @@ SET es_name = @es_name,
     district_id = @district_id,
     state_id = @state_id,
     Tent_Capacity = @capacity,
-    venue_code = @venue_code,
+    venue_code = ISNULL(NULLIF(LTRIM(RTRIM(@venue_code)), ''), venue_code),
     exam_centre_type_id = @exam_centre_type_id,
     exam_centre_for_id = @exam_centre_for_id,
     Exam_Centre_ID = @exam_centre_id,
@@ -1336,7 +1340,7 @@ VALUES
                     stateIdVal > 0 ? (object)stateIdVal : DBNull.Value);
                 cmd.Parameters.AddWithValue("@capacity", capacityValue);
                 cmd.Parameters.AddWithValue("@venue_code",
-                    string.IsNullOrWhiteSpace(venueCode) ? (object)DBNull.Value : venueCode);
+    string.IsNullOrWhiteSpace(venueCode) ? (object)string.Empty : venueCode);
                 cmd.Parameters.AddWithValue("@exam_centre_type_id",
                     examCentreTypeId > 0 ? (object)examCentreTypeId : DBNull.Value);
                 cmd.Parameters.AddWithValue("@exam_centre_for_id",

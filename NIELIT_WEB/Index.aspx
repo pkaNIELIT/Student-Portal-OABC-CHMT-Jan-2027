@@ -8,7 +8,7 @@
     <link rel="icon"  href="~/favicon.ico" />   
     <%-- <link rel="stylesheet" href="/css/news/thumbnailviewer.css" type="text/c ss" />
     <script src="/js/news/thumbnailviewer.js" type="text/
-        javascript">
+        javascript">    
     </script>  
     <script src="Script/jquery-1.7.1.js" type="text/javascript"></script>
     <script src="Script/jquery.dd.js" type="text/javascript"></script>--%>

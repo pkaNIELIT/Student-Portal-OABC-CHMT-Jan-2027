@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
 using System.Configuration;
 using System.Drawing;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 using System.Web;
@@ -11,6 +14,53 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 {
     private readonly string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
     Int32 loginUserNo = 0;
+
+    // Same course id the RC dashboard uses when it loads the state list (course_wise_state.course_id).
+    private const int CourseIdForStates = 7;
+
+    // ---------------------------------------------------------------------------------------------
+    // SECTION 14 (days) SETTINGS
+    // DayCaseMode works like a switch case:
+    //   1 = CASE 1 (DEFAULT) : user adds / removes days with buttons, minimum 1 day.
+    //   2 = CASE 2           : days are fetched from table E_Date_Sheet using stored procedure USP_GetExamDateSheet.
+    // FOR NOW BY DEFAULT WE USE CASE 1.
+    // ---------------------------------------------------------------------------------------------
+    private static readonly int DayCaseMode = 1;
+    private const int DefaultDayCount = 5;   // days shown when the page opens (CASE 1)
+    private const int MinDays = 1;           // minimum 1 day must always remain
+    private const int MaxDays = 15;          // upper safety limit for the Add Day button
+    // TODO (CASE 2): name of the exam-date column in E_Date_Sheet. Edit this after checking the table.
+    private const string DateSheetDateColumn = "exam_date";
+
+    // One row of section 14
+    public class DayRow
+    {
+        public int DayNo { get; set; }
+        public string Label { get; set; }
+        public string Fn { get; set; }
+        public string An { get; set; }
+    }
+
+    // Used by ValidateForm to check mandatory fields in one place
+    private class ReqField
+    {
+        public WebControl Control;
+        public string Label;
+        public int MaxLength;   // 0 = no length check
+    }
+
+    // Values read from the saved venue record (kept in ViewState, so they cannot be edited from the browser)
+    private int RcId
+    {
+        get { object o = ViewState["RcId"]; return o == null ? 0 : (int)o; }
+        set { ViewState["RcId"] = value; }
+    }
+    private string EsNameFromVenue
+    {
+        get { object o = ViewState["EsNameFromVenue"]; return o == null ? "" : (string)o; }
+        set { ViewState["EsNameFromVenue"] = value; }
+    }
+
     protected void Page_Load(object sender, EventArgs e)
     {
         //if (Session["kxyz"] == null || Request.Cookies["kxyz"] == null ||
@@ -42,30 +92,42 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
             hdnVenueId.Value = venueId.ToString();
 
-            // Final changes: city/centre, ES name, email and mobile are fetched directly from the saved venue record.
+            // City/centre, Regional Center name, ES mobile and ES email are fetched directly from the saved venue record.
             // Query-string values remain only as a fallback for old links.
+            // (The prefilled boxes are ReadOnly="true" in the .aspx.)
             LoadVenuePrefillData(venueId);
 
-            txtEsName.ReadOnly = true;
-            txtEsMobile.ReadOnly = true;
-            txtTelEmail.ReadOnly = true;
-        }
+            // STATE / DISTRICT drop downs (stored procedures)
+            BindAllStates();
 
+            // SECTION 14 - days (switch case)
+            InitDaySection();
+        }
     }
+
+    #region Submit / Clear
 
     protected void btnSubmit_Click(object sender, EventArgs e)
     {
         //if (!Page.IsValid) return;
+
+        // Section 6 "Same as section 5": make sure section 6 holds the latest section 5 values before validating / saving.
+        if (chkSameAsComm.Checked)
+        {
+            CopyCommToVenue();
+            SetVenueLock(true);
+        }
+
         string validationMessage = ValidateForm();
 
         if (!string.IsNullOrEmpty(validationMessage))
         {
-            lblMessage.ForeColor = Color.Red;
-            lblMessage.Text = validationMessage;
+            ShowError(validationMessage);
             return;
         }
 
         int newId = 0;
+        List<DayRow> days = ReadDaysFromGrid();
 
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand("USP_InsertExamSuperintendentAcceptance", conn))
@@ -78,35 +140,33 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
             // City & ES details
             cmd.Parameters.AddWithValue("@city_name_centre_code", txtCityNameCentreCode.Text.Trim());
-            cmd.Parameters.AddWithValue("@es_name", txtEsName.Text.Trim().ToUpperInvariant());
+            // Section 1 is now the NAME OF REGIONAL CENTER ("NIELIT " + RC name) -> NEW parameter @rc_name.
+            cmd.Parameters.AddWithValue("@rc_name", txtRcName.Text.Trim());
+            // The ES name is no longer typed on this form; the name saved with the venue record is still sent.
+            cmd.Parameters.AddWithValue("@es_name", EmptyToDbNull(EsNameFromVenue));
             cmd.Parameters.AddWithValue("@es_designation", txtEsDesignation.Text.Trim());
             cmd.Parameters.AddWithValue("@es_id_card_name", EmptyToDbNull(CombineIdCardDetails(txtEsIdCardName.Text, txtEsIdCardNumber.Text)));
             cmd.Parameters.AddWithValue("@es_mobile", EmptyToDbNull(txtEsMobile.Text));
 
-            // Point 4-5 Communication Address
+            // Point 4 NIELIT Regional Centre / School / College / Institute name
             cmd.Parameters.AddWithValue("@nielit_rc_name_comm", EmptyToDbNull(txtNielitRcNameComm.Text));
-            cmd.Parameters.AddWithValue("@comm_address1", EmptyToDbNull(txtCommAddress1.Text));
-            cmd.Parameters.AddWithValue("@comm_address2", EmptyToDbNull(CombineAddressLines(txtCommAddress2.Text, txtCommAddress3.Text)));
-            cmd.Parameters.AddWithValue("@nielit_rc_name_comm_repeat", EmptyToDbNull(txtNielitRcNameCommRepeat.Text));
+
+            // Point 5 Communication Address (Organization name + ONE address + City | State | District | Pincode)
+            cmd.Parameters.AddWithValue("@comm_org_name", EmptyToDbNull(txtCommOrgName.Text));        // NEW
+            cmd.Parameters.AddWithValue("@comm_address1", EmptyToDbNull(txtCommAddress.Text));        // the single "Address"
             cmd.Parameters.AddWithValue("@venue_status", EmptyToDbNull(ddlVenueStatus.SelectedValue));
-            // If you add "IF OTHERS" textbox later, uncomment next line:
-            // cmd.Parameters.AddWithValue("@venue_status_others_spec", EmptyToDbNull(txtVenueStatusOthers.Text));
-            cmd.Parameters.AddWithValue("@comm_addr1_extra", EmptyToDbNull(txtCommAddr1Extra.Text));
-            cmd.Parameters.AddWithValue("@comm_addr2_extra", EmptyToDbNull(CombineAddressLines(txtCommAddr2Extra.Text, txtCommAddr3Extra.Text)));
             cmd.Parameters.AddWithValue("@comm_city", EmptyToDbNull(txtCommCity.Text));
-            cmd.Parameters.AddWithValue("@comm_state", EmptyToDbNull(txtCommState.Text));
+            cmd.Parameters.AddWithValue("@comm_state", EmptyToDbNull(SelText(ddlCommState)));
+            cmd.Parameters.AddWithValue("@comm_district", EmptyToDbNull(SelText(ddlCommDistrict)));   // NEW
             cmd.Parameters.AddWithValue("@comm_pincode", EmptyToDbNull(txtCommPincode.Text));
 
             // Point 6 Venue Address
             cmd.Parameters.AddWithValue("@venue_org_name", EmptyToDbNull(txtVenueOrgName.Text));
-            cmd.Parameters.AddWithValue("@venue_address1", EmptyToDbNull(txtVenueAddress1.Text));
-            cmd.Parameters.AddWithValue("@venue_address2", EmptyToDbNull(CombineAddressLines(txtVenueAddress2.Text, txtVenueAddress3.Text)));
+            cmd.Parameters.AddWithValue("@venue_address1", EmptyToDbNull(txtVenueAddress.Text));      // the single "Address"
             cmd.Parameters.AddWithValue("@venue_landmark", EmptyToDbNull(txtVenueLandmark.Text));
-            cmd.Parameters.AddWithValue("@nielit_rc_name_venue", EmptyToDbNull(txtNielitRcNameVenue.Text));
-            cmd.Parameters.AddWithValue("@venue_addr1_repeat", EmptyToDbNull(txtVenueAddr1Repeat.Text));
-            cmd.Parameters.AddWithValue("@venue_addr2_repeat", EmptyToDbNull(CombineAddressLines(txtVenueAddr2Repeat.Text, txtVenueAddr3Repeat.Text)));
             cmd.Parameters.AddWithValue("@venue_city", EmptyToDbNull(txtVenueCity.Text));
-            cmd.Parameters.AddWithValue("@venue_state", EmptyToDbNull(txtVenueState.Text));
+            cmd.Parameters.AddWithValue("@venue_state", EmptyToDbNull(SelText(ddlVenueState)));
+            cmd.Parameters.AddWithValue("@venue_district", EmptyToDbNull(SelText(ddlVenueDistrict))); // NEW
             cmd.Parameters.AddWithValue("@venue_pincode", EmptyToDbNull(txtVenuePincode.Text));
 
             // Point 7 Telephone
@@ -119,26 +179,31 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             // Point 8 District Magistrate
             cmd.Parameters.AddWithValue("@dm_office_address", EmptyToDbNull(txtDmOfficeAddress.Text));
             cmd.Parameters.AddWithValue("@dm_city", EmptyToDbNull(txtDmCity.Text));
-            cmd.Parameters.AddWithValue("@dm_state", EmptyToDbNull(txtDmState.Text));
+            cmd.Parameters.AddWithValue("@dm_state", EmptyToDbNull(SelText(ddlDmState)));
+            cmd.Parameters.AddWithValue("@dm_district", EmptyToDbNull(SelText(ddlDmDistrict)));       // NEW
             cmd.Parameters.AddWithValue("@dm_pincode", EmptyToDbNull(txtDmPincode.Text));
+            cmd.Parameters.AddWithValue("@dm_contact", EmptyToDbNull(txtDmContact.Text));             // NEW (was collected but never sent)
+            cmd.Parameters.AddWithValue("@dm_email", EmptyToDbNull(txtDmEmail.Text));                 // NEW (was collected but never sent)
 
             // Point 9 Police Station
             cmd.Parameters.AddWithValue("@police_address", EmptyToDbNull(txtPoliceAddress.Text));
             cmd.Parameters.AddWithValue("@police_city", EmptyToDbNull(txtPoliceCity.Text));
-            cmd.Parameters.AddWithValue("@police_state", EmptyToDbNull(txtPoliceState.Text));
+            cmd.Parameters.AddWithValue("@police_state", EmptyToDbNull(SelText(ddlPoliceState)));
+            cmd.Parameters.AddWithValue("@police_district", EmptyToDbNull(SelText(ddlPoliceDistrict))); // NEW
             cmd.Parameters.AddWithValue("@police_pincode", EmptyToDbNull(txtPolicePincode.Text));
             cmd.Parameters.AddWithValue("@police_contact", EmptyToDbNull(txtPoliceContact.Text));
             cmd.Parameters.AddWithValue("@police_email", EmptyToDbNull(txtPoliceEmail.Text));
 
             // Point 10 Post Office
             cmd.Parameters.AddWithValue("@post_office_booking", EmptyToDbNull(txtPostOfficeBooking.Text));
-
-            // Landline & Address
             cmd.Parameters.AddWithValue("@landline_no", EmptyToDbNull(txtLandlineNo.Text));
             cmd.Parameters.AddWithValue("@top_address", EmptyToDbNull(txtTopAddress.Text));
             cmd.Parameters.AddWithValue("@top_city", EmptyToDbNull(txtTopCity.Text));
-            cmd.Parameters.AddWithValue("@top_state", EmptyToDbNull(txtTopState.Text));
+            cmd.Parameters.AddWithValue("@top_state", EmptyToDbNull(SelText(ddlTopState)));
+            cmd.Parameters.AddWithValue("@top_district", EmptyToDbNull(SelText(ddlTopDistrict)));     // NEW
             cmd.Parameters.AddWithValue("@top_pincode", EmptyToDbNull(txtTopPincode.Text));
+            cmd.Parameters.AddWithValue("@top_mobile", EmptyToDbNull(txtTopMobile.Text));             // NEW (was collected but never sent)
+            cmd.Parameters.AddWithValue("@top_email", EmptyToDbNull(txtTopEmail.Text));               // NEW (was collected but never sent)
 
             // Point 12 Bank Details
             cmd.Parameters.AddWithValue("@bank_ac_holder_name", txtBankAcHolderName.Text.Trim());
@@ -149,26 +214,26 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             cmd.Parameters.AddWithValue("@bank_branch_name", EmptyToDbNull(txtBankBranchName.Text));
             cmd.Parameters.AddWithValue("@bank_ifsc_code", txtBankIfscCode.Text.Trim().ToUpper());
 
-            // Point 13 AES
+            // Point 13 AES (ID card name and number are 2 separate boxes, saved in the same existing column)
             cmd.Parameters.AddWithValue("@aes_name", EmptyToDbNull(txtAesName.Text));
             cmd.Parameters.AddWithValue("@aes_designation", EmptyToDbNull(txtAesDesignation.Text));
             cmd.Parameters.AddWithValue("@aes_mobile", EmptyToDbNull(txtAesMobile.Text));
             cmd.Parameters.AddWithValue("@aes_email", EmptyToDbNull(txtAesEmail.Text));
-            cmd.Parameters.AddWithValue("@aes_id_card_name_number", EmptyToDbNull(txtAesIdCardNameNumber.Text));
+            cmd.Parameters.AddWithValue("@aes_id_card_name_number", EmptyToDbNull(CombineIdCardDetails(txtAesIdCardName.Text, txtAesIdCardNumber.Text)));
 
             // Point 14 Day-wise capacity
-            cmd.Parameters.AddWithValue("@day1_fn", IntOrDbNull(txtDay1Fn.Text));
-            cmd.Parameters.AddWithValue("@day1_an", IntOrDbNull(txtDay1An.Text));
-            cmd.Parameters.AddWithValue("@day2_fn", IntOrDbNull(txtDay2Fn.Text));
-            cmd.Parameters.AddWithValue("@day2_an", IntOrDbNull(txtDay2An.Text));
-            cmd.Parameters.AddWithValue("@day3_fn", IntOrDbNull(txtDay3Fn.Text));
-            cmd.Parameters.AddWithValue("@day3_an", IntOrDbNull(txtDay3An.Text));
-            cmd.Parameters.AddWithValue("@day4_fn", IntOrDbNull(txtDay4Fn.Text));
-            cmd.Parameters.AddWithValue("@day4_an", IntOrDbNull(txtDay4An.Text));
-            cmd.Parameters.AddWithValue("@day5_fn", IntOrDbNull(txtDay5Fn.Text));
-            cmd.Parameters.AddWithValue("@day5_an", IntOrDbNull(txtDay5An.Text));
+            // Days 1 to 5 still go to the existing @dayN_fn / @dayN_an parameters (so the existing table / PDF keep working).
+            for (int i = 1; i <= 5; i++)
+            {
+                bool hasDay = i <= days.Count;
+                cmd.Parameters.AddWithValue("@day" + i + "_fn", hasDay ? IntOrDbNull(days[i - 1].Fn) : DBNull.Value);
+                cmd.Parameters.AddWithValue("@day" + i + "_an", hasDay ? IntOrDbNull(days[i - 1].An) : DBNull.Value);
+            }
+            // NEW: the full dynamic list (any number of days) -> "DAY 1:FN=100,AN=80;DAY 2:FN=...,AN=...;"
+            cmd.Parameters.AddWithValue("@day_count", days.Count);
+            cmd.Parameters.AddWithValue("@day_wise_capacity", BuildDayWiseCapacity(days));
 
-            // Point 15 Undertaking
+            // Point 15 Undertaking (both checkboxes are mandatory, SIGNATURE / NAME / PLACE / DATE are non-mandatory)
             cmd.Parameters.AddWithValue("@undertaking_accepted", chkUndertaking1.Checked && chkUndertaking2.Checked);
             cmd.Parameters.AddWithValue("@undertaking_name", EmptyToDbNull(txtUndertakingName.Text));
             cmd.Parameters.AddWithValue("@undertaking_place", EmptyToDbNull(txtUndertakingPlace.Text));
@@ -194,14 +259,15 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             newId = Convert.ToInt32(outParam.Value);
         }
 
+        // 1) Data has been sent to the server (above).
+        // 2) The PDF of the whole page along with the saved data is generated by the PDF page.
         if (newId > 0)
         {
             Response.Redirect("~/HO/ExamSuperintendentAcceptance_Pdf.aspx?id=" + newId, false);
         }
         else
         {
-            lblMessage.ForeColor = Color.Red;
-            lblMessage.Text = "Something went wrong while saving. Please try again.";
+            ShowError("Something went wrong while saving. Please try again.");
         }
 
     }
@@ -211,22 +277,40 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Response.Redirect(Request.Url.ToString(), false);
     }
 
+    private void ShowError(string message)
+    {
+        lblMessage.ForeColor = Color.Red;
+        lblMessage.Text = message;
+
+        // The page keeps its scroll position after a postback, so bring the message into view.
+        ClientScript.RegisterStartupScript(GetType(), "scrollToMessage",
+            "(function(){var m=document.getElementById('" + lblMessage.ClientID + "');" +
+            "var go=function(){setTimeout(function(){if(m&&m.scrollIntoView){m.scrollIntoView();}},60);};" +
+            "if(document.readyState==='complete'){go();}else{window.addEventListener('load',go);}})();", true);
+    }
+
+    #endregion
+
+    #region Prefill (CITY NAME & CENTRE CODE, REGIONAL CENTER, MOBILE, EMAIL)
+
     private void LoadVenuePrefillData(int venueId)
     {
         string fallbackName = Request.QueryString["name"] ?? "";
         string fallbackEmail = Request.QueryString["email"] ?? "";
         string fallbackMobile = Request.QueryString["mobile"] ?? "";
 
-        txtEsName.Text = fallbackName.ToUpperInvariant();
+        EsNameFromVenue = fallbackName.ToUpperInvariant();
         txtTelEmail.Text = fallbackEmail;
         txtEsMobile.Text = DigitsOnly(fallbackMobile, 10);
+        txtTelMobile.Text = txtEsMobile.Text;
 
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(
-            @"SELECT v.es_name, v.es_mail, v.es_phone, v.venue_name, v.venue_code, v.City,
-                     ec.Code AS city_code, ec.Name AS city_name
+            @"SELECT v.es_name, v.es_mail, v.es_phone, v.venue_name, v.venue_code, v.City, v.Rc_ID,
+                     ec.Code AS city_code, ec.Name AS city_name, rc.Name AS rc_name
               FROM Exam_Venues v
               LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID
+              LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID
               WHERE v.venue_id = @venue_id AND v.RC_IsActive = 1", conn))
         {
             cmd.Parameters.AddWithValue("@venue_id", venueId);
@@ -243,28 +327,490 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 string city = DbString(rdr["City"]);
                 string cityName = DbString(rdr["city_name"]);
                 string cityCode = DbString(rdr["city_code"]);
+                string rcName = DbString(rdr["rc_name"]);
 
-                if (!string.IsNullOrWhiteSpace(esName)) txtEsName.Text = esName.ToUpperInvariant();
+                int rcId;
+                if (int.TryParse(DbString(rdr["Rc_ID"]), out rcId)) RcId = rcId;
+
+                if (!string.IsNullOrWhiteSpace(esName)) EsNameFromVenue = esName.ToUpperInvariant();
                 if (!string.IsNullOrWhiteSpace(esMail)) txtTelEmail.Text = esMail;
-                if (!string.IsNullOrWhiteSpace(esPhone)) txtEsMobile.Text = DigitsOnly(esPhone, 10);
+                if (!string.IsNullOrWhiteSpace(esPhone))
+                {
+                    txtEsMobile.Text = DigitsOnly(esPhone, 10);
+                    txtTelMobile.Text = txtEsMobile.Text;   // section 7 MOBILE is prefilled the same way
+                }
 
-                // Final changes: City Name & Centre Code comes from RC dashboard venue data.
+                // Section 1: NAME OF REGIONAL CENTER = "NIELIT " + Regional Center name from the venue's Rc_ID
+                txtRcName.Text = BuildRcNameDisplay(rcName);
+
+                // City Name & Centre Code comes from RC dashboard venue data.
                 txtCityNameCentreCode.Text = BuildCityCentreDisplay(city, cityName, cityCode, venueName, venueCode);
             }
         }
     }
 
+    private string BuildRcNameDisplay(string rcName)
+    {
+        rcName = (rcName ?? "").Trim();
+        if (rcName == "") return "";
+        if (rcName.StartsWith("NIELIT", StringComparison.OrdinalIgnoreCase)) return rcName;   // do not double the prefix
+        return "NIELIT " + rcName;
+    }
+
+    #endregion
+
+    #region STATE / DISTRICT drop downs
+
+    // STATE drop down  -> stored procedure USP_GetStatesByCourseRc  (@course_id, @rc_id)
+    // DISTRICT drop down -> stored procedure USP_GetDistrictsByState (@state_id)
+    // (Both are in the SQL script ExamSuperintendentAcceptance_StoredProcedures.sql - edit them there if the logic changes.)
+
+    private DropDownList[] AllStateDropDowns()
+    {
+        return new DropDownList[] { ddlCommState, ddlVenueState, ddlDmState, ddlPoliceState, ddlTopState };
+    }
+
+    private DropDownList DistrictFor(DropDownList state)
+    {
+        if (state == ddlCommState) return ddlCommDistrict;
+        if (state == ddlVenueState) return ddlVenueDistrict;
+        if (state == ddlDmState) return ddlDmDistrict;
+        if (state == ddlPoliceState) return ddlPoliceDistrict;
+        if (state == ddlTopState) return ddlTopDistrict;
+        return null;
+    }
+
+    private void BindAllStates()
+    {
+        DataTable dt = GetStates();
+
+        if (dt.Rows.Count == 0)
+        {
+            lblMessage.ForeColor = Color.Red;
+            lblMessage.Text = "No states are configured for this Regional Center. Please contact the Regional Center / administrator.";
+        }
+
+        foreach (DropDownList ddlState in AllStateDropDowns())
+        {
+            ddlState.Items.Clear();
+            ddlState.Items.Add(new ListItem("-- Select State --", ""));
+            foreach (DataRow row in dt.Rows)
+                ddlState.Items.Add(new ListItem(row["Name"].ToString(), row["ID"].ToString()));
+
+            // Only one state allowed for this RC -> pre-select it (same behaviour as the RC dashboard)
+            if (dt.Rows.Count == 1)
+                ddlState.SelectedValue = dt.Rows[0]["ID"].ToString();
+
+            BindDistricts(DistrictFor(ddlState), ddlState.SelectedValue);
+        }
+    }
+
+    private DataTable GetStates()
+    {
+        DataTable dt = new DataTable();
+        if (RcId <= 0) return dt;
+
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand("USP_GetStatesByCourseRc", conn))
+        {
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@course_id", CourseIdForStates);
+            cmd.Parameters.AddWithValue("@rc_id", RcId);
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                da.Fill(dt);
+            }
+        }
+        return dt;
+    }
+
+    private void BindDistricts(DropDownList ddlDistrict, string stateIdText)
+    {
+        ddlDistrict.Items.Clear();
+        ddlDistrict.Items.Add(new ListItem("-- Select District --", ""));
+
+        int stateId;
+        if (!int.TryParse(stateIdText, out stateId) || stateId <= 0) return;
+
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand("USP_GetDistrictsByState", conn))
+        {
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@state_id", stateId);
+            conn.Open();
+            using (SqlDataReader rdr = cmd.ExecuteReader())
+            {
+                while (rdr.Read())
+                    ddlDistrict.Items.Add(new ListItem(rdr["Name"].ToString(), rdr["ID"].ToString()));
+            }
+        }
+    }
+
+    // One handler for all 5 STATE drop downs: reload the matching DISTRICT drop down.
+    protected void ddlState_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        DropDownList ddlState = (DropDownList)sender;
+        BindDistricts(DistrictFor(ddlState), ddlState.SelectedValue);
+
+        if (ddlState == ddlCommState && chkSameAsComm.Checked)
+            CopyCommToVenue();
+    }
+
+    protected void ddlCommDistrict_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        if (chkSameAsComm.Checked)
+            CopyCommToVenue();
+    }
+
+    private string SelText(DropDownList ddl)
+    {
+        if (ddl.SelectedItem == null || string.IsNullOrEmpty(ddl.SelectedValue)) return "";
+        return ddl.SelectedItem.Text.Trim();
+    }
+
+    private void SelectByValue(DropDownList ddl, string value)
+    {
+        ddl.ClearSelection();
+        ListItem item = ddl.Items.FindByValue(value ?? "");
+        if (item != null) item.Selected = true;
+    }
+
+    #endregion
+
+    #region Section 6 - "Same as section 5"
+
+    protected void chkSameAsComm_CheckedChanged(object sender, EventArgs e)
+    {
+        if (chkSameAsComm.Checked)
+        {
+            CopyCommToVenue();
+            SetVenueLock(true);    // non-editable
+        }
+        else
+        {
+            SetVenueLock(false);   // editable again
+        }
+    }
+
+    // Copies ALL section 5 sub-sections (Organization, Address, City, State, District, Pincode) into section 6.
+    private void CopyCommToVenue()
+    {
+        txtVenueOrgName.Text = txtCommOrgName.Text;
+        txtVenueAddress.Text = txtCommAddress.Text;
+        txtVenueCity.Text = txtCommCity.Text;
+        txtVenuePincode.Text = txtCommPincode.Text;
+
+        SelectByValue(ddlVenueState, ddlCommState.SelectedValue);
+        BindDistricts(ddlVenueDistrict, ddlVenueState.SelectedValue);
+        SelectByValue(ddlVenueDistrict, ddlCommDistrict.SelectedValue);
+    }
+
+    // Server side ReadOnly / disabled: the copied values are kept in ViewState and are not overwritten by the browser.
+    private void SetVenueLock(bool locked)
+    {
+        txtVenueOrgName.ReadOnly = locked;
+        txtVenueAddress.ReadOnly = locked;
+        txtVenueCity.ReadOnly = locked;
+        txtVenuePincode.ReadOnly = locked;
+        ddlVenueState.Enabled = !locked;
+        ddlVenueDistrict.Enabled = !locked;
+        // txtVenueLandmark has no counterpart in section 5, so it stays editable.
+    }
+
+    #endregion
+
+    #region Section 14 - dynamic days (switch case)
+
+    private void InitDaySection()
+    {
+        switch (DayCaseMode)
+        {
+            case 1:
+                // CASE 1: user can add or subtract days (minimum 1 day).
+                BindManualDays(DefaultDayCount);
+                pnlDayButtons.Visible = true;
+                break;
+
+            case 2:
+                // CASE 2: days are fetched from table E_Date_Sheet (stored procedure USP_GetExamDateSheet).
+                // TODO: this case still needs to be worked on - see BindDateSheetDays().
+                BindDateSheetDays();
+                break;
+
+            default:
+                BindManualDays(DefaultDayCount);
+                pnlDayButtons.Visible = true;
+                break;
+        }
+    }
+
+    private void BindManualDays(int count)
+    {
+        if (count < MinDays) count = MinDays;
+        List<DayRow> list = new List<DayRow>();
+        for (int i = 1; i <= count; i++)
+            list.Add(new DayRow { DayNo = i, Label = "DAY " + i, Fn = "", An = "" });
+        BindDays(list);
+    }
+
+    // CASE 2 (NOT ACTIVE BY DEFAULT)
+    // Reads the date sheet through USP_GetExamDateSheet (select * from E_Date_Sheet order by entry_date desc).
+    // TODO: edit USP_GetExamDateSheet to return only the rows of the current exam (see the SQL script),
+    //       then set DateSheetDateColumn above so the date is shown next to each DAY.
+    private void BindDateSheetDays()
+    {
+        DataTable dt = new DataTable();
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand("USP_GetExamDateSheet", conn))
+        {
+            cmd.CommandType = CommandType.StoredProcedure;
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                da.Fill(dt);
+            }
+        }
+
+        if (dt.Rows.Count == 0)
+        {
+            // Nothing in the date sheet -> fall back to CASE 1 so the form can still be filled.
+            BindManualDays(DefaultDayCount);
+            pnlDayButtons.Visible = true;
+            return;
+        }
+
+        List<DayRow> list = new List<DayRow>();
+        int n = Math.Min(dt.Rows.Count, MaxDays);
+        for (int i = 0; i < n; i++)
+        {
+            string label = "DAY " + (i + 1);
+            if (dt.Columns.Contains(DateSheetDateColumn) && dt.Rows[i][DateSheetDateColumn] != DBNull.Value)
+            {
+                object v = dt.Rows[i][DateSheetDateColumn];
+                label += " (" + (v is DateTime ? ((DateTime)v).ToString("dd-MMM-yyyy") : v.ToString()) + ")";
+            }
+            list.Add(new DayRow { DayNo = i + 1, Label = label, Fn = "", An = "" });
+        }
+        BindDays(list);
+        pnlDayButtons.Visible = false;   // days come from the table, so no add / subtract buttons
+    }
+
+    private void BindDays(List<DayRow> list)
+    {
+        rptDays.DataSource = list;
+        rptDays.DataBind();
+    }
+
+    // Reads the current values of the day rows (works for both cases).
+    private List<DayRow> ReadDaysFromGrid()
+    {
+        List<DayRow> list = new List<DayRow>();
+        foreach (RepeaterItem item in rptDays.Items)
+        {
+            if (item.ItemType != ListItemType.Item && item.ItemType != ListItemType.AlternatingItem) continue;
+
+            Label lbl = (Label)item.FindControl("lblDayName");
+            TextBox fn = (TextBox)item.FindControl("txtFn");
+            TextBox an = (TextBox)item.FindControl("txtAn");
+
+            list.Add(new DayRow
+            {
+                DayNo = item.ItemIndex + 1,
+                Label = lbl != null ? lbl.Text : "DAY " + (item.ItemIndex + 1),
+                Fn = fn != null ? fn.Text.Trim() : "",
+                An = an != null ? an.Text.Trim() : ""
+            });
+        }
+        return list;
+    }
+
+    protected void btnAddDay_Click(object sender, EventArgs e)
+    {
+        if (DayCaseMode != 1) return;   // only CASE 1 lets the user add days
+
+        lblDayMessage.Text = "";
+        List<DayRow> days = ReadDaysFromGrid();
+        if (days.Count >= MaxDays)
+        {
+            lblDayMessage.Text = "Maximum " + MaxDays + " days are allowed.";
+            return;
+        }
+
+        int next = days.Count + 1;
+        days.Add(new DayRow { DayNo = next, Label = "DAY " + next, Fn = "", An = "" });
+        BindDays(days);
+    }
+
+    protected void btnRemoveDay_Click(object sender, EventArgs e)
+    {
+        if (DayCaseMode != 1) return;   // only CASE 1 lets the user subtract days
+
+        lblDayMessage.Text = "";
+        List<DayRow> days = ReadDaysFromGrid();
+        if (days.Count <= MinDays)
+        {
+            lblDayMessage.Text = "Minimum " + MinDays + " day is required.";
+            return;
+        }
+
+        days.RemoveAt(days.Count - 1);
+        BindDays(days);
+    }
+
+    private string BuildDayWiseCapacity(List<DayRow> days)
+    {
+        StringBuilder sb = new StringBuilder();
+        foreach (DayRow d in days)
+            sb.Append("DAY ").Append(d.DayNo).Append(":FN=").Append(d.Fn).Append(",AN=").Append(d.An).Append(";");
+        return sb.ToString();
+    }
+
+    #endregion
+
+    #region Validation
+
+    private void Req(List<ReqField> list, WebControl control, string label, int maxLength)
+    {
+        list.Add(new ReqField { Control = control, Label = label, MaxLength = maxLength });
+    }
+
+    private bool IsBlank(WebControl control)
+    {
+        TextBox tb = control as TextBox;
+        if (tb != null) return string.IsNullOrWhiteSpace(tb.Text);
+
+        DropDownList ddl = control as DropDownList;
+        if (ddl != null) return string.IsNullOrEmpty(ddl.SelectedValue);
+
+        return false;
+    }
 
     private string ValidateForm()
     {
         NormalizeFormValues();
 
-        // Final changes: ES name is uppercase letters/spaces only. Digits and special characters are rejected server-side too.
-        if (!IsUpperLettersAndSpaces(txtEsName.Text))
-            return "ES Name must contain capital letters only. Digits and special characters are not allowed.";
+        // ---------------------------------------------------------------------------------------
+        // NOTE POINT 1: the WHOLE form is mandatory, except SIGNATURE, NAME, PLACE and DATE of
+        // section 15 (they are intentionally NOT in this list).
+        // CITY: free text - enter anything, MAX LENGTH IS 100.
+        // ---------------------------------------------------------------------------------------
+        List<ReqField> req = new List<ReqField>();
+
+        Req(req, txtCityNameCentreCode, "City Name & Centre Code", 50);
+
+        // Section 1 to 3
+        Req(req, txtRcName, "Name of Regional Center", 150);
+        Req(req, txtEsDesignation, "Designation", 50);                         // max 50 characters (spaces counted)
+        Req(req, txtEsIdCardName, "ES Identity Card Name", 50);
+        Req(req, txtEsIdCardNumber, "ES Identity Card Number", 30);
+        Req(req, txtEsMobile, "ES Mobile Number", 10);
+
+        // Section 4
+        Req(req, txtNielitRcNameComm, "Name of NIELIT Regional Centre/School/College/Institute", 250);
+
+        // Section 5
+        Req(req, txtCommOrgName, "Section 5 Organization Name", 100);
+        Req(req, txtCommAddress, "Section 5 Address", 300);
+        Req(req, ddlVenueStatus, "Status of Venue", 0);
+        Req(req, txtCommCity, "Section 5 City", 100);                          // City: enter anything, max length 100
+        Req(req, ddlCommState, "Section 5 State", 0);
+        Req(req, ddlCommDistrict, "Section 5 District", 0);
+        Req(req, txtCommPincode, "Section 5 Pincode", 6);
+
+        // Section 6
+        Req(req, txtVenueOrgName, "Section 6 Organization Name", 100);
+        Req(req, txtVenueAddress, "Section 6 Address", 300);
+        Req(req, txtVenueLandmark, "Section 6 Permanent Land Mark", 200);
+        Req(req, txtVenueCity, "Section 6 City", 100);                         // City: enter anything, max length 100
+        Req(req, ddlVenueState, "Section 6 State", 0);
+        Req(req, ddlVenueDistrict, "Section 6 District", 0);
+        Req(req, txtVenuePincode, "Section 6 Pincode", 6);
+
+        // Section 7
+        Req(req, txtTelOffice, "Office (Telephone Number)", 10);
+        Req(req, txtTelMobile, "Mobile", 10);
+        Req(req, txtTelAltMobile, "Alternate Mobile", 10);
+        Req(req, txtTelEmail, "Email", 150);
+        Req(req, txtTelAltEmail, "Alternate Email", 150);
+
+        // Section 8
+        Req(req, txtDmOfficeAddress, "Section 8 Address", 400);
+        Req(req, txtDmCity, "Section 8 City", 100);                            // City: enter anything, max length 100
+        Req(req, ddlDmState, "Section 8 State", 0);
+        Req(req, ddlDmDistrict, "Section 8 District", 0);
+        Req(req, txtDmPincode, "Section 8 Pincode", 6);
+        Req(req, txtDmContact, "Section 8 Contact Number", 10);
+        Req(req, txtDmEmail, "Section 8 Email ID", 150);
+
+        // Section 9
+        Req(req, txtPoliceAddress, "Section 9 Address", 400);
+        Req(req, txtPoliceCity, "Section 9 City", 100);                        // City: enter anything, max length 100
+        Req(req, ddlPoliceState, "Section 9 State", 0);
+        Req(req, ddlPoliceDistrict, "Section 9 District", 0);
+        Req(req, txtPolicePincode, "Section 9 Pincode", 6);
+        Req(req, txtPoliceContact, "Section 9 Contact Number", 10);
+        Req(req, txtPoliceEmail, "Section 9 Email ID", 150);
+
+        // Section 10
+        Req(req, txtPostOfficeBooking, "Booking Office", 300);
+        Req(req, txtLandlineNo, "Telephone No. (Landline)", 10);
+        Req(req, txtTopAddress, "Section 10 Address", 400);
+        Req(req, txtTopCity, "Section 10 City", 100);                          // City: enter anything, max length 100
+        Req(req, ddlTopState, "Section 10 State", 0);
+        Req(req, ddlTopDistrict, "Section 10 District", 0);
+        Req(req, txtTopPincode, "Section 10 Pincode", 6);
+        Req(req, txtTopMobile, "Section 10 Mobile / Contact Number", 10);
+        Req(req, txtTopEmail, "Section 10 Email ID", 150);
+
+        // Section 12
+        Req(req, txtBankAcHolderName, "Name of A/C Holder", 200);
+        Req(req, txtBankPanNumber, "PAN Card Number", 10);
+        Req(req, ddlAccountType, "Account Type", 0);
+        Req(req, txtBankAccountNumber, "Account Number", 30);
+        Req(req, txtBankName, "Name of the Bank", 150);
+        Req(req, txtBankBranchName, "Branch Name", 200);
+        Req(req, txtBankIfscCode, "IFSC Code", 11);
+
+        // Section 13
+        Req(req, txtAesName, "AES Name", 150);
+        Req(req, txtAesDesignation, "AES Designation", 150);
+        Req(req, txtAesMobile, "AES Mobile", 10);
+        Req(req, txtAesEmail, "AES Email", 150);
+        Req(req, txtAesIdCardName, "AES ID Card Name", 50);
+        Req(req, txtAesIdCardNumber, "AES ID Card Number", 30);
+
+        foreach (ReqField r in req)
+        {
+            if (IsBlank(r.Control))
+                return r.Label + " is required.";
+
+            TextBox tb = r.Control as TextBox;
+            if (tb != null && r.MaxLength > 0 && tb.Text.Trim().Length > r.MaxLength)
+                return r.Label + " cannot exceed " + r.MaxLength + " characters.";
+        }
+
+        // Section 14 - every displayed day needs FN and AN (minimum 1 day)
+        List<DayRow> days = ReadDaysFromGrid();
+        if (days.Count < MinDays)
+            return "At least " + MinDays + " day is required in section 14.";
+        foreach (DayRow d in days)
+        {
+            if (!IsValidDigitsMax(d.Fn, 4) || d.Fn == "")
+                return d.Label + " FN candidates is required and must be a number (maximum 4 digits).";
+            if (!IsValidDigitsMax(d.An, 4) || d.An == "")
+                return d.Label + " AN candidates is required and must be a number (maximum 4 digits).";
+        }
+
+        // Section 15 - BOTH undertaking checkboxes must be ticked
+        if (!chkUndertaking1.Checked || !chkUndertaking2.Checked)
+            return "Please accept both Undertaking points in section 15.";
+
+        // ----- Format checks -----
 
         if (!IsValidAlphaNumericMax(txtEsIdCardNumber.Text, 30))
             return "ES ID Card Number must contain only letters and digits.";
+
+        if (!IsValidAlphaNumericMax(txtAesIdCardNumber.Text, 30))
+            return "AES ID Card Number must contain only letters and digits.";
 
         // 1. Mobile numbers - exactly 10 digits
         if (!IsValidDigits(txtEsMobile.Text, 10))
@@ -279,82 +825,78 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         if (!IsValidDigits(txtAesMobile.Text, 10))
             return "AES Mobile Number must be exactly 10 digits.";
 
-        // 2. State - maximum 30 characters
-        if (txtCommState.Text.Trim().Length > 30)
-            return "Communication State cannot exceed 30 characters.";
+        // 2. Pincode - numeric only, exactly 6 digits (all 5 address blocks)
+        if (!IsValidDigits(txtCommPincode.Text, 6))
+            return "Section 5 Pincode must contain exactly 6 digits (numbers only).";
 
-        if (txtVenueState.Text.Trim().Length > 30)
-            return "Venue State cannot exceed 30 characters.";
+        if (!IsValidDigits(txtVenuePincode.Text, 6))
+            return "Section 6 Pincode must contain exactly 6 digits (numbers only).";
 
-        if (txtDmState.Text.Trim().Length > 30)
-            return "District Magistrate State cannot exceed 30 characters.";
+        if (!IsValidDigits(txtDmPincode.Text, 6))
+            return "Section 8 Pincode must contain exactly 6 digits (numbers only).";
 
-        if (txtPoliceState.Text.Trim().Length > 30)
-            return "Police Station State cannot exceed 30 characters.";
+        if (!IsValidDigits(txtPolicePincode.Text, 6))
+            return "Section 9 Pincode must contain exactly 6 digits (numbers only).";
 
-        if (txtTopState.Text.Trim().Length > 30)
-            return "State cannot exceed 30 characters.";
+        if (!IsValidDigits(txtTopPincode.Text, 6))
+            return "Section 10 Pincode must contain exactly 6 digits (numbers only).";
 
-        // 3. Pincode - maximum 6 digits
-        if (!IsValidDigitsMax(txtCommPincode.Text, 6))
-            return "Communication Pincode must contain digits only and cannot exceed 6 digits.";
-
-        if (!IsValidDigitsMax(txtVenuePincode.Text, 6))
-            return "Venue Pincode must contain digits only and cannot exceed 6 digits.";
-
-        if (!IsValidDigitsMax(txtDmPincode.Text, 6))
-            return "District Magistrate Pincode must contain digits only and cannot exceed 6 digits.";
-
-        if (!IsValidDigitsMax(txtPolicePincode.Text, 6))
-            return "Police Station Pincode must contain digits only and cannot exceed 6 digits.";
-
-        if (!IsValidDigitsMax(txtTopPincode.Text, 6))
-            return "Pincode must contain digits only and cannot exceed 6 digits.";
-
-        // 4. Telephone - maximum 10 digits
+        // 3. Telephone / contact numbers - maximum 10 digits
         if (!IsValidDigitsMax(txtTelOffice.Text, 10))
             return "Office Telephone cannot exceed 10 digits.";
 
         if (!IsValidDigitsMax(txtLandlineNo.Text, 10))
             return "Landline Number cannot exceed 10 digits.";
 
+        if (!IsValidDigitsMax(txtDmContact.Text, 10))
+            return "District Magistrate Contact Number cannot exceed 10 digits.";
+
         if (!IsValidDigitsMax(txtPoliceContact.Text, 10))
             return "Police Contact Number cannot exceed 10 digits.";
 
+        if (!IsValidDigitsMax(txtTopMobile.Text, 10))
+            return "Post Office Contact Number cannot exceed 10 digits.";
 
-        // 5. PAN Card - maximum 10 characters (letters + digits only)
-        if (!IsValidAlphaNumericMax(txtBankPanNumber.Text, 10))
-            return "PAN Card must contain only letters and digits and cannot exceed 10 characters.";
+        // 4. PAN Card - 10 characters in the format AAAAA9999A
+        if (!Regex.IsMatch(txtBankPanNumber.Text.Trim(), "^[A-Z]{5}[0-9]{4}[A-Z]{1}$"))
+            return "Enter a valid PAN Card number (e.g. AAAAA0000A).";
 
-        // 6. Account Number - maximum 30 characters
+        // 5. Account Number - maximum 30 characters
         if (txtBankAccountNumber.Text.Trim().Length > 30)
             return "Account Number cannot exceed 30 characters.";
 
-        // 7. IFSC Code - maximum 11 characters (letters + digits only)
-        if (!IsValidAlphaNumericMax(txtBankIfscCode.Text, 11))
-            return "IFSC Code must contain only letters and digits and cannot exceed 11 characters.";
+        // 6. IFSC Code - IFSC (Indian Financial System Code) in India is exactly 11 characters long.
+        if (!IsValidAlphaNumericMax(txtBankIfscCode.Text, 11) || txtBankIfscCode.Text.Trim().Length != 11)
+            return "IFSC Code must be exactly 11 characters (letters and digits only).";
 
-
-        // 8. Email - must contain @ in the middle
+        // 7. Email - must contain @ in the middle
         if (!IsValidEmail(txtTelEmail.Text))
             return "Telephone Email must contain @ in the middle.";
 
         if (!IsValidEmail(txtTelAltEmail.Text))
             return "Alternate Email must contain @ in the middle.";
 
+        if (!IsValidEmail(txtDmEmail.Text))
+            return "District Magistrate Email must contain @ in the middle.";
+
         if (!IsValidEmail(txtPoliceEmail.Text))
             return "Police Station Email must contain @ in the middle.";
+
+        if (!IsValidEmail(txtTopEmail.Text))
+            return "Post Office Email must contain @ in the middle.";
 
         if (!IsValidEmail(txtAesEmail.Text))
             return "AES Email must contain @ in the middle.";
 
         return "";
     }
+
     // Custom validator for Undertaking checkboxes
     protected void cvUndertaking_ServerValidate(object source, ServerValidateEventArgs args)
     {
         args.IsValid = chkUndertaking1.Checked && chkUndertaking2.Checked;
     }
+
     private bool IsValidDigits(string value, int exactLength)
     {
         if (string.IsNullOrEmpty(value))
@@ -413,6 +955,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         return true;
     }
+
     private bool IsValidEmail(string value)
     {
         if (string.IsNullOrEmpty(value))
@@ -433,8 +976,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     private void NormalizeFormValues()
     {
-        // Final changes: server-side cleanup mirrors the browser restrictions so pasted values are also controlled.
-        txtEsName.Text = KeepUpperLettersAndSpaces(txtEsName.Text);
+        // Server-side cleanup mirrors the browser restrictions so pasted values are also controlled.
         txtEsMobile.Text = DigitsOnly(txtEsMobile.Text, 10);
         txtTelMobile.Text = DigitsOnly(txtTelMobile.Text, 10);
         txtTelAltMobile.Text = DigitsOnly(txtTelAltMobile.Text, 10);
@@ -446,11 +988,18 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         txtTopPincode.Text = DigitsOnly(txtTopPincode.Text, 6);
         txtTelOffice.Text = DigitsOnly(txtTelOffice.Text, 10);
         txtLandlineNo.Text = DigitsOnly(txtLandlineNo.Text, 10);
+        txtDmContact.Text = DigitsOnly(txtDmContact.Text, 10);
         txtPoliceContact.Text = DigitsOnly(txtPoliceContact.Text, 10);
+        txtTopMobile.Text = DigitsOnly(txtTopMobile.Text, 10);
         txtBankPanNumber.Text = AlphaNumericOnly(txtBankPanNumber.Text, 10);
         txtBankIfscCode.Text = AlphaNumericOnly(txtBankIfscCode.Text, 11);
         txtEsIdCardNumber.Text = AlphaNumericOnly(txtEsIdCardNumber.Text, 30);
+        txtAesIdCardNumber.Text = AlphaNumericOnly(txtAesIdCardNumber.Text, 30);
     }
+
+    #endregion
+
+    #region Helpers
 
     private string BuildCityCentreDisplay(string city, string cityName, string cityCode, string venueName, string venueCode)
     {
@@ -473,15 +1022,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         if (cardType == "") return cardNumber;
         if (cardNumber == "") return cardType;
         return cardType + " - " + cardNumber;
-    }
-
-    private string CombineAddressLines(string line2, string line3)
-    {
-        line2 = (line2 ?? "").Trim();
-        line3 = (line3 ?? "").Trim();
-        if (line2 == "") return line3;
-        if (line3 == "") return line2;
-        return line2 + Environment.NewLine + line3;
     }
 
     private string DigitsOnly(string value, int maxLength)
@@ -512,37 +1052,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         return result;
     }
 
-    private string KeepUpperLettersAndSpaces(string value)
-    {
-        string result = "";
-        bool lastWasSpace = false;
-        foreach (char c in (value ?? ""))
-        {
-            if (char.IsLetter(c))
-            {
-                result += char.ToUpperInvariant(c);
-                lastWasSpace = false;
-            }
-            else if (char.IsWhiteSpace(c) && !lastWasSpace)
-            {
-                result += " ";
-                lastWasSpace = true;
-            }
-        }
-        return result.Trim();
-    }
-
-    private bool IsUpperLettersAndSpaces(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return false;
-        foreach (char c in value.Trim())
-        {
-            if (c != ' ' && (!char.IsLetter(c) || char.ToUpperInvariant(c) != c))
-                return false;
-        }
-        return true;
-    }
-
     private string DbString(object value)
     {
         return value == null || value == DBNull.Value ? "" : value.ToString().Trim();
@@ -559,5 +1068,27 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         int result;
         if (int.TryParse(value, out result)) return result;
         return DBNull.Value;
+    }
+
+    #endregion
+
+    protected void txtCommAddress_TextChanged(object sender, EventArgs e)
+    {
+
+    }
+
+    protected void ddlVenueStatus_SelectedIndexChanged(object sender, EventArgs e)
+    {
+
+    }
+
+    protected void txtUndertakingDate_TextChanged(object sender, EventArgs e)
+    {
+
+    }
+
+    protected void txtEsIdCardName_TextChanged(object sender, EventArgs e)
+    {
+
     }
 }
