@@ -1,4 +1,4 @@
-<%@ Page Language="C#" AutoEventWireup="true" CodeFile="ExamCentreConsent.aspx.cs" Inherits="ExamCentreConsent" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true" CodeFile="ExamCentreConsent.aspx.cs" Inherits="ExamCentreConsent" %>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head runat="server">
@@ -147,34 +147,31 @@
         .rbl label { margin-right: 16px !important; margin-left: 4px !important; font-weight: 400; }
         .rbl input[type="radio"] { margin-right: 4px; }
 
-        .annexure9-container {
-            border: 2px solid #000; padding: 35px;
-            font-family: 'Times New Roman', Times, serif;
-            color: #000; line-height: 1.6; background: #fff;
-        }
-        .annexure9-header { text-align: right; font-weight: bold; font-size: 1.05em; margin-bottom: 15px; }
-        .annexure9-title { text-align: center; font-weight: bold; font-size: 1.1em; margin-bottom: 4px; }
-        .annexure9-subtitle { text-align: center; font-weight: bold; font-size: 0.9em; margin-bottom: 20px; }
-        .annexure9-decl-title { text-align: center; font-weight: bold; text-decoration: underline; margin-bottom: 15px; }
-        .annexure9-body { text-align: justify; font-size: 1em; text-indent: 30px; margin-bottom: 15px; }
-        .annexure9-undertaking-list { list-style-type: lower-alpha; padding-left: 25px; }
-        .annexure9-undertaking-list li { text-align: justify; margin-bottom: 10px; font-size: 0.98em; }
-        .annexure9-details-box { border: 1px solid #000; padding: 12px; margin: 20px 0; font-size: 0.95em; }
-        .annexure-fill { font-weight: bold; text-decoration: underline; padding: 0 4px; }
+        /* ===== OTP blocks ===== */
+        .otp-block { border: 1px solid #d7dce1; border-radius: 8px; padding: 14px 18px; margin: 14px 0; background: #fff; }
+        .otp-block h6 { color: #0b3d66; font-weight: 700; margin-bottom: 10px; }
+        .verified-box { background: #e9f7ee; border: 1px solid #b7e1c6; border-left: 4px solid #1e7e34; color: #14532d;
+                        border-radius: 8px; padding: 10px 16px; font-weight: 600; }
+        .captcha-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+        .captcha-row img { border: 1px solid #d7dce1; border-radius: 4px; background: #fff; height: 40px; }
+        .captcha-input { max-width: 170px; letter-spacing: 0.1em; }
+        .msg-ok { color: #1e7e34; font-weight: 600; display: block; margin-top: 8px; }
+        .msg-err { color: #c0392b; font-weight: 600; display: block; margin-top: 8px; }
+        /* ===== OTP digit boxes ===== */
+        .otp-boxes { display: flex; gap: 8px; flex-wrap: nowrap; }
+        .otp-digit { width: 44px; height: 52px; text-align: center; font-size: 1.4rem; font-weight: 700;
+                     border: 1px solid #b8c4cf; border-radius: 6px; padding: 0; background: #fff; color: #0b3d66; }
+        .otp-digit:focus { outline: none; border-color: #0b3d66; box-shadow: 0 0 0 3px rgba(11,61,102,0.18); }
+        .otp-err { color: #c0392b; font-weight: 600; display: none; margin-top: 6px; font-size: 0.9rem; }
+        .link-resend { display: inline-block; margin-top: 10px; font-size: 0.9rem; }
 
-        @media print {
-            body { background: #fff !important; }
-            .consent-header, .consent-intro, .no-print { display: none !important; }
-            .consent-wrap { max-width: 100% !important; margin: 0 !important; }
-            .consent-body { border: none !important; box-shadow: none !important; padding: 0 !important; }
-            .annexure9-container { border: 2px solid #000 !important; padding: 20px !important; }
-        }
         @media (max-width: 576px) {
             .consent-header, .consent-intro, .consent-body { padding-left: 18px; padding-right: 18px; }
-            .otp-input { max-width: 100%; }
+            .captcha-input { max-width: 100%; }
+            .otp-digit { width: 38px; height: 46px; }
         }
 
-        /* ===== OTP loader ===== */
+        /* ===== loader ===== */
         .otp-loader { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15,30,46,0.55);
                       z-index: 9999; align-items: center; justify-content: center; }
         .otp-loader-box { background: #ffffff; padding: 26px 36px; border-radius: 8px; text-align: center;
@@ -186,11 +183,12 @@
 </head>
 <body>
 <form id="frmConsent" runat="server">
-<!-- Loader: shown while OTP email/SMS are being sent (or OTP is being verified) -->
+<asp:ScriptManager ID="ScriptManager1" runat="server" />
+
 <div id="otpLoader" class="otp-loader" style="display:none;">
     <div class="otp-loader-box">
         <div class="otp-spinner"></div>
-        <div id="otpLoaderText">Sending OTP, please wait...</div>
+        <div id="otpLoaderText">Please wait...</div>
     </div>
 </div>
 <script type="text/javascript">
@@ -205,13 +203,86 @@
         var l = document.getElementById('otpLoader');
         if (l) l.style.display = 'none';
     }
-    // Verify button: run the OTP validator first; show loader only if the OTP box is filled
-    function verifyWithLoader() {
-        if (typeof (Page_ClientValidate) === 'function' && !Page_ClientValidate('Verify'))
+    // run the validators of one group first, show the loader only if they pass
+    function guardedLoader(group, msg) {
+        if (typeof (Page_ClientValidate) === 'function' && !Page_ClientValidate(group))
             return false;
-        return showOtpLoader('Verifying OTP, please wait...');
+        return showOtpLoader(msg);
     }
-    // hide the loader when a page is (re)loaded or restored from cache (Back button)
+    // new captcha picture without reloading the page
+    function refreshCaptcha(imgId, type) {
+        var i = document.getElementById(imgId);
+        if (i) i.src = 'Captcha.ashx?type=' + type + '&r=' + new Date().getTime();
+        return false;
+    }
+    // ---------- OTP digit boxes ----------
+    // <div class="otp-boxes" data-len="6" data-hidden="<id of hidden field>"> is filled with one box per digit.
+    function initOtpBoxes() {
+        var groups = document.querySelectorAll('.otp-boxes');
+        for (var g = 0; g < groups.length; g++) buildOtpBoxes(groups[g]);
+    }
+    function buildOtpBoxes(box) {
+        var len = parseInt(box.getAttribute('data-len'), 10) || 6;
+        box.innerHTML = '';
+        var inputs = [];
+        for (var i = 0; i < len; i++) {
+            var inp = document.createElement('input');
+            inp.type = 'text';
+            inp.className = 'otp-digit';
+            inp.maxLength = 1;
+            inp.setAttribute('inputmode', 'numeric');
+            inp.setAttribute('autocomplete', i === 0 ? 'one-time-code' : 'off');
+            inp.setAttribute('aria-label', 'OTP digit ' + (i + 1));
+            box.appendChild(inp);
+            inputs.push(inp);
+        }
+        function fillFrom(start, text) {
+            var d = (text || '').replace(/\D/g, '');
+            for (var k = 0; k < d.length && start + k < len; k++) inputs[start + k].value = d.charAt(k);
+            var next = Math.min(start + d.length, len - 1);
+            inputs[next].focus();
+        }
+        inputs.forEach(function (inp, idx) {
+            inp.addEventListener('input', function () {
+                var v = inp.value.replace(/\D/g, '');
+                if (v.length > 1) { inp.value = ''; fillFrom(idx, v); return; }   // several digits typed / auto-filled
+                inp.value = v;
+                if (v && idx < len - 1) inputs[idx + 1].focus();
+            });
+            inp.addEventListener('keydown', function (e) {
+                if (e.key === 'Backspace' && !inp.value && idx > 0) { inputs[idx - 1].focus(); inputs[idx - 1].value = ''; e.preventDefault(); }
+                else if (e.key === 'ArrowLeft' && idx > 0) { inputs[idx - 1].focus(); e.preventDefault(); }
+                else if (e.key === 'ArrowRight' && idx < len - 1) { inputs[idx + 1].focus(); e.preventDefault(); }
+                else if (e.key === 'Enter') { e.preventDefault(); var b = document.getElementById(box.getAttribute('data-button')); if (b) b.click(); }
+            });
+            inp.addEventListener('paste', function (e) {
+                e.preventDefault();
+                var t = (e.clipboardData || window.clipboardData).getData('text');
+                fillFrom(idx, t);
+            });
+            inp.addEventListener('focus', function () { inp.select(); });
+        });
+        inputs[0].focus();
+    }
+    // joins the boxes into the hidden field; shows the loader only when all digits are filled
+    function collectOtp(boxId, msg) {
+        var box = document.getElementById(boxId);
+        if (!box) return false;
+        var len = parseInt(box.getAttribute('data-len'), 10) || 6;
+        var ins = box.querySelectorAll('.otp-digit'), v = '';
+        for (var i = 0; i < ins.length; i++) v += ins[i].value;
+        var err = document.getElementById(boxId + 'Err');
+        if (v.length !== len || !/^\d+$/.test(v)) {
+            if (err) { err.textContent = 'Please enter all ' + len + ' digits of the OTP.'; err.style.display = 'block'; }
+            for (var j = 0; j < ins.length; j++) if (!ins[j].value) { ins[j].focus(); break; }
+            return false;
+        }
+        if (err) err.style.display = 'none';
+        document.getElementById(box.getAttribute('data-hidden')).value = v;
+        return showOtpLoader(msg);
+    }
+    document.addEventListener('DOMContentLoaded', initOtpBoxes);
+
     window.addEventListener('pageshow', hideOtpLoader);
 </script>
 
@@ -226,7 +297,7 @@
         <p class="salutation">Dear Centre Superintendent / Authorized Representative,</p>
         <p>
             This form is to obtain your consent for conducting the examination at your institution as an
-            authorized Examination Centre. Kindly fill in all required details accurately.
+            authorized Examination Centre. Please verify your email and mobile number to continue.
         </p>
         <p class="mandatory-note">
             Fields marked with (<span class="required-mark">*</span>) are mandatory.
@@ -235,9 +306,9 @@
 
     <div class="consent-body">
         <asp:HiddenField ID="hdnVenueId" runat="server" Value="0" />
-        <asp:HiddenField ID="hdnOtpSent" runat="server" Value="0" />
+        <asp:HiddenField ID="hdnEmailSent" runat="server" Value="0" />
+        <asp:HiddenField ID="hdnSmsSent" runat="server" Value="0" />
 
-        <!-- ========== VERIFY ========== -->
         <asp:Panel ID="pnlVerify" runat="server">
             <fieldset class="form-section">
                 <legend>Access Verification</legend>
@@ -246,53 +317,113 @@
 
                 <div class="row g-3">
                     <div class="col-12">
-                        <label class="form-label">Authorized Person Name <span class="required-mark">*</span></label>
+                        <label class="form-label">Authorized Person Name</label>
                         <asp:TextBox ID="txtVerifyName" runat="server" CssClass="form-control" MaxLength="200" ReadOnly="true" />
                     </div>
                     <div class="col-12">
-                        <label class="form-label">Registered Email <span class="required-mark">*</span></label>
+                        <label class="form-label">Registered Email</label>
                         <asp:TextBox ID="txtVerifyEmail" runat="server" CssClass="form-control" MaxLength="200" ReadOnly="true" />
                     </div>
                     <div class="col-12">
-                        <label class="form-label">Mobile <span class="required-mark">*</span></label>
+                        <label class="form-label">Mobile</label>
                         <asp:TextBox ID="txtVerifyMobile" runat="server" CssClass="form-control" MaxLength="15" ReadOnly="true" />
                     </div>
                 </div>
 
-                <asp:Label ID="lblVerifyMessage" runat="server" CssClass="field-error d-block mt-2" />
+                <asp:Label ID="lblVerifyMessage" runat="server" CssClass="msg-err" />
 
-                <div class="col-12">
+                <%-- ================= 1. EMAIL ================= --%>
+                <div class="otp-block">
+                    <h6>1. Email verification</h6>
 
-                    <%-- STEP 1: only the Send OTP button is visible until it is clicked --%>
-                    <asp:Panel ID="pnlSendOtp" runat="server">
-                        <div class="form-text mb-2">Click below to receive an OTP on your registered email and mobile.</div>
-                        <asp:Button ID="btnSendOtp" runat="server" Text="Send OTP"
-                            CssClass="btn btn-nielit" CausesValidation="false" OnClick="btnSendOtp_Click"
-                            OnClientClick="return showOtpLoader('Sending OTP, please wait...');" />
+                    <asp:Panel ID="pnlEmailDone" runat="server" Visible="false">
+                        <div class="verified-box">&#10004; Email verified successfully.</div>
                     </asp:Panel>
 
-                    <%-- STEP 2: the Enter OTP box appears only after Send OTP was clicked (hidden until then) --%>
-                    <asp:Panel ID="pnlOtpEntry" runat="server" Visible="false">
-                        <label class="form-label mt-2">Enter OTP <span class="required-mark">*</span></label>
-                        <asp:TextBox ID="txtOtp" runat="server" CssClass="form-control otp-input" MaxLength="6"
-                            placeholder="6-digit OTP" autocomplete="one-time-code" />
-                        <asp:RequiredFieldValidator ID="rfvOtp" runat="server" ControlToValidate="txtOtp"
-                            CssClass="field-error" ErrorMessage="OTP is required." Display="Dynamic" ValidationGroup="Verify" />
-                        <div class="form-text">
-                            OTP sent to your registered email/mobile.
-                            <asp:LinkButton ID="btnResendOtp" runat="server" Text="Resend OTP"
-                                CausesValidation="false" OnClick="btnResendOtp_Click"
-                                OnClientClick="return showOtpLoader('Resending OTP, please wait...');" />
-                        </div>
+                    <asp:Panel ID="pnlEmailAction" runat="server">
 
-                        <div class="verify-actions">
-                            <asp:Button ID="btnVerify" runat="server" Text="Verify &amp; Continue"
-                                CssClass="btn btn-nielit" ValidationGroup="Verify" OnClick="btnVerify_Click"
-                                OnClientClick="return verifyWithLoader();" />
-                        </div>
+                        <%-- STEP 1: captcha -> Send OTP.  Hidden as soon as the OTP is sent; shown again after a wrong OTP. --%>
+                        <asp:Panel ID="pnlEmailCaptcha" runat="server">
+                            <div class="form-text mb-2">Enter the captcha and click the button. A separate OTP is emailed to the Exam Superintendent (ES) and to the Regional Centre (RC).</div>
+                            <div class="captcha-row">
+                                <asp:Image ID="imgCaptchaEmail" runat="server" AlternateText="Captcha" />
+                                <a href="#" onclick="return refreshCaptcha('<%= imgCaptchaEmail.ClientID %>', 1);">Refresh</a>
+                            </div>
+                            <asp:TextBox ID="txtCaptchaEmail" runat="server" CssClass="form-control captcha-input mb-2"
+                                MaxLength="6" placeholder="Captcha" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+                            <asp:RequiredFieldValidator ID="rfvCapEmail" runat="server" ControlToValidate="txtCaptchaEmail"
+                                CssClass="field-error" ErrorMessage="Captcha is required." Display="Dynamic" ValidationGroup="EmailSend" />
+                            <asp:Button ID="btnSendEmailOtp" runat="server" Text="Send OTP on Email"
+                                CssClass="btn btn-nielit" ValidationGroup="EmailSend" OnClick="btnSendEmailOtp_Click"
+                                OnClientClick="return guardedLoader('EmailSend', 'Sending OTP on email, please wait...');" />
+                        </asp:Panel>
+
+                        <%-- STEP 2: OTP sent -> one box per digit --%>
+                        <asp:Panel ID="pnlEmailEntry" runat="server" Visible="false">
+                            <label class="form-label">Enter Email OTP <span class="required-mark">*</span></label>
+                            <div id="otpEmailBoxes" class="otp-boxes" data-len="<%= OtpLength %>"
+                                 data-hidden="<%= hdnEmailOtp.ClientID %>" data-button="<%= btnVerifyEmail.ClientID %>"></div>
+                            <span id="otpEmailBoxesErr" class="otp-err"></span>
+                            <asp:HiddenField ID="hdnEmailOtp" runat="server" />
+                            <div class="mt-2">
+                                <asp:Button ID="btnVerifyEmail" runat="server" Text="Verify Email OTP"
+                                    CssClass="btn btn-nielit" CausesValidation="false" OnClick="btnVerifyEmail_Click"
+                                    OnClientClick="return collectOtp('otpEmailBoxes', 'Verifying OTP, please wait...');" />
+                            </div>
+                            <asp:LinkButton ID="lnkResendEmail" runat="server" CssClass="link-resend" CausesValidation="false"
+                                OnClick="lnkResendEmail_Click">Did not get the OTP? Get a new one</asp:LinkButton>
+                        </asp:Panel>
+
                     </asp:Panel>
-
+                    <asp:Label ID="lblEmailMsg" runat="server" />
                 </div>
+
+                <%-- ================= 2. MOBILE ================= --%>
+                <div class="otp-block">
+                    <h6>2. Mobile (SMS) verification</h6>
+
+                    <asp:Panel ID="pnlMobileDone" runat="server" Visible="false">
+                        <div class="verified-box">&#10004; Mobile verified successfully.</div>
+                    </asp:Panel>
+
+                    <asp:Panel ID="pnlMobileAction" runat="server">
+
+                        <%-- STEP 1: captcha -> Send OTP.  Hidden as soon as the OTP is sent; shown again after a wrong OTP. --%>
+                        <asp:Panel ID="pnlMobileCaptcha" runat="server">
+                            <div class="form-text mb-2">Enter the captcha and click the button. A separate OTP is sent by SMS to the Exam Superintendent (ES) and to the Regional Centre (RC).</div>
+                            <div class="captcha-row">
+                                <asp:Image ID="imgCaptchaSms" runat="server" AlternateText="Captcha" />
+                                <a href="#" onclick="return refreshCaptcha('<%= imgCaptchaSms.ClientID %>', 2);">Refresh</a>
+                            </div>
+                            <asp:TextBox ID="txtCaptchaSms" runat="server" CssClass="form-control captcha-input mb-2"
+                                MaxLength="6" placeholder="Captcha" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+                            <asp:RequiredFieldValidator ID="rfvCapSms" runat="server" ControlToValidate="txtCaptchaSms"
+                                CssClass="field-error" ErrorMessage="Captcha is required." Display="Dynamic" ValidationGroup="SmsSend" />
+                            <asp:Button ID="btnSendSmsOtp" runat="server" Text="Send OTP on SMS"
+                                CssClass="btn btn-nielit" ValidationGroup="SmsSend" OnClick="btnSendSmsOtp_Click"
+                                OnClientClick="return guardedLoader('SmsSend', 'Sending OTP by SMS, please wait...');" />
+                        </asp:Panel>
+
+                        <%-- STEP 2: OTP sent -> one box per digit --%>
+                        <asp:Panel ID="pnlMobileEntry" runat="server" Visible="false">
+                            <label class="form-label">Enter SMS OTP <span class="required-mark">*</span></label>
+                            <div id="otpMobileBoxes" class="otp-boxes" data-len="<%= OtpLength %>"
+                                 data-hidden="<%= hdnMobileOtp.ClientID %>" data-button="<%= btnVerifyMobile.ClientID %>"></div>
+                            <span id="otpMobileBoxesErr" class="otp-err"></span>
+                            <asp:HiddenField ID="hdnMobileOtp" runat="server" />
+                            <div class="mt-2">
+                                <asp:Button ID="btnVerifyMobile" runat="server" Text="Verify SMS OTP"
+                                    CssClass="btn btn-nielit" CausesValidation="false" OnClick="btnVerifyMobile_Click"
+                                    OnClientClick="return collectOtp('otpMobileBoxes', 'Verifying OTP, please wait...');" />
+                            </div>
+                            <asp:LinkButton ID="lnkResendSms" runat="server" CssClass="link-resend" CausesValidation="false"
+                                OnClick="lnkResendSms_Click">Did not get the OTP? Get a new one</asp:LinkButton>
+                        </asp:Panel>
+
+                    </asp:Panel>
+                    <asp:Label ID="lblMobileMsg" runat="server" />
+                </div>
+
             </fieldset>
         </asp:Panel>
 

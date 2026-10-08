@@ -1,6 +1,8 @@
 <%@ Page Language="C#" MasterPageFile="~/MasterPages/MyInfo.master" AutoEventWireup="true"
     CodeFile="ExamSuperintendentAcceptance.aspx.cs" Inherits="ExamSuperintendentAcceptance" MaintainScrollPositionOnPostBack="true" %>
 
+<%@ Register Src="~/HO/ConsentUploadPanel.ascx" TagPrefix="uc" TagName="ConsentUploadPanel" %>
+
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
     <style type="text/css">
         .form-section-header {
@@ -220,6 +222,9 @@
 
     <h2 style="text-align: center;">ANNEXURE 13 &ndash; PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES)</h2>
     <h4 style="text-align: center;">NIELIT O/A (IT) LEVEL &amp; CHMT - O LEVEL EXAMINATION</h4>
+
+    <%-- Signed consent form: hidden until "Submit and Generate PDF" was clicked once; then Upload, or Replace + Download --%>
+    <uc:ConsentUploadPanel ID="ucConsentUpload" runat="server" />
 
     <asp:Label ID="lblMessage" runat="server" Font-Bold="true" ForeColor="Green"></asp:Label>
     <asp:HiddenField ID="hdnVenueId" runat="server" />
