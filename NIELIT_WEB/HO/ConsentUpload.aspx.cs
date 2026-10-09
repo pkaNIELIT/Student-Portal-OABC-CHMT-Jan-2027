@@ -37,8 +37,17 @@ public partial class ConsentUpload : System.Web.UI.Page
 
                 // arriving straight after "Submit and Generate PDF": start the download in a hidden frame
                 if (Request.QueryString["dl"] == "1")
-                    litAutoDownload.Text = "<iframe src=\"" + HttpUtility.HtmlAttributeEncode(pdfUrl) +
-                                           "\" style=\"display:none;width:0;height:0;border:0;\"></iframe>";
+                {
+                    litAutoDownload.Text = "<iframe src=\"" +
+                        HttpUtility.HtmlAttributeEncode(pdfUrl) +
+                        "\" style=\"display:none;width:0;height:0;border:0;\"></iframe>";
+
+                    ClientScript.RegisterStartupScript(
+                        GetType(),
+                        "removeDownloadFlag",
+                        "history.replaceState(null, '', window.location.pathname + window.location.search.replace(/[&?]dl=1/, ''));",
+                        true);
+                }
             }
             else
             {

@@ -619,9 +619,13 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
                 "SELECT v.venue_id, v.es_name, v.es_phone, v.es_mail, v.venue_name AS centre_name, " +
     "       v.district_name, v.state_id, loc.Name AS state_name, v.Tent_Capacity, " +
-    "       v.district_id, v.venue_code, v.pref_id " +
+    "       v.district_id, v.venue_code, v.pref_id, " +
+    "       v.Exam_Year AS pdf_year, v.Exam_Month AS pdf_month, " +
+    "       ec.Code AS pdf_city_code, rc.Name AS pdf_rc_name " +
     "FROM Exam_Venues v " +
     "LEFT JOIN Location loc ON loc.ID = v.state_id " +
+    "LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID " +
+    "LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID " +
     "WHERE v.RC_IsActive = 1 " +
     "  AND v.exam_month = @exam_month " +
     "  AND v.exam_year = @exam_year " +
@@ -1050,6 +1054,104 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     #endregion
 
+    #region Signed consent PDF (uploaded by the ES on the consent page)
+
+    // IMPORTANT: this path rule must stay the same as in HO\ConsentUploadPanel.ascx.cs (TryGetTarget):
+    //   <ConsentRootPath>\<Year>\<Month 01-12>\<RC name>\<City code>\<Venue code>\<Venue code>.pdf
+    private const string DefaultConsentRoot = @"\\172.16.60.76\ES consent form";
+
+    private static string ConsentRoot()
+    {
+        string root = ConfigurationManager.AppSettings["ConsentRootPath"];
+        return string.IsNullOrWhiteSpace(root) ? DefaultConsentRoot : root.Trim();
+    }
+
+    private static string CleanName(string s, string fallback)
+    {
+        s = (s ?? "").Trim();
+        foreach (char ch in System.IO.Path.GetInvalidFileNameChars())
+            s = s.Replace(ch.ToString(), "");
+        s = s.Replace("..", "").Trim().TrimEnd('.', ' ');
+        return s.Length == 0 ? fallback : s;
+    }
+
+    // Returns the full PDF path, or "" when the year / month of the venue is not valid.
+    private static string BuildConsentPdfPath(object yearObj, object monthObj, object rcNameObj,
+        object cityCodeObj, object venueCodeObj, int venueId)
+    {
+        int year, month;
+        if (!int.TryParse(Convert.ToString(yearObj), out year) || !int.TryParse(Convert.ToString(monthObj), out month))
+            return "";
+        if (year <= 0 || month < 1 || month > 12) return "";
+
+        string code = CleanName(Convert.ToString(venueCodeObj), "VENUE-" + venueId);
+        string root = ConsentRoot();
+        string folder = System.IO.Path.Combine(root, year.ToString(), month.ToString("00"),
+            CleanName(Convert.ToString(rcNameObj), "RC"),
+            CleanName(Convert.ToString(cityCodeObj), "CITY"),
+            code);
+        return System.IO.Path.Combine(folder, code + ".pdf");
+    }
+
+    // Looks the venue up again (so the file is always found from the database values, not from the page).
+    private bool TryGetConsentPdf(int venueId, out string path, out string downloadName)
+    {
+        path = ""; downloadName = "";
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            @"SELECT TOP 1 v.Exam_Year, v.Exam_Month, v.venue_code, ec.Code AS city_code, rc.Name AS rc_name
+              FROM Exam_Venues v
+              LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID
+              LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID
+              WHERE v.venue_id = @venue_id AND v.RC_IsActive = 1", conn))
+        {
+            cmd.Parameters.AddWithValue("@venue_id", venueId);
+            conn.Open();
+            using (SqlDataReader r = cmd.ExecuteReader())
+            {
+                if (!r.Read()) return false;
+                path = BuildConsentPdfPath(r["Exam_Year"], r["Exam_Month"], r["rc_name"], r["city_code"], r["venue_code"], venueId);
+                downloadName = CleanName(Convert.ToString(r["venue_code"]), "VENUE-" + venueId) + "_ConsentForm.pdf";
+            }
+        }
+        return path != "";
+    }
+
+    private void DownloadConsentPdf(int venueId)
+    {
+        string path, name;
+        bool ok = false;
+        try
+        {
+            ok = TryGetConsentPdf(venueId, out path, out name) && System.IO.File.Exists(path);
+            if (ok)
+            {
+                HttpResponse r = Response;
+                r.Clear();
+                r.ContentType = "application/pdf";
+                r.AddHeader("Content-Disposition", "attachment; filename=\"" + name + "\"");
+                r.AddHeader("Content-Length", new System.IO.FileInfo(path).Length.ToString());
+                r.TransmitFile(path);
+                r.Flush();
+                HttpContext.Current.ApplicationInstance.CompleteRequest();
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("DownloadConsentPdf: " + ex);
+        }
+
+        // not found / storage not reachable
+        BindVenues();
+        phVenuePanel.Visible = true;
+        lblSendLinkMsg.Text = "The signed consent PDF is not available for this venue.";
+        lblSendLinkMsg.ForeColor = System.Drawing.Color.Red;
+        lblSendLinkMsg.Visible = true;
+    }
+
+    #endregion
+
     protected void gvVenues_RowDataBound(object sender, GridViewRowEventArgs e)
     {
         if (e.Row.RowType != DataControlRowType.DataRow) return;
@@ -1058,6 +1160,29 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         if (drv == null) return;
 
       
+
+        // "PDF Download" column: link only when this venue has uploaded the signed consent PDF
+        LinkButton lnkPdf = e.Row.FindControl("lnkPdf") as LinkButton;
+        Label lblPdfNA = e.Row.FindControl("lblPdfNA") as Label;
+        if (lnkPdf != null && lblPdfNA != null)
+        {
+            string pdfPath = BuildConsentPdfPath(
+                drv["pdf_year"], drv["pdf_month"], drv["pdf_rc_name"], drv["pdf_city_code"],
+                drv["venue_code"], Convert.ToInt32(drv["venue_id"]));
+            bool hasPdf = false;
+            try
+            {
+                if (pdfPath != "" && System.IO.File.Exists(pdfPath))
+                {
+                    hasPdf = true;
+                    lnkPdf.ToolTip = "Uploaded on " +
+                        new System.IO.FileInfo(pdfPath).LastWriteTime.ToString("dd-MMM-yyyy hh:mm tt");
+                }
+            }
+            catch { hasPdf = false; }       // storage not reachable -> shown as "Not available"
+            lnkPdf.Visible = hasPdf;
+            lblPdfNA.Visible = !hasPdf;
+        }
 
         LinkButton lnkSendLink = e.Row.FindControl("lnkSendLink") as LinkButton;
         if (lnkSendLink != null)
@@ -1069,7 +1194,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     protected void gvVenues_RowCommand(object sender, GridViewCommandEventArgs e)
     {
-        if (e.CommandName != "EditVenue" && e.CommandName != "DeleteVenue" && e.CommandName != "SendLink")
+        if (e.CommandName != "EditVenue" && e.CommandName != "DeleteVenue" && e.CommandName != "SendLink" && e.CommandName != "DownloadPdf")
             return;
 
         int rowIndex;
@@ -1079,6 +1204,12 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             return;
 
         int venueId = Convert.ToInt32(gvVenues.DataKeys[rowIndex].Value);
+
+        if (e.CommandName == "DownloadPdf")
+        {
+            DownloadConsentPdf(venueId);
+            return;
+        }
 
         if (e.CommandName == "SendLink")
         {

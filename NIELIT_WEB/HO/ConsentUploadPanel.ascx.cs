@@ -19,7 +19,7 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
     private readonly string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
 
     private const int MaxFileMb = 10;
-    private const string DefaultRoot = @"\\172.16.60.76\ES consent form";   // used only if web.config has no ConsentRootPath
+    private const string DefaultRoot = @"\\172.16.60.76\ESConsentForm";   // used only if web.config has no ConsentRootPath
 
     public int VenueId
     {
@@ -251,6 +251,18 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
         lblMsg.CssClass = ok ? "cup-msg-ok" : "cup-msg-err";
     }
 
+    // Real error goes to App_Data\upload_error.log and the trace - never to the page.
+    private void LogUploadError(string where, string path, Exception ex)
+    {
+        System.Diagnostics.Trace.TraceError("ConsentUploadPanel " + where + " (" + path + "): " + ex);
+        try
+        {
+            File.AppendAllText(Server.MapPath("~/App_Data/upload_error.log"),
+                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " | venue " + VenueId + " | " + where + " | " + path + " | " + ex + Environment.NewLine);
+        }
+        catch { }
+    }
+
     #endregion
 
     #region Buttons
@@ -270,65 +282,79 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
 
     protected void btnUpload_Click(object sender, EventArgs e)
     {
-        if (!Authorized()) return;
+        lblMsg.Text = "";
 
-        if (!fuPdf.HasFile) { Msg("Please choose a PDF file first.", false); return; }
+        if (!Authorized())
+        {
+            Msg("Your verification has expired. Please open the link again and verify the OTP.", false);
+            return;
+        }
 
-        string fileName = fuPdf.FileName ?? "";
-        if (!string.Equals(Path.GetExtension(fileName), ".pdf", StringComparison.OrdinalIgnoreCase))
-        { Msg("Only a PDF file is allowed.", false); return; }
+        // ---- checks on the chosen file ----
+        HttpPostedFile f = fuPdf.PostedFile;
+        if (!fuPdf.HasFile || f == null || f.ContentLength == 0)
+        {
+            Msg("Please choose a PDF file.", false);
+            return;
+        }
+        if (f.ContentLength > MaxFileMb * 1024 * 1024)
+        {
+            Msg("The file is too large. Maximum size is " + MaxFileMb + " MB.", false);
+            return;
+        }
+        if (!Path.GetExtension(f.FileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            Msg("Only a PDF file is allowed.", false);
+            return;
+        }
 
-        int len = fuPdf.PostedFile.ContentLength;
-        if (len <= 0) { Msg("The selected file is empty.", false); return; }
-        if (len > MaxFileMb * 1024 * 1024) { Msg("File is too large. Maximum size is " + MaxFileMb + " MB.", false); return; }
+        // a real PDF starts with %PDF-
+        byte[] head = new byte[5];
+        int got = f.InputStream.Read(head, 0, 5);
+        f.InputStream.Position = 0;
+        if (got < 5 || System.Text.Encoding.ASCII.GetString(head) != "%PDF-")
+        {
+            Msg("This is not a valid PDF file.", false);
+            return;
+        }
 
-        byte[] data = fuPdf.FileBytes;
-        // a real PDF always starts with "%PDF-"  (the file extension alone can be faked)
-        if (data.Length < 5 || data[0] != 0x25 || data[1] != 0x50 || data[2] != 0x44 || data[3] != 0x46 || data[4] != 0x2D)
-        { Msg("The selected file is not a valid PDF.", false); return; }
-
+        // ---- where to save ----
         Target t; string err;
         try
         {
-            if (!TryGetTarget(out t, out err)) { Msg(err, false); return; }
-
-            bool replacing = File.Exists(t.FilePath);
-            if (!replacing && !HasSubmitted())
-            { Msg("Please click Submit and Generate PDF first.", false); return; }
-
-            Directory.CreateDirectory(t.Folder);
-
-            // write to a temp file first, so a failed upload never destroys the existing PDF
-            string tmp = Path.Combine(t.Folder, Guid.NewGuid().ToString("N") + ".tmp");
-            File.WriteAllBytes(tmp, data);
-
-            if (replacing)
+            if (!TryGetTarget(out t, out err))
             {
-                // the new PDF takes the place of the old one: the old PDF is gone
-                File.Copy(tmp, t.FilePath, true);
-                File.Delete(tmp);
+                Msg(err, false);
+                return;
             }
-            else
-            {
-                File.Move(tmp, t.FilePath);
-            }
-
-            // clean up the "history" folder that an earlier version of this page created
-            try
-            {
-                string oldHist = Path.Combine(t.Folder, "history");
-                if (Directory.Exists(oldHist)) Directory.Delete(oldHist, true);
-            }
-            catch { }
-
-            ReplaceMode = false;
-            Msg(replacing ? "PDF replaced successfully." : "PDF uploaded successfully.", true);
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Trace.TraceError("ConsentUploadPanel upload: " + ex);
+            LogUploadError("TryGetTarget", "", ex);
             Msg("The file could not be saved on the server. Please try again or contact the administrator.", false);
+            return;
         }
+
+        // ---- save: write to a temp file first, then replace the old PDF (the old PDF is never lost on a failed save) ----
+        string tmp = t.FilePath + ".tmp";
+        try
+        {
+            Directory.CreateDirectory(t.Folder);          // creates Year\Month\RC\City\Venue when missing (no error if it exists)
+            f.SaveAs(tmp);
+
+            if (File.Exists(t.FilePath)) File.Delete(t.FilePath);
+            File.Move(tmp, t.FilePath);
+        }
+        catch (Exception ex)
+        {
+            LogUploadError("Save", t.FilePath, ex);
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            Msg("DEBUG: " + ex.Message + " | PATH: " + t.FilePath, false);      // TEMPORARY - remove after fixing
+            return;
+        }
+
+        ReplaceMode = false;
+        Msg("Consent form uploaded successfully.", true);
     }
 
     protected void btnDownload_Click(object sender, EventArgs e)

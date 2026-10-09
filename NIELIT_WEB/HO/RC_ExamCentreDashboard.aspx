@@ -265,37 +265,37 @@
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
 
         <asp:BoundField HeaderText="ES Name" DataField="es_name"
-            ItemStyle-Width="10%" HeaderStyle-Width="10%"
+            ItemStyle-Width="9%" HeaderStyle-Width="9%"
             ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
             ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
 
         <asp:BoundField HeaderText="Phone" DataField="es_phone"
-            ItemStyle-Width="9%" HeaderStyle-Width="9%"
+            ItemStyle-Width="8%" HeaderStyle-Width="8%"
             ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
 
         <asp:BoundField HeaderText="Email" DataField="es_mail"
-            ItemStyle-Width="14%" HeaderStyle-Width="14%"
+            ItemStyle-Width="13%" HeaderStyle-Width="13%"
             ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
             ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
 
         <asp:BoundField HeaderText="Venue Name" DataField="centre_name"
-            ItemStyle-Width="12%" HeaderStyle-Width="12%"
+            ItemStyle-Width="11%" HeaderStyle-Width="11%"
             ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
             ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
 
         <asp:BoundField HeaderText="District" DataField="district_name"
-            ItemStyle-Width="9%" HeaderStyle-Width="9%"
-            ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
-            ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
-
-        <asp:BoundField HeaderText="State" DataField="state_name"
             ItemStyle-Width="8%" HeaderStyle-Width="8%"
             ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
             ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
 
-        <asp:BoundField HeaderText="Capacity" DataField="Tent_Capacity"
+        <asp:BoundField HeaderText="State" DataField="state_name"
             ItemStyle-Width="7%" HeaderStyle-Width="7%"
+            ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
+            ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
+
+        <asp:BoundField HeaderText="Capacity" DataField="Tent_Capacity"
+            ItemStyle-Width="6%" HeaderStyle-Width="6%"
             ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
 
@@ -326,7 +326,21 @@
             </ItemTemplate>
         </asp:TemplateField>
 
-    </Columns>
+        <%-- Signed consent PDF uploaded by the ES: "Download" when the venue has uploaded it, otherwise "Not available" --%>
+        <asp:TemplateField HeaderText="PDF Download"
+            ItemStyle-Width="7%" HeaderStyle-Width="7%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
+            ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
+            <ItemTemplate>
+                <asp:LinkButton ID="lnkPdf" runat="server" Text="Download"
+                    CommandName="DownloadPdf"
+                    CommandArgument='<%# Container.DataItemIndex %>'
+                    CausesValidation="false" Visible="false" />
+                <asp:Label ID="lblPdfNA" runat="server" Text="Not available" ForeColor="Gray" />
+            </ItemTemplate>
+        </asp:TemplateField>
+
+        </Columns>
 </asp:GridView>
         <asp:Label ID="lblNoVenues" runat="server" SkinID="CaptionLabel" Text="No venues added yet for this city code." Visible="false" />
 
