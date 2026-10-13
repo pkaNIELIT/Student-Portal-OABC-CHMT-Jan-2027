@@ -48,7 +48,6 @@ public partial class FrmCourseExamApplications : BasePage
                 {
                     ViewState["SortField"] = "";
                     ViewState["SortOrder"] = "";
-
                     FillCourseCategory();
                     if (gvMain.Rows.Count <= 0)
                     {
@@ -687,7 +686,11 @@ public partial class FrmCourseExamApplications : BasePage
             // Application to be Received by NIELIT
             Int32 institutecase = Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationDispatchedByTheInstituteToNIELIT);
             Int32 directcase = Convert.ToInt32(enmCourseExamApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT);
-            if (applicationstatusid == institutecase || applicationstatusid == directcase)
+		 // allow institute to change candidates appl status with current appl Status id 6
+            Int16 candWithCompletePaymentButPendingDispatch = Convert.ToInt16	    (enmCourseExamApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT);
+
+            if (applicationstatusid == institutecase || applicationstatusid == directcase || applicationstatusid == candWithCompletePaymentButPendingDispatch)
+           // if (applicationstatusid == institutecase || applicationstatusid == directcase)
             {
                 btnreceive.Visible = true;
                 gvdetail.Columns[5].Visible = true;
@@ -1045,27 +1048,26 @@ public partial class FrmCourseExamApplications : BasePage
                 {
                     for (int i = 0; i < dtTbl.Rows.Count; i++)
                     {
-                        //sqle = "insert into e_fm ([exam_dt]"+
-                        //           ",[batch],[s_no],[form_no],[reg_no],[name],[city],[state],[pin],[app_type],[accr_no],[inst_nm],[pr_appr],[pr_roll],[cntr_cd1],[cntr_cd2],[cntr_onl1],[cntr_onl2],[cntr_prac1],[cntr_prac2]"+
-                        //           ",[no_pap],[syl_type],[rej],[entry_dt],[m_o_exam],[sy_type_a],[lvl],[sc_st],[pra1],[pra2],[pra3],[pra4],[pra5],[user_id],[ROLL_NO],[LOC_ALOC],[CENTRE_CODE],[CENTRE_NUMERIC]"+
-                        //           ",[VENUE_CODE],[candidate_code],[multiple_form_sr_no],[state_code],[add1],[add2],[add3],[ignore_flag],[ignore_remark],[dob],[paymode],[ddno1],[dddt1],[ddamt1],[ddno2]"+
-                        //           ",[dddt2],[ddamt2],[rtgsno],[rtgsdt],[rtgsamt],[cashno],[cashdt],[cashamt],[filename],[entry_date_rej],[user_id_rej],[remarks_rej],[entry_date_edit],[user_id_edit]"+
-                        //           ",[entry_date_prac_edit],[user_id_prac_edit],[Is_Late_Fee]) values ("+ 
-                        //       "'" + dtTbl.Rows[i]["exam_dt"].ToString() + "', " + dtTbl.Rows[i]["batch"].ToString() + ", " + dtTbl.Rows[i]["s_no"].ToString() + ", " + dtTbl.Rows[i]["form_no"].ToString() + ", " +
-                        //       " " + dtTbl.Rows[i]["Reg_no"].ToString() + ", '" + dtTbl.Rows[i]["name"].ToString().Replace("'", "''") + "', '" + dtTbl.Rows[i]["city"].ToString().Replace("'", "''") + "', '" + dtTbl.Rows[i]["state"].ToString().Replace("'", "''") + "', " +
-                        //       " " + dtTbl.Rows[i]["pin"].ToString() + ", '" + dtTbl.Rows[i]["app_type"].ToString() + "', '" + dtTbl.Rows[i]["accr_no"].ToString() + "', '" + dtTbl.Rows[i]["inst_nm"].ToString().Replace("'", "''") + "', " +
-                        //       " '" + dtTbl.Rows[i]["pr_appr"].ToString() + "', null, '" + dtTbl.Rows[i]["cntr_cd1"].ToString() + "','" + dtTbl.Rows[i]["cntr_cd2"].ToString() + "',"+
-                        //       " '" + dtTbl.Rows[i]["cntr_on1"].ToString().Trim() + "', '" + dtTbl.Rows[i]["cntr_on2"].ToString().Trim() + "', '" + dtTbl.Rows[i]["cntr_pr1"].ToString().Trim() + "', '" + dtTbl.Rows[i]["cntr_pr2"].ToString().Trim() + "', " +
-                        //       " '" + dtTbl.Rows[i]["no_pap"].ToString() + "', '" + dtTbl.Rows[i]["syl_type"].ToString() + "', '" + dtTbl.Rows[i]["rej"].ToString() + "', '" + dtTbl.Rows[i]["entry_dt"].ToString() + "', " +
-                        //       " '" + dtTbl.Rows[i]["m_o_exam"].ToString() + "', '" + dtTbl.Rows[i]["syl_type_a"].ToString() + "', '" + dtTbl.Rows[i]["lvl"].ToString() + "', '" + dtTbl.Rows[i]["sc_st"].ToString() + "', " +
-                        //       " '" + dtTbl.Rows[i]["pra1"].ToString() + "', '" + dtTbl.Rows[i]["pra2"].ToString() + "', '" + dtTbl.Rows[i]["pra3"].ToString() + "', '" + dtTbl.Rows[i]["pra4"].ToString() + "','" + dtTbl.Rows[i]["pra5"].ToString() + "', " +
-                        //       " '" + dtTbl.Rows[i]["user_id"].ToString() + "', null, '" + dtTbl.Rows[i]["LOC_ALOC"].ToString() + "', '" + dtTbl.Rows[i]["CENTRE_CODE"].ToString() + "', " +
-                        //       " null, null, " + dtTbl.Rows[i]["candidate_code"].ToString() + ", " + dtTbl.Rows[i]["multiple_form_sr_no"].ToString() + ", " +
-                        //       " '" + dtTbl.Rows[i]["state_code"].ToString() + "', '" + dtTbl.Rows[i]["add1"].ToString().Replace("'", "''") + "', '" + dtTbl.Rows[i]["add2"].ToString().Replace("'", "''") + "', '" + dtTbl.Rows[i]["add3"].ToString().Replace("'", "''") + "', " +
-                        //       " '" + dtTbl.Rows[i]["ignore_flag"].ToString() + "', '" + dtTbl.Rows[i]["ignore_remark"].ToString() + "', '" + dtTbl.Rows[i]["dob"].ToString() + "', " + dtTbl.Rows[i]["paymode"].ToString() + ", " +
-                        //       " null,null, " + dtTbl.Rows[i]["ddamt1"].ToString() + ", null, null,null,null, null, null, null, null, null, null, null, null, null, null, null, null, null, " +
-                        //       " '" + dtTbl.Rows[i]["Is_Late_Fee"].ToString() + "')";
-
+                     //sqle = "insert into e_fm ([exam_dt]"+
+                     //           ",[batch],[s_no],[form_no],[reg_no],[name],[city],[state],[pin],[app_type],[accr_no],[inst_nm],[pr_appr],[pr_roll],[cntr_cd1],[cntr_cd2],[cntr_onl1],[cntr_onl2],[cntr_prac1],[cntr_prac2]"+
+                     //           ",[no_pap],[syl_type],[rej],[entry_dt],[m_o_exam],[sy_type_a],[lvl],[sc_st],[pra1],[pra2],[pra3],[pra4],[pra5],[user_id],[ROLL_NO],[LOC_ALOC],[CENTRE_CODE],[CENTRE_NUMERIC]"+
+                     //           ",[VENUE_CODE],[candidate_code],[multiple_form_sr_no],[state_code],[add1],[add2],[add3],[ignore_flag],[ignore_remark],[dob],[paymode],[ddno1],[dddt1],[ddamt1],[ddno2]"+
+                     //           ",[dddt2],[ddamt2],[rtgsno],[rtgsdt],[rtgsamt],[cashno],[cashdt],[cashamt],[filename],[entry_date_rej],[user_id_rej],[remarks_rej],[entry_date_edit],[user_id_edit]"+
+                     //           ",[entry_date_prac_edit],[user_id_prac_edit],[Is_Late_Fee]) values ("+ 
+                     //       "'" + dtTbl.Rows[i]["exam_dt"].ToString() + "', " + dtTbl.Rows[i]["batch"].ToString() + ", " + dtTbl.Rows[i]["s_no"].ToString() + ", " + dtTbl.Rows[i]["form_no"].ToString() + ", " +
+                     //       " " + dtTbl.Rows[i]["Reg_no"].ToString() + ", '" + dtTbl.Rows[i]["name"].ToString().Replace("'", "''") + "', '" + dtTbl.Rows[i]["city"].ToString().Replace("'", "''") + "', '" + dtTbl.Rows[i]["state"].ToString().Replace("'", "''") + "', " +
+                     //       " " + dtTbl.Rows[i]["pin"].ToString() + ", '" + dtTbl.Rows[i]["app_type"].ToString() + "', '" + dtTbl.Rows[i]["accr_no"].ToString() + "', '" + dtTbl.Rows[i]["inst_nm"].ToString().Replace("'", "''") + "', " +
+                     //       " '" + dtTbl.Rows[i]["pr_appr"].ToString() + "', null, '" + dtTbl.Rows[i]["cntr_cd1"].ToString() + "','" + dtTbl.Rows[i]["cntr_cd2"].ToString() + "',"+
+                     //       " '" + dtTbl.Rows[i]["cntr_on1"].ToString().Trim() + "', '" + dtTbl.Rows[i]["cntr_on2"].ToString().Trim() + "', '" + dtTbl.Rows[i]["cntr_pr1"].ToString().Trim() + "', '" + dtTbl.Rows[i]["cntr_pr2"].ToString().Trim() + "', " +
+                     //       " '" + dtTbl.Rows[i]["no_pap"].ToString() + "', '" + dtTbl.Rows[i]["syl_type"].ToString() + "', '" + dtTbl.Rows[i]["rej"].ToString() + "', '" + dtTbl.Rows[i]["entry_dt"].ToString() + "', " +
+                     //       " '" + dtTbl.Rows[i]["m_o_exam"].ToString() + "', '" + dtTbl.Rows[i]["syl_type_a"].ToString() + "', '" + dtTbl.Rows[i]["lvl"].ToString() + "', '" + dtTbl.Rows[i]["sc_st"].ToString() + "', " +
+                     //       " '" + dtTbl.Rows[i]["pra1"].ToString() + "', '" + dtTbl.Rows[i]["pra2"].ToString() + "', '" + dtTbl.Rows[i]["pra3"].ToString() + "', '" + dtTbl.Rows[i]["pra4"].ToString() + "','" + dtTbl.Rows[i]["pra5"].ToString() + "', " +
+                     //       " '" + dtTbl.Rows[i]["user_id"].ToString() + "', null, '" + dtTbl.Rows[i]["LOC_ALOC"].ToString() + "', '" + dtTbl.Rows[i]["CENTRE_CODE"].ToString() + "', " +
+                     //       " null, null, " + dtTbl.Rows[i]["candidate_code"].ToString() + ", " + dtTbl.Rows[i]["multiple_form_sr_no"].ToString() + ", " +
+                     //       " '" + dtTbl.Rows[i]["state_code"].ToString() + "', '" + dtTbl.Rows[i]["add1"].ToString().Replace("'", "''") + "', '" + dtTbl.Rows[i]["add2"].ToString().Replace("'", "''") + "', '" + dtTbl.Rows[i]["add3"].ToString().Replace("'", "''") + "', " +
+                     //       " '" + dtTbl.Rows[i]["ignore_flag"].ToString() + "', '" + dtTbl.Rows[i]["ignore_remark"].ToString() + "', '" + dtTbl.Rows[i]["dob"].ToString() + "', " + dtTbl.Rows[i]["paymode"].ToString() + ", " +
+                     //       " null,null, " + dtTbl.Rows[i]["ddamt1"].ToString() + ", null, null,null,null, null, null, null, null, null, null, null, null, null, null, null, null, null, " +
+                     //       " '" + dtTbl.Rows[i]["Is_Late_Fee"].ToString() + "')";
                         //December_2024
                         SqlParameter[] param1 = { new SqlParameter("@exam_dt",dtTbl.Rows[i]["exam_dt"].ToString()),
                                                     new SqlParameter("@batch", dtTbl.Rows[i]["batch"].ToString()),
@@ -1137,9 +1139,9 @@ public partial class FrmCourseExamApplications : BasePage
                             " @Is_Late_Fee)";
 
 
-
-                        //EConnect.Utils.Data.DbUtility.ExecuteNonQuery(sqle, con, null, CommandType.Text, true);
+                       //EConnect.Utils.Data.DbUtility.ExecuteNonQuery(sqle, con, null, CommandType.Text, true);
                         // Insert into e_fm table
+                       // context.Database.ExecuteSqlCommand(sqle);
                         context.Database.ExecuteSqlCommand(sqle, param1);
                         Int64 applID = Convert.ToInt64(dtTbl.Rows[i]["form_no"].ToString());
 
@@ -1151,35 +1153,35 @@ public partial class FrmCourseExamApplications : BasePage
                                           join m in context.Modules on a.ModuleID equals m.ID
                                           where m.ModuleTypeID == (int)enmModuleType.Practical && a.CourseExamApplicationID == applID
                                           orderby m.ID  select new { m.ID, m.ShortName }).ToList();
-
                         //December_2024
                         SqlParameter[] param2 = { new SqlParameter("@applID", applID) };
+
                         foreach (var module in practicals)
                         {
                             if (module.ShortName.EndsWith("1"))
-                                //context.Database.ExecuteSqlCommand("Update e_fm set pra1 = 'Y' where form_no = " + applID);
+                               // context.Database.ExecuteSqlCommand("Update e_fm set pra1 = 'Y' where form_no = " + applID);
                                 //December_2024
-                                context.Database.ExecuteSqlCommand("Update e_fm set pra1 = 'Y' where form_no = @applID " , param2);         
+                                context.Database.ExecuteSqlCommand("Update e_fm set pra1 = 'Y' where form_no = @applID ", param2);
                             else if (module.ShortName.EndsWith("2"))
-                                //context.Database.ExecuteSqlCommand("Update e_fm set pra2 = 'Y' where form_no = " + applID);
+                               // context.Database.ExecuteSqlCommand("Update e_fm set pra2 = 'Y' where form_no = " + applID);
                                 //December_2024
-                                context.Database.ExecuteSqlCommand("Update e_fm set pra2 = 'Y' where form_no = @applID " , param2);         
+                                context.Database.ExecuteSqlCommand("Update e_fm set pra2 = 'Y' where form_no = @applID ", param2);
                             else if (module.ShortName.EndsWith("3"))
-                                //context.Database.ExecuteSqlCommand("Update e_fm set pra3 = 'Y' where form_no = " + applID);
+                               // context.Database.ExecuteSqlCommand("Update e_fm set pra3 = 'Y' where form_no = " + applID);
                                 //December_2024
-                                context.Database.ExecuteSqlCommand("Update e_fm set pra3 = 'Y' where form_no = @applID " , param2);         
+                                context.Database.ExecuteSqlCommand("Update e_fm set pra3 = 'Y' where form_no = @applID " , param2);  
                             else if (module.ShortName.EndsWith("4"))
-                                //context.Database.ExecuteSqlCommand("Update e_fm set pra4 = 'Y' where form_no = " + applID);
                                 //December_2024
-                                context.Database.ExecuteSqlCommand("Update e_fm set pra4 = 'Y' where form_no = @applID " , param2);         
+                                context.Database.ExecuteSqlCommand("Update e_fm set pra4 = 'Y' where form_no = @applID " , param2);   
+                                // context.Database.ExecuteSqlCommand("Update e_fm set pra4 = 'Y' where form_no = " + applID);
                             else if (module.ShortName.EndsWith("5"))
-                                //context.Database.ExecuteSqlCommand("Update e_fm set pra5 = 'Y' where form_no = " + applID);
                                 //December_2024
-                                context.Database.ExecuteSqlCommand("Update e_fm set pra5 = 'Y' where form_no = @applID " , param2);         
+                                context.Database.ExecuteSqlCommand("Update e_fm set pra5 = 'Y' where form_no = @applID ", param2);
+                              //  context.Database.ExecuteSqlCommand("Update e_fm set pra5 = 'Y' where form_no = " + applID);
                             else
-                                //context.Database.ExecuteSqlCommand("Update e_fm set pra1 = 'Y' where form_no = " + applID);
+                              //  context.Database.ExecuteSqlCommand("Update e_fm set pra1 = 'Y' where form_no = " + applID);
                                 //December_2024
-                                context.Database.ExecuteSqlCommand("Update e_fm set pra1 = 'Y' where form_no = @applID " , param2);         
+                                context.Database.ExecuteSqlCommand("Update e_fm set pra1 = 'Y' where form_no = @applID ", param2);
                         }
                         context.SaveChanges();
                         counter = counter + 1;

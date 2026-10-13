@@ -516,7 +516,7 @@ public partial class ReportPgae : BasePage
             Response.AddHeader("content-disposition", "attachment;filename=CentreStudentSemesterWiseFormalReport.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-            Response.Write(pdfDoc);
+            Response.Write(HttpUtility .HtmlEncode (pdfDoc));
             Response.End();
         }
         catch (Exception ex)
@@ -533,6 +533,16 @@ public partial class ReportPgae : BasePage
             divReportData.Visible = true;
             ShowData();
             divReportData.Controls.Add(tbl);
+		//Added for Audit
+
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
+
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=CentreStudentSemesterWiseFormalReport.xls");
             Response.Charset = "";

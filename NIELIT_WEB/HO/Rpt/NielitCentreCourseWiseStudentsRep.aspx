@@ -1,5 +1,5 @@
 ﻿<%@ Page Title="NIELIT Center CourseWise Students Details Report" Language="C#" MasterPageFile="~/MasterPages/Report.master" AutoEventWireup="true"
-     CodeFile="NielitCentreCourseWiseStudentsRep.aspx.cs" Inherits="NielitCentreCourseWiseStudentsRep" Debug="false" %>
+     CodeFile="NielitCentreCourseWiseStudentsRep.aspx.cs" Inherits="NielitCentreCourseWiseStudentsRep" Debug="true" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" Runat="Server">
     <script language="javascript" type="text/javascript">

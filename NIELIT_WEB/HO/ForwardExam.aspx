@@ -1,5 +1,5 @@
 ﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/main.master" AutoEventWireup="true"
-    CodeFile="ForwardExam.aspx.cs" Inherits="HO_Default" Debug="false" %>
+    CodeFile="ForwardExam.aspx.cs" Inherits="HO_Default" Debug="true" %>
 
 <%@ Register Assembly="AjaxControlToolkit" Namespace="AjaxControlToolkit" TagPrefix="asp" %>
 <%@ Register Src="../UserControl/SearchBar.ascx" TagName="SearchBar" TagPrefix="uc1" %>
@@ -157,23 +157,13 @@
             <ContentTemplate>
                 <asp:Label Width="99%" EnableTheming="false" CssClass="error" ID="lblError" Visible="false"
                     runat="server"></asp:Label>
-                <div id="NewExam" runat="server" >
-                    <table class="sample2"  border="0" cellpadding="2" cellspacing="0">
+                <div id="NewExam" runat="server">
+                    <table class="sample2" width="100%" border="0" cellpadding="2" cellspacing="0">
                         <tr>
-                            <td style="width: 26%;" valign="middle">
-                                <asp:Label ID="lblExaminationCycle" Text="Destination Exam Cycle" runat="server" SkinID="CaptionLabel"
-                                    Style="font-weight: bold;"></asp:Label>
-                            </td>
-                            <td style="width: 25%;" valign="top">
-                                <asp:DropDownList ID="ddlExaminationCycle" runat="server" SkinID="ddl250" AutoPostBack="true" OnSelectedIndexChanged="ddlExaminationCycle_SelectedIndexChanged">
-                                    <asp:ListItem Value="0" Text="--Select One--"></asp:ListItem>
-                                </asp:DropDownList>
-                            </td>
                             <td style="width: 26%;" valign="middle">
                                 <asp:Label ID="lblNewExam" Text="Forward to Exam" runat="server" SkinID="CaptionLabel"
                                     Style="font-weight: bold;"></asp:Label>
                             </td>
-
                             <td style="width: 25%;" valign="top">
                                 <asp:DropDownList ID="ddlNewExam" runat="server" SkinID="ddl250">
                                     <asp:ListItem Value="0" Text="--Select One--"></asp:ListItem>
@@ -192,7 +182,7 @@
                             <td colspan="3">
                                 <strong>Note: Candidate having Result Grade 'ABS' or 'N/A' (with Roll Number) not allowed to carry forward without result processing.</strong>
                             </td>
-                            <td style="width: 33%;" valign="top" align="right" colspan="3">
+                            <td style="width: 33%;" valign="top" align="right" colspan="1">
                                 <asp:Button ID="btnNewExam" Text="Forward to Exam" runat="server" CssClass="btnNormal"
                                     OnClick="btnNewExam_Click" OnClientClick="return validateExam()" />
                             </td>
@@ -261,7 +251,7 @@
         </asp:UpdatePanel>
     </div>
 </asp:Content>
-<%--<asp:Content ID="Content6" ContentPlaceHolderID="cphNavigation" runat="Server">
-</asp:Content>--%>
-<%--<asp:Content ID="Content7" ContentPlaceHolderID="cthRightPannel" runat="Server">
-</asp:Content>--%>
+<asp:Content ID="Content6" ContentPlaceHolderID="cphNavigation" runat="Server">
+</asp:Content>
+<asp:Content ID="Content7" ContentPlaceHolderID="cthRightPannel" runat="Server">
+</asp:Content>

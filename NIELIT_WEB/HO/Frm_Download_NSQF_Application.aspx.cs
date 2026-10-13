@@ -20,16 +20,16 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
 {
     String strMessage = string.Empty;
     EConnectContext context;
-    UserType loginUserType;    
+    UserType loginUserType;
     EConnect.Connections.SqlCon con = new EConnect.Connections.SqlCon();
     //EConnect.Connections.SqlCon_nielittest con = new EConnect.Connections.SqlCon_nielittest();
-    SqlDataAdapter da = new SqlDataAdapter();    
+    SqlDataAdapter da = new SqlDataAdapter();
     Int64 entityID = 0;
     Int32 courseTypeCertificateExam = Convert.ToInt32(enmCourseType.CertificationExam);
-    Int32 currentRoleId = 0;  
+    Int32 currentRoleId = 0;
 
     protected void Page_Load(object sender, EventArgs e)
-    {      
+    {
         Response.CacheControl = "no-cache";
         Response.AddHeader("Progra", "no-cache");
         Response.Expires = -1500;
@@ -41,7 +41,7 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
             if (!UserManager.HasRight(currentRoleId, enmRight.View))
             {
                 Response.Write("Sorry! You don't have rights  to view this page");
-               Response.End();
+                Response.End();
             }
             loginUserType = (UserType)Session["UserType"];
             entityID = Convert.ToInt64(Session["EntityID"]);
@@ -50,8 +50,8 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
                 if (!IsPostBack)
                 {
                     ViewState["SortField"] = "";
-                    ViewState["SortOrder"] = "";                    
-                    bind_exam_year();                
+                    ViewState["SortOrder"] = "";
+                    bind_exam_year();
                     BreadCrumb1.AddNewBreadCrumbItem(new BreadCrumbItem("Download NSQF Application", "#", ""));
                 }
             }
@@ -72,15 +72,15 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
             Lblerror.Text = ex.Message;
             Lblerror.Visible = true;
         }
-    }       
+    }
 
     protected void bind_exam_year()
     {
-      
-        var currentYear = DateTime.Today.Year-2;
+
+        var currentYear = DateTime.Today.Year - 2;
         for (int i = 1; i <= 3; i++)
-        {            
-            ddl_year.Items.Add((currentYear+i).ToString());
+        {
+            ddl_year.Items.Add((currentYear + i).ToString());
         }
         //ddl_year.Items.Insert(0, new ListItem("--Select One--", "--Select One--"));
     }
@@ -184,14 +184,11 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
                 if (System.IO.File.Exists(mdbFilePath))
                     System.IO.File.Delete(mdbFilePath);
                 System.IO.File.Copy(Server.MapPath("~/Download/Database_format_NSQF.mdb"), mdbFilePath);
+//ShowAlert("Workig");
                 string connect = "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=" + mdbFilePath + ";Persist Security Info=False;";
                 connection.ConnectionString = connect;
                 connection.Open();
-                //command = new OleDbCommand("delete from  [MS Access;Database=" + mdbFilePath + "].[Exam_Database]", connection);
-                
-                //December_2024
-                command = new OleDbCommand("delete from  [MS Access;Database=@mdbFilePath].[Exam_Database]", connection);
-                command.Parameters.AddWithValue("@mdbFilePath", mdbFilePath);
+                command = new OleDbCommand("delete from  [Exam_Database]", connection);
                 command.ExecuteNonQuery();
                 String sqlStr = "";
                 //String sql = "";
@@ -215,14 +212,14 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
                 {
                     for (int i = 0; i < dtTbl.Rows.Count; i++)
                     {
-                       sqlStr = " insert into [MS Access;Database=" + mdbFilePath + "].[Exam_Database] (Course_name, Exam_Paper_Name,Module_Code,Module_Short_Name,   " +
-                                 " Previous_applied, Candidate_registration_no, registration_no_Valid_Upto_Date, Center_First_Choice, Center_Second_Choice, Candidate_Name, Candidate_Gender, Father_Name, Mother_Name, Guardian_Name," +
-                                 " Candidate_Birth_date,  Candidate_Email, Candidate_Mobile,Course_Id, Exam_Id, Module_Id, Candidate_Corr_Address_City_State, Candidate_Perm_Address_City_State,  Institute_Name, Roll_Number , Is_Handicaped )" +
-                                 " values('" + dtTbl.Rows[i]["Course_name"] + "','" + dtTbl.Rows[i]["Exam_Paper_Name"] + "','" + dtTbl.Rows[i]["Module_Code"] + "','" + dtTbl.Rows[i]["Module_Short_Name"] + "','" + dtTbl.Rows[i]["Previous_applied"].ToString() + "','" + dtTbl.Rows[i]["Candidate_registration_no"] + "','" + dtTbl.Rows[i]["registration_no_Valid_Upto_Date"].ToString().Replace("'", "") + "','"
-                                 + dtTbl.Rows[i]["Center_First_Choice"].ToString() + "','" + dtTbl.Rows[i]["Center_Second_Choice"].ToString() + "','" + dtTbl.Rows[i]["Candidate_Name"] + "','" + dtTbl.Rows[i]["Candidate_Gender"] + "','" + dtTbl.Rows[i]["Father_Name"].ToString().Replace("'", "''") + "','"
-                                 + dtTbl.Rows[i]["Mother_Name"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Guardian_Name"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Candidate_Birth_date"].ToString().Replace("'", "") + "','" + dtTbl.Rows[i]["Candidate_Email"] + "','" + dtTbl.Rows[i]["Candidate_Mobile"] + "','"
-                                  + dtTbl.Rows[i]["Course_Id"] + "','"  + dtTbl.Rows[i]["Exam_Id"] + "','" + dtTbl.Rows[i]["Module_Id"] + "','" 
-                                 + dtTbl.Rows[i]["Candidate_Corr_Address_City_State"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Candidate_Perm_Address_City_State"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Institute_Name"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Roll_Number"] + "' , '" + dtTbl.Rows[i]["Is_Handicaped"] + "' )";
+                        sqlStr = " insert into [MS Access;Database=" + mdbFilePath + "].[Exam_Database] (Course_name, Exam_Paper_Name,Module_Code,Module_Short_Name,   " +
+                                  " Previous_applied, Candidate_registration_no, registration_no_Valid_Upto_Date, Center_First_Choice, Center_Second_Choice, Candidate_Name, Candidate_Gender, Father_Name, Mother_Name, Guardian_Name," +
+                                  " Candidate_Birth_date,  Candidate_Email, Candidate_Mobile,Course_Id, Exam_Id, Module_Id, Candidate_Corr_Address_City_State, Candidate_Perm_Address_City_State,  Institute_Name, Roll_Number , Is_Handicaped )" +
+                                  " values('" + dtTbl.Rows[i]["Course_name"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Exam_Paper_Name"] + "','" + dtTbl.Rows[i]["Module_Code"] + "','" + dtTbl.Rows[i]["Module_Short_Name"] + "','" + dtTbl.Rows[i]["Previous_applied"].ToString() + "','" + dtTbl.Rows[i]["Candidate_registration_no"] + "','" + dtTbl.Rows[i]["registration_no_Valid_Upto_Date"].ToString().Replace("'", "") + "','"
+                                  + dtTbl.Rows[i]["Center_First_Choice"].ToString() + "','" + dtTbl.Rows[i]["Center_Second_Choice"].ToString() + "','" + dtTbl.Rows[i]["Candidate_Name"] + "','" + dtTbl.Rows[i]["Candidate_Gender"] + "','" + dtTbl.Rows[i]["Father_Name"].ToString().Replace("'", "''") + "','"
+                                  + dtTbl.Rows[i]["Mother_Name"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Guardian_Name"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Candidate_Birth_date"].ToString().Replace("'", "") + "','" + dtTbl.Rows[i]["Candidate_Email"] + "','" + dtTbl.Rows[i]["Candidate_Mobile"] + "','"
+                                   + dtTbl.Rows[i]["Course_Id"] + "','" + dtTbl.Rows[i]["Exam_Id"] + "','" + dtTbl.Rows[i]["Module_Id"] + "','"
+                                  + dtTbl.Rows[i]["Candidate_Corr_Address_City_State"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Candidate_Perm_Address_City_State"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Institute_Name"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Roll_Number"] + "' , '" + dtTbl.Rows[i]["Is_Handicaped"] + "' )";
 
 
                         command = new OleDbCommand(sqlStr, connection);
@@ -247,7 +244,7 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
             }
             finally { context.Dispose(); }
         }
-    }    
+    }
 
     protected void ddl_exam_month_SelectedIndexChanged(object sender, EventArgs e)
     {
@@ -255,16 +252,16 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
         //{
         //    bind_course_Name();
         //}           
-       
+
         ddl_exam_month.Enabled = false;
         ddl_course_type.Enabled = true;
     }
 
     protected void ddl_course_name_SelectedIndexChanged(object sender, EventArgs e)
     {
-        if (ddl_course_name.SelectedItem.Text == "--Select One--" && lblApplicationsDetails.Text.Length > 0 && lbl_download_date.Text.Length >0)
+        if (ddl_course_name.SelectedItem.Text == "--Select One--" && lblApplicationsDetails.Text.Length > 0 && lbl_download_date.Text.Length > 0)
         {
-            ShowAlert("Select Course name...",true);
+            ShowAlert("Select Course name...", true);
             lblApplicationsDetails.Visible = false;
             lbl_download_date.Visible = false;
             lblApplicationsDetails.Text = "";
@@ -274,13 +271,13 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
         }
         else
         {
-            lblApplicationsDetails.Text = "Total Module Candidate is: "+ candidatecount(Convert.ToInt32(ddl_course_type.SelectedValue.Trim())).Rows[0]["TOTAL_MODULE_CANDIDATE"] + " and Total Candidate is: " + candidatecount(Convert.ToInt32(ddl_course_type.SelectedValue.Trim())).Rows[0]["TOTAL_CANDIDATE"] + " and Already Passed Module Candidate is :" + candidatecount(Convert.ToInt32(ddl_course_type.SelectedValue.Trim())).Rows[0]["Already_Passed_Module_Candidate_Total"];
+            lblApplicationsDetails.Text = "Total Module Candidate is: " + candidatecount(Convert.ToInt32(ddl_course_type.SelectedValue.Trim())).Rows[0]["TOTAL_MODULE_CANDIDATE"] + " and Total Candidate is: " + candidatecount(Convert.ToInt32(ddl_course_type.SelectedValue.Trim())).Rows[0]["TOTAL_CANDIDATE"] + " and Already Passed Module Candidate is :" + candidatecount(Convert.ToInt32(ddl_course_type.SelectedValue.Trim())).Rows[0]["Already_Passed_Module_Candidate_Total"];
             lblApplicationsDetails.Visible = true;
             lbl_download_date.Text = "Download Date is:  " + candidatecount(Convert.ToInt32(ddl_course_type.SelectedValue.Trim())).Rows[0]["Download_start_date"];
             lbl_download_date.Visible = true;
             Tr4.Visible = true;
             btn_download.Enabled = true;
-            ddl_course_type.Enabled = false;            
+            ddl_course_type.Enabled = false;
         }
     }
 
@@ -289,15 +286,15 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
         DataSet ds = new DataSet();
         int exam_year = Convert.ToInt32(ddl_year.SelectedValue.Trim());
         int exam_month = Convert.ToInt32(ddl_exam_month.SelectedValue.Trim());
-        string course_name = ddl_course_name.SelectedItem.Text.Trim(); 
-		Int32 courseId = Convert.ToInt32(ddl_course_name.SelectedValue);
+        string course_name = ddl_course_name.SelectedItem.Text.Trim();
+        Int32 courseId = Convert.ToInt32(ddl_course_name.SelectedValue);
         int course_type = Convert.ToInt32(ddl_course_type.SelectedValue.Trim());
         SqlCommand scCommand = new SqlCommand("NSQF_Exam_Data_Download", new SqlConnection(con.ConnectionString));
         scCommand.CommandType = CommandType.StoredProcedure;
         scCommand.Parameters.Add("@Pexam_month", SqlDbType.Int).Value = exam_month;
         scCommand.Parameters.Add("@Pexam_year", SqlDbType.Int).Value = exam_year;
-       // scCommand.Parameters.Add("@PCourse_name", SqlDbType.VarChar).Value = course_name;
-	   scCommand.Parameters.Add("@PCourse_id", SqlDbType.Int).Value = courseId;
+        // scCommand.Parameters.Add("@PCourse_name", SqlDbType.VarChar).Value = course_name;
+        scCommand.Parameters.Add("@PCourse_id", SqlDbType.Int).Value = courseId;
         scCommand.Parameters.Add("@Option", SqlDbType.VarChar).Value = course_type;
         scCommand.Parameters.Add("@PFLAG_download_Completed", SqlDbType.Int).Value = 0;
         scCommand.Parameters.Add("@PFLAG_Roll_no_Gen_Completed", SqlDbType.Int).Value = 0;
@@ -321,7 +318,7 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
         da = new SqlDataAdapter(scCommand);
         da.Fill(ds);
         scCommand.Connection.Close();
-        return ds.Tables[0];  
+        return ds.Tables[0];
     }
 
     DataTable candidatecount(int course_type)
@@ -365,7 +362,7 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
         btn_tentative_date.Enabled = toggle;
     }
 
-    protected void btn_add_Click(object sender, EventArgs e) 
+    protected void btn_add_Click(object sender, EventArgs e)
     {
         DataTable dt = new DataTable();
         int exam_year = Convert.ToInt32(ddl_year.SelectedValue.Trim());
@@ -388,10 +385,10 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
         }
         da = new SqlDataAdapter(scCommand);
         da.Fill(dt);
-        
-            lbl_add.Text="Date has been added to this course";
-            lbl_add.Visible = true;
-            scCommand.Connection.Close();
+
+        lbl_add.Text = "Date has been added to this course";
+        lbl_add.Visible = true;
+        scCommand.Connection.Close();
     }
 
     protected void btn_reset_Click(object sender, EventArgs e)
@@ -400,9 +397,9 @@ public partial class HO_Frm_Download_NSQF_Application : BasePage
         tbl_tent.Visible = false;
         ddl_year.SelectedIndex = 0;
         ddl_exam_month.SelectedIndex = 0;
-		ddl_course_type.SelectedIndex = 0;
+        ddl_course_type.SelectedIndex = 0;
         ddl_course_name.Items.Clear();
-        ddl_course_name.Items.Insert(0, new ListItem("--Select One--", "--Select One--"));       
+        ddl_course_name.Items.Insert(0, new ListItem("--Select One--", "--Select One--"));
         lblApplicationsDetails.Visible = false;
         lblApplicationsDetails.Text = "";
         lbl_add.Text = "";

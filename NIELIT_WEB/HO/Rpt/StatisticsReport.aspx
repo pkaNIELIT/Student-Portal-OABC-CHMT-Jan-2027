@@ -1,4 +1,4 @@
-﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/Report.master" AutoEventWireup="true" CodeFile="StatisticsReport.aspx.cs" Inherits="HO_Rpt_StatisticsReport" Debug="true" %>
+﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/Report.master" AutoEventWireup="true" CodeFile="StatisticsReport.aspx.cs" Inherits="HO_Rpt_StatisticsReport" Debug="false" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" Runat="Server">
 <script language="javascript" type="text/javascript">

@@ -8,8 +8,8 @@ using EConnect.DAL;
 using EConnect.Utils.Data;
 using System.Data;
 using EConnect.NIELIT;
-using System.Collections.Generic;                           //November_2024
-using System.Data.SqlClient;                                //November_2024
+using System.Collections.Generic;                           
+using System.Data.SqlClient; 
 
 
 public partial class ReportPgae : BasePage
@@ -34,7 +34,7 @@ public partial class ReportPgae : BasePage
                 Response.Redirect("~/index.aspx");
             }
             currentRoleId = Convert.ToInt32(Session["RoleID"]);
-            if (!UserManager.HasRight(currentRoleId, enmRight.View,"HO/Rpt/RegistrationStatisticsFilter.aspx"))
+            if (!UserManager.HasRight(currentRoleId, enmRight.View, "HO/Rpt/RegistrationStatisticsFilter.aspx"))
             {
                 Response.Write("Sorry! You don't have rights  to view this page");
                 Response.End();
@@ -113,7 +113,7 @@ public partial class ReportPgae : BasePage
             RegStatusIds = HttpUtility.UrlDecode(Request.QueryString["RegStatusId"]);
             RegtypeIds = HttpUtility.UrlDecode(Request.QueryString["RegTypeId"]);
             if (RegStatusIds != "0")
-            RegStatusIds = RegStatusIds.Remove(RegStatusIds.LastIndexOf(','));
+                RegStatusIds = RegStatusIds.Remove(RegStatusIds.LastIndexOf(','));
             //if (RegtypeIds != "0")
             //    RegtypeIds = RegtypeIds.Remove(RegtypeIds.LastIndexOf(','));
         }
@@ -131,7 +131,7 @@ public partial class ReportPgae : BasePage
             string strHead = "";
             getAllParameters();
             string StrColumnHead = "";
-            
+            //Added for audit
             //Dynamic Array for Paramters_01_11_2024
             List<SqlParameter> parameters = new List<SqlParameter>();                 //November_2024
             int AddressTypeId = Convert.ToInt32(enmAddressType.PermanentAddress);
@@ -156,21 +156,19 @@ public partial class ReportPgae : BasePage
                 {
                     //string sql = " select Name from Registration_Status where ID IN(" + RegStatusIds + ")";
                     //DataTable dt1 = DbUtility.GetDataTable(sql, new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
-
-                    //November_2024
-                    SqlParameter[] para1 = { new SqlParameter("@regStatusIds", RegStatusIds) };
                     
-                    //November_2024
-                    string sql = " select Name from Registration_Status where ID IN(@regStatusIds)";                             
+                    SqlParameter[] para1 = { new SqlParameter("@regStatusIds", RegStatusIds) };
+                    string sql = " select Name from Registration_Status where ID IN(@regStatusIds)";
                     DataTable dt1 = DbUtility.GetDataTable(sql, new EConnect.Connections.SqlCon(), para1, CommandType.Text, false);
-                    string RegStatus="";
+
+                    string RegStatus = "";
                     if (dt1.Rows.Count > 0)
                     {
                         foreach (DataRow dtRow1 in dt1.Rows)
                         {
                             RegStatus += dtRow1["Name"].ToString() + " ,";
                         }
-                        strHead += "</br> <b>Registration Status : </b>" + RegStatus.Remove(RegStatus.LastIndexOf(',')) ;
+                        strHead += "</br> <b>Registration Status : </b>" + RegStatus.Remove(RegStatus.LastIndexOf(','));
                     }
                 }
                 else
@@ -198,22 +196,19 @@ public partial class ReportPgae : BasePage
                     switch (DisplayCriteria)
                     {
                         case "G":
-                            //strSql = " select CR.Display_Order, CR.Name as CourseName, C.Gender as ColumnName,  COUNT(*) as Count " +
-                            //        " from Registration_Detail RD, Candidate C, Course CR " +
-                            //        " Where RD.Candidate_ID = C.ID  and  CAST(Registration_Date as DATE) >= '" + DateFrom + "' and CAST(Registration_Date as DATE) <= '" + DateTo + "' and ";
-
-                            strSql = " select CR.Display_Order, CR.Name as CourseName, C.Gender as ColumnName,  COUNT(*) as Count " +
+                           /* strSql = " select CR.Display_Order, CR.Name as CourseName, C.Gender as ColumnName,  COUNT(*) as Count " +
+                                    " from Registration_Detail RD, Candidate C, Course CR " +
+                                    " Where RD.Candidate_ID = C.ID  and  CAST(Registration_Date as DATE) >= '" + DateFrom + "' and CAST(Registration_Date as DATE) <= '" + DateTo + "' and ";*/
+                             strSql = " select CR.Display_Order, CR.Name as CourseName, C.Gender as ColumnName,  COUNT(*) as Count " +
                                     " from Registration_Detail RD, Candidate C, Course CR " +
                                     " Where RD.Candidate_ID = C.ID  and  CAST(Registration_Date as DATE) >= @dateFrom and CAST(Registration_Date as DATE) <= @dateTo and ";                //November_2024
 
                             parameters.Add(new SqlParameter("@dateFrom", DateFrom));             //November_2024
                             parameters.Add(new SqlParameter("@dateTo", DateTo));
 
-
                             if (RegStatusIds != "0")
                             {
-                                //strSql += " Registration_Status_ID IN(" + RegStatusIds + ") and ";
-
+                               // strSql += " Registration_Status_ID IN(" + RegStatusIds + ") and ";
                                 strSql += " Registration_Status_ID IN(@regStatusIds) and ";              //November_2024
                                 parameters.Add(new SqlParameter("@regStatusIds", RegStatusIds));
                             }
@@ -223,8 +218,7 @@ public partial class ReportPgae : BasePage
                             //}
                             if (SubCriteria != "0")
                             {
-                                //strSql += " C.Gender = '" + SubCriteria + "' and ";
-
+                               // strSql += " C.Gender = '" + SubCriteria + "' and ";
                                 strSql += " C.Gender = @subCriteria and ";                              //November_2024
                                 parameters.Add(new SqlParameter("@subCriteria", SubCriteria));
 
@@ -233,12 +227,12 @@ public partial class ReportPgae : BasePage
                             else
                                 strHead += "</br> <b>Gender :</b> ALL";
                             if (CourseId != 0)
-                            { 
-                                //strSql += " RD.Course_ID = " + CourseId + " and ";
-
+                            {
+                                // strSql += " RD.Course_ID = " + CourseId + " and ";
                                 strSql += " RD.Course_ID = @courseId and ";                             //November_2024
                                 parameters.Add(new SqlParameter("@courseId", CourseId));
                             }
+
                             //if (instituteID != 0)
                             //{
                             //    strSql += " RD.Institute_ID = " + instituteID + " and ";
@@ -249,11 +243,10 @@ public partial class ReportPgae : BasePage
                             StrColumnHead = "Gender";
                             break;
                         case "CC":
-                            //strSql = "select CR.Display_Order, CR.Name as CourseName, CC.Name as ColumnName,  COUNT(*) as Count" +
-                            //     " from Registration_Detail RD, Cast_Category CC, Course CR,Candidate C " +
-                            //     " Where RD.Candidate_ID = C.ID  and CAST(Registration_Date as DATE) >= '" + DateFrom + "' and CAST(Registration_Date as DATE) <= '" + DateTo + "' and " +
-                            //     " C.Cast_Category_ID = CC.ID and ";
-
+                           /* strSql = "select CR.Display_Order, CR.Name as CourseName, CC.Name as ColumnName,  COUNT(*) as Count" +
+                                 " from Registration_Detail RD, Cast_Category CC, Course CR,Candidate C " +
+                                 " Where RD.Candidate_ID = C.ID  and CAST(Registration_Date as DATE) >= '" + DateFrom + "' and CAST(Registration_Date as DATE) <= '" + DateTo + "' and " +
+                                 " C.Cast_Category_ID = CC.ID and ";*/
                             strSql = "select CR.Display_Order, CR.Name as CourseName, CC.Name as ColumnName,  COUNT(*) as Count" +
                                  " from Registration_Detail RD, Cast_Category CC, Course CR,Candidate C " +
                                  " Where RD.Candidate_ID = C.ID  and CAST(Registration_Date as DATE) >= @dateFrom and CAST(Registration_Date as DATE) <= @dateTo and " +
@@ -263,8 +256,7 @@ public partial class ReportPgae : BasePage
 
                             if (RegStatusIds != "0")
                             {
-                                //strSql += " Registration_Status_ID IN(" + RegStatusIds + ") and ";
-
+                               // strSql += " Registration_Status_ID IN(" + RegStatusIds + ") and ";
                                 strSql += " Registration_Status_ID IN(@regStatusIds) and ";             //November_2024
                                 parameters.Add(new SqlParameter("@regStatusIds", RegStatusIds));
                             }
@@ -275,8 +267,7 @@ public partial class ReportPgae : BasePage
                             if (SubCriteria != "0")
                             {
                                 int CastCategoryId = Convert.ToInt32(SubCriteria);
-                                //strSql += " C.Cast_Category_ID = " + CastCategoryId + " and ";
-
+                              //  strSql += " C.Cast_Category_ID = " + CastCategoryId + " and ";
                                 strSql += " C.Cast_Category_ID = @castCategoryId and ";                             //November_2024
                                 parameters.Add(new SqlParameter("@castCategoryId", CastCategoryId));
 
@@ -286,12 +277,12 @@ public partial class ReportPgae : BasePage
                             else
                                 strHead += "</br> <b>Cast Category :</b> ALL";
                             if (CourseId != 0)
-                            { 
+                            {
                                 //strSql += " RD.Course_ID = " + CourseId + " and ";
-
                                 strSql += " RD.Course_ID = @courseId and ";                                         //November_2024
                                 parameters.Add(new SqlParameter("@courseId", CourseId));
                             }
+
                             //if (instituteID != 0)
                             //{
                             //    strSql += " RD.Institute_ID = " + instituteID + " and ";
@@ -303,12 +294,10 @@ public partial class ReportPgae : BasePage
                             StrColumnHead = "Cast Category";
                             break;
                         case "S":
-                            //strSql = "select CR.Display_Order, CR.Name as CourseName, L.Name as ColumnName,  COUNT(*) as Count" +
-                            //        " from Registration_Detail RD, Address Adr, Course CR,Candidate C,Location L " +
-                            //        " Where RD.Candidate_ID = C.ID  and  CAST(Registration_Date as DATE) >= '" + DateFrom + "' and CAST(Registration_Date as DATE) <= '" + DateTo + "' and " +
-                            //         " C.ID = Adr.Candidate_ID and Adr.State_ID = L.ID  and Address_Type_ID = " + AddressTypeId + " and ";
-
-
+                           /* strSql = "select CR.Display_Order, CR.Name as CourseName, L.Name as ColumnName,  COUNT(*) as Count" +
+                                    " from Registration_Detail RD, Address Adr, Course CR,Candidate C,Location L " +
+                                    " Where RD.Candidate_ID = C.ID  and  CAST(Registration_Date as DATE) >= '" + DateFrom + "' and CAST(Registration_Date as DATE) <= '" + DateTo + "' and " +
+                                     " C.ID = Adr.Candidate_ID and Adr.State_ID = L.ID  and Address_Type_ID = " + AddressTypeId + " and ";*/
                             strSql = "select CR.Display_Order, CR.Name as CourseName, L.Name as ColumnName,  COUNT(*) as Count" +
                                    " from Registration_Detail RD, Address Adr, Course CR,Candidate C,Location L " +
                                    " Where RD.Candidate_ID = C.ID  and  CAST(Registration_Date as DATE) >= @dateFrom and CAST(Registration_Date as DATE) <= @dateTo and " +
@@ -316,12 +305,13 @@ public partial class ReportPgae : BasePage
                             parameters.Add(new SqlParameter("@dateFrom", DateFrom));                                                    //November_2024
                             parameters.Add(new SqlParameter("@dateTo", DateTo));
                             parameters.Add(new SqlParameter("@addressTypeId", AddressTypeId));
+
                             if (RegStatusIds != "0")
                             {
-                                //strSql += " Registration_Status_ID IN(" + RegStatusIds + ") and ";
-
+                               // strSql += " Registration_Status_ID IN(" + RegStatusIds + ") and ";
                                 strSql += " Registration_Status_ID IN(@regStatusIds) and ";                 //November_2024
                                 parameters.Add(new SqlParameter("@regStatusIds", RegStatusIds));
+
                             }
                             //if (RegtypeIds != "0")
                             //{
@@ -330,19 +320,18 @@ public partial class ReportPgae : BasePage
                             if (SubCriteria != "0")
                             {
                                 int StateId = Convert.ToInt32(SubCriteria);
-                                //strSql += " Adr.State_ID = " + StateId + " and ";
-
+                               // strSql += " Adr.State_ID = " + StateId + " and ";
                                 strSql += " Adr.State_ID = @stateId and ";                              //November_2024
                                 parameters.Add(new SqlParameter("@stateId", StateId));
+
                                 var S = context.Locations.Find(StateId);
                                 strHead += "</br> <b>State Name:</b> " + S.Name;
                             }
                             else
                                 strHead += "</br> <b>State Name :</b> ALL";
                             if (CourseId != 0)
+                            //  strSql += " RD.Course_ID = " + CourseId + " and ";
                             {
-                                //strSql += " RD.Course_ID = " + CourseId + " and ";
-
                                 strSql += " RD.Course_ID = @courseId and ";                                 //November_2024
                                 parameters.Add(new SqlParameter("@courseId", CourseId));
                             }
@@ -356,23 +345,20 @@ public partial class ReportPgae : BasePage
                             StrColumnHead = "State";
                             break;
                         case "AT":
-                           
-
-                            //strSql = " select CR.Display_Order, CR.Name as CourseName, AP.Name as ColumnName,  COUNT(*) as Count" +
-                            //        " from Registration_Detail RD, Applicant_Type AP, Course CR " +
-                            //        " Where RD.Applicant_Type_ID = AP.ID and CAST(Registration_Date as DATE) >= '" + DateFrom + "' and CAST(Registration_Date as DATE) <= '" + DateTo + "' and ";
 
 
-                            strSql = " select CR.Display_Order, CR.Name as CourseName, AP.Name as ColumnName,  COUNT(*) as Count" +
+                           /* strSql = " select CR.Display_Order, CR.Name as CourseName, AP.Name as ColumnName,  COUNT(*) as Count" +
+                                    " from Registration_Detail RD, Applicant_Type AP, Course CR " +
+                                    " Where RD.Applicant_Type_ID = AP.ID and CAST(Registration_Date as DATE) >= '" + DateFrom + "' and CAST(Registration_Date as DATE) <= '" + DateTo + "' and ";*/
+                             strSql = " select CR.Display_Order, CR.Name as CourseName, AP.Name as ColumnName,  COUNT(*) as Count" +
                                     " from Registration_Detail RD, Applicant_Type AP, Course CR " +
                                     " Where RD.Applicant_Type_ID = AP.ID and CAST(Registration_Date as DATE) >= @dateFrom and CAST(Registration_Date as DATE) <= @dateTo and ";      //November_2024
                             parameters.Add(new SqlParameter("@dateFrom", DateFrom));
                             parameters.Add(new SqlParameter("@dateTo", DateTo));
-                         
+
                             if (RegStatusIds != "0")
                             {
-                                //strSql += " Registration_Status_ID IN(" + RegStatusIds + ") and ";
-
+                               // strSql += " Registration_Status_ID IN(" + RegStatusIds + ") and ";
                                 strSql += " Registration_Status_ID IN(@regStatusIds) and ";                             //November_2024
                                 parameters.Add(new SqlParameter("@regStatusIds", RegStatusIds));
                             }
@@ -383,10 +369,10 @@ public partial class ReportPgae : BasePage
                             if (SubCriteria != "0")
                             {
                                 int ApplicantTypeId = Convert.ToInt32(SubCriteria);
-                                //strSql += " RD.Applicant_Type_ID = " + ApplicantTypeId + " and ";
-
+                               // strSql += " RD.Applicant_Type_ID = " + ApplicantTypeId + " and ";
                                 strSql += " RD.Applicant_Type_ID = @applicantTypeId and ";                                  //November_2024
                                 parameters.Add(new SqlParameter("@applicantTypeId", ApplicantTypeId));
+
                                 var Ap = context.ApplicantTypes.Find(ApplicantTypeId);
                                 strHead += "</br> <b>Applicant Type:</b> " + Ap.Name;
                             }
@@ -394,15 +380,13 @@ public partial class ReportPgae : BasePage
                                 strHead += "</br> <b>Applicant Type:</b> ALL";
                             if (CourseId != 0)
                             {
-                                //strSql += " RD.Course_ID = " + CourseId + " and ";
-
+                             //   strSql += " RD.Course_ID = " + CourseId + " and ";
                                 strSql += " RD.Course_ID = @courseId and ";                                             //November_2024
                                 parameters.Add(new SqlParameter("@courseId", CourseId));
                             }
                             if (instituteID != 0)
                             {
-                                //strSql += " RD.Institute_ID = " + instituteID + " and ";
-
+                               // strSql += " RD.Institute_ID = " + instituteID + " and ";
                                 strSql += " RD.Institute_ID = @instituteID and ";                                       //November_2024
                                 parameters.Add(new SqlParameter("@instituteID", instituteID));
                             }
@@ -416,19 +400,18 @@ public partial class ReportPgae : BasePage
                 }
                 else
                 {
-                    //strSql += "select CR.Display_Order, CR.Name as CourseName,  COUNT(*) as Count" +
-                    //            " from Registration_Detail RD, Course CR " +
-                    //            " Where RD.Course_ID = CR.ID   and CAST(Registration_Date as DATE) >= '" + DateFrom + "' and CAST(Registration_Date as DATE) <= '" + DateTo + "' ";
-
+                  /*  strSql += "select CR.Display_Order, CR.Name as CourseName,  COUNT(*) as Count" +
+                                " from Registration_Detail RD, Course CR " +
+                                " Where RD.Course_ID = CR.ID   and CAST(Registration_Date as DATE) >= '" + DateFrom + "' and CAST(Registration_Date as DATE) <= '" + DateTo + "' ";*/
                     strSql += "select CR.Display_Order, CR.Name as CourseName,  COUNT(*) as Count" +
                                 " from Registration_Detail RD, Course CR " +
                                 " Where RD.Course_ID = CR.ID   and CAST(Registration_Date as DATE) >= @dateFrom and CAST(Registration_Date as DATE) <= @dateTo ";                 //November_2024
                     parameters.Add(new SqlParameter("@dateFrom", DateFrom));
                     parameters.Add(new SqlParameter("@dateTo", DateTo));
+
                     if (RegStatusIds != "0")
                     {
-                        //strSql += " and Registration_Status_ID IN(" + RegStatusIds + ")  ";
-
+                       // strSql += " and Registration_Status_ID IN(" + RegStatusIds + ")  ";
                         strSql += " and Registration_Status_ID IN(@regStatusIds)  ";                            //November_2024
                         parameters.Add(new SqlParameter("@regStatusIds", RegStatusIds));
                     }
@@ -438,8 +421,7 @@ public partial class ReportPgae : BasePage
                     //}
                     if (CourseId != 0)
                     {
-                        //strSql += " and RD.Course_ID = " + CourseId + "";
-
+                     //   strSql += " and RD.Course_ID = " + CourseId + "";
                         strSql += " and RD.Course_ID = @courseId";                                             //November_2024
                         parameters.Add(new SqlParameter("@courseId", CourseId));
                     }
@@ -454,7 +436,7 @@ public partial class ReportPgae : BasePage
             };
             LblRptSubHeader.Text = strHead;
             //DataTable dt = DbUtility.GetDataTable(strSql, new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
-            DataTable dt = DbUtility.GetDataTable(strSql, new EConnect.Connections.SqlCon(), parameters.ToArray(), CommandType.Text, false);
+            DataTable dt = DbUtility.GetDataTable(strSql, new EConnect.Connections.SqlCon(), parameters.ToArray (), CommandType.Text, false);
             string TempRowData = "";
             if (dt.Rows.Count > 0)
                 TempRowData = Convert.ToString(dt.Rows[0]["CourseName"]);
@@ -501,11 +483,11 @@ public partial class ReportPgae : BasePage
                 if (DisplayCriteria != "0")
                 {
                     createRow("", "<b>Total", "", "" + Total.ToString());
-                    if(CourseId == 0)
-                    createRow("", "<b>Grand Total", "", "" + GrandTotal.ToString());
+                    if (CourseId == 0)
+                        createRow("", "<b>Grand Total", "", "" + GrandTotal.ToString());
                 }
                 else
-                    createRow("", "<b>Grand Total", TempColName,  GrandTotal.ToString());
+                    createRow("", "<b>Grand Total", TempColName, GrandTotal.ToString());
             }
 
         }
@@ -579,6 +561,14 @@ public partial class ReportPgae : BasePage
             divReportData.Visible = true;
             ShowData();
             divReportData.Controls.Add(tbl);
+			//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=Applications.xls");
             Response.Charset = "";

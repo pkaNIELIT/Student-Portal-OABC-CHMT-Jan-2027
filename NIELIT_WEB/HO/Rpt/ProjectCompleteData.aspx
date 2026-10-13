@@ -2,7 +2,7 @@
     AutoEventWireup="true" CodeFile="ProjectCompleteData.aspx.cs"
     Inherits="HO_Rpt_ProjectCompleteData"
     MasterPageFile="~/MasterPages/MyInfo.master"
-    Debug="true" %>
+ %>
 
 <%@ Register Src="../../UserControl/PagingBar.ascx" TagName="PagingBar" TagPrefix="uc3" %>
 
@@ -205,11 +205,6 @@
                 <asp:Button ID="btnClear" runat="server" Text="Clear Data" OnClick="btnClear_Click" />
                 <asp:Button ID="btnDownload" Visible="false" runat="server" Text="Download Excel" OnClick="btnDownload_Click" />
                 <asp:Button ID="btnDownloadpdf" Visible="false" runat="server" Text="Download Pdf" OnClick="btnDownloadpdf_Click" />
-            </td>
-        </tr>
-        <tr>
-            <td colspan="2" align="center">
-                <asp:Label ID="loadingtxt" runat ="server" ForeColor="Red">0</asp:Label>
             </td>
         </tr>
         <tr>

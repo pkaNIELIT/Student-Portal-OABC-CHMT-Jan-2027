@@ -783,7 +783,7 @@ public partial class HO_StateWisePaymentReportForGST : BasePage
                     { // BillDesk 
                         mySql.Append("select e.Name , sum(c.Fee_Amt) as Total_Amount, cast(Settled_On as date) as Online_Settle_Date,  isnull((select Description from PaymentGateways where id = a.PgCode),'EFT') AS [PAYMENTGATEWAY]" +
                          " from Online_Transaction  a, Demand_Note b,Course_Registration_Application c, Institute  d, Location e" +
-                         " where a.Demand_Note_ID =b.ID and b.ServiceID = @ServiceCodeExam and a.Demand_Note_ID =c.Demand_Note_ID and d.ID =c.Institute_ID  and d.State_ID =e.ID and (a.PGCode = 1 OR a.PGCode is NULL) and a.id not in (select transation_id from OnlineRefund) " +
+                         " where a.Demand_Note_ID =b.ID and b.ServiceID = @ServiceCodeExam and a.Demand_Note_ID =c.Demand_Note_ID and d.ID =c.Institute_ID  and d.State_ID =e.ID and (a.PGCode = 2 OR a.PGCode is NULL) and a.id not in (select transation_id from OnlineRefund) " +
                          " and c.Course_Category_Id = @CourseCatId and c.Candidate_ID is not null  and c.Demand_Note_ID is not null  " +
                          " group by e.Name, cast(a.Settled_On as date), a.PGCode order by Online_Settle_Date , e.Name ,Total_Amount ");
 

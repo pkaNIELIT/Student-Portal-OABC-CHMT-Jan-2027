@@ -36,13 +36,11 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
     Int32 UserTypeid = 0;
     Int32 courseType = Convert.ToInt32(enmCourseType.CertificationCourse);
     Int64 NielitCentrelinkedToCentreId = 0;
-//Added 6 Sep 2021
-		 Int32 SubcetreIdByApplication = 0;
+    //Added 6 Sep 2021
+    Int32 SubcetreIdByApplication = 0;
     String NameCenter = "";
-
     //Dynamic Array for Paramters_07_11_2024
     List<SqlParameter> paramList = new List<SqlParameter>();                 //November_2024
-
     protected void Page_Load(object sender, EventArgs e)
     {
 
@@ -146,11 +144,11 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                                 }
 
                                 //RdoAffInstOrNonAffInst.Items.RemoveAt(2);
-                                
+
                                 FillddlcentreName();
-                                
+
                                 //RdoAffInstOrNonAffInst.Items.RemoveAt(0);
-                                
+
                                 ddlCenter_SelectedIndexChanged(ddlCenter, EventArgs.Empty);
                             }
                             else if (UserTypeid == 4)
@@ -174,9 +172,9 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                                 }
 
                                 //RdoAffInstOrNonAffInst.Items.RemoveAt(2);
-                                
+
                                 FillddlcentreName();
-                                
+
                                 //RdoAffInstOrNonAffInst.Items.RemoveAt(1);
 
                             }
@@ -236,7 +234,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
 
                 User loginUser = context1.Users.Where(s => s.UserID == loginUserNo).FirstOrDefault();
                 Int32 NielitCentreId = Convert.ToInt32(loginUser.UserRefNumber);
-                
+
                 //Int32 NielitCentreId = Convert.ToInt32("5007");
 
 
@@ -273,7 +271,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
 
 
                         ddlCenter.SelectedValue = NonAfflcentre.ID.ToString();
-                       
+
                         //Commented_24_07_2024
 
                         //RdoAffInstOrNonAffInst.SelectedValue = "0";
@@ -304,7 +302,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                         //Commented_24_07_2024
 
                         //RdoAffInstOrNonAffInst.SelectedValue = "1";
-                        
+
                         ddlCenter_SelectedIndexChanged(ddlCenter, EventArgs.Empty);
                     }
                 }
@@ -425,7 +423,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                         using (NIELITMISContext context = new NIELITMISContext())
                         {
                             ListItem lst1 = new ListItem("--Select One--", "99");
-                            
+
                             //Commented_24_07_2024
 
                             //if (RdoAffInstOrNonAffInst.SelectedValue == "1")
@@ -927,7 +925,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                 //}
 
                 //Commented_22_07_2024
-                
+
                 Int64 applID = Convert.ToInt64(dt.Rows[0]["ID"].ToString());
 
                 var objRegistration = context.NielitCentreStudent.Find(applID);
@@ -1219,7 +1217,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                 context.SaveChanges();
                 long Appid = objRegistration.ID;
                 UpdateOnlineRefId();
-              //  NIELITStudentCentreHistory();
+                //  NIELITStudentCentreHistory();
                 strMessage = "Record Updated Successfully.";
 
                 Response.Redirect("NielitCentreAspirationalStudentEdit.aspx?msg=" + strMessage, true);
@@ -1297,7 +1295,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                         //Commented_24_07_2024
 
                         //string aff = RdoAffInstOrNonAffInst.SelectedValue.ToString();
-                        
+
                         //string affVal = "";
                         //if (aff == "0")
                         //    affVal = "N";
@@ -1546,7 +1544,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
             //Commented_24_07_2024
 
             //string Number = Convert.ToString(txtRegNo.Text);
-            
+
             string OnlineRefNo = txtrefno.Text;
 
             //Commented_24_07_2024
@@ -1919,17 +1917,16 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
         try
         {
             // string result = "0";          
-            //SqlConnection conn = new SqlConnection(ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString);
-            //EConnect.Connections.SqlCon con = new EConnect.Connections.SqlCon();
-
-            //November_2024
+          //  SqlConnection conn = new SqlConnection(ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString);
+         //   EConnect.Connections.SqlCon con = new EConnect.Connections.SqlCon();
+           // SqlCommand cmd = new SqlCommand(myQuery, conn);
+             //November_2024
             using (SqlConnection conn = new SqlConnection(ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString))
             {
                 SqlCommand cmd = new SqlCommand(myQuery, conn);
 
                 //November_2024
                 cmd.Parameters.AddRange(paramList.ToArray());
-
                 conn.Open();
                 string CourseCategoryId = cmd.ExecuteScalar().ToString();
                 if (CourseCategoryId != null)
@@ -1965,12 +1962,14 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                 string checkDbExistsData = "NA";
                 if (cID != 0)
                 {
-                    //string Query1 = "select courseID from NIELITMIS.dbo.NielitCourseDuration where id=" + cID;
-                    
+                   // string Query1 = "select courseID from NIELITMIS.dbo.NielitCourseDuration where id=" + cID;
+                   // Int32 courseId = GetCourseCategoryID(Query1);
+
+                   // string Query2 = "select Course_Category_ID from NIELITMIS.dbo.NielitCentreCourse where id=" + courseId;
                     //November_2024
                     string Query1 = "select courseID from NIELITMIS.dbo.NielitCourseDuration where id=@cId";
                     paramList.Add(new SqlParameter("@cId", cID));
-                    
+
                     Int32 courseId = GetCourseCategoryID(Query1);
 
                     //string Query2 = "select Course_Category_ID from NIELITMIS.dbo.NielitCentreCourse where id=" + courseId;
@@ -1979,9 +1978,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                     paramList.Clear();
                     string Query2 = "select Course_Category_ID from NIELITMIS.dbo.NielitCentreCourse where id=@courseId";
                     paramList.Add(new SqlParameter("@courseId", courseId));
-
                     courseCatId = GetCourseCategoryID(Query2);
-
                     checkDbExistsData = "NIELITMIS";
 
                     if (courseCatId == 0)
@@ -1992,9 +1989,9 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                 //END -- CODE Added on 25 Nov 2022 by DEEP NARAYAN    
 
 
-               // if (cID.ToString().Length > 3)
+                // if (cID.ToString().Length > 3)
 
-                    if (checkDbExistsData == "NIELITMIS")
+                if (checkDbExistsData == "NIELITMIS")
                 {
                     var Proc = from t in context.NielitProjectss
                                join k in context.NielitProjCoursess on t.ID equals k.projID
@@ -2322,8 +2319,8 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
             //Commented_24_07_2024
 
             //txtRegNo.Text = "";
-            
-            
+
+
             //TxtYearOfPassing2.Text = "";
             //txtBodyMark.Text = "";
             txtCorMobileNo.Text = "";
@@ -2362,7 +2359,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
             //rdbCourseType.Enabled = true;
             //txtRegNo.Enabled = true;
             //rdbCourseType.ClearSelection();
-            
+
             UidTypeDdl.SelectedValue = "0";
             lblerror.Text = "";
 
@@ -2496,7 +2493,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                 Course currentCourse = context.Courses.Find(currentCourseID);
                 Int32 ShortermCoursesCategory = context.CourseCategories.Where(s => s.Code.ToUpper() == "STC").FirstOrDefault().ID;
                 ListItem lst = new ListItem("--Select One--", "0");
-               // Lblhead.Text = currentCourse.Name;
+                // Lblhead.Text = currentCourse.Name;
                 var cname = from c in context.Courses
                             where c.ID == id
                             select new { ValueField = c.ID, TextField = c.Name };
@@ -3117,18 +3114,18 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                         }
                         else
                         {
-                           /* if (!IsNumeric(UidNumberTxt.Text))
-                            {
-                                GenerateNewCaptchaImage();
-                                txtcode.Text = "";
-                                throw new Exception("Not valid Aadhaar Number.");
-                            }
-                            if (UidNumberTxt.Text.Length != 12)
-                            {
-                                GenerateNewCaptchaImage();
-                                txtcode.Text = "";
-                                throw new Exception("Aadhaar Number should of 12 digits.");
-                            }*/
+                            /* if (!IsNumeric(UidNumberTxt.Text))
+                             {
+                                 GenerateNewCaptchaImage();
+                                 txtcode.Text = "";
+                                 throw new Exception("Not valid Aadhaar Number.");
+                             }
+                             if (UidNumberTxt.Text.Length != 12)
+                             {
+                                 GenerateNewCaptchaImage();
+                                 txtcode.Text = "";
+                                 throw new Exception("Aadhaar Number should of 12 digits.");
+                             }*/
                         }
                     }
                     else if (UidTypeDdl.SelectedValue == "2")  // ----PAN
@@ -3667,7 +3664,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                 {
                     //Commented_24_07_2024
 
-                    Seleted ="2";
+                    Seleted = "2";
 
                     subcentreid = Convert.ToInt64(ddlCenter.SelectedValue);
                     if (UserTypeid == 10)
@@ -3690,8 +3687,8 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                     }
 
                     if (Seleted == "2")
-//Added 6 Sep 2021
-			 if (NielitCentreId.ToString().Length <= 4 && SubcetreIdByApplication!=0)
+                        //Added 6 Sep 2021
+                        if (NielitCentreId.ToString().Length <= 4 && SubcetreIdByApplication != 0)
                         {
                             BindCourses(SubcetreIdByApplication, Convert.ToInt16(Seleted));
 
@@ -3701,7 +3698,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                         {
                             BindCourses(Convert.ToInt32(NielitCentreId), Convert.ToInt16(Seleted));
                         }
-                       // BindCourses(Convert.ToInt32(NielitCentreId), Convert.ToInt16(Seleted));
+                    // BindCourses(Convert.ToInt32(NielitCentreId), Convert.ToInt16(Seleted));
                     else
                         BindCourses(Convert.ToInt32(subcentreid), Convert.ToInt16(Seleted));
 
@@ -3894,8 +3891,8 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
     {
         try
         {
-		//Added 6 Sep2021
-		 ddlBatch.Items.Clear();
+            //Added 6 Sep2021
+            ddlBatch.Items.Clear();
             User objUser;
             using (EConnectContext context = new EConnectContext())
             {
@@ -3914,7 +3911,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                             NielitCentres intitutesName = context1.NielitCentres.Where(s => s.ID == NielitCentrelinkedToCentreId).FirstOrDefault();
                             txtInstitute.Text = intitutesName.Name;
                             Int32 NelitCentreLinkId = Convert.ToInt32(intitutesName.ID);
-                            
+
                             //Commented_24_07_2024
 
                             //RdoAffInstOrNonAffInst.SelectedValue = "2";
@@ -3922,8 +3919,8 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                             ddlCenter.Enabled = false;
                             //     ListItem lst = new ListItem("--Select One--", "0");
                             var BatchName = from p in context1.NielitCentreBatchs
-                                            where p.IsVerified == true 
-                                            //&& (p.startDate <= System.DateTime.Now && p.endDate >= System.DateTime.Now)
+                                            where p.IsVerified == true
+                                                //&& (p.startDate <= System.DateTime.Now && p.endDate >= System.DateTime.Now)
                                             && p.subCentreID == NelitCentreLinkId
                                             orderby (p.Name)
                                             select new { ValueField = p.ID, TextField = p.Name };
@@ -3939,14 +3936,14 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                             //Commented_24_07_2024
 
                             //RdoAffInstOrNonAffInst.SelectedValue = "2";
-                            
+
                             ddlCenter.Enabled = false;
                             // ListItem lst = new ListItem("--Select One--", "0");
                             var BatchName = from p in context1.NielitCentreBatchs
-                                            where p.IsVerified == true 
-                                            //&& (p.startDate <= System.DateTime.Now && p.endDate >= System.DateTime.Now)
-                                            //&& p.centreID == NelitCentreLinkId  -- Changed on 6 Sep 2021
-						 && (p.centreID == NelitCentreLinkId || p.centreID == SubcetreIdByApplication)
+                                            where p.IsVerified == true
+                                                //&& (p.startDate <= System.DateTime.Now && p.endDate >= System.DateTime.Now)
+                                                //&& p.centreID == NelitCentreLinkId  -- Changed on 6 Sep 2021
+                         && (p.centreID == NelitCentreLinkId || p.centreID == SubcetreIdByApplication)
                                             orderby (p.Name)
                                             select new { ValueField = p.ID, TextField = p.Name };
                             EConnect.Utils.Common.ControlUtility.BindListObject(ddlBatch, BatchName, lst);
@@ -4052,7 +4049,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
             Session["batch_ID"] = objRegistration.batch_ID;
         }
 
-       // Response.Redirect("../Admin/StudentPlacementDetails.aspx", true);
+        // Response.Redirect("../Admin/StudentPlacementDetails.aspx", true);
     }
     protected void ddlProcname_SelectedIndexChanged(object sender, EventArgs e)
     {
@@ -4321,75 +4318,75 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
     {
         try
         {
-			//Added for non formal courses only
-			 NIELITMISContext context11 = new NIELITMISContext();
+            //Added for non formal courses only
+            NIELITMISContext context11 = new NIELITMISContext();
             string Number1 = txtrefno.Text;
             //UserRefNumber = 5007;
 
             var application1 = (from a in context11.NielitCentreStudent
-                                           
-                                           // join i in context.NielitCentreBatch
-                                           // on a.centreID equals i.centreID
-                                           where a.Number == Number1
-                                           //&& a.whetherPlaced == false
-                                           //&& a.whether_Course_Complete == false
-                                           //&& a.whether_Certificate_Issued == false
-                                           && a.whetherProjectStudent == true
-                                           && a.projectId.ToString ()=="1"
-                                           select new
-                                           {
 
-                                               CourseId = a.CourseID,
-                                               BatchID = a.batch_ID,
-                                               Salutation = a.Salutation,
-                                               project = a.projectId,
-                                               Name = a.Name,
-                                               GuardianName = a.GuardianName,
-                                               FatherName = a.FatherName,
-                                               MotherName = a.MotherName,
-                                               Gender = a.Gender,
-                                               DateOfBirth = a.DateOfBirth,
-                                               CastCategoryID = a.CastCategoryID,
-                                               MaritalStatusID = a.MaritalStatusID,
-                                               IsHandicaped = a.IsHandicaped ? 1 : 0,
-                                               IsExServicemane = a.IsExServicemane ? 1 : 0,
-                                               Is_EWS = a.Is_EWS ? 1 : 0,
-                                               ReligionID = a.ReligionID,
-                                               PhoneNumber = a.PhoneNumber,
-                                               StdNumber = a.StdNumber,
-                                               MobileNumber = a.MobileNumber,
-                                               EmailAddress = a.EmailAddress,
-                                               PerAddressLine1 = a.PerAddressLine1,
-                                               PerAddressLine2 = a.PerAddressLine2,
-                                               PerAddressLine3 = a.PerAddressLine3,
-                                               PerCityName = a.PerCityName,
-                                               PerStateID = a.PerStateID,
-                                               PerDistrictID = a.PerDistrictID,
-                                               PerPinCode = a.PerPinCode,
-                                               CorAddressLine1 = a.CorAddressLine1,
-                                               CorAddressLine2 = a.CorAddressLine2,
-                                               CorAddressLine3 = a.CorAddressLine3,
-                                               CorCityName = a.PerCityName,
-                                               CorStateID = a.CorStateID,
-                                               CorDistrictID = a.CorDistrictID,
-                                               CorPinCode = a.CorPinCode,
-                                               UIDType = a.UIDType,
-                                               UIDNumber = a.UIDNumber,
-                                               CenterId = a.InstituteID,
-                                               whetherProject = a.whetherProjectStudent ? 1 : 0
-                                               //  affidavit_No=a.affidavitNo,
-                                               // affidavit_Date=a.affidavitDate,
-                                               //affidavit_Verified=a.affidavitVerified
+                                // join i in context.NielitCentreBatch
+                                // on a.centreID equals i.centreID
+                                where a.Number == Number1
+                                    //&& a.whetherPlaced == false
+                                    //&& a.whether_Course_Complete == false
+                                    //&& a.whether_Certificate_Issued == false
+                                && a.whetherProjectStudent == true
+                                && a.projectId.ToString() == "1"
+                                select new
+                                {
 
-                                           }).FirstOrDefault();
+                                    CourseId = a.CourseID,
+                                    BatchID = a.batch_ID,
+                                    Salutation = a.Salutation,
+                                    project = a.projectId,
+                                    Name = a.Name,
+                                    GuardianName = a.GuardianName,
+                                    FatherName = a.FatherName,
+                                    MotherName = a.MotherName,
+                                    Gender = a.Gender,
+                                    DateOfBirth = a.DateOfBirth,
+                                    CastCategoryID = a.CastCategoryID,
+                                    MaritalStatusID = a.MaritalStatusID,
+                                    IsHandicaped = a.IsHandicaped ? 1 : 0,
+                                    IsExServicemane = a.IsExServicemane ? 1 : 0,
+                                    Is_EWS = a.Is_EWS ? 1 : 0,
+                                    ReligionID = a.ReligionID,
+                                    PhoneNumber = a.PhoneNumber,
+                                    StdNumber = a.StdNumber,
+                                    MobileNumber = a.MobileNumber,
+                                    EmailAddress = a.EmailAddress,
+                                    PerAddressLine1 = a.PerAddressLine1,
+                                    PerAddressLine2 = a.PerAddressLine2,
+                                    PerAddressLine3 = a.PerAddressLine3,
+                                    PerCityName = a.PerCityName,
+                                    PerStateID = a.PerStateID,
+                                    PerDistrictID = a.PerDistrictID,
+                                    PerPinCode = a.PerPinCode,
+                                    CorAddressLine1 = a.CorAddressLine1,
+                                    CorAddressLine2 = a.CorAddressLine2,
+                                    CorAddressLine3 = a.CorAddressLine3,
+                                    CorCityName = a.PerCityName,
+                                    CorStateID = a.CorStateID,
+                                    CorDistrictID = a.CorDistrictID,
+                                    CorPinCode = a.CorPinCode,
+                                    UIDType = a.UIDType,
+                                    UIDNumber = a.UIDNumber,
+                                    CenterId = a.InstituteID,
+                                    whetherProject = a.whetherProjectStudent ? 1 : 0
+                                    //  affidavit_No=a.affidavitNo,
+                                    // affidavit_Date=a.affidavitDate,
+                                    //affidavit_Verified=a.affidavitVerified
 
-				ResetAll();
+                                }).FirstOrDefault();
 
-                        //Candidate Personal Detail...
-            if (application1 == null )
+            ResetAll();
+
+            //Candidate Personal Detail...
+            if (application1 == null)
             {
                 ShowAlert("Student doesnot belong to Aspirational district or logged in centre");
-               return;
+                return;
                 //Commented_24_07_2024
 
                 //var courseCategory = (from y in context11.NielitCourseDurations
@@ -4407,16 +4404,16 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                 //}
 
             }
-			
-			
+
+
             BindBatch();
-           // lblerror.Text = "t1";
-           // lblerror.Visible = true;
+            // lblerror.Text = "t1";
+            // lblerror.Visible = true;
 
             //Commented_24_07_2024
 
             //tralready.Visible = true;
-            
+
             if (txtrefno.Text.Trim() == "")
             {
                 lblerror.Visible = true;
@@ -4425,7 +4422,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
             }
             else
             {
-               
+
                 string Number = txtrefno.Text;
                 User objUser;
                 Int32 NielitCentrelinkedToCentreIdForStudentRecordEdit = 0;
@@ -4464,9 +4461,9 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                                            // join i in context.NielitCentreBatch
                                            // on a.centreID equals i.centreID
                                            where a.Number == Number
-                                           //&& a.whetherPlaced == false
-                                           //&& a.whether_Course_Complete == false
-                                           //&& a.whether_Certificate_Issued == false
+                                               //&& a.whetherPlaced == false
+                                               //&& a.whether_Course_Complete == false
+                                               //&& a.whether_Certificate_Issued == false
                                            && a.whetherProjectStudent == true
                                            select new
                                            {
@@ -4551,7 +4548,7 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                             {
 
                                 //  ShowAlert("Please enter correct data and ensure to cross check the data before saving.");
-                              
+
                                 //Commented_24_07_2024
 
                                 //RdoAffInstOrNonAffInst.Enabled = false;
@@ -4565,8 +4562,8 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                                 trproject.Visible = true;
                                 ddlCourse.Enabled = false;
 
-				//Added 6 Sep 2021
-                                SubcetreIdByApplication =Convert.ToInt32( application.CenterId);
+                                //Added 6 Sep 2021
+                                SubcetreIdByApplication = Convert.ToInt32(application.CenterId);
 
                                 ddlCenter_SelectedIndexChanged(ddlCenter, EventArgs.Empty);
 
@@ -4578,21 +4575,21 @@ public partial class HO_NielitAspirationalCentreStudentEdit : BasePage
                                 ddlCourse.Enabled = false;
                                 //  ddlBatch.Enabled = true;
                                 BindBatch();
-                                ListItem item=new ListItem( );
-                                item=ddlBatch.Items.FindByValue(application.BatchID.ToString());
-                                if (item==null)
+                                ListItem item = new ListItem();
+                                item = ddlBatch.Items.FindByValue(application.BatchID.ToString());
+                                if (item == null)
                                 {
-TblFormDetail.Visible = false;
-                                trremarks.Visible = false;
-                                trcenter.Visible = false;
-                                trcourse.Visible = false;
-                                trproject.Visible = false;
+                                    TblFormDetail.Visible = false;
+                                    trremarks.Visible = false;
+                                    trcenter.Visible = false;
+                                    trcourse.Visible = false;
+                                    trproject.Visible = false;
                                     ShowAlert("Batch has already ended, Editing not allowed");
 
                                     //Commented_24_07_2024
 
                                     //tralready.Visible = false;
-                                    
+
                                     return;
                                 }
 
@@ -4610,7 +4607,7 @@ TblFormDetail.Visible = false;
                                 {
                                     bindProject();
                                     ddlWheatherPojectStu.SelectedValue = "1";
-                                   
+
                                     ddlProcname.SelectedValue = application.project.ToString();
                                 }
                                 else if (application.whetherProject.ToString() == "0")

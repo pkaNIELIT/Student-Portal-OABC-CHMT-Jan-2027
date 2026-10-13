@@ -1,7 +1,9 @@
-﻿using EConnect;
+
+using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
+using EncryptDecryptPG;
 using System;
 using System.Collections.Generic;
 using System.Configuration;
@@ -21,6 +23,9 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     // MUST be the registered OTP wording (see BuildOtpSmsText). Do not send any other text with it.
     private const string SmsTemplateId = "1007885424031416341";
 
+    // ---- SMTP: host / port / SmtpEmail / SmtpPassword are read from web.config <appSettings> inside SendEmail ----
+    private const string SmtpFromName = "NIELIT";
+
     // Collects the real error text from SendEmail / SendSms so it can be shown on the page.
     private string _sendErr = "";
 
@@ -32,7 +37,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         //if (Session["UserID"] == null) { Response.Redirect("../Index.aspx"); return; }
         //loginUserNo = Convert.ToInt32(Session["UserID"]);
 
-         loginUserNo = 43746; // test only — remove for UAT
+        loginUserNo = 43746; // test only   remove for UAT
 
         if (!IsPostBack)
         {
@@ -42,7 +47,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             BindExamCentreForDropdown();
             phVenuePanel.Visible = false;
             phPrevCentresPanel.Visible = false;
-            string rcCode = GetRcCodeByUserId(loginUserNo);   // ← change to wherever you store it
+            string rcCode = GetRcCodeByUserId(loginUserNo);   // ? change to wherever you store it
             string rcName = GetRegionalCenterName(rcCode);
 
             litRCName.Text = "NIELIT " + (string.IsNullOrEmpty(rcName) ? "RC Login" : rcName);
@@ -464,8 +469,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             lblNoData.Visible = true;
             return;
         }
-       // loginUserNo = Convert.ToInt32(Session["UserID"]);
-          loginUserNo = 43746;
+        // loginUserNo = Convert.ToInt32(Session["UserID"]);
+        loginUserNo = 43746;
         string rcCode = GetRcCodeByUserId(loginUserNo);
         if (string.IsNullOrEmpty(rcCode))
         {
@@ -511,8 +516,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         string cityCode = args[1];
 
         //loginUserNo = Convert.ToInt32(Session["UserID"]);
-         loginUserNo = 43746;
-          string cityName = GetCityNameByCode(cityCode);
+        loginUserNo = 43746;
+        string cityName = GetCityNameByCode(cityCode);
         if (e.CommandName == "ToggleVenues")
         {
             hdnPrefId.Value = prefId.ToString();
@@ -621,12 +626,13 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     "       v.district_name, v.state_id, loc.Name AS state_name, v.Tent_Capacity, " +
     "       v.district_id, v.venue_code, v.pref_id, " +
     "       v.Exam_Year AS pdf_year, v.Exam_Month AS pdf_month, " +
-    "       ec.Code AS pdf_city_code, rc.Name AS pdf_rc_name " +
+    "       ec.Code AS pdf_city_code, rc.Name AS pdf_rc_name, " +
+    "       v.RC_IsActive AS is_active, ISNULL(v.Is_Finalized, 0) AS is_finalized " +
     "FROM Exam_Venues v " +
     "LEFT JOIN Location loc ON loc.ID = v.state_id " +
     "LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID " +
     "LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID " +
-    "WHERE v.RC_IsActive = 1 " +
+    "WHERE 1 = 1 " +
     "  AND v.exam_month = @exam_month " +
     "  AND v.exam_year = @exam_year " +
     "  AND v.Exam_Centre_ID = @exam_centre_id " +
@@ -671,12 +677,12 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     //        return;
     //    }
 
-    //    // City CODE (from hidden) — for Exam_Centre_ID / GenerateVenueCode
+    //    // City CODE (from hidden)   for Exam_Centre_ID / GenerateVenueCode
     //    string cityCode = "";
     //    if (hdnCityCode != null && !string.IsNullOrEmpty(hdnCityCode.Value))
     //        cityCode = hdnCityCode.Value.Trim();
 
-    //    // Exam CITY NAME — for display + bind filter
+    //    // Exam CITY NAME   for display + bind filter
     //    string cityName = "";
     //    if (!string.IsNullOrEmpty(cityCode))
     //        cityName = GetCityNameByCode(cityCode);
@@ -823,11 +829,11 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         if (!string.IsNullOrWhiteSpace(esMail))
         {
             string esEmailBody =
-                "Dear " + esName + ",<br/><br/>" +
+                "Dear " + HttpUtility.HtmlEncode(esName) + ",<br/><br/>" +
                 "Examination for OABC for the exam cycle " + examCycle +
                 " is going to conduct on time, kindly provide your consent by filling the form given in the link:<br/>" +
                 "<a href='" + consentLink + "'>" + consentLink + "</a><br/><br/>" +
-                "Venue: " + venueName + "<br/><br/>" +
+                "Venue: " + HttpUtility.HtmlEncode(venueName) + "<br/><br/>" +
                 "Regards,<br/>NIELIT";
             emailSent = SendEmail(esMail, "NIELIT OABC Exam Centre Consent - " + examCycle, esEmailBody);
         }
@@ -874,8 +880,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         if (rcFound && !string.IsNullOrWhiteSpace(rcMail))
         {
             string rcEmailBody =
-                "Dear " + rcName + ",<br/><br/>" +
-                "Consent link has been sent to ES (" + esName + ") for venue " + venueName +
+                "Dear " + HttpUtility.HtmlEncode(rcName) + ",<br/><br/>" +
+                "Consent link has been sent to ES (" + HttpUtility.HtmlEncode(esName) + ") for venue " + HttpUtility.HtmlEncode(venueName) +
                 ", exam cycle " + examCycle + ".<br/>" +
                 "Consent form link:<br/>" +
                 "<a href='" + consentLink + "'>" + consentLink + "</a><br/><br/>" +
@@ -885,18 +891,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
         // RC gets email only (no SMS): the only SMS template available is the login OTP one.
 
-        // ---- Mark as sent ONLY if something was really delivered (drives Send / Resend label) ----
-        if (emailSent || smsEsSent || emailRcSent)
-        {
-            using (SqlConnection conn = new SqlConnection(connStr))
-            using (SqlCommand cmd = new SqlCommand(
-                "UPDATE Exam_Venues SET OTP_GeneratedOn = GETDATE() WHERE Venue_ID = @id", conn))
-            {
-                cmd.Parameters.AddWithValue("@id", venueId);
-                conn.Open();
-                cmd.ExecuteNonQuery();
-            }
-        }
+        // (No "sent" flag is stored: Exam_Venues has no OTP_GeneratedOn column.)
 
         ShowSendLinkMessage(emailSent, smsEsSent, emailRcSent, esName, esMail);
     }
@@ -963,8 +958,39 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     {
         try
         {
-            EConnect.NIELIT.Email mail = new EConnect.NIELIT.Email(subject, body, toEmail);
-            mail.Send();
+            string smtpHost = ConfigurationManager.AppSettings["SmtpHost"];
+            string smtpPortText = ConfigurationManager.AppSettings["SmtpPort"];
+            string smtpEmail = ConfigurationManager.AppSettings["SmtpEmail"];
+            string smtpPassword = ConfigurationManager.AppSettings["SmtpPassword"];
+
+            int smtpPort;
+            if (string.IsNullOrWhiteSpace(smtpHost) || string.IsNullOrWhiteSpace(smtpEmail) ||
+                string.IsNullOrWhiteSpace(smtpPassword) || !int.TryParse(smtpPortText, out smtpPort))
+            {
+                _sendErr += " [Email: SMTP settings missing or invalid in web.config]";
+                return false;
+            }
+
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+
+            using (System.Net.Mail.MailMessage msg = new System.Net.Mail.MailMessage())
+            {
+                msg.From = new System.Net.Mail.MailAddress(smtpEmail, SmtpFromName);
+                msg.To.Add(toEmail);
+                msg.Subject = subject;
+                msg.Body = body;
+                msg.IsBodyHtml = true;
+
+                using (System.Net.Mail.SmtpClient client = new System.Net.Mail.SmtpClient(smtpHost, smtpPort))
+                {
+                    client.EnableSsl = true;
+                    client.DeliveryMethod = System.Net.Mail.SmtpDeliveryMethod.Network;
+                    client.UseDefaultCredentials = false;
+                    client.Credentials = new System.Net.NetworkCredential(smtpEmail, smtpPassword);
+                    client.Timeout = 30000;
+                    client.Send(msg);
+                }
+            }
             return true;
         }
         catch (Exception ex)
@@ -1126,6 +1152,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             ok = TryGetConsentPdf(venueId, out path, out name) && System.IO.File.Exists(path);
             if (ok)
             {
+                Session["dl_" + venueId] = "1";   // lets the Submit button show after the next postback
                 HttpResponse r = Response;
                 r.Clear();
                 r.ContentType = "application/pdf";
@@ -1152,49 +1179,273 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     #endregion
 
+    #region Grid helpers, Active/Inactive toggle, final submit (Is_Finalized = 2)
+
+    private static int ToInt(object o)
+    {
+        if (o == null || o == DBNull.Value) return 0;
+        if (o is bool) return (bool)o ? 1 : 0;
+        int n;
+        return int.TryParse(Convert.ToString(o), out n) ? n : 0;
+    }
+
+    // Header row -> <thead>; each data cell gets data-label (column name) so the table turns into cards on phones.
+    private static void PrepareGridRow(GridView gv, GridViewRowEventArgs e)
+    {
+        if (e.Row.RowType == DataControlRowType.Header)
+        {
+            e.Row.TableSection = TableRowSection.TableHeader;
+        }
+        else if (e.Row.RowType == DataControlRowType.DataRow)
+        {
+            for (int i = 0; i < e.Row.Cells.Count && i < gv.Columns.Count; i++)
+                e.Row.Cells[i].Attributes["data-label"] = gv.Columns[i].HeaderText;
+        }
+    }
+
+    protected void gvCityPreference_RowDataBound(object sender, GridViewRowEventArgs e)
+    {
+        PrepareGridRow(gvCityPreference, e);
+    }
+
+    protected void gvPrevCentres_RowDataBound(object sender, GridViewRowEventArgs e)
+    {
+        PrepareGridRow(gvPrevCentres, e);
+    }
+
+    private void ShowRowMessage(string text, bool ok)
+    {
+        lblSendLinkMsg.Text = Server.HtmlEncode(text);
+        lblSendLinkMsg.ForeColor = ok ? System.Drawing.Color.Green : System.Drawing.Color.Red;
+        lblSendLinkMsg.Visible = true;
+    }
+
+    private bool GetVenueState(int venueId, out int isActive, out int finalized)
+    {
+        isActive = 0; finalized = 0;
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "SELECT RC_IsActive, ISNULL(Is_Finalized, 0) FROM Exam_Venues WHERE Venue_ID = @id", conn))
+        {
+            cmd.Parameters.AddWithValue("@id", venueId);
+            conn.Open();
+            using (SqlDataReader r = cmd.ExecuteReader())
+            {
+                if (!r.Read()) return false;
+                isActive = ToInt(r[0]);
+                finalized = ToInt(r[1]);
+                return true;
+            }
+        }
+    }
+
+    private void SetVenueActive(int venueId, int value)
+    {
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand("UPDATE Exam_Venues SET RC_IsActive = @v WHERE Venue_ID = @id", conn))
+        {
+            cmd.Parameters.AddWithValue("@v", value);
+            cmd.Parameters.AddWithValue("@id", venueId);
+            conn.Open();
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    // Active -> Inactive, or Inactive -> Active (blocked if the venue code is now used by another active venue).
+    private bool ToggleVenueStatus(int venueId, out string msg)
+    {
+        msg = "";
+        int active, fin;
+        if (!GetVenueState(venueId, out active, out fin)) { msg = "Venue not found."; return false; }
+        if (fin >= 2) { msg = "This venue is already submitted and cannot be changed."; return false; }
+
+        if (active == 1)
+        {
+            SetVenueActive(venueId, 0);
+            try { LogVenueAction("VENUE_INACTIVE", venueId, "Active", "Inactive", "Venue made inactive by RC"); } catch { }
+            msg = "Venue marked Inactive.";
+            return true;
+        }
+
+        int clash;
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            @"SELECT COUNT(1) FROM Exam_Venues a
+              INNER JOIN Exam_Venues b
+                 ON b.Exam_Centre_ID = a.Exam_Centre_ID AND b.exam_month = a.exam_month AND b.exam_year = a.exam_year
+                AND b.venue_code = a.venue_code AND b.Venue_ID <> a.Venue_ID AND b.RC_IsActive = 1
+              WHERE a.Venue_ID = @id", conn))
+        {
+            cmd.Parameters.AddWithValue("@id", venueId);
+            conn.Open();
+            clash = Convert.ToInt32(cmd.ExecuteScalar());
+        }
+        if (clash > 0)
+        {
+            msg = "Cannot activate: this venue code is already used by another active venue of this city.";
+            return false;
+        }
+
+        SetVenueActive(venueId, 1);
+        try { LogVenueAction("VENUE_ACTIVE", venueId, "Inactive", "Active", "Venue made active by RC"); } catch { }
+        msg = "Venue marked Active.";
+        return true;
+    }
+
+    // RC has downloaded the ES-signed form and clicks Submit -> Is_Finalized = 2.
+    private bool SubmitVenueFinal(int venueId, out string msg)
+    {
+        msg = "";
+        int active, fin;
+        if (!GetVenueState(venueId, out active, out fin)) { msg = "Venue not found."; return false; }
+        if (active != 1) { msg = "An inactive venue cannot be submitted."; return false; }
+        if (fin >= 2) { msg = "This venue is already submitted."; return false; }
+
+        string path, name;
+        bool exists = false;
+        try { exists = TryGetConsentPdf(venueId, out path, out name) && System.IO.File.Exists(path); }
+        catch { exists = false; }
+        if (!exists) { msg = "The signed consent PDF is not available, so the venue cannot be submitted."; return false; }
+
+        int rows;
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "UPDATE Exam_Venues SET Is_Finalized = 2 " +
+            "WHERE Venue_ID = @id AND RC_IsActive = 1 AND ISNULL(Is_Finalized, 0) < 2", conn))
+        {
+            cmd.Parameters.AddWithValue("@id", venueId);
+            conn.Open();
+            rows = cmd.ExecuteNonQuery();
+        }
+        if (rows == 0) { msg = "Venue could not be submitted."; return false; }
+
+        Session.Remove("dl_" + venueId);
+        try { LogVenueAction("RC_SUBMIT", venueId, fin.ToString(), "2", "Consent form submitted (finalised) by RC"); } catch { }
+        msg = "Consent form submitted. This venue is now final.";
+        return true;
+    }
+
+    // Writes to the same OABC_History table as the priority log. Never blocks the main action.
+    private void LogVenueAction(string actionType, int venueId, string oldVal, string newVal, string remarks)
+    {
+        string rcCode = GetRcCodeByUserId(loginUserNo);
+        int? rcId = GetRegionalCenterId(rcCode);
+        string rcName = GetRegionalCenterName(rcCode);
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            @"INSERT INTO OABC_History
+                (Action_Type, Edit_User_Type, Edit_User_ID, Edit_User_Name, RC_ID, Exam_Centre_ID, Venue_Row_ID,
+                 Exam_Month, Exam_Year, Old_Value, New_Value, Remarks, Created_On)
+              SELECT @action, 'RC', @uid, @uname, @rc, v.Exam_Centre_ID, v.ID, v.Exam_Month, v.Exam_Year,
+                     @old, @new, @rem, GETDATE()
+              FROM Exam_Venues v WHERE v.Venue_ID = @venue", conn))
+        {
+            cmd.Parameters.AddWithValue("@action", actionType);
+            cmd.Parameters.AddWithValue("@uid", loginUserNo);
+            cmd.Parameters.AddWithValue("@uname", string.IsNullOrEmpty(rcName) ? "RC user" : rcName);
+            cmd.Parameters.AddWithValue("@rc", rcId.HasValue ? (object)rcId.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("@old", oldVal);
+            cmd.Parameters.AddWithValue("@new", newVal);
+            cmd.Parameters.AddWithValue("@rem", remarks);
+            cmd.Parameters.AddWithValue("@venue", venueId);
+            conn.Open();
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    #endregion
+
     protected void gvVenues_RowDataBound(object sender, GridViewRowEventArgs e)
     {
+        PrepareGridRow(gvVenues, e);
         if (e.Row.RowType != DataControlRowType.DataRow) return;
 
         DataRowView drv = e.Row.DataItem as DataRowView;
         if (drv == null) return;
 
-      
+        int venueId = Convert.ToInt32(drv["venue_id"]);
+        bool isActive = ToInt(drv["is_active"]) == 1;
+        int finalized = ToInt(drv["is_finalized"]);   // 0 = not uploaded, 1 = ES uploaded, 2 = RC submitted
+        bool locked = finalized >= 2;
 
-        // "PDF Download" column: link only when this venue has uploaded the signed consent PDF
+        if (!isActive) e.Row.CssClass = (e.Row.CssClass + " row-inactive").Trim();
+
+        // ---- Edit / Send: only for active, not-yet-submitted venues ----
+        LinkButton lnkEdit = e.Row.FindControl("lnkEdit") as LinkButton;
+        if (lnkEdit != null) lnkEdit.Visible = isActive && !locked;
+        LinkButton lnkSendLink = e.Row.FindControl("lnkSendLink") as LinkButton;
+        if (lnkSendLink != null) lnkSendLink.Visible = isActive && !locked;
+
+        // ---- Status: pill shows the state, the button does the opposite action ----
+        //Label lblState = e.Row.FindControl("lblState") as Label;
+        //if (lblState != null)
+        //{
+        //    lblState.Text = isActive ? "Active" : "Inactive";
+        //    lblState.CssClass = "st-pill " + (isActive ? "st-pill-on" : "st-pill-off");
+        //}
+        LinkButton lnkStatus = e.Row.FindControl("lnkStatus") as LinkButton;
+        if (lnkStatus != null)
+        {
+            if (locked)
+            {
+                lnkStatus.Visible = false;
+            }
+            else
+            {
+                lnkStatus.Text = isActive ? "Inactive" : "Active";
+                lnkStatus.CssClass = "btn-st " + (isActive ? "btn-st-off" : "btn-st-on");
+                lnkStatus.ToolTip = isActive ? "Make this venue Inactive" : "Make this venue Active again";
+                lnkStatus.OnClientClick = "return confirm('" +
+                    (isActive ? "Make this venue Inactive?" : "Make this venue Active again?") + "');";
+            }
+        }
+
+        // ---- PDF Download + Submit ----
         LinkButton lnkPdf = e.Row.FindControl("lnkPdf") as LinkButton;
+        ImageButton imgPdf = e.Row.FindControl("imgPdf") as ImageButton;
         Label lblPdfNA = e.Row.FindControl("lblPdfNA") as Label;
-        if (lnkPdf != null && lblPdfNA != null)
+        LinkButton lnkSubmit = e.Row.FindControl("lnkSubmitFinal") as LinkButton;
+        Label lblSubmitted = e.Row.FindControl("lblSubmitted") as Label;
+
+        bool hasPdf = false;
+        if (isActive)
         {
             string pdfPath = BuildConsentPdfPath(
                 drv["pdf_year"], drv["pdf_month"], drv["pdf_rc_name"], drv["pdf_city_code"],
-                drv["venue_code"], Convert.ToInt32(drv["venue_id"]));
-            bool hasPdf = false;
+                drv["venue_code"], venueId);
             try
             {
                 if (pdfPath != "" && System.IO.File.Exists(pdfPath))
                 {
                     hasPdf = true;
-                    lnkPdf.ToolTip = "Uploaded on " +
+                    string tip = "Uploaded on " +
                         new System.IO.FileInfo(pdfPath).LastWriteTime.ToString("dd-MMM-yyyy hh:mm tt");
+                    if (lnkPdf != null) lnkPdf.ToolTip = tip;
+                    if (imgPdf != null) imgPdf.ToolTip = "Download signed consent PDF - " + tip;
                 }
             }
-            catch { hasPdf = false; }       // storage not reachable -> shown as "Not available"
-            lnkPdf.Visible = hasPdf;
-            lblPdfNA.Visible = !hasPdf;
+            catch { hasPdf = false; }       // storage not reachable -> "Not available"
         }
+        if (lnkPdf != null) lnkPdf.Visible = hasPdf;
+        if (imgPdf != null) imgPdf.Visible = hasPdf;
+        if (lblPdfNA != null) lblPdfNA.Visible = !hasPdf;
 
-        LinkButton lnkSendLink = e.Row.FindControl("lnkSendLink") as LinkButton;
-        if (lnkSendLink != null)
+        // Submit: appears once the RC has downloaded the form (button is revealed by JS on click,
+        // and stays visible after a postback because of the session flag).
+        if (lnkSubmit != null)
         {
-            //lnkSendLink.CssClass = alreadySent ? "lnkSendLink-sent" : "lnkSendLink";
-            //lnkSendLink.Text = alreadySent ? "Resend" : "Send";
+            bool canSubmit = hasPdf && finalized < 2;
+            lnkSubmit.Visible = canSubmit;
+            if (canSubmit && Session["dl_" + venueId] == null)
+                lnkSubmit.Style["display"] = "none";
         }
+        if (lblSubmitted != null) lblSubmitted.Visible = locked;
     }
 
     protected void gvVenues_RowCommand(object sender, GridViewCommandEventArgs e)
     {
-        if (e.CommandName != "EditVenue" && e.CommandName != "DeleteVenue" && e.CommandName != "SendLink" && e.CommandName != "DownloadPdf")
+        if (e.CommandName != "EditVenue" && e.CommandName != "ToggleStatus" && e.CommandName != "SendLink" &&
+            e.CommandName != "DownloadPdf" && e.CommandName != "SubmitFinal")
             return;
 
         int rowIndex;
@@ -1211,8 +1462,27 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             return;
         }
 
+        if (e.CommandName == "SubmitFinal")
+        {
+            string submitMsg;
+            bool submitOk = SubmitVenueFinal(venueId, out submitMsg);
+            BindVenues();
+            phVenuePanel.Visible = true;
+            ShowRowMessage(submitMsg, submitOk);
+            return;
+        }
+
         if (e.CommandName == "SendLink")
         {
+            int sendActive, sendFin;
+            GetVenueState(venueId, out sendActive, out sendFin);
+            if (sendActive != 1 || sendFin >= 2)
+            {
+                BindVenues();
+                phVenuePanel.Visible = true;
+                ShowRowMessage("The consent link cannot be sent for an inactive or already submitted venue.", false);
+                return;
+            }
             SendConsentLinkToEsAndRc(venueId);
             BindVenues();                 // re-bind so RowDataBound sees the new OTP_GeneratedOn
             phVenuePanel.Visible = true;  // keep the venue panel open after the postback
@@ -1221,6 +1491,15 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
         if (e.CommandName == "EditVenue")
         {
+            int editActive, editFin;
+            GetVenueState(venueId, out editActive, out editFin);
+            if (editActive != 1 || editFin >= 2)
+            {
+                BindVenues();
+                phVenuePanel.Visible = true;
+                ShowRowMessage("An inactive or already submitted venue cannot be edited.", false);
+                return;
+            }
             int loadedStateId = 0;
             int loadedDistrictId = 0;
 
@@ -1283,22 +1562,15 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
             phVenuePanel.Visible = true;
         }
-        else if (e.CommandName == "DeleteVenue")
+        else if (e.CommandName == "ToggleStatus")
         {
-            using (SqlConnection conn = new SqlConnection(connStr))
-            {
-                string sql = "UPDATE Exam_Venues SET RC_IsActive = 0 WHERE venue_id = @venue_id";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("@venue_id", venueId);
-                    conn.Open();
-                    cmd.ExecuteNonQuery();
-                }
-            }
+            string toggleMsg;
+            bool toggleOk = ToggleVenueStatus(venueId, out toggleMsg);
             BindVenues();
             string cityCode = hdnCityCode != null ? hdnCityCode.Value : lblActiveCityCode.Text.Trim();
             SetVenueCodeTextBox(cityCode);
             phVenuePanel.Visible = true;
+            ShowRowMessage(toggleMsg, toggleOk);
         }
     }
 
@@ -1318,9 +1590,10 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         {
             string sql =
                 "SELECT venue_id, es_name, es_phone, es_mail, " +
-                "       venue_name AS centre_name, district_name, " +
+                "       venue_name AS centre_name, district_name, loc.Name AS state_name, " +
                 "       CAST(exam_month AS VARCHAR(2)) + '-' + CAST(exam_year AS VARCHAR(4)) AS exam_cycle " +
                 "FROM Exam_Venues v " +
+                "LEFT JOIN Location loc ON loc.ID = v.state_id " +
                 "WHERE v.RC_IsActive = 1 " +
                 "  AND (v.exam_year < @exam_year " +
                 "       OR (v.exam_year = @exam_year AND v.exam_month < @exam_month)) " +

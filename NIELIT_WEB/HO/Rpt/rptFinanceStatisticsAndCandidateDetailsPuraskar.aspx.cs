@@ -714,6 +714,14 @@ public partial class rptFinanceStatisticsAndCandidateDetailsPuraskar : BasePage
                 divReportData.Visible = true;
                 //getData();
                 divReportData.Controls.Add(tbl);
+				//Added for Audit
+				foreach (TableRow row in tbl.Rows)
+				{
+					foreach (TableCell cell in row.Cells)
+					{
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+					}
+				}
                 Response.Clear();
             
             Response.AddHeader("content-disposition", "attachment;filename=StudentRegdReport.xls");
@@ -768,6 +776,14 @@ public partial class rptFinanceStatisticsAndCandidateDetailsPuraskar : BasePage
                return;
               }
             divReportData.Controls.Add(tbl);
+			//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             divReportData.RenderControl(hw);
             hw.RenderEndTag();
             Response.Clear();

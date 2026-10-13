@@ -1,0 +1,1200 @@
+using EConnect.Utils.Data;
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Data.SqlClient;
+using System.Text;
+using System.Web;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+
+// NOTE: written in C# 5 syntax (no ?. / $"" / nameof) so it compiles on a plain .NET 4.5 website.
+//
+// Real schema:
+//   Exam_Center      : ID, Name, Name_Regional, Code, Course_Category_ID, Course_ID,
+//                       Exam_Center_Type_ID, State_ID, District_ID, Is_Enabled, Regional_Center_ID
+//   Exam_Venues      : ID, Venue_ID, Venue_Name, Exam_Centre_ID, Exam_Month, Exam_Year, ...,
+//                       Pref_Id, RC_IsActive, Is_Finalized, Finalized_Level
+//   Exam_Wise_Exam_Center : Exam_ID, exam_center_id
+//   EXAM             : id, exam_month, exam_year, Course_Category_ID
+// New tables (see 01_OABC_tables.sql): OABC_RC_Access (now with Updated_By_Name), OABC_History
+//
+// VENUE PRIORITY: inside a city (exam center) venues are ordered by priority.
+//   Exam_Venues.Pref_Id stores  <CITY CODE> + 2-digit priority   e.g.  HKEKD01, HKEKD09
+//   The page shows only the number part (01, 02 ...).  See 02_Pref_Id_column.sql (Pref_Id must be varchar).
+//   Priority is changed by drag & drop or by the Swap box (browser side, see OABC_priority.js),
+//   and written to the DB by "Save levels & finalize".
+//
+// FREEZE LOGIC: a sitting is frozen when OABC_History has a FREEZE_CONFIRM row for that
+// month/year. There is no Unfreeze button: to unfreeze, delete ALL FREEZE_CONFIRM rows of that
+// month/year from OABC_History directly in the database.
+//
+// A CITY and an EXAM CENTER are the same thing on this page. The number of cities under a
+// Regional Center is therefore the number of its exam centers (Total_Centers).
+public partial class OABC_finalized_venue : BasePage
+{
+    // ============================================================
+    // STATE (kept in ViewState so it survives partial postbacks)
+    // ============================================================
+
+    private int LoadedMonth
+    {
+        get { object o = ViewState["LoadedMonth"]; return o == null ? 0 : (int)o; }
+        set { ViewState["LoadedMonth"] = value; }
+    }
+
+    private int LoadedYear
+    {
+        get { object o = ViewState["LoadedYear"]; return o == null ? 0 : (int)o; }
+        set { ViewState["LoadedYear"] = value; }
+    }
+
+    // Currently expanded Regional Center (0 = none)
+    private int SelectedRC
+    {
+        get { object o = ViewState["SelectedRC"]; return o == null ? 0 : (int)o; }
+        set { ViewState["SelectedRC"] = value; }
+    }
+
+    // Currently expanded Exam Center (0 = none)
+    private int SelectedCenter
+    {
+        get { object o = ViewState["SelectedCenter"]; return o == null ? 0 : (int)o; }
+        set { ViewState["SelectedCenter"] = value; }
+    }
+
+    // City (exam center) whose "Set Priority" mode is switched on (0 = none).
+    // Only then are drag & drop and Swap shown for that city's venues.
+    private int PriorityCenter
+    {
+        get { object o = ViewState["PriorityCenter"]; return o == null ? 0 : (int)o; }
+        set { ViewState["PriorityCenter"] = value; }
+    }
+
+    // True while the "are you sure" freeze box is on screen (nothing is saved until Confirm)
+    private bool FreezePending
+    {
+        get { object o = ViewState["FreezePending"]; return o != null && (bool)o; }
+        set { ViewState["FreezePending"] = value; }
+    }
+
+    // Filled while binding, used to draw the RC > Exam Center > Venues flow
+    private string _crumbRC = "";
+    private string _crumbCenter = "";
+
+    // RC number used for the 1.1 / 1.2 numbering of exam centers under it
+    protected int CurrentRcNo = 0;
+
+    // Freeze status of the loaded sitting, read once per request (-1 = not read yet)
+    private int _frozenState = -1;
+    private string _frozenBy = "";
+    private DateTime _frozenOn = DateTime.MinValue;
+
+    // Query window: Jan/July only, last 10 years through the current year
+    private const int MinYear = 2017;
+    private static int MaxYear { get { return DateTime.Now.Year; } }
+
+    // Exposed for the .aspx intro text ("... 2017 onward")
+    public static string MinYearText { get { return MinYear.ToString(); } }
+
+    // ============================================================
+    // PAGE LOAD
+    // ============================================================
+
+    protected void Page_Load(object sender, EventArgs e)
+    {
+        try
+        {
+            if (!IsSessionAlive())
+            {
+                Response.Redirect("~/index.aspx");
+                return;
+            }
+
+            // Uncomment when rights are confirmed
+            // int currentRoleId = Convert.ToInt32(Session["RoleID"]);
+            // if (!UserManager.HasRight(currentRoleId, enmRight.View, "HO/OABC_finalized_venue.aspx"))
+            // {
+            //     Response.Write("Sorry! You don't have rights to view this page");
+            //     Response.End();
+            // }
+
+            pnlMsg.Visible = false;   // clear the previous message on every request
+
+            if (!Page.IsPostBack)
+            {
+                BindMonthYear();
+                LoadFromQueryString();   // used after Freeze (redirect) so F5 cannot re-post it
+            }
+            else if (LoadedMonth > 0 && LoadedYear > 0)
+            {
+                // Plain HTML buttons (Save levels / Save RC access) post here as a normal form
+                // submit, and are handled BEFORE BindRC() below re-queries the DB and rebuilds
+                // the repeaters, so the page redraws with the freshly saved values.
+                if (!string.IsNullOrEmpty(Request.Form["saveLevelsFor"]))
+                {
+                    int centerId;
+                    if (int.TryParse(Request.Form["saveLevelsFor"], out centerId))
+                    {
+                        SaveLevels(centerId);
+                        SelectedCenter = centerId;   // keep that center's venues expanded after saving
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(Request.Form["saveAccessAll"]))
+                {
+                    SaveAccess();
+                }
+
+                // Repeater controls do not rebuild their rows from ViewState, so the tree must be
+                // rebuilt on every postback or the Toggle RC / Toggle Center clicks do nothing.
+                BindRC();
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(ex.Message, "error");
+        }
+    }
+
+    private void BindMonthYear()
+    {
+        ddlMonth.Items.Clear();
+        ddlYear.Items.Clear();
+
+        // Only January and July are valid exam sittings
+        ddlMonth.Items.Add(new ListItem("January", "1"));
+        ddlMonth.Items.Add(new ListItem("July", "7"));
+
+        // 10-year window: MinYear (2017) through the current year
+        for (int y = MinYear; y <= MaxYear; y++)
+        {
+            ddlYear.Items.Add(new ListItem(y.ToString(), y.ToString()));
+        }
+
+        ddlMonth.SelectedValue = DateTime.Now.Month <= 6 ? "1" : "7";
+        ddlYear.SelectedValue = MaxYear.ToString();
+    }
+
+    // After "Confirm all frozen" the page redirects to itself as a normal GET (?m=7&y=2018).
+    // A refresh (F5) then only re-loads the page and can NOT repeat the freeze click.
+    private void LoadFromQueryString()
+    {
+        int m, y;
+        if (int.TryParse(Request.QueryString["m"], out m) &&
+            int.TryParse(Request.QueryString["y"], out y) &&
+            (m == 1 || m == 7) && y >= MinYear && y <= MaxYear)
+        {
+            ddlMonth.SelectedValue = m.ToString();
+            ddlYear.SelectedValue = y.ToString();
+            LoadedMonth = m;
+            LoadedYear = y;
+
+            BindRC();
+
+            object flash = Session["OABC_Flash"];
+            if (flash != null)
+            {
+                Session.Remove("OABC_Flash");
+                ShowMessage(Convert.ToString(flash), "success");
+            }
+        }
+    }
+
+    protected void btnLoad_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            LoadedMonth = int.Parse(ddlMonth.SelectedValue);
+            LoadedYear = int.Parse(ddlYear.SelectedValue);
+            SelectedRC = 0;
+            SelectedCenter = 0;
+            PriorityCenter = 0;
+            FreezePending = false;
+            _frozenState = -1;   // sitting changed - re-read its freeze status
+
+            BindRC();
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(ex.Message, "error");
+        }
+    }
+
+    // ============================================================
+    // LEVEL 1 : REGIONAL CENTERS  ->  city (exam center) / venue totals for
+    //           the chosen exam sitting, plus the View / Edit access
+    //           the HO admin has given that RC (and WHO gave it, WHEN).
+    //           Total_Centers = number of cities under the RC.
+    // ============================================================
+
+    private void BindRC()
+    {
+        const string sql = @"
+            SELECT
+                rc.ID,
+                rc.Name,
+                rc.Code,
+                ISNULL(acc.Can_View, 0)                                         AS Can_View,
+                ISNULL(acc.Can_Edit, 0)                                         AS Can_Edit,
+                acc.Updated_By,
+                acc.Updated_By_Name,
+                acc.Updated_On,
+                COUNT(DISTINCT ec.ID)                                           AS Total_Centers,
+                COUNT(DISTINCT CASE WHEN ec.Is_Enabled = 1 THEN ec.ID END)      AS Enabled_Centers,
+                COUNT(DISTINCT ev.ID)                                           AS Total_Venues
+            FROM Regional_Center rc
+            INNER JOIN Exam_Center ec
+                ON ec.Regional_Center_ID = rc.ID
+               AND ec.Is_Enabled = 1
+               AND ec.ID IN (
+                    SELECT DISTINCT ewec.exam_center_id
+                    FROM Exam_Wise_Exam_Center ewec
+                    WHERE ewec.Exam_ID IN (
+                        SELECT id FROM EXAM
+                        WHERE exam_month = @Month
+                          AND exam_year = @Year
+                          AND Course_Category_ID = 1
+                    )
+               )
+            LEFT JOIN Exam_Venues ev
+                ON ev.Exam_Centre_ID = ec.ID
+               AND ev.Exam_Month = @Month
+               AND ev.Exam_Year = @Year
+               AND ISNULL(ev.RC_IsActive, 1) = 1
+            LEFT JOIN OABC_RC_Access acc
+                ON acc.RC_ID = rc.ID
+               AND acc.Exam_Month = @Month
+               AND acc.Exam_Year = @Year
+            WHERE ISNULL(rc.isActive, 1) = 1
+            GROUP BY
+                rc.ID, rc.Name, rc.Code, acc.Can_View, acc.Can_Edit,
+                acc.Updated_By, acc.Updated_By_Name, acc.Updated_On
+            ORDER BY
+                rc.Name;";
+
+        DataTable dt = Query(sql,
+            new SqlParameter("@Month", LoadedMonth),
+            new SqlParameter("@Year", LoadedYear));
+
+        // Totals for the summary strip
+        int rcCount = 0;
+        long centerCount = 0, venueCount = 0;   // centerCount = number of cities (a city IS an exam center)
+
+        if (dt != null)
+        {
+            foreach (DataRow r in dt.Rows)
+            {
+                int c = Convert.ToInt32(r["Total_Centers"]);
+                if (c > 0) rcCount++;
+                centerCount += c;
+                venueCount += Convert.ToInt32(r["Total_Venues"]);
+            }
+        }
+
+        if (centerCount == 0)
+        {
+            pnlResults.Visible = false;
+            ShowMessage("No data present for " + PeriodText() +
+                ". Check the month and year, or confirm cities (exam centers) are linked to this exam.", "error");
+            return;
+        }
+
+        pnlResults.Visible = true;
+        lblPeriod.Text = Server.HtmlEncode(PeriodText());
+        lblStatRC.Text = rcCount.ToString("N0");
+        lblStatCity.Text = centerCount.ToString("N0");
+        lblStatVenue.Text = venueCount.ToString("N0");
+
+        _crumbRC = "";
+        _crumbCenter = "";
+
+        rptRC.DataSource = dt;
+        rptRC.DataBind();          // fills _crumbRC / _crumbCenter while binding
+
+        litFlow.Text = BuildFlow();
+
+        ApplyFreezeUi();
+    }
+
+    protected void rptRC_ItemCommand(object source, RepeaterCommandEventArgs e)
+    {
+        try
+        {
+            if (e.CommandName == "ToggleRC")
+            {
+                int rcId = Convert.ToInt32(e.CommandArgument);
+
+                // Click the open RC again to collapse it
+                SelectedRC = (SelectedRC == rcId) ? 0 : rcId;
+                SelectedCenter = 0;
+                PriorityCenter = 0;
+
+                BindRC();
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(ex.Message, "error");
+        }
+    }
+
+    protected void rptRC_ItemDataBound(object sender, RepeaterItemEventArgs e)
+    {
+        if (e.Item.ItemType != ListItemType.Item && e.Item.ItemType != ListItemType.AlternatingItem)
+            return;
+
+        DataRowView row = (DataRowView)e.Item.DataItem;
+
+        int rcId = Convert.ToInt32(row["ID"]);
+        bool hasData = Convert.ToInt32(row["Total_Centers"]) > 0;   // always true now (INNER JOIN), kept as a safety net
+        bool open = hasData && rcId == SelectedRC;
+
+        Panel card = (Panel)e.Item.FindControl("pnlRCCard");
+        string css = "rc-card";
+        if (!hasData) css += " nodata";
+        if (open) css += " open";
+        card.CssClass = css;
+
+        ((LinkButton)e.Item.FindControl("lnkRC")).Enabled = hasData;
+
+        Panel body = (Panel)e.Item.FindControl("pnlCenterBody");
+        body.Visible = open;
+        if (!open) return;
+
+        CurrentRcNo = e.Item.ItemIndex + 1;   // used by the 1.1 / 1.2 numbering in the .aspx
+
+        _crumbRC = Convert.ToString(row["Name"]) + " (" + Convert.ToString(row["Code"]) + ")";
+
+        DataTable dtCenter = GetCenters(rcId);
+        Repeater rptCenter = (Repeater)e.Item.FindControl("rptCenter");
+
+        if (dtCenter == null || dtCenter.Rows.Count == 0)
+        {
+            rptCenter.Visible = false;
+            e.Item.FindControl("pnlNoCenter").Visible = true;
+        }
+        else
+        {
+            rptCenter.DataSource = dtCenter;
+            rptCenter.DataBind();
+        }
+    }
+
+    // ============================================================
+    // LEVEL 2 : CITIES (EXAM CENTERS) of the selected RC
+    //           (only Is_Enabled = 1 centers are returned at all)
+    // ============================================================
+
+    private DataTable GetCenters(int rcId)
+    {
+        const string sql = @"
+            SELECT
+                ec.ID,
+                ec.Name,
+                ec.Code,
+                ec.Is_Enabled,
+                COUNT(ev.ID)                         AS Total_Venues
+            FROM Exam_Center ec
+            LEFT JOIN Exam_Venues ev
+                ON ev.Exam_Centre_ID = ec.ID
+               AND ev.Exam_Month = @Month
+               AND ev.Exam_Year = @Year
+               AND ISNULL(ev.RC_IsActive, 1) = 1
+            WHERE ec.Regional_Center_ID = @RCID
+              AND ec.Is_Enabled = 1
+              AND ec.ID IN (
+                    SELECT DISTINCT ewec.exam_center_id
+                    FROM Exam_Wise_Exam_Center ewec
+                    WHERE ewec.Exam_ID IN (
+                        SELECT id FROM EXAM
+                        WHERE exam_month = @Month
+                          AND exam_year = @Year
+                          AND Course_Category_ID = 1
+                    )
+              )
+            GROUP BY
+                ec.ID, ec.Name, ec.Code, ec.Is_Enabled
+            ORDER BY
+                ec.Name;";
+
+        return Query(sql,
+            new SqlParameter("@Month", LoadedMonth),
+            new SqlParameter("@Year", LoadedYear),
+            new SqlParameter("@RCID", rcId));
+    }
+
+    protected void rptCenter_ItemCommand(object source, RepeaterCommandEventArgs e)
+    {
+        try
+        {
+            if (e.CommandName == "ToggleCenter")
+            {
+                int centerId = Convert.ToInt32(e.CommandArgument);
+
+                // Click the open center again to collapse it
+                SelectedCenter = (SelectedCenter == centerId) ? 0 : centerId;
+                PriorityCenter = 0;
+
+                BindRC();
+            }
+            else if (e.CommandName == "SetPriority")
+            {
+                int centerId = Convert.ToInt32(e.CommandArgument);
+
+                // Click again to switch priority mode off. The city's venues are opened automatically.
+                PriorityCenter = (PriorityCenter == centerId) ? 0 : centerId;
+                SelectedCenter = centerId;
+
+                BindRC();
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(ex.Message, "error");
+        }
+    }
+
+    protected void rptCenter_ItemDataBound(object sender, RepeaterItemEventArgs e)
+    {
+        if (e.Item.ItemType != ListItemType.Item && e.Item.ItemType != ListItemType.AlternatingItem)
+            return;
+
+        DataRowView row = (DataRowView)e.Item.DataItem;
+
+        int centerId = Convert.ToInt32(row["ID"]);
+        bool isEnabled = Convert.ToBoolean(row["Is_Enabled"]);   // always true now (query filters it), kept as a safety net
+        bool open = centerId == SelectedCenter;
+
+        Panel card = (Panel)e.Item.FindControl("pnlCenterCard");
+        string css = "center-card";
+        if (!isEnabled) css += " disabled";
+        if (open) css += " open";
+        card.CssClass = css;
+
+        // "Set Priority" button of this city (hidden when the sitting is frozen)
+        bool priMode = centerId == PriorityCenter && !IsFrozen();
+        LinkButton btnPri = (LinkButton)e.Item.FindControl("btnSetPri");
+        btnPri.Visible = !IsFrozen();
+        btnPri.Text = priMode ? "Close Priority" : "Set Priority";
+        btnPri.CssClass = priMode ? "pri-btn pri-btn-on" : "pri-btn";
+
+        Panel body = (Panel)e.Item.FindControl("pnlVenueBody");
+        body.Visible = open;
+        if (!open) return;
+
+        _crumbCenter = Convert.ToString(row["Name"]) + " (" + Convert.ToString(row["Code"]) + ")";
+
+        DataTable dtVenue = GetVenues(centerId);
+
+        if (dtVenue == null || dtVenue.Rows.Count == 0)
+        {
+            e.Item.FindControl("pnlVenueList").Visible = false;
+            e.Item.FindControl("pnlNoVenue").Visible = true;
+        }
+        else
+        {
+            ((Literal)e.Item.FindControl("litVenueTable")).Text =
+                BuildVenueTable(dtVenue, centerId, Convert.ToString(row["Code"]), IsFrozen(), priMode);
+        }
+    }
+
+    // ============================================================
+    // LEVEL 3 : VENUES of the selected city (exam center)
+    //           (only venues of the chosen month/year that are active)
+    //           Sorted by priority in BuildVenueTable (Pref_Id number part).
+    // ============================================================
+
+    private DataTable GetVenues(int centerId)
+    {
+        // Deliberately SELECT * : we've hit repeated "Invalid column name" errors assuming
+        // specific columns that turned out not to exist on the live Exam_Venues table.
+        // Exam_Month / Exam_Year keep the list to the sitting chosen at the top.
+        const string sql = @"
+            SELECT *
+            FROM Exam_Venues
+            WHERE Exam_Centre_ID = @CenterID
+              AND Exam_Month = @Month
+              AND Exam_Year = @Year
+              AND ISNULL(RC_IsActive, 1) = 1;";
+
+        return Query(sql,
+            new SqlParameter("@CenterID", centerId),
+            new SqlParameter("@Month", LoadedMonth),
+            new SqlParameter("@Year", LoadedYear));
+    }
+
+    private string GetCenterCode(int centerId)
+    {
+        DataTable dt = Query("SELECT Code FROM Exam_Center WHERE ID = @ID;",
+            new SqlParameter("@ID", centerId));
+        if (dt != null && dt.Rows.Count > 0) return Txt(dt.Rows[0]["Code"]).Trim();
+        return "";
+    }
+
+    // ============================================================
+    // SAVE : Level (O/A/B/C/CHMT, multi-select) + Finalized checkbox + Priority (Pref_Id)
+    //        per venue, posted from the plain HTML form below.
+    //        CHMT is stored as the letter T (A + B + CHMT = "ABT").
+    //        Each venue row is found by its own Exam_Venues.ID, which is
+    //        part of every checkbox name (lvlO_123, lvlT_123 ...).
+    //        Priority: prefNew_<ID> = new position (1,2,3...), origPref_<ID> = Pref_Id as it
+    //        was in the DB. New Pref_Id = city code + 2-digit position (HKEKD01).
+    // ============================================================
+
+    private void SaveLevels(int centerId)
+    {
+        if (IsFrozen())
+        {
+            ShowMessage("This exam sitting is frozen. No further changes are allowed.", "error");
+            return;
+        }
+
+        string[] venueIds = Request.Form.GetValues("venueIds");
+        if (venueIds == null || venueIds.Length == 0) return;
+
+        string centerCode = GetCenterCode(centerId);
+
+        int updated = 0;
+        foreach (string idText in venueIds)
+        {
+            int venueId;
+            if (!int.TryParse(idText, out venueId)) continue;
+
+            List<string> levels = new List<string>();
+            if (Request.Form["lvlO_" + venueId] != null) levels.Add("O");
+            if (Request.Form["lvlA_" + venueId] != null) levels.Add("A");
+            if (Request.Form["lvlB_" + venueId] != null) levels.Add("B");
+            if (Request.Form["lvlC_" + venueId] != null) levels.Add("C");
+            if (Request.Form["lvlT_" + venueId] != null) levels.Add("T");   // CHMT is stored as T
+
+            bool finalized = Request.Form["fin_" + venueId] != null;
+            string newLevel = string.Join("", levels.ToArray());
+
+            // Skip rows the admin didn't actually touch (every open row posts its hidden
+            // venueIds/orig_ fields on every Save click).
+            string orig = Request.Form["orig_" + venueId] ?? "|0";
+            string[] origParts = orig.Split('|');
+            string origLevel = origParts.Length > 0 ? origParts[0] : "";
+            bool origFinalized = origParts.Length > 1 && origParts[1] == "1";
+
+            bool levelChanged = !string.Equals(newLevel, origLevel, StringComparison.OrdinalIgnoreCase)
+                                || finalized != origFinalized;
+
+            // Priority -> Pref_Id (city code + 2 digits)
+            string origPref = (Request.Form["origPref_" + venueId] ?? "").Trim();
+            string newPref = origPref;
+            int newPos;
+            if (int.TryParse(Request.Form["prefNew_" + venueId], out newPos) && newPos > 0 && centerCode.Length > 0)
+                newPref = centerCode + newPos.ToString("00");
+
+            bool prefChanged = !string.Equals(newPref, origPref, StringComparison.OrdinalIgnoreCase);
+
+            if (!levelChanged && !prefChanged) continue;
+
+            const string sql = @"
+                UPDATE Exam_Venues
+                SET Finalized_Level = @Level,
+                    Is_Finalized = @Finalized,
+                    Pref_Id = @Pref
+                WHERE ID = @ID;";
+
+            Execute(sql,
+                new SqlParameter("@Level", newLevel),
+                new SqlParameter("@Finalized", finalized),
+                new SqlParameter("@Pref", newPref.Length == 0 ? (object)DBNull.Value : newPref),
+                new SqlParameter("@ID", venueId));
+
+            if (levelChanged)
+                LogHistory("LEVEL_CHANGE", SelectedRC, centerId, venueId,
+                    LevelText(origLevel, origFinalized), LevelText(newLevel, finalized), null);
+
+            if (prefChanged)
+                LogHistory("PRIORITY_CHANGE", SelectedRC, centerId, venueId,
+                    origPref.Length == 0 ? "-" : origPref, newPref, "Venue priority changed");
+
+            updated++;
+        }
+
+        if (updated > 0)
+            ShowMessage("Saved level/finalize/priority for " + updated + " venue(s).", "success");
+    }
+
+    // ============================================================
+    // SAVE : RC access (View / Edit) for every RC shown on the page.
+    //        View and Edit are independent ticks. Only RCs whose ticks changed
+    //        are written and logged. The HO user who made the change
+    //        (ID + name) and the time are stored on OABC_RC_Access and
+    //        also written to OABC_History.
+    // ============================================================
+
+    private void SaveAccess()
+    {
+        if (IsFrozen())
+        {
+            ShowMessage("This exam sitting is frozen. No further changes are allowed.", "error");
+            return;
+        }
+
+        string[] rcIds = Request.Form.GetValues("accRcIds");
+        if (rcIds == null || rcIds.Length == 0) return;
+
+        int updated = 0;
+        foreach (string idText in rcIds)
+        {
+            int rcId;
+            if (!int.TryParse(idText, out rcId)) continue;
+
+            bool editTick = Request.Form["accEdit_" + rcId] != null;
+            bool viewTick = Request.Form["accView_" + rcId] != null;
+
+            string orig = Request.Form["accOrig_" + rcId] ?? "0|0";
+            string[] parts = orig.Split('|');
+            bool origView = parts.Length > 0 && parts[0] == "1";
+            bool origEdit = parts.Length > 1 && parts[1] == "1";
+
+            if (viewTick == origView && editTick == origEdit) continue;
+
+            const string sql = @"
+                IF EXISTS (SELECT 1 FROM OABC_RC_Access
+                           WHERE RC_ID = @RC AND Exam_Month = @Month AND Exam_Year = @Year)
+                    UPDATE OABC_RC_Access
+                    SET Can_View = @View, Can_Edit = @Edit,
+                        Updated_By = @By, Updated_By_Name = @ByName, Updated_On = GETDATE()
+                    WHERE RC_ID = @RC AND Exam_Month = @Month AND Exam_Year = @Year
+                ELSE
+                    INSERT INTO OABC_RC_Access
+                        (RC_ID, Exam_Month, Exam_Year, Can_View, Can_Edit, Updated_By, Updated_By_Name, Updated_On)
+                    VALUES
+                        (@RC, @Month, @Year, @View, @Edit, @By, @ByName, GETDATE());";
+
+            Execute(sql,
+                new SqlParameter("@RC", rcId),
+                new SqlParameter("@Month", LoadedMonth),
+                new SqlParameter("@Year", LoadedYear),
+                new SqlParameter("@View", viewTick),
+                new SqlParameter("@Edit", editTick),
+                new SqlParameter("@By", CurrentUserId()),
+                new SqlParameter("@ByName", CurrentUserName()));
+
+            LogHistory("ACCESS_CHANGE", rcId, 0, 0,
+                AccessText(origView, origEdit), AccessText(viewTick, editTick),
+                "Access set by " + CurrentUserName() + " (ID " + CurrentUserId() + ")");
+
+            updated++;
+        }
+
+        if (updated > 0)
+            ShowMessage("Saved RC access for " + updated + " Regional Center(s).", "success");
+        else
+            ShowMessage("No RC access changes to save.", "info");
+    }
+
+    // ============================================================
+    // FREEZE & FINALIZE  (per exam sitting)
+    //   Freeze button   -> shows the warning box (nothing saved yet)
+    //   Confirm         -> writes a FREEZE_CONFIRM history row; everything becomes read-only
+    //   Cancel          -> hides the box, nothing changes
+    // ============================================================
+
+    protected void btnFreeze_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            if (IsFrozen())
+            {
+                ShowMessage("This exam sitting is already frozen.", "info");
+            }
+            else
+            {
+                FreezePending = true;
+                Session["OABC_FreezeToken"] = LoadedMonth + "|" + LoadedYear;   // one-time permission to confirm
+            //    LogHistory("FREEZE_REQUEST", 0, 0, 0, null, null, "     requested for " + PeriodText());
+            }
+            BindRC();
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(ex.Message, "error");
+        }
+    }
+
+    protected void btnCancelFreeze_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            FreezePending = false;
+            Session.Remove("OABC_FreezeToken");
+           // LogHistory("FREEZE_CANCEL", 0, 0, 0, null, null, "Freeze & Finalize cancelled for " + PeriodText());
+            ShowMessage("Freeze cancelled. Nothing was changed.", "info");
+            BindRC();
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(ex.Message, "error");
+        }
+    }
+
+    protected void btnConfirmFreeze_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            FreezePending = false;
+
+            if (IsFrozen())
+            {
+                ShowMessage("This exam sitting is already frozen.", "info");
+                BindRC();
+                return;
+            }
+
+            // The browser's refresh (F5) re-sends the last "Confirm" click. Without this check
+            // that would create a new FREEZE_CONFIRM row right after you deleted the old one.
+            // The token is created only when the Freeze & Finalize button is pressed and is
+            // used up by the first confirm, so a re-sent click is ignored.
+            string expected = LoadedMonth + "|" + LoadedYear;
+            if (Convert.ToString(Session["OABC_FreezeToken"]) != expected)
+            {
+                ShowMessage("Freeze was not applied. Press 'Freeze' and confirm again if you want to freeze.", "info");
+                BindRC();
+                return;
+            }
+            Session.Remove("OABC_FreezeToken");
+
+            // The FREEZE_CONFIRM history row IS the freeze (who + when). IsFrozen() reads it.
+            LogHistory("FREEZE_CONFIRM", 0, 0, 0, "Open", "Frozen",
+                "All Regional Centers locked for " + PeriodText());
+
+            _frozenState = -1;   // re-read the new status
+
+            // Post/Redirect/Get: leave the POST so a refresh only reloads the page.
+            Session["OABC_Flash"] = "Frozen and finalized for " + PeriodText() + ". No further changes are possible.";
+            Response.Redirect(Request.Path + "?m=" + LoadedMonth + "&y=" + LoadedYear, false);
+            Context.ApplicationInstance.CompleteRequest();
+            return;
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(ex.Message, "error");
+        }
+    }
+
+    // Frozen = a FREEZE_CONFIRM row exists in OABC_History for this month/year.
+    // Delete that row (all of them for the sitting) from the table to unfreeze.
+    private bool IsFrozen()
+    {
+        if (_frozenState >= 0) return _frozenState == 1;
+
+        _frozenState = 0;
+        if (LoadedMonth <= 0 || LoadedYear <= 0) return false;
+
+        DataTable dt = Query(
+            "SELECT TOP 1 Edit_User_Name, Created_On FROM OABC_History " +
+            "WHERE Action_Type = 'FREEZE_CONFIRM' AND Exam_Month = @Month AND Exam_Year = @Year " +
+            "ORDER BY ID DESC;",
+            new SqlParameter("@Month", LoadedMonth),
+            new SqlParameter("@Year", LoadedYear));
+
+        if (dt != null && dt.Rows.Count > 0)
+        {
+            _frozenState = 1;
+            _frozenBy = Txt(dt.Rows[0]["Edit_User_Name"]);
+            if (dt.Rows[0]["Created_On"] != DBNull.Value)
+                _frozenOn = Convert.ToDateTime(dt.Rows[0]["Created_On"]);
+        }
+
+        return _frozenState == 1;
+    }
+
+    // Shows / hides the frozen banner, the action buttons and the warning box
+    private void ApplyFreezeUi()
+    {
+        bool frozen = IsFrozen();
+
+        pnlFrozenBanner.Visible = frozen;
+        pnlActions.Visible = !frozen;
+        pnlFreezeConfirm.Visible = !frozen && FreezePending;
+        btnFreeze.Visible = !frozen;   // no point showing "Freeze" while already frozen
+        litFreezePeriod.Text = Server.HtmlEncode(PeriodText());
+
+        if (frozen)
+        {
+            litFrozenInfo.Text = "Frozen &amp; finalized for " + Server.HtmlEncode(PeriodText()) +
+                (_frozenBy.Length > 0 ? " by " + Server.HtmlEncode(_frozenBy) : "") +
+                (_frozenOn != DateTime.MinValue ? " on " + _frozenOn.ToString("dd-MMM-yyyy HH:mm") : "") +
+                ". No further changes are allowed by HO or by the Regional Centers.";
+        }
+    }
+
+    // ============================================================
+    // HISTORY
+    // ============================================================
+
+    private void LogHistory(string actionType, int rcId, int centreId, int venueRowId,
+                            string oldVal, string newVal, string remarks)
+    {
+        const string sql = @"
+    INSERT INTO OABC_History
+        (Action_Type, Edit_User_Type, Edit_User_ID, Edit_User_Name, RC_ID, Exam_Centre_ID, Venue_Row_ID,
+         Exam_Month, Exam_Year, Old_Value, New_Value, Remarks, Created_On)
+    VALUES
+        (@Action, 'HO', @EditUserID, @EditUserName, @RC, @Centre, @Venue,
+         @Month, @Year, @Old, @New, @Remarks, GETDATE());";
+        Execute(sql,
+            new SqlParameter("@Action", actionType),
+            new SqlParameter("@EditUserID", CurrentUserId()),
+            new SqlParameter("@EditUserName", CurrentUserName()),
+            new SqlParameter("@RC", ZeroToNull(rcId)),
+            new SqlParameter("@Centre", ZeroToNull(centreId)),
+            new SqlParameter("@Venue", ZeroToNull(venueRowId)),
+            new SqlParameter("@Month", LoadedMonth),
+            new SqlParameter("@Year", LoadedYear),
+            new SqlParameter("@Old", (object)oldVal ?? DBNull.Value),
+            new SqlParameter("@New", (object)newVal ?? DBNull.Value),
+            new SqlParameter("@Remarks", (object)remarks ?? DBNull.Value));
+    }
+
+    // ============================================================
+    // HELPERS
+    // ============================================================
+
+    private DataTable Query(string sql, params SqlParameter[] param)
+    {
+        return DbUtility.GetDataTable(
+            sql,
+            new EConnect.Connections.SqlCon(),
+            param,
+            CommandType.Text,
+            false
+        );
+    }
+
+    private void Execute(string sql, params SqlParameter[] param)
+    {
+        DbUtility.ExecuteNonQuery(
+            sql,
+            new EConnect.Connections.SqlCon(),
+            param,
+            CommandType.Text,
+            false
+        );
+    }
+
+    // Who is logged in. CHECK these two Session key names match your login code.
+    private int CurrentUserId()
+    {
+        int id;
+        object o = Session["UserID"];
+        if (o != null && int.TryParse(Convert.ToString(o), out id)) return id;
+        return 0;
+    }
+
+    private string CurrentUserName()
+    {
+        object o = Session["UserName"];
+        return (o == null || Convert.ToString(o).Length == 0) ? "HO user" : Convert.ToString(o);
+    }
+
+    private static object ZeroToNull(int value)
+    {
+        if (value == 0) return DBNull.Value;
+        return value;
+    }
+
+    private static string Txt(object o)
+    {
+        return (o == null || o == DBNull.Value) ? "" : Convert.ToString(o);
+    }
+
+    private static string AccessText(bool view, bool edit)
+    {
+        if (view && edit) return "View and Edit";
+        if (edit) return "Edit";
+        if (view) return "View";
+        return "None";
+    }
+
+    private static string LevelText(string level, bool finalized)
+    {
+        return (level.Length == 0 ? "-" : level) + (finalized ? " / Finalized" : "");
+    }
+
+    private string PeriodText()
+    {
+        return new DateTime(2000, LoadedMonth, 1).ToString("MMMM") + " " + LoadedYear;
+    }
+
+    private void ShowMessage(string text, string kind)   // kind: error | success | info
+    {
+        pnlMsg.Visible = true;
+        pnlMsg.CssClass = "oabc-alert " + kind;
+        lblMsg.Text = Server.HtmlEncode(text);
+    }
+
+    // Step 1 (Regional center) > Step 2 (City = exam center) > Step 3 (Venues)
+    private string BuildFlow()
+    {
+        bool rc = _crumbRC.Length > 0;
+        bool center = rc && _crumbCenter.Length > 0;
+
+        string s1 = rc ? "done" : "active";
+        string s2 = !rc ? "" : (center ? "done" : "active");
+        string s3 = center ? "active" : "";
+
+        StringBuilder sb = new StringBuilder();
+        sb.Append("<div class=\"flow\">");
+        sb.Append(Step(1, "Regional center" + (rc ? ": " + _crumbRC : ""), s1));
+        sb.Append("<span class=\"arrow\">&rarr;</span>");
+        sb.Append(Step(2, "City" + (center ? ": " + _crumbCenter : ""), s2));
+        sb.Append("<span class=\"arrow\">&rarr;</span>");
+        sb.Append(Step(3, "Venues", s3));
+        sb.Append("</div>");
+        return sb.ToString();
+    }
+
+    private string Step(int number, string text, string state)
+    {
+        return "<span class=\"step " + state + "\"><b>" + number + "</b>" + HttpUtility.HtmlEncode(text) + "</span>";
+    }
+
+    // ---- used from the .aspx data-binding expressions ----
+
+    protected static string CenterTags(object isEnabled, object totalVenues)
+    {
+        string html = "";
+        if (!Convert.ToBoolean(isEnabled)) html += "<em class=\"tag\">Disabled</em>";
+        if (Convert.ToInt32(totalVenues) == 0) html += "<em class=\"tag\">No venues</em>";
+        return html;
+    }
+
+    // View / Edit tick boxes shown in each RC header (independent: View, Edit, or both).
+    // A hidden snapshot of the saved state is posted with them so Save only writes changed RCs.
+    // Who gave the access, and when, is shown as a hover tooltip on the access box.
+    protected string AccessBox(object rcId, object canView, object canEdit,
+                               object updatedBy, object updatedByName, object updatedOn)
+    {
+        int id = Convert.ToInt32(rcId);
+        bool edit = Convert.ToBoolean(canEdit);
+        bool view = Convert.ToBoolean(canView);
+        bool frozen = IsFrozen();
+
+        string byName = Txt(updatedByName);
+        if (byName.Length == 0 && Txt(updatedBy).Length > 0)
+            byName = "User ID " + Txt(updatedBy);          // rows saved before this feature
+
+        // Not shown on the page any more - only as a hover tooltip on the access box.
+        // The full who / when / what trail is still in OABC_History.
+        string info;
+        if (byName.Length == 0 && Txt(updatedOn).Length == 0)
+        {
+            info = "Access not set yet";
+        }
+        else
+        {
+            info = "Given by " + (byName.Length == 0 ? "-" : byName);
+            if (updatedOn != null && updatedOn != DBNull.Value)
+                info += " on " + Convert.ToDateTime(updatedOn).ToString("dd-MMM-yyyy HH:mm");
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.Append("<span class=\"access-box\" title=\"" + HttpUtility.HtmlEncode(info) + "\">");
+        sb.Append("<span class=\"access-lbl\">RC access</span>");
+        sb.Append("<input type=\"hidden\" name=\"accRcIds\" value=\"" + id + "\" />");
+        sb.Append("<input type=\"hidden\" name=\"accOrig_" + id + "\" value=\"" +
+                  (view ? "1" : "0") + "|" + (edit ? "1" : "0") + "\" />");
+        sb.Append(LevelCheckbox("accView_" + id, "View", view, frozen));
+        sb.Append(LevelCheckbox("accEdit_" + id, "Edit", edit, frozen));
+        sb.Append("</span>");
+        return sb.ToString();
+    }
+
+    // Only these Exam_Venues columns are shown on the page, in this exact order.
+    // The Priority column is added separately. (Exam_Venues.ID is still used internally, just not shown.)
+    private static readonly string[] VisibleVenueColumns = new string[]
+    {
+        "Venue_ID",
+        "ES_Name",
+        "ES_Phone",
+        "ES_Mail",
+        "Venue_Name",
+        "District_Name",
+        "Tent_Capacity",
+        "Final_Capacity",
+        "Address"
+    };
+
+    // Pref_Id "HKEKD07" (city code HKEKD) -> 7.
+    // Empty, or not starting with the city code (e.g. an old numeric pref id) -> int.MaxValue = "no priority yet".
+    private static int ParsePriority(string prefId, string cityCode)
+    {
+        if (string.IsNullOrEmpty(prefId) || string.IsNullOrEmpty(cityCode)) return int.MaxValue;
+        string p = prefId.Trim();
+        if (!p.StartsWith(cityCode, StringComparison.OrdinalIgnoreCase)) return int.MaxValue;
+        int n;
+        return int.TryParse(p.Substring(cityCode.Length), out n) ? n : int.MaxValue;
+    }
+
+    private static string BuildVenueTable(DataTable dt, int centerId, string centerCode, bool readOnly, bool priMode)
+    {
+        if (dt == null || dt.Columns.Count == 0) return "";
+
+        List<DataColumn> cols = new List<DataColumn>();
+        string activeColumn = null;
+
+        foreach (string n in VisibleVenueColumns)
+        {
+            if (!dt.Columns.Contains(n)) continue;
+
+            if (activeColumn == null &&
+                (string.Equals(n, "RC_IsActive", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(n, "Is_Enabled", StringComparison.OrdinalIgnoreCase)))
+            {
+                activeColumn = n;
+            }
+
+            cols.Add(dt.Columns[n]);
+        }
+
+        bool hasLevelCol = dt.Columns.Contains("Finalized_Level");
+        bool hasFinalizedCol = dt.Columns.Contains("Is_Finalized");
+        bool hasPrefCol = dt.Columns.Contains("Pref_Id");
+
+        // Order venues by saved priority (lowest first); no priority yet -> last, then by row ID.
+        List<DataRow> sorted = new List<DataRow>();
+        foreach (DataRow dr in dt.Rows) sorted.Add(dr);
+        sorted.Sort(delegate(DataRow a, DataRow b)
+        {
+            int pa = hasPrefCol ? ParsePriority(Txt(a["Pref_Id"]), centerCode) : int.MaxValue;
+            int pb = hasPrefCol ? ParsePriority(Txt(b["Pref_Id"]), centerCode) : int.MaxValue;
+            if (pa != pb) return pa.CompareTo(pb);
+            return Convert.ToInt32(a["ID"]).CompareTo(Convert.ToInt32(b["ID"]));
+        });
+
+        StringBuilder sb = new StringBuilder();
+        sb.Append("<table class=\"venue-table" + (priMode ? " pri-table" : "") + "\"><tr><th>#</th><th>Priority</th>");
+        foreach (DataColumn c in cols)
+            sb.Append("<th>" + HttpUtility.HtmlEncode(c.ColumnName.Replace("_", " ")) + "</th>");
+        sb.Append("<th>Level</th><th>Finalized</th>");
+        sb.Append("</tr>");
+
+        int rowNum = 0;
+        foreach (DataRow r in sorted)
+        {
+            rowNum++;
+            bool active = true;   // always true now (query filters it), kept as a safety net
+            if (activeColumn != null && r[activeColumn] != DBNull.Value)
+                active = Convert.ToBoolean(r[activeColumn]);
+
+            // The row's own database ID - this is what ties every tick to the right venue row
+            int venueId = Convert.ToInt32(r["ID"]);
+
+            // Levels are saved with no separator ("OA", "ABT"), so read each letter by presence.
+            string existingLevel = (hasLevelCol && r["Finalized_Level"] != DBNull.Value) ? Convert.ToString(r["Finalized_Level"]) : "";
+            bool hasO = existingLevel.IndexOf("O", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool hasA = existingLevel.IndexOf("A", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool hasB = existingLevel.IndexOf("B", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool hasC = existingLevel.IndexOf("C", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool hasT = existingLevel.IndexOf("T", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            bool existingFinalized = hasFinalizedCol && r["Is_Finalized"] != DBNull.Value && Convert.ToBoolean(r["Is_Finalized"]);
+            string existingPref = hasPrefCol ? Txt(r["Pref_Id"]).Trim() : "";
+
+            // data-orig = the position the row had when the page loaded (used by the drag & drop colours).
+            // drag-row / draggable only exist while "Set Priority" is switched on for this city.
+            string trClass = ((priMode ? "drag-row" : "") + (active ? "" : " inactive-row")).Trim();
+            sb.Append("<tr" + (trClass.Length > 0 ? " class=\"" + trClass + "\"" : "") +
+                      (priMode ? " data-orig=\"" + rowNum + "\" draggable=\"true\"" : "") + ">");
+            sb.Append("<td class=\"rownum\">" + rowNum + "</td>");
+
+            // Priority cell. Normal view: saved priority (01, 02 ...) or a dash if none saved yet.
+            // Set Priority mode: handle + live position + hidden new value.
+            int savedPri = hasPrefCol ? ParsePriority(existingPref, centerCode) : int.MaxValue;
+            sb.Append("<td class=\"pri-cell\">");
+            if (!readOnly)
+            {
+                // always posted, so a Save of levels alone never touches Pref_Id
+                sb.Append("<input type=\"hidden\" name=\"origPref_" + venueId + "\" value=\"" +
+                          HttpUtility.HtmlEncode(existingPref) + "\" />");
+            }
+            if (priMode)
+            {
+                sb.Append("<span class=\"drag-handle\" title=\"Drag to change priority\">&#9776;</span> ");
+                sb.Append("<input type=\"hidden\" class=\"pri-new\" name=\"prefNew_" + venueId + "\" value=\"" + rowNum + "\" />");
+                sb.Append("<b class=\"pri-num\">" + rowNum.ToString("00") + "</b>");
+            }
+            else
+            {
+                sb.Append("<b class=\"pri-num\">" + (savedPri == int.MaxValue ? "&ndash;" : savedPri.ToString("00")) + "</b>");
+            }
+            sb.Append("</td>");
+
+            foreach (DataColumn c in cols)
+            {
+                object val = r[c];
+                string text = (val == null || val == DBNull.Value)
+                    ? "&ndash;"
+                    : HttpUtility.HtmlEncode(Convert.ToString(val));
+                sb.Append("<td>" + text + "</td>");
+            }
+
+            sb.Append("<td class=\"level-cell\">");
+            if (!readOnly)
+            {
+                sb.Append("<input type=\"hidden\" name=\"venueIds\" value=\"" + venueId + "\" />");
+                // Snapshot of what's already saved, so Save can tell which rows changed.
+                sb.Append("<input type=\"hidden\" name=\"orig_" + venueId + "\" value=\"" +
+                          HttpUtility.HtmlEncode(existingLevel + "|" + (existingFinalized ? "1" : "0")) + "\" />");
+            }
+            sb.Append(LevelCheckbox("lvlO_" + venueId, "O", hasO, readOnly));
+            sb.Append(LevelCheckbox("lvlA_" + venueId, "A", hasA, readOnly));
+            sb.Append(LevelCheckbox("lvlB_" + venueId, "B", hasB, readOnly));
+            sb.Append(LevelCheckbox("lvlC_" + venueId, "C", hasC, readOnly));
+            sb.Append(LevelCheckbox("lvlT_" + venueId, "CHMT-O", hasT, readOnly));
+            sb.Append("</td>");
+
+            sb.Append("<td>");
+            sb.Append(LevelCheckbox("fin_" + venueId, "Finalized", existingFinalized, readOnly));
+            sb.Append("</td>");
+
+            sb.Append("</tr>");
+        }
+
+        sb.Append("</table>");
+
+        if (readOnly)
+        {
+            sb.Append("<div class=\"empty-note\">This sitting is frozen - levels and priority are read-only.</div>");
+        }
+        else
+        {
+            if (priMode)
+            {
+                // Swap box: works on priority numbers inside this city (browser side, then press Save)
+                sb.Append("<div class=\"swap-box\">");
+                sb.Append("<b>Swap priority</b> ");
+                sb.Append("<input type=\"number\" min=\"1\" max=\"" + rowNum + "\" class=\"swap-a\" placeholder=\"1\" /> ");
+                sb.Append("<span>with</span> ");
+                sb.Append("<input type=\"number\" min=\"1\" max=\"" + rowNum + "\" class=\"swap-b\" placeholder=\"8\" /> ");
+                sb.Append("<button type=\"button\" class=\"btn swap-btn\">Swap</button> ");
+                sb.Append("<span class=\"pri-legend\"><i class=\"lg lg-mover\"></i> moved by you &nbsp; <i class=\"lg lg-moved\"></i> shifted</span>");
+                sb.Append("</div>");
+
+            }
+
+            sb.Append("<div class=\"save-levels-wrap\">");
+            sb.Append("<button type=\"submit\" name=\"saveLevelsFor\" value=\"" + centerId +
+                       "\" class=\"btn save-levels-btn\">Save levels, priority &amp; finalize</button>");
+            sb.Append("</div>");
+        }
+
+        return sb.ToString();
+    }
+
+    private static string LevelCheckbox(string name, string label, bool isChecked, bool disabled)
+    {
+        return "<label class=\"chk-label\"><input type=\"checkbox\" name=\"" + HttpUtility.HtmlEncode(name) +
+               "\" value=\"1\"" + (isChecked ? " checked=\"checked\"" : "") +
+               (disabled ? " disabled=\"disabled\"" : "") + " />" +
+               HttpUtility.HtmlEncode(label) + "</label>";
+    }
+}

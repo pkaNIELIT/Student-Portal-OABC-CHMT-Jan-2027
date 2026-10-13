@@ -1,19 +1,28 @@
-﻿using EConnect.DAL;
-using EConnect.URM;
-//using System.Drawing;
-using iTextSharp.text;
-using iTextSharp.text.pdf;
-using System;
-using System.Collections.Generic;
-using System.Configuration;
-using System.Data;
-using System.Data.SqlClient;
-using System.IO;
-using System.Linq;
-using System.Text;
+﻿using System;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+using EConnect;
+using EConnect.URM;
+using EConnect.DAL;
+using EConnect.Utils.Data;
+using System.Data;
+using EConnect.NIELIT;
+using System.Data.Objects;
+using System.Linq;
+using System.Text;
+using System.Collections.Generic;
+using System.Transactions;
+using EConnect.Utils.Common;
+using System.Configuration; 
+using System.Data.SqlClient;
+//using System.Drawing;
+using iTextSharp.text;
+using iTextSharp.text.pdf;
+using iTextSharp.text.html.simpleparser;
+using System.Data.OleDb;
+using System.IO;
+using EConnect.Utils.Common;
 
 public partial class NielitCentreMonthlyStudentsTrainedRep : BasePage
 {
@@ -399,60 +408,7 @@ public partial class NielitCentreMonthlyStudentsTrainedRep : BasePage
         }
         return myDt;
     }
-
-    //protected void imgPDF_Click(object sender, ImageClickEventArgs e)
-    //{
-
-    //    try
-    //    {
-    //        StringWriter sw = new StringWriter();
-    //        HtmlTextWriter hw = new HtmlTextWriter(sw);
-    //        hw.AddAttribute("border", "1");
-    //        hw.RenderBeginTag(HtmlTextWriterTag.Font);
-    //        hw.AddStyleAttribute(HtmlTextWriterStyle.FontSize, "9");
-
-    //        divReportData.Visible = true;
-    //        tbl.BorderStyle = BorderStyle.Solid;
-    //        tbl.CssClass = "sample3";
-    //        tbl.CellPadding = 2;
-    //        tbl.CellSpacing = 1;
-    //        tbl.Width = Unit.Percentage(200);
-
-    //        ShowData();
-    //        divReportData.Controls.Add(tbl);
-
-    //        divReportData.RenderControl(hw);
-    //        hw.RenderEndTag();
-    //        Response.Clear();
-    //        StringReader sr = new StringReader(sw.ToString());
-    //        Document pdfDoc = new Document(PageSize.A4, 5f, 5f, 5f, 0f);
-    //        // Document pdfDoc = new Document(PageSize.A4.Rotate(), 5f, 5f, 5f, 0f);
-
-    //        HTMLWorker htmlparser = new HTMLWorker(pdfDoc);
-    //        PdfWriter.GetInstance(pdfDoc, Response.OutputStream);
-    //        pdfDoc.Open();
-    //        htmlparser.Parse(sr);
-    //        pdfDoc.Close();
-    //        Response.ContentType = "application/pdf";
-    //        Response.AddHeader("content-disposition", "attachment;filename=StudentTrainedReport.pdf");
-    //        Response.Cache.SetCacheability(HttpCacheability.NoCache);
-
-    //        // Response.Write(pdfDoc);
-    //        Response.Write(HttpUtility.HtmlEncode(pdfDoc));
-    //        Response.End();
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        ShowAlert(ex.Message);
-    //    }
-    //}
-
-
-
-
-    //Added by amit start
-
-    protected void imgPDF_Click(object sender, ImageClickEventArgs e)
+ protected void imgPDF_Click(object sender, ImageClickEventArgs e)
     {
         try
         {
@@ -475,7 +431,7 @@ public partial class NielitCentreMonthlyStudentsTrainedRep : BasePage
             PdfWriter writer = PdfWriter.GetInstance(pdfDoc, ms);
             pdfDoc.Open();
 
-            // Fonts 
+            // Fonts
             Font headerFont = new Font(Font.FontFamily.HELVETICA, 10f, Font.BOLD, BaseColor.WHITE);
             Font titleFont = new Font(Font.FontFamily.HELVETICA, 12f, Font.BOLD, BaseColor.BLACK);
             Font cellFont = new Font(Font.FontFamily.HELVETICA, 9f, Font.NORMAL, BaseColor.BLACK);
@@ -579,7 +535,54 @@ public partial class NielitCentreMonthlyStudentsTrainedRep : BasePage
         table.AddCell(cell);
     }
 
-    //Added by amit end
+
+   /* protected void imgPDF_Click(object sender, ImageClickEventArgs e)
+    {
+
+        try
+        {
+            StringWriter sw = new StringWriter();
+            HtmlTextWriter hw = new HtmlTextWriter(sw);
+            hw.AddAttribute("border", "1");
+            hw.RenderBeginTag(HtmlTextWriterTag.Font);
+            hw.AddStyleAttribute(HtmlTextWriterStyle.FontSize, "9");
+
+            divReportData.Visible = true;
+            tbl.BorderStyle = BorderStyle.Solid;
+            tbl.CssClass = "sample3";
+            tbl.CellPadding = 2;
+            tbl.CellSpacing = 1;
+            tbl.Width = Unit.Percentage(200);
+
+            ShowData();
+            divReportData.Controls.Add(tbl);
+
+            divReportData.RenderControl(hw);
+            hw.RenderEndTag();
+            Response.Clear();
+            StringReader sr = new StringReader(sw.ToString());
+             Document pdfDoc = new Document(PageSize.A4, 5f, 5f, 5f, 0f);
+           // Document pdfDoc = new Document(PageSize.A4.Rotate(), 5f, 5f, 5f, 0f);
+
+            HTMLWorker htmlparser = new HTMLWorker(pdfDoc);
+            PdfWriter.GetInstance(pdfDoc, Response.OutputStream);
+            pdfDoc.Open();
+            htmlparser.Parse(sr);
+            pdfDoc.Close();
+            Response.ContentType = "application/pdf";
+            Response.AddHeader("content-disposition", "attachment;filename=StudentTrainedReport.pdf");
+            Response.Cache.SetCacheability(HttpCacheability.NoCache);
+
+           // Response.Write(pdfDoc);
+ Response.Write(HttpUtility.HtmlEncode (pdfDoc));
+            Response.End();
+        }
+        catch (Exception ex)
+        {
+            ShowAlert(ex.Message);
+        }
+    }*/
+
 
     protected void ibExport_Click(object sender, ImageClickEventArgs e)
     {

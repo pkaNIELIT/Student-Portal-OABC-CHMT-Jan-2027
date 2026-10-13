@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Data;
 using System.Data.OleDb;
-using System.Data.SqlClient;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -11,6 +10,7 @@ using System.Web.UI;
 using System.Web.UI.WebControls;
 using EConnect.DAL;
 using EConnect.URM;
+using System.Data.SqlClient;
 
 public partial class Admin_DLC_ReasonDescription4 : BasePage
 {
@@ -258,7 +258,6 @@ public partial class Admin_DLC_ReasonDescription4 : BasePage
                         //                    select new { applNum = h.Number }).FirstOrDefault();
                         //if (HistoryCheck == null)
                         //{
-
                         //context.Database.ExecuteSqlCommand("INSERT INTO [dbo].[Certificate_Exam_Application_RejectedByExamWing] ([Certificate_Exam_Application_ID],[Date],[Number],[Candidate_ID],[Already_Applied],[Previous_Exam_ID]," +
                         //" [Previous_Roll_Number],[Previous_Application_ID],[Course_Category_ID],[Course_ID],[Applicant_Type_ID],[Exam_ID],[Institute_ID],[Exam_Center1_ID],[Exam_Center2_ID],[Regional_Center_ID],[Salutaion],[Name],[Father_Name] " +
                         //" ,[Mother_Name],[Gender],[Dob],[Cast_Category_ID],[Occupation_ID],[Photo_File_Name],[Photo],[Signature_File_Name],[Signature],[Left_Thumb_File_Name],[Left_Thumb],[Educational_Qualification_ID] " +
@@ -278,7 +277,6 @@ public partial class Admin_DLC_ReasonDescription4 : BasePage
                         //" ,s.[Aadhar_Number],s.[Aadhar_Verfied],s.[Department],s.[Employee_Code],s.[Designation],s.[Posting_City],s.[Date_of_Joining],s.[Date_of_Retirement],s.[Is_Downloaded],s.[Downloaded_On],s.[UID_Type],s.[UID_Number] " +
                         //" ,s.[Email_sent_flag],s.[SMS_sent_flag],s.[Is_Disability],s.[Disability_Type_ID],s.[Disability_Percentage],s.[Is_EWS],s.[onlineRefID],s.[isUmang],'" + statusId + "','" + DateTime.Now + "',' " + userNo + "' " +
                         //"  FROM [dbo].[Certificate_Exam_Application] s where s.Number = '" + applicationNumber + "')");
-
                         //December_2024
                         SqlParameter[] param1 = { new SqlParameter("@statusId", statusId),
                                                     new SqlParameter("@currentDate", DateTime.Now),
@@ -428,28 +426,25 @@ public partial class Admin_DLC_ReasonDescription4 : BasePage
 
                                     //if (HistoryCheck == null)
                                     //{
-
-
-                                    // context.Database.ExecuteSqlCommand("INSERT INTO [dbo].[Certificate_Exam_Application_RejectedByExamWing] ([Certificate_Exam_Application_ID],[Date],[Number],[Candidate_ID],[Already_Applied],[Previous_Exam_ID]," +
-                                    //" [Previous_Roll_Number],[Previous_Application_ID],[Course_Category_ID],[Course_ID],[Applicant_Type_ID],[Exam_ID],[Institute_ID],[Exam_Center1_ID],[Exam_Center2_ID],[Regional_Center_ID],[Salutaion],[Name],[Father_Name] " +
-                                    //" ,[Mother_Name],[Gender],[Dob],[Cast_Category_ID],[Occupation_ID],[Photo_File_Name],[Photo],[Signature_File_Name],[Signature],[Left_Thumb_File_Name],[Left_Thumb],[Educational_Qualification_ID] " +
-                                    //" ,[Passing_Year],[Mobile],[Std],[Phone],[Email],[Cor_Address1],[Cor_Address2],[Cor_Address3],[Cor_Country_ID],[Cor_State_ID],[Cor_District_ID],[Cor_City_Name],[Cor_Pin_Code],[Final_Submitted] " +
-                                    //" ,[Final_Submission_Date],[Demand_Note_ID],[Course_Duration_From],[Course_Duration_To],[Fee_Type_ID],[Fee_Amt],[Late_Fee_Amt],[Total_Fee_Amt],[Is_Verified_By_Institute],[Verified_On_By_Institute] " +
-                                    //" ,[Payment_Status_ID],[Application_Status_ID],[Batch_Item_ID],[Roll_Number],[Exam_Centre_Name],[Exam_Centre_Address],[Date_of_Exam],[Exam_Batch_Number],[Reporting_Time],[Updated_On],[Updated_By] " +
-                                    //" ,[Guardian_Name],[Result_Grade_ID],[Result_Updated_On],[Result_Updated_By],[Exempted_Application_ID],[Is_Exempted],[App_Source],[Is_Synced],[Synced_On],[Exam_Month],[Exam_Year],[Examn_Cycle_ID] " +
-                                    //" ,[Previous_Exam_Name],[Aadhar_Number],[Aadhar_Verfied],[Department],[Employee_Code],[Designation],[Posting_City],[Date_of_Joining],[Date_of_Retirement],[Is_Downloaded],[Downloaded_On],[UID_Type] " +
-                                    //" ,[UID_Number],[Email_sent_flag],[SMS_sent_flag],[Is_Disability],[Disability_Type_ID],[Disability_Percentage],[Is_EWS],[onlineRefID],[isUmang],[New_Application_Status_Id],[Created_On],[Created_By]) " +
-                                    //" (SELECT s.[ID],s.[Date],s.[Number],s.[Candidate_ID],s.[Already_Applied],s.[Previous_Exam_ID],s.[Previous_Roll_Number],s.[Previous_Application_ID],s.[Course_Category_ID],s.[Course_ID],s.[Applicant_Type_ID] " +
-                                    //" ,s.[Exam_ID],s.[Institute_ID],s.[Exam_Center1_ID],s.[Exam_Center2_ID],s.[Regional_Center_ID],s.[Salutaion],s.[Name],s.[Father_Name],s.[Mother_Name],s.[Gender],s.[Dob],s.[Cast_Category_ID],s.[Occupation_ID] " +
-                                    //" ,s.[Photo_File_Name],s.[Photo],s.[Signature_File_Name],s.[Signature],s.[Left_Thumb_File_Name],s.[Left_Thumb],s.[Educational_Qualification_ID],s.[Passing_Year],s.[Mobile],s.[Std],s.[Phone],s.[Email] " +
-                                    //" ,s.[Cor_Address1],s.[Cor_Address2],s.[Cor_Address3],s.[Cor_Country_ID],s.[Cor_State_ID],s.[Cor_District_ID],s.[Cor_City_Name],s.[Cor_Pin_Code],s.[Final_Submitted],s.[Final_Submission_Date],s.[Demand_Note_ID] " +
-                                    //" ,s.[Course_Duration_From],s.[Course_Duration_To],s.[Fee_Type_ID],s.[Fee_Amt],s.[Late_Fee_Amt],s.[Total_Fee_Amt],s.[Is_Verified_By_Institute],s.[Verified_On_By_Institute],s.[Payment_Status_ID],s.[Application_Status_ID] " +
-                                    //" ,s.[Batch_Item_ID],s.[Roll_Number],s.[Exam_Centre_Name],s.[Exam_Centre_Address],s.[Date_of_Exam],s.[Exam_Batch_Number],s.[Reporting_Time],s.[Updated_On],s.[Updated_By],s.[Guardian_Name],s.[Result_Grade_ID] " +
-                                    //" ,s.[Result_Updated_On],s.[Result_Updated_By],s.[Exempted_Application_ID],s.[Is_Exempted],s.[App_Source],s.[Is_Synced],s.[Synced_On],s.[Exam_Month],s.[Exam_Year],s.[Examn_Cycle_ID],s.[Previous_Exam_Name] " +
-                                    //" ,s.[Aadhar_Number],s.[Aadhar_Verfied],s.[Department],s.[Employee_Code],s.[Designation],s.[Posting_City],s.[Date_of_Joining],s.[Date_of_Retirement],s.[Is_Downloaded],s.[Downloaded_On],s.[UID_Type],s.[UID_Number] " +
-                                    //" ,s.[Email_sent_flag],s.[SMS_sent_flag],s.[Is_Disability],s.[Disability_Type_ID],s.[Disability_Percentage],s.[Is_EWS],s.[onlineRefID],s.[isUmang],'" + applicationStatus + "','" + DateTime.Now + "',' " + userNo + "' " +
-                                    //"  FROM [dbo].[Certificate_Exam_Application] s where s.Number = '" + applicationNumber + "')");
-
+                                   // context.Database.ExecuteSqlCommand("INSERT INTO [dbo].[Certificate_Exam_Application_RejectedByExamWing] ([Certificate_Exam_Application_ID],[Date],[Number],[Candidate_ID],[Already_Applied],[Previous_Exam_ID]," +
+                                   //" [Previous_Roll_Number],[Previous_Application_ID],[Course_Category_ID],[Course_ID],[Applicant_Type_ID],[Exam_ID],[Institute_ID],[Exam_Center1_ID],[Exam_Center2_ID],[Regional_Center_ID],[Salutaion],[Name],[Father_Name] " +
+                                   //" ,[Mother_Name],[Gender],[Dob],[Cast_Category_ID],[Occupation_ID],[Photo_File_Name],[Photo],[Signature_File_Name],[Signature],[Left_Thumb_File_Name],[Left_Thumb],[Educational_Qualification_ID] " +
+                                   //" ,[Passing_Year],[Mobile],[Std],[Phone],[Email],[Cor_Address1],[Cor_Address2],[Cor_Address3],[Cor_Country_ID],[Cor_State_ID],[Cor_District_ID],[Cor_City_Name],[Cor_Pin_Code],[Final_Submitted] " +
+                                   //" ,[Final_Submission_Date],[Demand_Note_ID],[Course_Duration_From],[Course_Duration_To],[Fee_Type_ID],[Fee_Amt],[Late_Fee_Amt],[Total_Fee_Amt],[Is_Verified_By_Institute],[Verified_On_By_Institute] " +
+                                   //" ,[Payment_Status_ID],[Application_Status_ID],[Batch_Item_ID],[Roll_Number],[Exam_Centre_Name],[Exam_Centre_Address],[Date_of_Exam],[Exam_Batch_Number],[Reporting_Time],[Updated_On],[Updated_By] " +
+                                   //" ,[Guardian_Name],[Result_Grade_ID],[Result_Updated_On],[Result_Updated_By],[Exempted_Application_ID],[Is_Exempted],[App_Source],[Is_Synced],[Synced_On],[Exam_Month],[Exam_Year],[Examn_Cycle_ID] " +
+                                   //" ,[Previous_Exam_Name],[Aadhar_Number],[Aadhar_Verfied],[Department],[Employee_Code],[Designation],[Posting_City],[Date_of_Joining],[Date_of_Retirement],[Is_Downloaded],[Downloaded_On],[UID_Type] " +
+                                   //" ,[UID_Number],[Email_sent_flag],[SMS_sent_flag],[Is_Disability],[Disability_Type_ID],[Disability_Percentage],[Is_EWS],[onlineRefID],[isUmang],[New_Application_Status_Id],[Created_On],[Created_By]) " +
+                                   //" (SELECT s.[ID],s.[Date],s.[Number],s.[Candidate_ID],s.[Already_Applied],s.[Previous_Exam_ID],s.[Previous_Roll_Number],s.[Previous_Application_ID],s.[Course_Category_ID],s.[Course_ID],s.[Applicant_Type_ID] " +
+                                   //" ,s.[Exam_ID],s.[Institute_ID],s.[Exam_Center1_ID],s.[Exam_Center2_ID],s.[Regional_Center_ID],s.[Salutaion],s.[Name],s.[Father_Name],s.[Mother_Name],s.[Gender],s.[Dob],s.[Cast_Category_ID],s.[Occupation_ID] " +
+                                   //" ,s.[Photo_File_Name],s.[Photo],s.[Signature_File_Name],s.[Signature],s.[Left_Thumb_File_Name],s.[Left_Thumb],s.[Educational_Qualification_ID],s.[Passing_Year],s.[Mobile],s.[Std],s.[Phone],s.[Email] " +
+                                   //" ,s.[Cor_Address1],s.[Cor_Address2],s.[Cor_Address3],s.[Cor_Country_ID],s.[Cor_State_ID],s.[Cor_District_ID],s.[Cor_City_Name],s.[Cor_Pin_Code],s.[Final_Submitted],s.[Final_Submission_Date],s.[Demand_Note_ID] " +
+                                   //" ,s.[Course_Duration_From],s.[Course_Duration_To],s.[Fee_Type_ID],s.[Fee_Amt],s.[Late_Fee_Amt],s.[Total_Fee_Amt],s.[Is_Verified_By_Institute],s.[Verified_On_By_Institute],s.[Payment_Status_ID],s.[Application_Status_ID] " +
+                                   //" ,s.[Batch_Item_ID],s.[Roll_Number],s.[Exam_Centre_Name],s.[Exam_Centre_Address],s.[Date_of_Exam],s.[Exam_Batch_Number],s.[Reporting_Time],s.[Updated_On],s.[Updated_By],s.[Guardian_Name],s.[Result_Grade_ID] " +
+                                   //" ,s.[Result_Updated_On],s.[Result_Updated_By],s.[Exempted_Application_ID],s.[Is_Exempted],s.[App_Source],s.[Is_Synced],s.[Synced_On],s.[Exam_Month],s.[Exam_Year],s.[Examn_Cycle_ID],s.[Previous_Exam_Name] " +
+                                   //" ,s.[Aadhar_Number],s.[Aadhar_Verfied],s.[Department],s.[Employee_Code],s.[Designation],s.[Posting_City],s.[Date_of_Joining],s.[Date_of_Retirement],s.[Is_Downloaded],s.[Downloaded_On],s.[UID_Type],s.[UID_Number] " +
+                                   //" ,s.[Email_sent_flag],s.[SMS_sent_flag],s.[Is_Disability],s.[Disability_Type_ID],s.[Disability_Percentage],s.[Is_EWS],s.[onlineRefID],s.[isUmang],'" + applicationStatus + "','" + DateTime.Now + "',' " + userNo + "' " +
+                                   //"  FROM [dbo].[Certificate_Exam_Application] s where s.Number = '" + applicationNumber + "')");
                                     //December_2024
                                     SqlParameter[] param2 = { new SqlParameter("@applicationStatus", applicationStatus),
                                                                 new SqlParameter("@currentDate", DateTime.Now),
@@ -475,6 +470,7 @@ public partial class Admin_DLC_ReasonDescription4 : BasePage
                                    " ,s.[Aadhar_Number],s.[Aadhar_Verfied],s.[Department],s.[Employee_Code],s.[Designation],s.[Posting_City],s.[Date_of_Joining],s.[Date_of_Retirement],s.[Is_Downloaded],s.[Downloaded_On],s.[UID_Type],s.[UID_Number] " +
                                    " ,s.[Email_sent_flag],s.[SMS_sent_flag],s.[Is_Disability],s.[Disability_Type_ID],s.[Disability_Percentage],s.[Is_EWS],s.[onlineRefID],s.[isUmang],@applicationStatus,@currentDate,@userNo " +
                                    "  FROM [dbo].[Certificate_Exam_Application] s where s.Number = @applicationNumber)", param2);
+
                                     context.SaveChanges();
                                     //}
                                     //else

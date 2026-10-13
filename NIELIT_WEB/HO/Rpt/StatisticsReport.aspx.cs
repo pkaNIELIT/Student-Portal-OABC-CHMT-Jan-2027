@@ -56,7 +56,9 @@ public partial class HO_Rpt_StatisticsReport : BasePage
                 }
                 else
                 {
-                    Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                   // Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+				    string urldecoded = HttpUtility.HtmlDecode(GeInvalidRequestMessage("Goto Home Page", ("../Index.aspx")));
+					Response.Write(urldecoded);
                     Response.End();
                     return;
                 }
@@ -863,7 +865,7 @@ public partial class HO_Rpt_StatisticsReport : BasePage
          
             ShowTableDataPDF();
             divReportData.Controls.Add(tbl);
-
+			
             divReportData.RenderControl(hw);
             hw.RenderEndTag();
             Response.Clear();
@@ -879,7 +881,8 @@ public partial class HO_Rpt_StatisticsReport : BasePage
             Response.AddHeader("content-disposition", "attachment;filename=StatisticsReport.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-            Response.Write(pdfDoc);
+           // Response.Write(pdfDoc);
+		   Response.Write(HttpUtility.HtmlEncode (pdfDoc));
             Response.End();
                       
         }
@@ -938,6 +941,14 @@ public partial class HO_Rpt_StatisticsReport : BasePage
             StringWriter tw = new StringWriter();
             HtmlTextWriter hw = new HtmlTextWriter(tw);
             ShowTableDataPDF();
+			//Added for Audit
+           /* foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }*/
             tbl.RenderControl(hw);
             Response.Write(tw.ToString());
             Response.End();

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.Objects;
 using System.Data.OleDb;
-using System.Data.SqlClient;                        //November_2024
+using System.Data.SqlClient;
 using System.IO;
 using System.Linq;
 using System.Web;
@@ -77,7 +77,7 @@ public partial class HO_OnlineChargeBackTransaction : BasePage
             //if (!IsValidData(sExcelConnectionString))
             //    return;
 
-            List<string> refernce3 = new List<string>(); 
+            List<string> refernce3 = new List<string>();
 
             //Previous code
             //refernce3.Add("REGN01");
@@ -111,6 +111,7 @@ public partial class HO_OnlineChargeBackTransaction : BasePage
                     var ServiceID = (from r in context.Courses
                                      select new
                                      {
+                                         VafAcfServiceID = r.VAFACFServiceID,      //----vaf acf
                                          RegistrationServiceID = r.RegistrationServiceID,
                                          ExaminationServiceID = r.ExaminationServiceID
                                      }).ToList();
@@ -119,6 +120,7 @@ public partial class HO_OnlineChargeBackTransaction : BasePage
                     {
                         refernce3.Add(service.ExaminationServiceID);
                         refernce3.Add(service.RegistrationServiceID);
+                        refernce3.Add(service.VafAcfServiceID); //----vaf acf 
                     }
 
                     while (dr.Read())
@@ -380,8 +382,9 @@ public partial class HO_OnlineChargeBackTransaction : BasePage
                 {
                     if (status == 1)
                     {
-                        var verified = from nbt in context.Online_ChargeBackTransactions join c in context.OnlineTransaction 
-                                       on nbt.Ref1 equals c.ID
+                        var verified = from nbt in context.Online_ChargeBackTransactions
+                                       join c in context.OnlineTransaction
+                                           on nbt.Ref1 equals c.ID
                                        where c.ResponseStatusCode == "0300"
                                        select new
                                        {
@@ -392,19 +395,19 @@ public partial class HO_OnlineChargeBackTransaction : BasePage
                                            pcode = nbt.Productcode,
                                            refundDate = nbt.RefundDate,
                                            Amount = nbt.RefundAmount,
-                                           createdon =  nbt.CreatedOn,
-                                           uploadeddate = nbt.Date 
+                                           createdon = nbt.CreatedOn,
+                                           uploadeddate = nbt.Date
                                        };
-                         if(datetype == 1)
-                         {
-                             verified = verified.Where(s=> System.Data.Entity.DbFunctions.TruncateTime(s.createdon) >= System.Data.Entity.DbFunctions.TruncateTime(fromdate)
-                                                       && System.Data.Entity.DbFunctions.TruncateTime(s.createdon) <= System.Data.Entity.DbFunctions.TruncateTime(todate));
-                         }
-                         else if(datetype == 2)
-                         {
-                             verified = verified.Where(s=> System.Data.Entity.DbFunctions.TruncateTime(s.uploadeddate) >= System.Data.Entity.DbFunctions.TruncateTime(fromdate)
-                                                       && System.Data.Entity.DbFunctions.TruncateTime(s.uploadeddate) <= System.Data.Entity.DbFunctions.TruncateTime(todate));
-                         }
+                        if (datetype == 1)
+                        {
+                            verified = verified.Where(s => System.Data.Entity.DbFunctions.TruncateTime(s.createdon) >= System.Data.Entity.DbFunctions.TruncateTime(fromdate)
+                                                      && System.Data.Entity.DbFunctions.TruncateTime(s.createdon) <= System.Data.Entity.DbFunctions.TruncateTime(todate));
+                        }
+                        else if (datetype == 2)
+                        {
+                            verified = verified.Where(s => System.Data.Entity.DbFunctions.TruncateTime(s.uploadeddate) >= System.Data.Entity.DbFunctions.TruncateTime(fromdate)
+                                                      && System.Data.Entity.DbFunctions.TruncateTime(s.uploadeddate) <= System.Data.Entity.DbFunctions.TruncateTime(todate));
+                        }
                         if (!string.IsNullOrEmpty(sortOrder))
                         {
                             switch (sortField)
@@ -478,10 +481,11 @@ public partial class HO_OnlineChargeBackTransaction : BasePage
                             ibExport.Visible = true;
                         }
                     }
-                    else if(status == 2)
+                    else if (status == 2)
                     {
-                            var verified = from nbt in context.Online_ChargeBackTransactions join c in context.OnlineTransaction 
-                                       on nbt.Ref1 equals c.ID
+                        var verified = from nbt in context.Online_ChargeBackTransactions
+                                       join c in context.OnlineTransaction
+                                           on nbt.Ref1 equals c.ID
                                        where (c.ResponseStatusCode == null || c.ResponseStatusCode != "0300")
                                        select new
                                        {
@@ -492,19 +496,19 @@ public partial class HO_OnlineChargeBackTransaction : BasePage
                                            pcode = nbt.Productcode,
                                            refundDate = nbt.RefundDate,
                                            Amount = nbt.RefundAmount,
-                                           createdon =  nbt.CreatedOn,
-                                           uploadeddate = nbt.Date 
+                                           createdon = nbt.CreatedOn,
+                                           uploadeddate = nbt.Date
                                        };
-                            if (datetype == 1)
-                            {
-                                verified = verified.Where(s => System.Data.Entity.DbFunctions.TruncateTime(s.createdon) >= System.Data.Entity.DbFunctions.TruncateTime(fromdate)
-                                                          && System.Data.Entity.DbFunctions.TruncateTime(s.createdon) <= System.Data.Entity.DbFunctions.TruncateTime(todate));
-                            }
-                            else if (datetype == 2)
-                            {
-                                verified = verified.Where(s => System.Data.Entity.DbFunctions.TruncateTime(s.uploadeddate) >= System.Data.Entity.DbFunctions.TruncateTime(fromdate)
-                                                          && System.Data.Entity.DbFunctions.TruncateTime(s.uploadeddate) <= System.Data.Entity.DbFunctions.TruncateTime(todate));
-                            }
+                        if (datetype == 1)
+                        {
+                            verified = verified.Where(s => System.Data.Entity.DbFunctions.TruncateTime(s.createdon) >= System.Data.Entity.DbFunctions.TruncateTime(fromdate)
+                                                      && System.Data.Entity.DbFunctions.TruncateTime(s.createdon) <= System.Data.Entity.DbFunctions.TruncateTime(todate));
+                        }
+                        else if (datetype == 2)
+                        {
+                            verified = verified.Where(s => System.Data.Entity.DbFunctions.TruncateTime(s.uploadeddate) >= System.Data.Entity.DbFunctions.TruncateTime(fromdate)
+                                                      && System.Data.Entity.DbFunctions.TruncateTime(s.uploadeddate) <= System.Data.Entity.DbFunctions.TruncateTime(todate));
+                        }
                         if (!string.IsNullOrEmpty(sortOrder))
                         {
                             switch (sortField)
@@ -649,24 +653,18 @@ public partial class HO_OnlineChargeBackTransaction : BasePage
                 {
                     //strQuery = "select nbt.Biller_Name, nbt.Debit_Type, nbt.Pay_Mode, nbt.Product_code, nbt.BD_Reference_No, nbt.BillDesk_ID, nbt.Ref_1,nbt.Ref_2,nbt.Ref_3,nbt.Ref_4, REPLACE(CONVERT(Varchar, nbt.Created_On, 106),' ','-') as ChargeBack_On , REPLACE(CONVERT(Varchar, nbt.Date, 106),' ','-') as Uploaded_On, nbt.Transaction_Amount, nbt.Refund_ID, REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-')as Refund_Date , nbt.Refund_Amount from Online_Charge_Back_Transaction nbt inner join Online_Transaction t on  " +
                     //            " nbt.Ref_1 = t.ID and t.Response_Status_Code = '0300' and cast(nbt.Created_On as DATE) >='" + fromdate.ToString("dd-MMM-yyyy") + "'and cast(nbt.Created_On as DATE) <='" + todate.ToString("dd-MMM-yyyy") + "'";
-
-                    //November_2024
                     strQuery = "select nbt.Biller_Name, nbt.Debit_Type, nbt.Pay_Mode, nbt.Product_code, nbt.BD_Reference_No, nbt.BillDesk_ID, nbt.Ref_1,nbt.Ref_2,nbt.Ref_3,nbt.Ref_4, REPLACE(CONVERT(Varchar, nbt.Created_On, 106),' ','-') as ChargeBack_On , REPLACE(CONVERT(Varchar, nbt.Date, 106),' ','-') as Uploaded_On, nbt.Transaction_Amount, nbt.Refund_ID, REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-')as Refund_Date , nbt.Refund_Amount from Online_Charge_Back_Transaction nbt inner join Online_Transaction t on  " +
-                                " nbt.Ref_1 = t.ID and t.Response_Status_Code = '0300' and cast(nbt.Created_On as DATE) >=@fromDate and cast(nbt.Created_On as DATE) <=@toDate ";
+                               " nbt.Ref_1 = t.ID and t.Response_Status_Code = '0300' and cast(nbt.Created_On as DATE) >=@fromDate and cast(nbt.Created_On as DATE) <=@toDate ";
                 }
                 else if (datetype == 2)
                 {
                     //strQuery = "select nbt.Biller_Name, nbt.Debit_Type, nbt.Pay_Mode, nbt.Product_code, nbt.BD_Reference_No, nbt.BillDesk_ID, nbt.Ref_1,nbt.Ref_2,nbt.Ref_3,nbt.Ref_4, REPLACE(CONVERT(Varchar, nbt.Created_On, 106),' ','-')as ChargeBack_On, REPLACE(CONVERT(Varchar, nbt.Date, 106),' ','-') as Uploaded_On , nbt.Transaction_Amount, nbt.Refund_ID, REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-')as Refund_Date , nbt.Refund_Amount from Online_Charge_Back_Transaction nbt inner join Online_Transaction t on  " +
                     //           " nbt.Ref_1 = t.ID and t.Response_Status_Code = '0300' and cast(nbt.Date as DATE) >='" + fromdate.ToString("dd-MMM-yyyy") + "'and cast(nbt.Date as DATE) <='" + todate.ToString("dd-MMM-yyyy") + "'";
-
-                    //November_2024
                     strQuery = "select nbt.Biller_Name, nbt.Debit_Type, nbt.Pay_Mode, nbt.Product_code, nbt.BD_Reference_No, nbt.BillDesk_ID, nbt.Ref_1,nbt.Ref_2,nbt.Ref_3,nbt.Ref_4, REPLACE(CONVERT(Varchar, nbt.Created_On, 106),' ','-')as ChargeBack_On, REPLACE(CONVERT(Varchar, nbt.Date, 106),' ','-') as Uploaded_On , nbt.Transaction_Amount, nbt.Refund_ID, REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-')as Refund_Date , nbt.Refund_Amount from Online_Charge_Back_Transaction nbt inner join Online_Transaction t on  " +
-                               " nbt.Ref_1 = t.ID and t.Response_Status_Code = '0300' and cast(nbt.Date as DATE) >=@fromDate and cast(nbt.Date as DATE) <=@toDate " ;
+                               " nbt.Ref_1 = t.ID and t.Response_Status_Code = '0300' and cast(nbt.Date as DATE) >=@fromDate and cast(nbt.Date as DATE) <=@toDate ";
                 }
                 string sheetname = ddlStatus.SelectedItem.Text + "_Transaction_Details";
-                //dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
-                //November_2024
-                dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, param1, CommandType.Text, true);
+                dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
                 if (dt.Rows.Count > 0)
                 {
                     GridView GridView1 = new GridView();
@@ -705,35 +703,25 @@ public partial class HO_OnlineChargeBackTransaction : BasePage
             }
             else if (status == 2)
             {
-
-                //November_2024
                 SqlParameter[] param2 = { new SqlParameter("@fromDate", fromdate.ToString("dd-MMM-yyyy")),
                                                 new SqlParameter("@toDate", todate.ToString("dd-MMM-yyyy"))
                                             };
-
                 if (datetype == 1)
                 {
                     //strQuery = "select nbt.Biller_Name, nbt.Debit_Type, nbt.Pay_Mode, nbt.Product_code, nbt.BD_Reference_No, nbt.BillDesk_ID, nbt.Ref_1,nbt.Ref_2,nbt.Ref_3,nbt.Ref_4, REPLACE(CONVERT(Varchar, nbt.Created_On, 106),' ','-') as ChargeBack_On , REPLACE(CONVERT(Varchar, nbt.Date, 106),' ','-') as Uploaded_On, nbt.Transaction_Amount, nbt.Refund_ID, REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-')as Refund_Date , nbt.Refund_Amount from Online_Charge_Back_Transaction nbt inner join Online_Transaction t on  " +
                     //            " nbt.Ref_1 = t.ID and (t.Response_Status_Code != '0300' or Response_Status_Code is null) and cast(nbt.Created_On as DATE) >='" + fromdate.ToString("dd-MMM-yyyy") + "'and cast(nbt.Created_On as DATE) <='" + todate.ToString("dd-MMM-yyyy") + "'";
-
-                    //November_2024
                     strQuery = "select nbt.Biller_Name, nbt.Debit_Type, nbt.Pay_Mode, nbt.Product_code, nbt.BD_Reference_No, nbt.BillDesk_ID, nbt.Ref_1,nbt.Ref_2,nbt.Ref_3,nbt.Ref_4, REPLACE(CONVERT(Varchar, nbt.Created_On, 106),' ','-') as ChargeBack_On , REPLACE(CONVERT(Varchar, nbt.Date, 106),' ','-') as Uploaded_On, nbt.Transaction_Amount, nbt.Refund_ID, REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-')as Refund_Date , nbt.Refund_Amount from Online_Charge_Back_Transaction nbt inner join Online_Transaction t on  " +
-                               " nbt.Ref_1 = t.ID and (t.Response_Status_Code != '0300' or Response_Status_Code is null) and cast(nbt.Created_On as DATE) >=@fromDate and cast(nbt.Created_On as DATE) <=@toDate ";
+                              " nbt.Ref_1 = t.ID and (t.Response_Status_Code != '0300' or Response_Status_Code is null) and cast(nbt.Created_On as DATE) >=@fromDate and cast(nbt.Created_On as DATE) <=@toDate ";
                 }
                 else if (datetype == 2)
                 {
                     //strQuery = "select nbt.Biller_Name, nbt.Debit_Type, nbt.Pay_Mode, nbt.Product_code, nbt.BD_Reference_No, nbt.BillDesk_ID, nbt.Ref_1,nbt.Ref_2,nbt.Ref_3,nbt.Ref_4, REPLACE(CONVERT(Varchar, nbt.Created_On, 106),' ','-')as ChargeBack_On, REPLACE(CONVERT(Varchar, nbt.Date, 106),' ','-') as Uploaded_On , nbt.Transaction_Amount, nbt.Refund_ID, REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-')as Refund_Date , nbt.Refund_Amount from Online_Charge_Back_Transaction nbt inner join Online_Transaction t on  " +
                     //           " nbt.Ref_1 = t.ID and (t.Response_Status_Code != '0300' or Response_Status_Code is null) and cast(nbt.Date as DATE) >='" + fromdate.ToString("dd-MMM-yyyy") + "'and cast(nbt.Date as DATE) <='" + todate.ToString("dd-MMM-yyyy") + "'";
-
-                    //November_2024
                     strQuery = "select nbt.Biller_Name, nbt.Debit_Type, nbt.Pay_Mode, nbt.Product_code, nbt.BD_Reference_No, nbt.BillDesk_ID, nbt.Ref_1,nbt.Ref_2,nbt.Ref_3,nbt.Ref_4, REPLACE(CONVERT(Varchar, nbt.Created_On, 106),' ','-')as ChargeBack_On, REPLACE(CONVERT(Varchar, nbt.Date, 106),' ','-') as Uploaded_On , nbt.Transaction_Amount, nbt.Refund_ID, REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-')as Refund_Date , nbt.Refund_Amount from Online_Charge_Back_Transaction nbt inner join Online_Transaction t on  " +
                            " nbt.Ref_1 = t.ID and (t.Response_Status_Code != '0300' or Response_Status_Code is null) and cast(nbt.Date as DATE) >=@fromDate and cast(nbt.Date as DATE) <=@toDate";
                 }
                 string sheetname = ddlStatus.SelectedItem.Text + "_Transaction_Details";
-                //dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
-
-                //November_2024
-                dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, param2, CommandType.Text, true);
+                dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
                 if (dt.Rows.Count > 0)
                 {
                     GridView GridView1 = new GridView();

@@ -511,7 +511,7 @@ public partial class HO_Rpt_CentreWiseBatchFeeDetails : System.Web.UI.Page
             Response.AddHeader("content-disposition", "attachment;filename=CentreWiseBatchFeeDetails.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-            Response.Write(pdfDoc);
+            Response.Write(HttpUtility .HtmlEncode (pdfDoc));
             Response.End();
         }
         catch (Exception ex)

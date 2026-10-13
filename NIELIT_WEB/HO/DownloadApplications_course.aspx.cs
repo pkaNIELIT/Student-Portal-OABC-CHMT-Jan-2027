@@ -41,7 +41,7 @@ public partial class HO_DownloadApplications_course : BasePage
             currentRoleId = Convert.ToInt32(Session["RoleID"]);
             if (!UserManager.HasRight(currentRoleId, enmRight.View))
             {
-                Response.Write("Sorry! You don't have rights  to view this page");
+               Response.Write("Sorry! You don't have rights  to view this page");
                Response.End();
             }
             loginUserType = (UserType)Session["UserType"];
@@ -943,8 +943,6 @@ public partial class HO_DownloadApplications_course : BasePage
                     {
                         //filename = "CHM_O_LEVEL_" + "_" + courseCode.Replace("/", "_") + "_" + ddlExamName.SelectedItem.Text.Replace(" ", "").Replace(",", "_") + "_" + DateTime.Now.ToString("ddMMyyyyHHmm") + ".mdb";
                         filename =   courseCode.Replace("/", "_") + "_" + ddlExamName.SelectedItem.Text.Replace(" ", "").Replace(",", "_") + "_" + DateTime.Now.ToString("ddMMyyyyHHmm") + ".mdb";
-
-
                     }
 
                     //mdbFilePath = Server.MapPath("~/Download/" + filename);
@@ -966,12 +964,8 @@ public partial class HO_DownloadApplications_course : BasePage
                   string connect = "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=" + mdbFilePath + ";Persist Security Info=False;";
                   connection.ConnectionString = connect;
                   connection.Open();
-                //command = new OleDbCommand("delete from  [MS Access;Database=" + mdbFilePath + "].[Exam_Database]", connection);
-
-                //December_2024
-                command = new OleDbCommand("delete from  [MS Access;Database=@mdbFilePath].[Exam_Database]", connection);
-                command.Parameters.AddWithValue("@mdbFilePath", mdbFilePath);
-                command.ExecuteNonQuery();
+                  command = new OleDbCommand("delete from  [MS Access;Database=" + mdbFilePath + "].[Exam_Database]", connection);
+                  command.ExecuteNonQuery();
                   String sqlStr = "";
 
 
@@ -979,18 +973,18 @@ public partial class HO_DownloadApplications_course : BasePage
                   if (ddlRc.SelectedValue == "0")
                       for (int i = 0; i < dtTbl.Rows.Count; i++)
                       {
-                        sqlStr = " insert into [MS Access;Database=" + mdbFilePath + "].[Exam_Database] (Course_name, Exam_Paper_Name, Module_Code, Module_Short_Name," +
+                                sqlStr = " insert into [MS Access;Database=" + mdbFilePath + "].[Exam_Database] (Course_name, Exam_Paper_Name, Module_Code, Module_Short_Name," +
                                 " Previous_applied, Candidate_registration_no, registration_no_Valid_Upto_Date, Center_First_Choice_code, Center_First_Choice_City_Name, Center_Second_Choice_code, Center_Second_Choice_City_Name, Candidate_Name, Candidate_Gender, Father_Name, Mother_Name, Guardian_Name," +
-                                " Candidate_Birth_date, Candidate_Email, Candidate_Mobile, Candidate_Corr_Address, Candidate_Perm_Address, Institute_Name, Roll_Number, Is_Handicaped, Course_ID, level_code, Exam_ID, applicationId, detailId, Module_ID, Candidate_Corr_Address_City, Candidate_Corr_Address_State, Candidate_Perm_Address_City, Candidate_Perm_Address_State, PercentageOfDisability, aadhaarNo )" +
+                                " Candidate_Birth_date, Candidate_Email, Candidate_Mobile, Candidate_Corr_Address, Candidate_Perm_Address, Institute_Name,Institute_Address,ACCR_No, Roll_Number, Is_Handicaped, Course_ID, level_code, Exam_ID, applicationId, detailId, Module_ID, Candidate_Corr_Address_City, Candidate_Corr_Address_State, Candidate_Perm_Address_City, Candidate_Perm_Address_State, PercentageOfDisability, aadhaarNo )" +
                                 " values('" + dtTbl.Rows[i]["Course_name"] + "','" + dtTbl.Rows[i]["Exam_Paper_Name"] + "','" + dtTbl.Rows[i]["Module_Code"] + "','" + dtTbl.Rows[i]["Module_Short_Name"] + "','" + dtTbl.Rows[i]["Previous_applied"].ToString() + "','" + dtTbl.Rows[i]["Candidate_registration_no"] + "','" + dtTbl.Rows[i]["registration_no_Valid_Upto_Date"].ToString().Replace("'", "") + "','"
                                 + dtTbl.Rows[i]["Center_First_Choice_code"].ToString() + "','" + dtTbl.Rows[i]["Center_First_Choice_City_Name"].ToString() + "','" + dtTbl.Rows[i]["Center_Second_Choice_code"].ToString() + "','" + dtTbl.Rows[i]["Center_Second_Choice_City_Name"].ToString() + "','" + dtTbl.Rows[i]["Candidate_Name"] + "','" + dtTbl.Rows[i]["Candidate_Gender"] + "','" + dtTbl.Rows[i]["Father_Name"].ToString().Replace("'", "''") + "','"
                                 + dtTbl.Rows[i]["Mother_Name"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Guardian_Name"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Candidate_Birth_date"].ToString().Replace("'", "") + "','" + dtTbl.Rows[i]["Candidate_Email"] + "','" + dtTbl.Rows[i]["Candidate_Mobile"] + "','"
-                                + dtTbl.Rows[i]["Candidate_Corr_Address"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Candidate_Perm_Address"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Institute_Name"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Roll_Number"] + "','" + dtTbl.Rows[i]["Is_Handicaped"] + "','"
-                                + dtTbl.Rows[i]["Course_ID"] + "','" + dtTbl.Rows[i]["level_code"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Exam_ID"] + "','" + dtTbl.Rows[i]["applicationId"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["detailId"] + "','" + dtTbl.Rows[i]["Module_ID"] + "','" + dtTbl.Rows[i]["Candidate_Corr_Address_City"].ToString().Replace("'", "''") + "','"
-                                + dtTbl.Rows[i]["Candidate_Corr_Address_State"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Candidate_Perm_Address_City"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Candidate_Perm_Address_State"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["PercentageOfDisability"] + "','" + dtTbl.Rows[i]["aadhaarNo"] + "' )";
+                                + dtTbl.Rows[i]["Candidate_Corr_Address"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Candidate_Perm_Address"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Institute_Name"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Institute_Address"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["ACCR_No"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Roll_Number"] + "','" + dtTbl.Rows[i]["Is_Handicaped"] + "','"
+                                + dtTbl.Rows[i]["Course_ID"]+ "','" + dtTbl.Rows[i]["level_code"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["Exam_ID"] + "','" + dtTbl.Rows[i]["applicationId"].ToString().Replace("'", "''") + "','" + dtTbl.Rows[i]["detailId"] +"','" + dtTbl.Rows[i]["Module_ID"]  +"','" +dtTbl.Rows[i]["Candidate_Corr_Address_City"].ToString().Replace("'", "''") + "','"
+                                + dtTbl.Rows[i]["Candidate_Corr_Address_State"].ToString().Replace("'", "''") + "','"  + dtTbl.Rows[i]["Candidate_Perm_Address_City"].ToString().Replace("'", "''") + "','"+dtTbl.Rows[i]["Candidate_Perm_Address_State"].ToString().Replace("'", "''") + "','"  + dtTbl.Rows[i]["PercentageOfDisability"]+ "','" + dtTbl.Rows[i]["aadhaarNo"]  + "' )";
 
 
-                        command = new OleDbCommand(sqlStr, connection);
+                          command = new OleDbCommand(sqlStr, connection);
                           command.ExecuteNonQuery();
                       }
                   else
@@ -1226,9 +1220,9 @@ public partial class HO_DownloadApplications_course : BasePage
         da = new SqlDataAdapter(scCommand);
         da.Fill(ds);
         scCommand.Connection.Close();
-        
+     
+
         return ds.Tables[0];
-      
     }
 
 

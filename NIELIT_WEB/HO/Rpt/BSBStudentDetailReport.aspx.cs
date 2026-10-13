@@ -19,15 +19,15 @@ public partial class HO_Rpt_BSBStudentDetailReport : BasePage
     Table tbl = new Table(); 
     protected void Page_Load(object sender, EventArgs e)
     {
-        //try
-        //{
-        //    if (IsSessionAlive() == false)
-        //        Response.Redirect("~/index.aspx");
-        //}
-        //catch (Exception ex)
-        //{
-        //    ShowAlert(ex.Message);
-        //}
+        try
+        {
+            if (IsSessionAlive() == false)
+                Response.Redirect("~/index.aspx");
+        }
+        catch (Exception ex)
+        {
+            ShowAlert(ex.Message);
+        }
 
     }
     private DataTable GetStudentReport()
@@ -460,7 +460,7 @@ public partial class HO_Rpt_BSBStudentDetailReport : BasePage
             Response.AddHeader("content-disposition", "attachment;filename=BSBStudentDetail.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
                      
-            Response.Write(pdfDoc);
+            Response.Write(HttpUtility .HtmlEncode (pdfDoc));
             Response.End();
         }
         catch (Exception ex)
@@ -478,6 +478,16 @@ public partial class HO_Rpt_BSBStudentDetailReport : BasePage
             //ShowTableHeader();
             ShowData();
             divReportData.Controls.Add(tbl);
+		//Added for Audit
+
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
+
             Response.Clear();         
             Response.AddHeader("content-disposition", "attachment;filename=BSBStudentDetail.xls");         
             Response.Charset = "";

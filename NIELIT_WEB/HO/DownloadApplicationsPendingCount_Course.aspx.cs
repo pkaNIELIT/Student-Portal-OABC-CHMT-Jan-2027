@@ -81,12 +81,11 @@ public partial class Admin_DownloadApplicationsPendingCount : BasePage
             //" ) and  cea.Application_Status_ID in(8,10)";
 
 
-            //string sql = "select Registration_Number as Number,(select Name from Candidate c where c.Id = cea.candidate_id) as Name ,  (select Name  from exam where id =cea.exam_id) Applied_Exam_Name  " +
-            //                                " from Course_Exam_Application cea  where Course_ID = '" + courseID + "' and cea.exam_id < " + examID + " and Roll_Number is null and Payment_Status_ID in (2,4) " +
-            //                                " and cea.Demand_Note_ID is not null and exists ( select id from Demand_Note d where d.ID = cea.Demand_Note_ID  and  Status_ID in (2,4) and  " +
-            //                                " (Online_Transaction_ID is not null or NEFT_Transaction_ID is not null or CSC_Transaction_ID  is not null  ) " +
-            //" ) and  cea.Application_Status_ID in(8,10)";
-
+       //     string sql = "select Registration_Number as Number,(select Name from Candidate c where c.Id = cea.candidate_id) as Name ,  (select Name  from exam where id =cea.exam_id) Applied_Exam_Name  " +
+       //                                     " from Course_Exam_Application cea  where Course_ID = '" + courseID + "' and cea.exam_id < " + examID + " and Roll_Number is null and Payment_Status_ID in (2,4) " +
+       //                                     " and cea.Demand_Note_ID is not null and exists ( select id from Demand_Note d where d.ID = cea.Demand_Note_ID  and  Status_ID in (2,4) and  " +
+       //                                     " (Online_Transaction_ID is not null or NEFT_Transaction_ID is not null or CSC_Transaction_ID  is not null  ) " +
+       //" ) and  cea.Application_Status_ID in(8,10)";
             //December_2024
             string sql = "select Registration_Number as Number,(select Name from Candidate c where c.Id = cea.candidate_id) as Name ,  (select Name  from exam where id =cea.exam_id) Applied_Exam_Name  " +
                                            " from Course_Exam_Application cea  where Course_ID = @courseID and cea.exam_id < @examID and Roll_Number is null and Payment_Status_ID in (2,4) " +
@@ -95,19 +94,23 @@ public partial class Admin_DownloadApplicationsPendingCount : BasePage
            " ) and  cea.Application_Status_ID in(8,10)";
 
 
-            //   string sql = "select Registration_Number as Number,(select Name from Candidate c where c.Id = cea.Id) as Name ,  (select Name  from exam where id =" + examID + ") Applied_Exam_Name  " +
-            //                                     " from Course_Exam_Application cea  where Course_ID = '" + courseID + "' and Payment_Status_ID in (2,4) " +
-            //                                     " and cea.Demand_Note_ID is not null and exists ( select id from Demand_Note d where d.ID = cea.Demand_Note_ID  and  Status_ID in (2,4) and  " +
-            //                                     " (Online_Transaction_ID is not null or NEFT_Transaction_ID is not null or CSC_Transaction_ID  is not null  ) " +
-            //" ) and  cea.Application_Status_ID in(8,10)";
 
 
 
-            //string sql= "select 'xyz' as Number , 'xyz1' as Name , 'xyz2' as Applied_Exam_Name   from Course_Exam_Application where Exam_ID =7512 and Course_id= 1213";
+
+         //   string sql = "select Registration_Number as Number,(select Name from Candidate c where c.Id = cea.Id) as Name ,  (select Name  from exam where id =" + examID + ") Applied_Exam_Name  " +
+         //                                     " from Course_Exam_Application cea  where Course_ID = '" + courseID + "' and Payment_Status_ID in (2,4) " +
+         //                                     " and cea.Demand_Note_ID is not null and exists ( select id from Demand_Note d where d.ID = cea.Demand_Note_ID  and  Status_ID in (2,4) and  " +
+         //                                     " (Online_Transaction_ID is not null or NEFT_Transaction_ID is not null or CSC_Transaction_ID  is not null  ) " +
+         //" ) and  cea.Application_Status_ID in(8,10)";
+
+
+
+             //string sql= "select 'xyz' as Number , 'xyz1' as Name , 'xyz2' as Applied_Exam_Name   from Course_Exam_Application where Exam_ID =7512 and Course_id= 1213";
 
             //string sql = "select Appl_Number as Number ,(select Name from Candidate c where c.Id = Course_Exam_Application.Id) as Name ,  (select Name  from exam where id =" + examID + ") Applied_Exam_Name   from Course_Exam_Application where Payment_Status_ID= 1";
-
-
+           
+             
             using (SqlCommand Cmm = new SqlCommand(sql, con))
             {
                 Cmm.CommandType = CommandType.Text;

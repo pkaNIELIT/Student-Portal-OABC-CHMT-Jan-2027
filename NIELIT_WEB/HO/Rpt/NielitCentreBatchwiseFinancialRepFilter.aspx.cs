@@ -51,7 +51,6 @@ public partial class HO_NielitCentreBatchwiseFinancialRepFilter : BasePage
                 Response.Write("Sorry! You don't have rights  to view this page");
                 Response.End();
             }
-
             if (!Page.IsPostBack)
             {
                 BindCentres();

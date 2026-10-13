@@ -102,7 +102,7 @@
                        
                     </asp:UpdatePanel>
 
-                    <asp:RequiredFieldValidator
+                   <%-- <asp:RequiredFieldValidator
                         ID="RequiredFieldValidator2"
                         runat="server"
                         ControlToValidate="ddlinstitute"
@@ -110,7 +110,7 @@
                         ErrorMessage="Please select the  report."
                         Display="Dynamic"
                         ForeColor="Red">
-                    </asp:RequiredFieldValidator>
+                    </asp:RequiredFieldValidator>--%>
                 </td>
             </tr>
                          

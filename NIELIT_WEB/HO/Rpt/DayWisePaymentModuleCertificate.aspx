@@ -1,4 +1,4 @@
-﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/Report.master" AutoEventWireup="true" Debug="True" CodeFile="DayWisePaymentModuleCertificate.aspx.cs" Inherits="HO_Rpt_DayWisePaymentModuleCertificate" %>
+﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/Report.master" AutoEventWireup="true" CodeFile="DayWisePaymentModuleCertificate.aspx.cs" Inherits="HO_Rpt_DayWisePaymentModuleCertificate" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
     <script language="javascript" type="text/javascript">

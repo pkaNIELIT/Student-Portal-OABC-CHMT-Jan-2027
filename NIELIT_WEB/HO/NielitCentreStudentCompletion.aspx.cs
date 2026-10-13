@@ -149,6 +149,7 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
                     ddlcoursecategory.Items.Insert(0, new ListItem("--Select One--", "0"));
                 }
             }
+
         }
         catch (Exception ex)
         {
@@ -274,7 +275,7 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
                                          join b in context.NielitCentreBatchs on d.ID equals b.CourseDurationID
                                          where p.CourseCategoryID == coursecatID
                                          orderby (p.Name)
-                                         select new { ValueField = p.ID, TextField = p.Name };
+                                         select new { ValueField = d.ID, TextField = p.Name+"("+d.courseDurationHrs .ToString ()+"Hrs)" };
                         EConnect.Utils.Common.ControlUtility.BindListObject(ddlcourseName, CourseList.Distinct(), lst);
                     };
                 }
@@ -291,6 +292,7 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
     {
         try
         {
+
             Int32 nielitcentreID = Convert.ToInt32(NIELITCentreId.Value);
             Int32 courseID = Convert.ToInt32(ddlcourseName.SelectedValue);
             Int32 coursecatID = Convert.ToInt32(ddlcoursecategory.SelectedValue);
@@ -304,11 +306,30 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
                     using (NIELITMISContext context = new NIELITMISContext())
                     {
                         ListItem lst = new ListItem("--Select One--", "0");
-                        var CourseList = from b in context.NielitCentreBatchs
-                                         where b.CourseDurationID == courseID && b.centreID == nielitcentreID || b.subCentreID == nielitcentreID
-                                         orderby (b.Name)
-                                         select new { ValueField = b.ID, TextField = b.Name };
-                        EConnect.Utils.Common.ControlUtility.BindListObject(ddlbatchname, CourseList.Distinct(), lst);
+                        if (RdoAffInstOrNonAffInst.SelectedValue == "2")
+                        {
+                            var CourseList = from b in context.NielitCentreBatchs
+                                             where b.CourseDurationID == courseID
+                        && (b.centreID == nielitcentreID
+                        && b.subCentreID == 0)
+                         || (b.subCentreID.ToString() == ddlSubcentreName.SelectedValue.ToString() && b.subCentreID != 0)
+                        && b.IsVerified == true
+                                             //nielitcentreID
+                                             orderby (b.Name)
+                                             select new { ValueField = b.ID, TextField = b.Name };
+                            EConnect.Utils.Common.ControlUtility.BindListObject(ddlbatchname, CourseList.Distinct(), lst);
+                        }
+                        if (RdoAffInstOrNonAffInst.SelectedValue == "1")
+                        {
+                            var CourseList = from b in context.NielitCentreBatchs
+                                             where b.CourseDurationID == courseID
+                        && (b.subCentreID.ToString() == ddlSubcentreName.SelectedValue.ToString() && b.subCentreID != 0)
+                        && b.IsVerified == true
+                                             //nielitcentreID
+                                             orderby (b.Name)
+                                             select new { ValueField = b.ID, TextField = b.Name };
+                            EConnect.Utils.Common.ControlUtility.BindListObject(ddlbatchname, CourseList.Distinct(), lst);
+                        }
                     };
                 }
             }
@@ -321,7 +342,8 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
                         ListItem lst = new ListItem("--Select One--", "0");
                         var CourseList = from b in context.NielitCentreBatchs
                                          join d in context.NielitCourseDurations on b.CourseDurationID equals d.ID
-                                         where d.courseID == courseID && b.centreID == nielitcentreID || b.subCentreID == nielitcentreID
+                                         where d.ID == courseID && (b.centreID == nielitcentreID && b.subCentreID == 0)
+                     || b.subCentreID == nielitcentreID
                                          orderby (b.Name)
                                          select new { ValueField = b.ID, TextField = b.Name };
                         EConnect.Utils.Common.ControlUtility.BindListObject(ddlbatchname, CourseList.Distinct(), lst);
@@ -382,8 +404,8 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
                     else
                     {
                         var centreName = from s in context.AffInstitutes
-                                         where s.linkedToCentre == NelitCentreLinkId && s.ID == loginUser.UserRefNumber
-                                         select new { ValueField = s.ID, TextField = s.Name };
+                                         where s.linkedToCentre == NelitCentreLinkId && s.instituteID == loginUser.UserRefNumber
+                                         select new { ValueField = s.instituteID, TextField = s.Name + "(" + s.Accr_No + ")" };
                         EConnect.Utils.Common.ControlUtility.BindListObject(ddlSubcentreName, centreName, lst1);
                         ddlSubcentreName.Enabled = false;
                         var NonAfflcentre = (from p in context.AffInstitutes
@@ -528,7 +550,7 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
                                 ddlcourseName.ClearSelection(); //amit added
                                 var centreName = from s in context.AffInstitutes
                                                  where s.linkedToCentre == NelitCentreLinkId
-                                                 select new { ValueField = s.ID, TextField = s.Name };
+                                                 select new { ValueField = s.instituteID, TextField = s.Name + "(" + s.Accr_No + ")" };
                                 EConnect.Utils.Common.ControlUtility.BindListObject(ddlSubcentreName, centreName, lst1);
                                 ddlSubcentreName.Enabled = true;
                                 //txtName.Text = "";
@@ -597,6 +619,7 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
     protected void BindGridView()
 
     {
+        //ShowAlert(ddlSubcentreName.SelectedValue);
         string CS = ConfigurationManager.ConnectionStrings["NIELITMISContext"].ConnectionString;
         SqlConnection con = new SqlConnection(CS);
         try
@@ -606,8 +629,6 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
             cmd.CommandText = "getBatchStudentData";
             cmd.CommandType = CommandType.StoredProcedure;
             con.Open();
-
-
             cmd.Parameters.Add("@pCentreID", SqlDbType.BigInt);
             cmd.Parameters.Add("@pSubCentreID", SqlDbType.BigInt);
             cmd.Parameters.Add("@pCourseID", SqlDbType.BigInt);
@@ -622,10 +643,23 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
             SqlDataAdapter da = new SqlDataAdapter(cmd);
             DataSet ds = new DataSet();
             da.Fill(ds);
-            //grdStudent.DataSource = ds;
-            //grdStudent.DataBind();
-            //grdStudent.Visible = true;
+            // grdStudent.DataSource = ds;
+            // grdStudent.DataBind();
+            // grdStudent.Visible = true;
             DataTable dt = ds.Tables[0];
+
+            //var list = dt.AsEnumerable().Select(row => new
+            //{
+            //    number = row["number"] != DBNull.Value ? row["number"].ToString() : "",
+            //    name = row["name"] != DBNull.Value ? row["name"].ToString() : "",
+            //    Father_Name = row["Father_Name"] != DBNull.Value ? row["Father_Name"].ToString() : "",
+            //    mother_name = row["mother_name"] != DBNull.Value ? row["mother_name"].ToString() : "",
+            //    DOB = Convert.ToDateTime(row["DOB"]).ToString("dd-MM-yyyy"),
+            //    whetherCourseComplete = row["whetherCourseComplete"] != DBNull.Value ? Convert.ToBoolean(row["whetherCourseComplete"]) : false,
+            //    certificateIssueDate = row["certificateIssueDate"] != DBNull.Value ? Convert.ToDateTime(row["certificateIssueDate"]).ToString("dd-MM-yyyy") : DateTime.Now.ToString("dd-MM-yyyy"),
+            //    whetherCertificateIssued = row["whetherCertificateIssued"] != DBNull.Value ? Convert.ToBoolean(row["whetherCertificateIssued"]) : false,
+            //    whetherDropOut = row["whetherDropOut"] != DBNull.Value ? Convert.ToBoolean(row["whetherDropOut"]) : false
+            //});
 
             var list = dt.AsEnumerable().Select(row => new
             {
@@ -635,8 +669,7 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
                 mother_name = row["mother_name"].ToString(),
                 DOB = (row["DOB"]).ToString(),
                 whetherCourseComplete = Convert.ToBoolean(row["whetherCourseComplete"]),
-                certificateIssueDate = row["certificateIssueDate"] != DBNull.Value ? Convert.ToDateTime(row["certificateIssueDate"]).ToString("yyyy-MM-dd") : "",
-                //certificateIssueDate = row["certificateIssueDate"] != DBNull.Value ? Convert.ToDateTime(row["certificateIssueDate"]).ToString("yyyy-MM-dd") : DateTime.MinValue.ToString("yyyy-MM-dd"),
+                lblCertIssueDate = row["certificateIssueDate"] != DBNull.Value ? row["certificateIssueDate"] : "",
                 whetherCertificateIssued = Convert.ToBoolean(row["whetherCertificateIssued"]),
                 whetherDropOut = Convert.ToBoolean(row["whetherDropOut"])
             });
@@ -645,10 +678,10 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
             PagingBar1.Bind(list, ref grdStudent);
             grdStudent.Visible = true;
 
-            uPnlGridStudent.Update();    
+            uPnlGridStudent.Update();     // Make sure these IDs match your actual UpdatePanels
             uPnlNavigation.Update();
 
-            
+            //PagingBar1.Bind(ds.toObject, ref grdStudent);
         }
         catch (Exception ex)
         {
@@ -667,27 +700,44 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
             CheckBox cbCertified = (CheckBox)e.Row.FindControl("cbCertIssued");
             CheckBox cbDropOut = (CheckBox)e.Row.FindControl("cbDropOut");
             TextBox txtCertIssueDate = (TextBox)e.Row.FindControl("txtCertIssueDate");
+            Label lblCertIssueDate = (Label)e.Row.FindControl("lblCertIssueDate");
             if (cbDropOut.Checked)
             {
                 cbCompleted.Enabled = false;
                 cbCertified.Enabled = false;
+                cbDropOut.Enabled = false;
                 txtCertIssueDate.Enabled = false;
+                lblCertIssueDate.Visible = false;
                 return;
             }
 
             if (cbCompleted.Checked && !cbCertified.Checked)
             {
-                cbCompleted.Enabled = true;
+                //cbCompleted.Enabled = true;
                 cbCertified.Enabled = true;
-                txtCertIssueDate.Enabled = true;
+                cbCompleted.Enabled = false;
+                txtCertIssueDate.Visible = true;
+                lblCertIssueDate.Visible = false;
                 return;
             }
             if (cbCertified.Checked)
             {
-                cbCertified.Enabled = true;
-                txtCertIssueDate.Enabled = true;
+                cbCompleted.Enabled = false;
+                cbCertified.Enabled = false;
+                if (lblCertIssueDate.Text == "")
+                   {
+			txtCertIssueDate.Enabled = true;
+			txtCertIssueDate.Visible = true;
+		}
+                else
+                {
+                    txtCertIssueDate.Visible = false;
+                    lblCertIssueDate.Visible = true;
+                }
                 return;
             }
+
+
         }
     }
 
@@ -724,14 +774,10 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
                 // Passed validations
                 int whetherCompleted = Convert.ToInt32(cbCompleted.Checked);
                 int whetherCertified = Convert.ToInt32(cbCertified.Checked);
-                
-                int whetherDropout = Convert.ToInt32(cbDropOut.Checked);
-
                 string certIssueDate = txtCertIssueDate.Text == "" ? "0" : txtCertIssueDate.Text;
-
-
-
-                saveRecord(number, whetherCompleted, whetherCertified, certIssueDate, whetherDropout);
+                int whetherDropout = Convert.ToInt32(cbDropOut.Checked);
+                loginUserNo = Convert.ToInt32(Session["UserID"]);
+                saveRecord(number, whetherCompleted, whetherCertified, certIssueDate, whetherDropout, loginUserNo);
             }
         }
 
@@ -746,8 +792,55 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
     }
 
 
+    //protected void btnSave_Click(object sender, EventArgs e)
+    //{
+    //    string numberError = "";
+    //    string compError = "";
+    //    foreach (GridViewRow dr in grdStudent.Rows)
+    //    {
+    //        CheckBox cbCompleted = (CheckBox)dr.FindControl("cbCompleted");
+    //        CheckBox cbCertified = (CheckBox)dr.FindControl("cbCertIssued");
+    //        CheckBox cbDropOut = (CheckBox)dr.FindControl("cbDropOut");
+    //        TextBox txtCertIssueDate = (TextBox)dr.FindControl("txtCertIssueDate");
+    //        if (cbCompleted.Enabled || cbCertified.Enabled || cbDropOut.Enabled)
+    //        {
+    //            if ((!cbCompleted.Checked) && (cbCertified.Checked))
+    //            {
+    //                //ShowAlert("Dropout cannot complete course or get certificate-" + dr.Cells[0].Text );
+    //                compError = compError + dr.Cells[0].Text + ", ";
+    //                continue;
+    //            }
+    //            else
+    //            {
+    //                if ((cbDropOut.Checked && cbCompleted.Checked) || (cbDropOut.Checked && cbCertified.Checked))
+    //                {
+    //                    //ShowAlert("Dropout cannot complete course or get certificate-" + dr.Cells[0].Text );
+    //                    numberError = numberError + dr.Cells[0].Text + ", ";
+    //                    continue;
+    //                }
+    //                else
+    //                {
+    //                    string number = dr.Cells[0].Text;
+    //                    int whetherCompleted = Convert.ToInt32(cbCompleted.Checked);
+    //                    int whetherCertified = Convert.ToInt32(cbCertified.Checked);
+    //                    string certIssueDate = txtCertIssueDate.Text;
+    //                    if (txtCertIssueDate.Text == "")
+    //                        certIssueDate = "0";
+    //                    int whetherdropout = Convert.ToInt32(cbDropOut.Checked);
+    //                    saveRecord(number, whetherCompleted, whetherCertified, certIssueDate, whetherdropout);
+    //                }
+    //            }
+    //        }
+    //    }
 
-    protected void saveRecord(string pNumber, int whetherCompleted, int whetherCertified, string certIssueDate, int whetherdropout)
+    //    BindGridView();
+    //    if (numberError != "")
+    //        ShowAlert("Dropout cannot complete course or get certificate, Error numbers are-" + numberError);
+    //    else
+    //        ShowAlert("Status updated");
+    //}
+
+    protected void saveRecord(string pNumber, int whetherCompleted, int whetherCertified, string certIssueDate, int whetherdropout, int loginUserNo)
     {
         string CS = ConfigurationManager.ConnectionStrings["NIELITMISContext"].ConnectionString;
         SqlConnection con = new SqlConnection(CS);
@@ -769,7 +862,6 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
             cmd.Parameters.Add("@pWhetherDropOut", SqlDbType.Int);
             cmd.Parameters.Add("@loginUserNo", SqlDbType.Int);
 
-
             cmd.Parameters["@pCentreID"].Value = NIELITCentreId.Value;
             cmd.Parameters["@pSubCentreID"].Value = ddlSubcentreName.SelectedValue;
             cmd.Parameters["@pCourseID"].Value = ddlcourseName.SelectedValue;
@@ -780,7 +872,9 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
             cmd.Parameters["@pCertIssuedate"].Value = certIssueDate;
             cmd.Parameters["@pWhetherDropOut"].Value = whetherdropout;
             cmd.Parameters["@loginUserNo"].Value = loginUserNo;
+
             cmd.ExecuteNonQuery();
+
         }
         catch (Exception ex)
         {
@@ -795,5 +889,6 @@ public partial class HO_NielitCentreStudentCompletion : BasePage
     protected void btnResetOptions_Click(object sender, EventArgs e)
     {
         btnView_Click(sender, e);
+
     }
 }

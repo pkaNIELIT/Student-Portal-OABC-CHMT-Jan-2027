@@ -59,7 +59,9 @@ public partial class Projects_TP : BasePage
                 }
                 else
                 {
-                    Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                    //Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+			string urldecoded = HttpUtility.HtmlDecode(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                    Response.Write(urldecoded);
                     Response.End();
                     return;
                 }
@@ -384,6 +386,14 @@ public partial class Projects_TP : BasePage
                 ShowData();
            
             divReportData.Controls.Add(tbl);
+	 	//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             divReportData.RenderControl(hw);
             hw.RenderEndTag();
             Response.Clear();
@@ -439,6 +449,14 @@ public partial class Projects_TP : BasePage
             Html32TextWriter htmlWrite;
             ShowData();
             divReportData.Controls.Add(tbl);
+ //Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             divReportData.Visible = true;
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=ProjectwiseTPDetail.xls");

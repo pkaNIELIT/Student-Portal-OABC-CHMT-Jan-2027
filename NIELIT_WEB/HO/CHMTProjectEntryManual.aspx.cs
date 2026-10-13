@@ -15,9 +15,9 @@ public partial class HO_CHMTProjectEntryManual :BasePage
     protected void Page_Load(object sender, EventArgs e)
     {
 
-        //loginUserNo = Convert.ToInt32(Session["UserID"]);
-        //if (IsSessionAlive() == false)
-        //    Response.Redirect("../Index.aspx");
+        loginUserNo = Convert.ToInt32(Session["UserID"]);
+        if (IsSessionAlive() == false)
+            Response.Redirect("../Index.aspx");
        // loginUserNo = 9999;
         if (!IsPostBack)
         {
@@ -32,8 +32,37 @@ public partial class HO_CHMTProjectEntryManual :BasePage
 
             try
             {
-               
-           
+                tblInfo.Visible = true;
+               // Int64 registrationNo = Convert.ToInt64(txtRegNo.Text);
+
+                string registrationNo = txtRegNo.Text;
+                Int64 regNo = Convert.ToInt64(registrationNo);
+                using (var context = new EConnectContext())
+                {  
+                    var validRegNo = (from r in context.RegistrationDetails
+                                      where r.RegistrationNo == regNo &&  r.CourseID == 1213 select  r).Count();
+                    if (validRegNo == 0)
+                    {
+                        lblError.Visible = true;
+                        lblError.Text = "Registration No  does not  belong  to CHMT Course. ";
+                    }
+                                      
+                    else
+                    {
+
+                    var regDetail = (from r in context.RegistrationDetails
+                                     join c in context.Candidates
+                                     on r.CandidateID equals c.ID
+                                     where r.RegistrationNo == regNo
+                                     select new { Name = c.Name, FatherName = c.FatherName, DateOfBirth = c.DateOfBirth, Institute = r.InstituteID.HasValue ? r.Institute.Name : "NA" }).FirstOrDefault();
+
+                    txtName.Text = regDetail.Name;
+                    txtFatherName.Text = regDetail.FatherName;
+                    txtDOB.Text = Convert.ToString(regDetail.DateOfBirth);
+
+                    }
+                  
+                }
             }
             catch (Exception ex)
             {
@@ -45,40 +74,40 @@ public partial class HO_CHMTProjectEntryManual :BasePage
             try
             {
                
-               // string registrationNo = txtRegNo.Text;
-               // Int64 regNo = Convert.ToInt64(registrationNo);              
-               // DateTime PRD= Convert.ToDateTime(txtPRD.Text );
+                string registrationNo = txtRegNo.Text;
+                Int64 regNo = Convert.ToInt64(registrationNo);              
+                DateTime PRD= Convert.ToDateTime(txtPRD.Text );
 
-               // string conString = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
-               // SqlConnection sqlCon = new SqlConnection(conString);
+                string conString = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
+                SqlConnection sqlCon = new SqlConnection(conString);
 
-               // SqlCommand cmd = new SqlCommand("CHMTProjectManualEntry", sqlCon);
+                SqlCommand cmd = new SqlCommand("CHMTProjectManualEntry", sqlCon);
 
-               // cmd.CommandType = CommandType.StoredProcedure;
-               // cmd.Parameters.AddWithValue("@regNo", regNo);            
-               // cmd.Parameters.AddWithValue("@ProjectReceiptDate", PRD);
-               // cmd.Parameters.AddWithValue("@user", loginUserNo);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@regNo", regNo);            
+                cmd.Parameters.AddWithValue("@ProjectReceiptDate", PRD);
+                cmd.Parameters.AddWithValue("@user", loginUserNo);
 
-               // SqlParameter msgOut = new SqlParameter("@msgOut", SqlDbType.VarChar,1000);
-               // msgOut.Direction = ParameterDirection.Output;
-               // cmd.Parameters.Add(msgOut);
+                SqlParameter msgOut = new SqlParameter("@msgOut", SqlDbType.VarChar,1000);
+                msgOut.Direction = ParameterDirection.Output;
+                cmd.Parameters.Add(msgOut);
 
-               // sqlCon.Open();
-               // cmd.ExecuteNonQuery();
+                sqlCon.Open();
+                cmd.ExecuteNonQuery();
 
-               // string msg = cmd.Parameters["@msgOut"].Value as string;
+                string msg = cmd.Parameters["@msgOut"].Value as string;
 
-               // if (string.IsNullOrEmpty(msg))
-               // {
-               //     ShowAlert("Project Receipt Date  for CHM(T) O  Level Project has been entered successfully.");
-               // }
-               // else
-               // {
-               //     lblError.Visible = true;
-               //     lblError.Text = msg;
-               // }
-               //// txtPRD.Text = string.Empty;
-               // sqlCon.Close();
+                if (string.IsNullOrEmpty(msg))
+                {
+                    ShowAlert("Project Receipt Date  for CHM(T) O  Level Project has been entered successfully.");
+                }
+                else
+                {
+                    lblError.Visible = true;
+                    lblError.Text = msg;
+                }
+               // txtPRD.Text = string.Empty;
+                sqlCon.Close();
             }
             catch (Exception ex)
             {

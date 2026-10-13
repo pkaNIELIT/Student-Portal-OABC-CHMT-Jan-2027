@@ -1,34 +1,36 @@
-﻿<%@ Page Title="MONTHLY PROGRESS REPORT" Language="C#" AutoEventWireup="true" CodeFile="MPRreport.aspx.cs" Inherits="HO_Rpt_MPRreport"
-    MasterPageFile="~/MasterPages/main.master" Debug="True" %>
+<%@ Page Title="MONTHLY PROGRESS REPORT" Language="C#" AutoEventWireup="true" CodeFile="MPRreport.aspx.cs" Inherits="HO_Rpt_MPRreport" 
+     MasterPageFile="~/MasterPages/MyInfo.master"
+ Debug="false"%>
 
-<%@ Register Src="~/UserControl/PagingBar.ascx" TagName="PagingBar" TagPrefix="uc3" %>
+<%@ Register Src="../../UserControl/PagingBar.ascx" TagName="PagingBar" TagPrefix="uc3" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
     <style type="text/css">
-        .table-container {
-            overflow-x: auto; /* Enables horizontal scroll if table exceeds container width */ /* Optional: Prevents vertical scroll if not needed */
-            width: 800px; /* Full width of parent (adapts to page) */
-            max-width: 100%; /* Ensures it doesn't exceed page width */
-            height: auto; /* Remove fixed height; let it grow naturally */
-            /* padding-top: 20px; */ /* Uncomment if needed */
+
+   .table-container {
+       overflow-x: auto; 
+       width: 800px; 
+       max-width: 100%; 
+       height: auto; 
+       
+   }
+
+         .table-container th {
+           font-family: Arial, sans-serif;
+           font-size: 12px;
+           font-weight: bold;
+           background: linear-gradient(to bottom, #E0F0FC, #6b849a);
+         }
+
+        .table-container tr {
+           font-family: Arial, sans-serif;
+           font-size: 12px;
         }
 
-            .table-container th {
-                font-family: Arial, sans-serif;
-                font-size: 12px;
-                font-weight: bold;
-                background: linear-gradient(to bottom, #E0F0FC, #6b849a);
-            }
-
-            .table-container tr {
-                font-family: Arial, sans-serif;
-                font-size: 12px;
-            }
-
-            .table-container td, .table-container th {
-                white-space: nowrap;
-                padding: 5px;
-            }
+        .table-container td, .table-container th {
+            white-space: nowrap;
+                    padding: 5px;
+        }
 
         .error {
             background-color: #EACFCE;
@@ -75,38 +77,20 @@
             width: 126px;
         }
 
-        /*for pdf generation*/
-        .pdf-header {
-            display: flex;
-            align-items: center;
-            width: 100%;
-        }
-
-            .pdf-header img {
-                width: 80px;
-                height: 80px;
-                margin-right: 10px;
-            }
-
-        .pdf-header-text {
-            font-family: Helvetica, Arial, sans-serif;
-            font-size: 10pt;
-            font-weight: bold;
-            color: #000000;
-        }
-    </style>
+      </style>
+    <script language="javascript" type="text/javascript" src="../../Script/GlobalFunction.js"></script>
     <script language="javascript" type="text/javascript">
         function ValidateFormFields() {
+            
             if (!isSelected("<%=ddlproject.ClientID %>", "Project"))
-                return false
-
-            <%--if (!isSelected("<%=ddlinstitute.ClientID %>", "Institute"))
-                return false;--%>
-
-            if (!isSelected("<%=txtStartDate.ClientID %>", "Start Date"))
                 return false;
 
-            if (!isSelected("<%=txtEndDate.ClientID %>", "End Date"))
+   
+
+            if (!isSelected("<%=ddlyear.ClientID %>", "Year"))
+                return false;
+
+            if (!isSelected("<%=ddlmonth.ClientID %>", "Month"))
                 return false;
 
             return true;
@@ -122,26 +106,12 @@
 <asp:Content ID="Content3" ContentPlaceHolderID="cphBreadScrum" runat="server">
 </asp:Content>
 
-
-<%--<asp:Content ID="Content4" ContentPlaceHolderID="cpSubHeader" runat="Server">
-    <asp:Label ID="LblRptSubHeader" runat="server"></asp:Label>
-
-</asp:Content>--%>
-
-
-<%--<asp:Content ID="Content5" ContentPlaceHolderID="cpReportDate" runat="server">
-    Report Date:
-    <%=DateTime.Now.ToString("dd-MMM-yyyy") %>
-</asp:Content>--%>
-
-
 <asp:Content ID="Content6" ContentPlaceHolderID="cphContents" runat="server">
 
     <table border="0" width="100%" cellpadding="2" cellspacing="0">
         <tr>
 
-            <%-- Drop down for selecting project --%>
-            <td colspan="2" align="center">
+              <td colspan="2" align="center">
                 <asp:UpdatePanel ID="UpdatePanel3" runat="server">
                     <ContentTemplate>
                         <asp:Label ID="lblerror" runat="server" EnableTheming="False" CssClass="error" Visible="False"
@@ -152,98 +122,49 @@
         </tr>
         <tr class="gdrow1">
             <td>
-
-                <asp:Label ID="lblproject" runat="server" Text=" Project&lt;font color='RED'&gt;*&lt;/font&gt;"></asp:Label>
-
+                
+                    <asp:Label ID="lblproject" runat="server" Text="Select Project&lt;font color='RED'&gt;*&lt;/font&gt;"></asp:Label>
+                
             </td>
 
             <td>
-                <asp:DropDownList ID="ddlproject" runat="server" Width="300px" AutoPostBack="true">
-                    <asp:ListItem Value="0">-- ALL --</asp:ListItem>
-                </asp:DropDownList>
-            </td>
-        </tr>
-        <tr class="gdalternate1">
-            <td>
-
-                <asp:Label ID="Label2" runat="server" Text=" Gender"></asp:Label>
-
-            </td>
-
-            <td>
-                <asp:DropDownList ID="ddlgender" runat="server" Width="300px" AutoPostBack="true">
-                    <asp:ListItem Value="0">--ALL--</asp:ListItem>
-                </asp:DropDownList>
-            </td>
-        </tr>
-        <tr class="gdrow1">
-            <td>
-
-                <asp:Label ID="Label3" runat="server" Text=" Category"></asp:Label>
-
-            </td>
-
-            <td>
-                <asp:DropDownList ID="ddlCategory" runat="server" Width="300px" AutoPostBack="true">
-                    <asp:ListItem Value="0">--ALL--</asp:ListItem>
+                <asp:DropDownList ID="ddlproject" runat="server" Width="300px" AutoPostBack="true" OnSelectedIndexChanged="ddlproject_SelectedIndexChanged">
+                    <asp:ListItem Value="0">--Select Project--</asp:ListItem>
                 </asp:DropDownList>
             </td>
         </tr>
 
-        <tr class="gdalternate1">
+
+             <tr class="gdalternate1">
             <td>
-                <asp:Label ID="lblyear" runat="server" Text="Start Date&lt;font color='RED'&gt;*&lt;/font&gt;"></asp:Label>
+                <asp:Label ID="lblyear" runat="server" Text="Select Year&lt;font color='RED'&gt;*&lt;/font&gt;"></asp:Label>
             </td>
 
             <td>
-                <%--              <asp:DropDownList ID="ddlyear" runat="server" Width="300px" AutoPostBack="true" OnSelectedIndexChanged="ddlyear_SelectedIndexChanged" >
+              <asp:DropDownList ID="ddlyear" runat="server" Width="300px" AutoPostBack="true" OnSelectedIndexChanged="ddlyear_SelectedIndexChanged">
                     <asp:ListItem Value="0">--Select Year--</asp:ListItem>
-                </asp:DropDownList>--%>
-                <%@ Register Assembly="AjaxControlToolkit" Namespace="AjaxControlToolkit" TagPrefix="asp" %>
-                <asp:TextBox ID="txtStartDate" runat="server" placeholder="DD-Mon-YYYY"></asp:TextBox>
-                <img id="imgDob" runat="server" src="~/images/calendaricon.jpg" style="width: 20px; height: 22px; vertical-align: top;" />
-                <asp:CalendarExtender ID="CalendarExtender1" TargetControlID="txtStartDate" PopupPosition="BottomLeft"
-                    Format="dd-MMM-yyyy" PopupButtonID="imgDob" runat="server">
-                </asp:CalendarExtender>
+                </asp:DropDownList>
 
-                <%--<img id="imgDob1" runat="server" src="../../images/calendaricon.jpg" alt="Calandar" style="width: 20px; height: 22px; vertical-align: top;" />
-                <asp:CalendarExtender ID="cedate1" TargetControlID="txtdate1" PopupPosition="BottomLeft"
-                    Format="yyyy-MMM-dd" PopupButtonID="imgDob1" runat="server">
-                </asp:CalendarExtender>--%>
             </td>
         </tr>
         <tr class="gdrow1">
             <td>
-                <asp:Label ID="lblmonth" runat="server" Text="End Date&lt;font color='RED'&gt;*&lt;/font&gt;"></asp:Label>
+                <asp:Label ID="lblmonth" runat="server" Text="Select Month&lt;font color='RED'&gt;*&lt;/font&gt;"></asp:Label>
             </td>
 
             <td>
-                <%--               <asp:DropDownList ID="ddlmonth" runat="server" Width="300px" AutoPostBack="true">
+               <asp:DropDownList ID="ddlmonth" runat="server" Width="300px" AutoPostBack="true" OnSelectedIndexChanged="ddlmonth_SelectedIndexChanged">
       <asp:ListItem Value="0">--Select Month--</asp:ListItem>
-  </asp:DropDownList>--%>
-                <asp:TextBox ID="txtEndDate" runat="server" placeholder="DD-Mon-YYYY"></asp:TextBox>
-                <img id="imgDob2" runat="server" src="~/images/calendaricon.jpg" style="width: 20px; height: 22px; vertical-align: top;" />
-                <asp:CalendarExtender ID="ceDOB" TargetControlID="txtEndDate" PopupPosition="BottomLeft"
-                    Format="dd-MMM-yyyy" PopupButtonID="imgDob2" runat="server">
-                </asp:CalendarExtender>
-                <%--    <img id="imgDob2" runat="server" src="../../images/calendaricon.jpg" alt="Calandar" style="width: 20px; height: 22px; vertical-align: top;" />
+  </asp:DropDownList>
 
-                <asp:CalendarExtender ID="cedate2" TargetControlID="txtdate2" PopupPosition="BottomLeft"
-                    Format="yyyy-MMM-dd" PopupButtonID="imgDob2" runat="server">
-                </asp:CalendarExtender>--%>
-            </td>
+        </td>
         </tr>
 
-
-        <%--<asp:Label ID="Label2" runat="server" Text=""></asp:Label>--%>
-        <%--PDF generation block--%>
-
-        <tr>
+         <tr>
             <td colspan="2" align="center" style="padding-top: 10px;">
                 <asp:Button ID="btnShowData" runat="server" Text="Show Data" OnClientClick="return ValidateFormFields()" OnClick="btnShowData_Click" />
                 <asp:Button ID="btnClear" runat="server" Text="Clear Data" OnClick="btnClear_Click" />
                 <asp:Button ID="btnDownload" Visible="false" runat="server" Text="Download Excel" OnClick="btnDownload_Click" />
-                <%--<asp:Button ID="btnDownloadpdf" Visible="false" runat="server" Text="Download Pdf" OnClick="btnDownloadpdf_Click" />--%>
             </td>
         </tr>
         <tr>
@@ -259,28 +180,39 @@
         <asp:UpdatePanel EnableViewState="true" ID="uPnlGrid" UpdateMode="Conditional" runat="server">
             <ContentTemplate>
                 <asp:Label ID="lblMessage" Visible="false" runat="server" ForeColor="Red"></asp:Label>
-                <%--  Width="100%" --%>
                 <asp:GridView ID="gvMain" runat="server"
                     CssClass="my-grid"
                     Width="100%"
                     Height="100%"
-                    AutoGenerateColumns="True"
+                    AutoGenerateColumns="False"
                     Visible="False"
                     OnRowDataBound="gvMain_RowDataBound"
-                    EnableTheming="false">
+                    EnableTheming="False">
 
-                  <Columns>
+                    <Columns>
 
-        <asp:TemplateField HeaderText="Sr. No.">
-            <ItemTemplate>
-                <asp:Label ID="Label1" runat="server" 
-                    Text='<%# Container.DataItemIndex + 1 %>'></asp:Label>
-            </ItemTemplate>
-            <HeaderStyle Width="5%" />
-            <ItemStyle Width="3%" HorizontalAlign="Center" />
-        </asp:TemplateField>
-    </Columns>
-                    <PagerSettings Visible="true" />
+                        <asp:TemplateField HeaderText="Sr. No.">
+                            <ItemTemplate>
+                                <asp:Label ID="Label1" runat="server"
+                                    Text="<%# Container.DataItemIndex + 1 %>"></asp:Label>
+                            </ItemTemplate>
+                            <HeaderStyle Width="5%" />
+                            <ItemStyle Width="3%" HorizontalAlign="Center" />
+                        </asp:TemplateField>
+
+                        <asp:BoundField DataField="centreName" HeaderText="Centre Name" />
+                        <asp:BoundField DataField="courseName" HeaderText="Course Name" NullDisplayText="&nbsp;&nbsp;&nbsp;-" />
+                        <asp:BoundField DataField="courseDurationInDays" HeaderText="Course Duration In Days" NullDisplayText="&nbsp;&nbsp;&nbsp;-" />
+                        <asp:BoundField DataField="courseDurationInHrs" HeaderText="Course Duration In Hrs" NullDisplayText="&nbsp;&nbsp;&nbsp;-" />
+                        <asp:BoundField DataField="totalRegistered" HeaderText="Total Registered" NullDisplayText="&nbsp;&nbsp;&nbsp;-" />
+                        <asp:BoundField DataField="totalUndergoing" HeaderText="Total Undergoing" NullDisplayText="&nbsp;&nbsp;&nbsp;-" />
+                        <asp:BoundField DataField="totalTrained" HeaderText="Total Trained" NullDisplayText="&nbsp;&nbsp;&nbsp;-" />
+                        <asp:BoundField DataField="totalCertified" HeaderText="Total Certified" NullDisplayText="&nbsp;&nbsp;&nbsp;-" />
+                        <asp:BoundField DataField="totalDropOut" HeaderText="Total DropOut" NullDisplayText="&nbsp;&nbsp;&nbsp;-" />
+                      
+                    </Columns>
+
+                <PagerSettings Visible="true" />
                 </asp:GridView>
             </ContentTemplate>
         </asp:UpdatePanel>

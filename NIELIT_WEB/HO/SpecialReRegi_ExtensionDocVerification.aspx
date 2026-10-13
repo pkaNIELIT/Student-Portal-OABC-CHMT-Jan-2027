@@ -304,52 +304,8 @@
                 Width="100%"
                 DataKeyNames="ID"
                 EmptyDataText="No verified documents found.">
-
-              <%--  <Columns>
-
-                    <asp:BoundField
-                        DataField="Doc_type"
-                        HeaderText="Document Type" /> 
-
-                    <asp:TemplateField HeaderText="Document">
-                        <ItemTemplate>
-                            <asp:HyperLink ID="lnkVerifiedDocument"
-                                runat="server"
-                                Text="👁"
-                                NavigateUrl='<%# "../Handlers/ViewMercyDoc.ashx?id=" + Eval("ID") %>'
-                                Target="_blank" />
-                        </ItemTemplate>
-                    </asp:TemplateField>
-
-                    <%--<asp:TemplateField HeaderText="Status">
-                        <ItemTemplate>
-                            <asp:Label ID="lblStatus"
-                                runat="server"
-                                Text="Verified"
-                                ForeColor="Green"
-                                Font-Bold="true" />
-                        </ItemTemplate>
-                    </asp:TemplateField>--%>
-
-                 <%--   <asp:TemplateField HeaderText="Status">
-                        <ItemTemplate>
-                            <asp:Label ID="lblStatus"
-                                runat="server"
-                                Text='<%# Eval("StatusName") %>'
-                                ForeColor='<%# Eval("StatusName").ToString() == "Rejected" ? System.Drawing.Color.Red : System.Drawing.Color.Green %>'
-                                Font-Bold="true" />
-                        </ItemTemplate>
-                    </asp:TemplateField>
-
-                    <asp:BoundField
-                        DataField="docsVerifiedOn"
-                        HeaderText="Verified On"
-                        DataFormatString="{0:dd-MMM-yyyy HH:mm}" />--%>
-
-           <%--     </Columns>--%>
-                  <Columns>
-
-      
+           
+                  <Columns>      
         <asp:BoundField
             DataField="Doc_Type"
             HeaderText="Document Name" />
@@ -463,7 +419,7 @@ Text="Back" OnClick="btnback_Click"/>
                      <asp:Button ID="btnFinalSubmit"
      Visible="false"
      runat="server"
-     Text="Registration Process" Enabled="false"
+     Text="Registration Process" 
      OnClick="btnFinalSubmit_Click"
      OnClientClick="return confirm('No further changes can be made once Final Submit is done.\n\nClick OK to proceed or Cancel to stay on this page.');"/>
                     <asp:Button ID="btnExportExcel"

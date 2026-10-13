@@ -1,5 +1,5 @@
 ﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/main.master" AutoEventWireup="true"
-    Debug="true" CodeFile="RegistrationProcess.aspx.cs" Inherits="RegistrationProcess"
+    Debug="false" CodeFile="RegistrationProcess.aspx.cs" Inherits="RegistrationProcess"
     EnableEventValidation="false" %>
 
 <%@ Register Assembly="AjaxControlToolkit" Namespace="AjaxControlToolkit" TagPrefix="asp" %>

@@ -1,5 +1,5 @@
 ﻿<%@ Page Title="MIS Report Details Of Students  ProjectWise CenterWise count" Language="C#" MasterPageFile="~/MasterPages/Report.master" AutoEventWireup="true"
-     CodeFile="MISProjectStudentsReport.aspx.cs" Inherits="MISProjectStudentsReport" Debug="false" %>
+     CodeFile="MISProjectStudentsReport.aspx.cs" Inherits="MISProjectStudentsReport" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" Runat="Server">
 <script language="javascript" type="text/javascript">
@@ -32,9 +32,9 @@
    Report Date:  <%=DateTime.Now.ToString("dd-MMM-yyyy") %>
 </asp:Content>
 <asp:Content id="Content6" contentplaceholderid="cpReportData" runat="Server">
-    <table style="height: 91px; width: 200px">
+    <table style="height: 91px; width: 95%;border:1px solid #999;">
         <tr>
-            <td style="width:180px; text-align:center; border:1px solid #999; padding:2px; background-color:#ded9d9; border-radius:2px;">
+            <td style="width:350px; text-align:right; border:1px solid #999; padding:2px; background-color:#ded9d9; border-radius:2px;">
   
             <!-- Project Dropdown -->
             <asp:Label ID="lblProject" runat="server" Text="Select Project: "></asp:Label>
@@ -46,7 +46,7 @@
             </td>
             </tr>
             <tr>
-            <td  style="width:180px; text-align:center; border:1px solid #999; padding:2px; background-color:#ded9d9; border-radius:2px;">
+            <td style="width:300px; text-align:right; border:1px solid #999; padding:2px; background-color:#ded9d9; border-radius:2px;">
             <!-- Centre CheckBoxList -->
             <asp:Label ID="lblCentres" runat="server" Text="Select Centres: "></asp:Label>
                 </td>
@@ -61,22 +61,22 @@
             <asp:Label ID="lblNoCentres" runat="server" ForeColor="Red" Font-Italic="true" Visible="false"></asp:Label>
             </td></tr>
          <tr>
-            <td  style="width:180px; text-align:center; border:1px solid #999; padding:2px; background-color:#ded9d9; border-radius:2px;">
+            <td style="width:300px; text-align:right; border:1px solid #999; padding:2px; background-color:#ded9d9; border-radius:2px;">
             <!-- Date Range -->
             <asp:Label ID="lblStartDate" runat="server" Text="Start Date: "></asp:Label>
                 </td><td>
             <asp:TextBox ID="txtStartDate" runat="server" TextMode="Date"></asp:TextBox>
                     </td></tr>
-         <tr><td style="width:180px; text-align:center; border:1px solid #999; padding:2px; background-color:#ded9d9; border-radius:2px;">
+         <tr><td style="width:300px; text-align:right; border:1px solid #999; padding:2px; background-color:#ded9d9; border-radius:2px;">
             <asp:Label ID="lblEndDate" runat="server" Text=" End Date: "></asp:Label>
              </td><td>
             <asp:TextBox ID="txtEndDate" runat="server" TextMode="Date"></asp:TextBox>
    </td></tr>
         <tr>
-            <td colspan="2">
+            <td colspan="2" style="text-align:center;">
             <!-- Buttons -->
            <%-- <asp:Button ID="btnShowdata" runat="server" Text="Show Data" OnClick="btnShowData_Click" />--%>
-                <%-- <asp:Button ID="btnConfirm" runat="server" Text="Confirm" OnClick="btnConfirm_Click" />--%> 
+                <%-- <asp:Button ID="btnConfirm" runat="server" Text="Confirm" OnClick="btnConfirm_Click" />--%>
            
             <asp:Button ID="btnExportExcel" runat="server" Text="Export to Excel" OnClick="btnExportExcel_Click"  />
             <asp:Button ID="btnExportPDF" runat="server" Text="Export to PDF" OnClick="btnExportPDF_Click"  />

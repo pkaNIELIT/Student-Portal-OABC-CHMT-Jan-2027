@@ -6,6 +6,7 @@ using System.Web.UI.WebControls;
 using EConnect;
 using EConnect.DAL;
 using EConnect.URM;
+using System.Web;
 
 public partial class HO_Rpt_CSCDayWisePayment : BasePage
 {
@@ -105,6 +106,15 @@ public partial class HO_Rpt_CSCDayWisePayment : BasePage
             divReportData.Visible = true;
             newShowData();
             divReportData.Controls.Add(tbl);
+			//Added for Audit
+
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=Day_Wise_Payment_Report.xls");
             Response.Charset = "";

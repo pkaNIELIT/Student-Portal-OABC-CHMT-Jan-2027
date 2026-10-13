@@ -193,11 +193,11 @@ public partial class NielitCentreBatchWiseStudentsRep : BasePage
                                     tdRow.HorizontalAlign = HorizontalAlign.Right;
                                     tr.Cells.Add(tdRow);
 
-                                    //TableCell tdRow0 = new TableCell();
-                                    //tdRow0.Width = Unit.Percentage(18);
-                                    //tdRow0.Text = app.Number.ToString();
-                                    //tdRow0.HorizontalAlign = HorizontalAlign.Left;
-                                    //tr.Cells.Add(tdRow0);
+                                    TableCell tdRow0 = new TableCell();
+                                    tdRow0.Width = Unit.Percentage(18);
+                                    tdRow0.Text = app.Number.ToString();
+                                    tdRow0.HorizontalAlign = HorizontalAlign.Left;
+                                    tr.Cells.Add(tdRow0);
 
                                     TableCell tdRow2 = new TableCell();
                                     tdRow2.Width = Unit.Percentage(18);
@@ -398,7 +398,7 @@ public partial class NielitCentreBatchWiseStudentsRep : BasePage
     {
         try
         {
-        int NumberOf_ColumnSpan = 22;
+        int NumberOf_ColumnSpan = 23;
             TableHeaderRow th1 = new TableHeaderRow();
             th1.CssClass = "head1";
 
@@ -484,11 +484,11 @@ public partial class NielitCentreBatchWiseStudentsRep : BasePage
             tc.HorizontalAlign = HorizontalAlign.Right;
             th.Cells.Add(tc);
 
-            //TableHeaderCell tcCol1 = new TableHeaderCell();
-            //tcCol1.Width = Unit.Percentage(8);
-            //tcCol1.Text = "<b>Student Number</b>";
-            //tcCol1.HorizontalAlign = HorizontalAlign.Center;
-            //th.Cells.Add(tcCol1);
+            TableHeaderCell tcCol1 = new TableHeaderCell();
+            tcCol1.Width = Unit.Percentage(8);
+            tcCol1.Text = "<b>Student Number</b>";
+            tcCol1.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol1);
 
             TableHeaderCell tcCol2 = new TableHeaderCell();
             tcCol2.Width = Unit.Percentage(18);
@@ -673,7 +673,8 @@ public partial class NielitCentreBatchWiseStudentsRep : BasePage
             Response.AddHeader("content-disposition", "attachment;filename=NielitCentreBatchWiseStudentsDetails.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-            Response.Write(pdfDoc);
+            //Response.Write(pdfDoc);
+	Response.Write(HttpUtility.HtmlEncode (pdfDoc));
             Response.End();
         }
         catch (Exception ex)
@@ -690,6 +691,14 @@ public partial class NielitCentreBatchWiseStudentsRep : BasePage
             divReportData.Visible = true;
             ShowData();
             divReportData.Controls.Add(tbl);
+//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=NielitCentreBatchWiseStudentsDetails.xls");
             Response.Charset = "";

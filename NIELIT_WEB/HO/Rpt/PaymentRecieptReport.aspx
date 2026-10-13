@@ -1,6 +1,6 @@
 ﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/Report.master" AutoEventWireup="true"
     CodeFile="PaymentRecieptReport.aspx.cs" Inherits="HO_Rpt_PaymentRecieptReport"
-    Debug="True" %>
+    Debug="false" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
     <script language="javascript" type="text/javascript">

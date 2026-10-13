@@ -114,9 +114,9 @@
             var enteredDate = textBox.value.trim();
             var dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
-            if (!dateRegex.test(enteredDate)) {
-                alert("Date format must be yyyy-mm-dd");
-                textBox.focus();
+           // if (!dateRegex.test(enteredDate)) {
+            //    alert("Date format must be yyyy-mm-dd");
+             //   textBox.focus();
             }
         }
 
@@ -274,7 +274,7 @@
                 <asp:HiddenField ID="hfActionID" runat="server" Value="" />
             </div>
             <div id="divNavigation" runat="server">
-                <uc3:PagingBar ID="PagingBar1" runat="server"  />
+               <uc3:PagingBar ID="PagingBar1" runat="server" OnPageIndexChanged="PageIndexChanged"  />
             </div>
     <div>
         <table width="100%">

@@ -37,12 +37,12 @@ public partial class rptExamCandidateForPuraskar : BasePage
     {
         try
         {
-            //if (!IsSessionAlive())
-            //{
-            //    Response.Redirect("~/index.aspx");
-            //}
-            //loginUserType = (UserType)Session["UserType"];
-            //entityID = Convert.ToInt64(Session["EntityID"]);
+            if (!IsSessionAlive())
+            {
+                Response.Redirect("~/index.aspx");
+            }
+            loginUserType = (UserType)Session["UserType"];
+            entityID = Convert.ToInt64(Session["EntityID"]);
             if (!Page.IsPostBack)
             {
                 FillCategories();
@@ -921,6 +921,14 @@ public partial class rptExamCandidateForPuraskar : BasePage
                 divReportData.Visible = true;
                 getData();
                 divReportData.Controls.Add(tbl);
+				//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
                 Response.Clear();
             
             Response.AddHeader("content-disposition", "attachment;filename=StudentRegdReport.xls");
@@ -968,7 +976,14 @@ public partial class rptExamCandidateForPuraskar : BasePage
             
                 getData();
                 divReportData.Controls.Add(tbl);
-            
+            //Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             divReportData.RenderControl(hw);
             hw.RenderEndTag();
             Response.Clear();

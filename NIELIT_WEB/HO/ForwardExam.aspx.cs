@@ -161,8 +161,7 @@ public partial class HO_Default : BasePage
                               select new { ValueField = p.ID, TextField = p.Name };
 
                 EConnect.Utils.Common.ControlUtility.BindListObject(ddlcourse, courses, lst);
-            }
-            ;
+            };
         }
         catch (Exception ex)
         {
@@ -201,8 +200,7 @@ public partial class HO_Default : BasePage
                 //EConnect.Utils.Common.ControlUtility.BindListObject(ddlPayment, paymentstatus.OrderBy(c => c.TextField), lst2);
 
                 EConnect.Utils.Common.ControlUtility.BindListObject(ddlcoursecategory, courses, lst);
-            }
-            ;
+            };
         }
         catch (Exception ex)
         {
@@ -221,8 +219,7 @@ public partial class HO_Default : BasePage
                                orderby p.DisplayOrder
                                select new { ValueField = p.ID, TextField = p.Name }).Distinct();
                 EConnect.Utils.Common.ControlUtility.BindListObject(ddlRemarks, remarks, lst);
-            }
-            ;
+            };
         }
         catch (Exception ex)
         {
@@ -256,48 +253,6 @@ public partial class HO_Default : BasePage
             ShowAlert(ex.Message);
         }
     }
-
-    protected void BindExaminationCycle(int CourseId)
-    {
-        try
-        {
-            using (var context = new EConnectContext())
-            {
-                // ListItem lst = new ListItem("--Select One--", "0");
-                System.Web.UI.WebControls.ListItem lst = new System.Web.UI.WebControls.ListItem("--Select One--", "0");
-                var courses = (from s in context.ExaminationCycles
-                               join a in context.ApplicationTypes on s.Course.CourseTypeID equals a.CourseTypeID
-                               where s.CourseID == CourseId
-                               select new { ValueField = s.ID, TextField = s.Name }).Distinct();
-
-                //var courses = (from s in context.ExaminationCycles
-                //               join c in context.CertificateExamApplications
-                //                   on s.ID equals c.Exam.ExaminationCycleID
-                //               where s.CourseID == CourseId
-                //               select new { ValueField = s.ID, TextField = s.Name }).Distinct();
-
-                EConnect.Utils.Common.ControlUtility.BindListObject(ddlExaminationCycle, courses, lst);
-            }
-        }
-        catch (Exception ex)
-        {
-            ShowAlert(ex.Message);
-        }
-    }
-    protected void ddlExaminationCycle_SelectedIndexChanged(object sender, EventArgs e)
-    {
-        try
-        {
-            BindNewExam(Convert.ToInt32(ddlcourse.SelectedValue), Convert.ToInt32(ddlExaminationCycle.SelectedValue));
-        }
-        catch
-        {
-            ShowAlert("Error Occurred", true);
-
-        }
-
-    }
-
     protected void BindExamname(Int32 cid, Int32 examcycleid, Int32 examyear)
     {
 
@@ -322,8 +277,7 @@ public partial class HO_Default : BasePage
                 {
                     ddlexamname.Items.Insert(0, lst);
                 }
-            }
-            ;
+            };
         }
         catch (Exception ex)
         {
@@ -360,8 +314,7 @@ public partial class HO_Default : BasePage
                 {
                     ddlexamname.Items.Insert(0, lst);
                 }
-            }
-            ;
+            };
         }
         catch (Exception ex)
         {
@@ -567,11 +520,9 @@ public partial class HO_Default : BasePage
                     lblError.Text = "";
                     NewExam.Visible = true;
                     //BindNewExam(examid, courseid, examcycleid, examyear);
-
-                    BindExaminationCycle(courseid);
+                    BindNewExam(courseid, examcycleid);
                 }
-            }
-            ;
+            };
         }
         catch (Exception ex)
         {
@@ -585,7 +536,7 @@ public partial class HO_Default : BasePage
 
             //ListItem lst = new ListItem("--Select One--", "0");
             System.Web.UI.WebControls.ListItem lst = new System.Web.UI.WebControls.ListItem("--Select One--", "0");
-            Int32 lastDateofformfilling = Convert.ToInt32(enmActivity.LastDateOfOnlineSubmissionOfExaminationApplicationForm); //2
+            Int32 lastDateofformfilling = Convert.ToInt32(enmActivity.LastDateOfOnlineSubmissionOfExaminationApplicationForm);
             using (EConnectContext context = new EConnectContext())
             {
                 Course cr = context.Courses.Find(courseid);
@@ -602,16 +553,13 @@ public partial class HO_Default : BasePage
                 {
                     ddlexamname.Items.Insert(0, lst);
                 }
-            }
-            ;
+            };
         }
         catch (Exception ex)
         {
             ShowAlert(ex.Message);
         }
     }
-
-
     protected void SentBulkMail(List<StudentList> rejList, Int32 UserID)
     {
         for (int i = 0; i < rejList.Count(); i++)
@@ -705,8 +653,7 @@ public partial class HO_Default : BasePage
                 {
                     ddlexamcenter.Items.Insert(0, lst);
                 }
-            }
-            ;
+            };
         }
         catch (Exception ex)
         {
@@ -741,8 +688,7 @@ public partial class HO_Default : BasePage
                 if (!string.IsNullOrEmpty(app))
                 { DuplicateApplNumber = app; return true; }
                 else
-                { DuplicateApplNumber = ""; return false; }
-                ;
+                { DuplicateApplNumber = ""; return false; };
             }
         }
         catch (Exception ex)
@@ -786,21 +732,21 @@ public partial class HO_Default : BasePage
                             string duplicateApaar = "";  //added by amit start 18-2-26
                             Int64 ID = Convert.ToInt64(gvMain.DataKeys[i].Values[0]);
                             CertificateExamApplication appl = context.CertificateExamApplications.Find(ID);
-                            //                            if (appl.apaarID.Trim().Length == 0 || appl.apaarID == null)
-                            if (appl.apaarID == null || string.IsNullOrWhiteSpace(appl.apaarID))
+//                            if (appl.apaarID.Trim().Length == 0 || appl.apaarID == null)
+				 if (appl.apaarID == null || string.IsNullOrWhiteSpace(appl.apaarID))
                             {
                                 ApaarCount = ApaarCount + 1;
-                                ApaarNull.Append(appl.Number + ", ");
+                                ApaarNull.Append(appl.Number  + ", ");
                                 continue;
                             }
-                            //added by amit start 18-2-26
-                            if (isDuplicateApaar(examID, ID, out duplicateApaar))
-                            {
-                                dupApaarCnt = dupApaarCnt + 1;
-                                dupApaarNo.Append("Appl No: " + duplicateApaar + ", ");
-                                continue;
-                            }
-                            //added by amit end 18-2-26
+                 //added by amit start 18-2-26
+                 if (isDuplicateApaar(examID, ID, out duplicateApaar))
+                 {
+                     dupApaarCnt = dupApaarCnt + 1;
+                     dupApaarNo.Append("Appl No: " + duplicateApaar + ", ");
+                     continue;
+                 }
+                 //added by amit end 18-2-26
 
                             if (!isDuplicate(examID, ID, out DuplicateApplNumber))
                             {
@@ -854,8 +800,7 @@ public partial class HO_Default : BasePage
                     }
                 }
                 context.SaveChanges();
-            }
-            ;
+            };
             if (count > 0)
             {
                 Thread thread = new Thread(() => SentBulkMail(rejList, Convert.ToInt32(Session["UserID"])));
@@ -864,7 +809,7 @@ public partial class HO_Default : BasePage
                 Thread thread1 = new Thread(() => SentBulkSMS(rejList, Convert.ToInt32(Session["UserID"])));
                 thread1.Start();
             }
-            if (ApaarCount > 0)
+            if(ApaarCount>0)
             {
                 lblError.Text = ApaarCount.ToString() + " Null Apaar Applications are not forwarded.Please update by contacting registration section These are : " + ApaarNull.ToString();
                 lblError.Visible = true;
@@ -879,7 +824,7 @@ public partial class HO_Default : BasePage
 
             if (Duplicatecount > 0)
             {
-                lblError.Text += "<br/>" + Duplicatecount.ToString() + " Duplicate Applications are not forwarded. These are : " + DuplicateAppl.ToString();
+                lblError.Text += "<br/>"+Duplicatecount.ToString() + " Duplicate Applications are not forwarded. These are : " + DuplicateAppl.ToString();
                 lblError.Visible = true;
             }
             if (count == 0)
@@ -1008,6 +953,4 @@ public partial class HO_Default : BasePage
             set;
         }
     }
-
-
 }

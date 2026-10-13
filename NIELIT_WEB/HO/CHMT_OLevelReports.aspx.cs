@@ -37,7 +37,7 @@ public partial class HO_CHMT_OLevelReports : BasePage
         }
         else
         {
-                if (!IsPostBack)
+            if (!IsPostBack)
                 {
                     //BindExamDropdown();
 
@@ -47,7 +47,6 @@ public partial class HO_CHMT_OLevelReports : BasePage
                 }
         }
     }
-
     private void BindExamDropdown()
     {
 
@@ -86,7 +85,6 @@ public partial class HO_CHMT_OLevelReports : BasePage
             ShowAlert(ex.Message);
         }
     }
-
     private DataTable GetCompiledResult()
     {
          DataTable dt = new DataTable();
@@ -233,7 +231,6 @@ public partial class HO_CHMT_OLevelReports : BasePage
 
         return dt;
     }
-
     protected void ShowTableHeader()
     {
         try
@@ -1791,56 +1788,102 @@ public partial class HO_CHMT_OLevelReports : BasePage
 
             divReportData.RenderControl(hw);
             hw.RenderEndTag();
-            Response.Clear();
+
+            //Added for Audit 
+            //Response.Clear();
+            
             StringReader sr = new StringReader(sw.ToString());
-            Document pdfDoc = new Document(PageSize.A4.Rotate(), 5f, 5f, 5f, 0f);
+            //Document pdfDoc = new Document(PageSize.A4.Rotate(), 5f, 5f, 5f, 0f);
 
-            HTMLWorker htmlparser = new HTMLWorker(pdfDoc);
-            PdfWriter.GetInstance(pdfDoc, Response.OutputStream);
-            pdfDoc.Open();
-            htmlparser.Parse(sr);
-            pdfDoc.Close();
+            //HTMLWorker htmlparser = new HTMLWorker(pdfDoc);
+            //PdfWriter.GetInstance(pdfDoc, Response.OutputStream);
+            //pdfDoc.Open();
+            //htmlparser.Parse(sr);
+            //pdfDoc.Close();
+            using (MemoryStream ms = new MemoryStream())
+            {
+                Document pdfDoc = new Document(PageSize.A4.Rotate(), 5f, 5f, 5f, 0f);
+                PdfWriter writer = PdfWriter.GetInstance(pdfDoc, ms);
+                pdfDoc.Open();
 
-            if (ddlReport.SelectedValue == "1")
-            {
+                HTMLWorker htmlparser = new HTMLWorker(pdfDoc);
+                htmlparser.Parse(sr);
+
+                pdfDoc.Close();
+                string fileName;
+                switch (ddlReport.SelectedValue)
+                {
+                    case "1":
+                        fileName = "CHMT_CompiledResult_Report.pdf";
+                        break;
+                    case "2":
+                        fileName = "CHMT_Modulewise_FinalizedReport.pdf";
+                        break;
+                    case "3":
+                        fileName = "CHMT_CentreWise_FinalizedReport.pdf";
+                        break;
+                    case "4":
+                        fileName = "CHMT_FinalizedResult_Report.pdf";
+                        break;
+                    case "5":
+                        fileName = "CHMT_ESResult_Report.pdf";
+                        break;
+                    default:
+                        fileName = "CHMT_ESSummary_Report.pdf";
+                        break;
+                }
+
+                // Return the PDF as a download
                 Response.ContentType = "application/pdf";
-                Response.AddHeader("content-disposition", "attachment;filename=CHMT_CompiledResult_Report.pdf");
+                Response.AddHeader("content-disposition", "attachment;filename= "+fileName);
                 Response.Cache.SetCacheability(HttpCacheability.NoCache);
+                Response.BinaryWrite(ms.ToArray());
+                Response.End();
+
             }
 
-            else if (ddlReport.SelectedValue == "2")
-            {
-                Response.ContentType = "application/pdf";
-                Response.AddHeader("content-disposition", "attachment;filename=CHMT_Modulewise_FinalizedReport.pdf");
-                Response.Cache.SetCacheability(HttpCacheability.NoCache);
-            }
-            else if (ddlReport.SelectedValue == "3")
-            {
-                Response.ContentType = "application/pdf";
-                Response.AddHeader("content-disposition", "attachment;filename=CHMT_CentreWise_FinalizedReport.pdf");
-                Response.Cache.SetCacheability(HttpCacheability.NoCache);
-            }
-            else if (ddlReport.SelectedValue == "4")
-            {
-                Response.ContentType = "application/pdf";
-                Response.AddHeader("content-disposition", "attachment;filename=CHMT_FinalizedResult_Report.pdf");
-                Response.Cache.SetCacheability(HttpCacheability.NoCache);
-            }
-            else if (ddlReport.SelectedValue == "5")
-            {
-                Response.ContentType = "application/pdf";
-                Response.AddHeader("content-disposition", "attachment;filename=CHMT_ESResult_Report.pdf");
-                Response.Cache.SetCacheability(HttpCacheability.NoCache);
-            }
-            else
-            {
-                Response.ContentType = "application/pdf";
-                Response.AddHeader("content-disposition", "attachment;filename=CHMT_ESSummary_Report.pdf");
-                Response.Cache.SetCacheability(HttpCacheability.NoCache);
-            }
+            //Till Here
 
-            Response.Write(pdfDoc);
-            Response.End();
+            //if (ddlReport.SelectedValue == "1")
+            //{
+            //    Response.ContentType = "application/pdf";
+            //    Response.AddHeader("content-disposition", "attachment;filename=CHMT_CompiledResult_Report.pdf");
+            //    Response.Cache.SetCacheability(HttpCacheability.NoCache);
+            //}
+
+            //else if (ddlReport.SelectedValue == "2")
+            //{
+            //    Response.ContentType = "application/pdf";
+            //    Response.AddHeader("content-disposition", "attachment;filename=CHMT_Modulewise_FinalizedReport.pdf");
+            //    Response.Cache.SetCacheability(HttpCacheability.NoCache);
+            //}
+            //else if (ddlReport.SelectedValue == "3")
+            //{
+            //    Response.ContentType = "application/pdf";
+            //    Response.AddHeader("content-disposition", "attachment;filename=CHMT_CentreWise_FinalizedReport.pdf");
+            //    Response.Cache.SetCacheability(HttpCacheability.NoCache);
+            //}
+            //else if (ddlReport.SelectedValue == "4")
+            //{
+            //    Response.ContentType = "application/pdf";
+            //    Response.AddHeader("content-disposition", "attachment;filename=CHMT_FinalizedResult_Report.pdf");
+            //    Response.Cache.SetCacheability(HttpCacheability.NoCache);
+            //}
+            //else if (ddlReport.SelectedValue == "5")
+            //{
+            //    Response.ContentType = "application/pdf";
+            //    Response.AddHeader("content-disposition", "attachment;filename=CHMT_ESResult_Report.pdf");
+            //    Response.Cache.SetCacheability(HttpCacheability.NoCache);
+            //}
+            //else
+            //{
+            //    Response.ContentType = "application/pdf";
+            //    Response.AddHeader("content-disposition", "attachment;filename=CHMT_ESSummary_Report.pdf");
+            //    Response.Cache.SetCacheability(HttpCacheability.NoCache);
+            //}
+
+            //Response.Write(pdfDoc);
+            //Response.End();
         }
         catch (Exception ex)
         {
@@ -1857,38 +1900,86 @@ public partial class HO_CHMT_OLevelReports : BasePage
             //ShowTableHeader();
             ShowData();
             divReportData.Controls.Add(tbl);
+
+            //Added for Audit
+
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
+
             Response.Clear();
-            if (ddlReport.SelectedValue == "1")
+            string fileName;
+               switch(ddlReport.SelectedValue)
             {
-                Response.AddHeader("content-disposition", "attachment;filename=CHMT_CompiledResult_Report.xls");
-            }
-            else if (ddlReport.SelectedValue == "2")
-            {
-                Response.AddHeader("content-disposition", "attachment;filename=CHMT_Modulewise_FinalizedReport.xls");
-            }
-            else if (ddlReport.SelectedValue == "3")
-            {
-                Response.AddHeader("content-disposition", "attachment;filename=CHMT_CentreWise_FinalizedReport.xls");
-            }
-            else if (ddlReport.SelectedValue == "4")
-            {
-                Response.AddHeader("content-disposition", "attachment;filename=CHMT_FinalizedResult_Report.xls");
-            }
-            else if (ddlReport.SelectedValue == "5")
-            {
-                Response.AddHeader("content-disposition", "attachment;filename=CHMT_ESResult_Report.xls");
-            }
-            else
-            {
-                Response.AddHeader("content-disposition", "attachment;filename=CHMT_ESSummary_Report.xls");
-            }
-                        
+                case "1":
+                    fileName = "CHMT_CompiledResult_Report.xls";
+                 break;
+                case "2":
+                    fileName = "CHMT_Modulewise_FinalizedReport.xls";
+                break;
+                case "3":
+                    fileName = "CHMT_CentreWise_FinalizedReport.xls";
+                    break;
+                case "4":
+                    fileName = "CHMT_FinalizedResult_Report.xls";
+                    break;
+                case "5":
+                    fileName = "CHMT_ESResult_Report.xls";
+                    break;
+                default:
+                    fileName = "CHMT_ESSummary_Report.xls";
+                    break;
+                 
+            };
+
+            Response.AddHeader("content-disposition", "attachment;filename="+fileName);
             Response.Charset = "";
-            Response.ContentType = "application/vnd.xls";
+            Response.ContentType = "application/vnd.ms-excel";
+
             htmlWrite = new Html32TextWriter(StringWrite);
             divReportData.RenderControl(htmlWrite);
+
             Response.Write(StringWrite.ToString());
             Response.End();
+
+
+            //Till Here
+
+            //if (ddlReport.SelectedValue == "1")
+            //{
+            //    Response.AddHeader("content-disposition", "attachment;filename=CHMT_CompiledResult_Report.xls");
+            //}
+            //else if (ddlReport.SelectedValue == "2")
+            //{
+            //    Response.AddHeader("content-disposition", "attachment;filename=CHMT_Modulewise_FinalizedReport.xls");
+            //}
+            //else if (ddlReport.SelectedValue == "3")
+            //{
+            //    Response.AddHeader("content-disposition", "attachment;filename=CHMT_CentreWise_FinalizedReport.xls");
+            //}
+            //else if (ddlReport.SelectedValue == "4")
+            //{
+            //    Response.AddHeader("content-disposition", "attachment;filename=CHMT_FinalizedResult_Report.xls");
+            //}
+            //else if (ddlReport.SelectedValue == "5")
+            //{
+            //    Response.AddHeader("content-disposition", "attachment;filename=CHMT_ESResult_Report.xls");
+            //}
+            //else
+            //{
+            //    Response.AddHeader("content-disposition", "attachment;filename=CHMT_ESSummary_Report.xls");
+            //}
+
+            //Response.Charset = "";
+            //Response.ContentType = "application/vnd.xls";
+            //htmlWrite = new Html32TextWriter(StringWrite);
+            //divReportData.RenderControl(htmlWrite);
+            //Response.Write(StringWrite.ToString());
+            //Response.End();
         }
         catch (Exception ex)
         {

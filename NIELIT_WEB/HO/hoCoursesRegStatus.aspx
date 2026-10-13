@@ -1,5 +1,5 @@
 ﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/main.master" AutoEventWireup="true"
-    CodeFile="hoCoursesRegStatus.aspx.cs" Inherits="hoCoursesRegStatus"  Debug="true"%>
+    CodeFile="hoCoursesRegStatus.aspx.cs" Inherits="hoCoursesRegStatus"  Debug="True"%>
 
 <%@ Register Assembly="AjaxControlToolkit" Namespace="AjaxControlToolkit" TagPrefix="asp" %>
 <%@ Register Src="~/UserControl/SearchBar.ascx" TagName="SearchBar" TagPrefix="uc1" %>
@@ -205,8 +205,7 @@
             <table class="sample2" cellpadding="0" cellspacing="1" width="100%" id="tblEditInfo"
                 runat="server">
                 <tr class="heading">
-                    <td colspan="3">
-                        Batch Detail
+                    <td colspan="3">Batch Detail
                     </td>
                 </tr>
                 <tr>
@@ -214,11 +213,12 @@
                         <asp:Label ID="Label6" runat="server" Text="Course Category&lt;b class='mandatory'&gt;*&lt;/b&gt;"></asp:Label>
                     </td>
                     <td style="width: 33%;" valign="top">
-                        <asp:Label ID="Label7" runat="server" SkinID="CaptionLabel" Text="Course Name &lt;b class='mandatory'&gt;*&lt;/b&gt;"></asp:Label>
-                    </td>
-                    <td style="width: 33%;" valign="top">
                         <asp:Label ID="Label8" runat="server" SkinID="CaptionLabel" Text="Application Type &lt;b class='mandatory'&gt;*&lt;/b&gt;"></asp:Label>
                     </td>
+                    <td style="width: 33%;" valign="top">
+                        <asp:Label ID="Label7" runat="server" SkinID="CaptionLabel" Text="Course Name &lt;b class='mandatory'&gt;*&lt;/b&gt;"></asp:Label>
+                    </td>
+
                 </tr>
                 <tr class="even">
                     <td style="width: 33%;" valign="top">
@@ -226,19 +226,6 @@
                             OnSelectedIndexChanged="ddlCourseCategry_SelectedIndexChanged">
                             <asp:ListItem Value="0">--Select One--</asp:ListItem>
                         </asp:DropDownList>
-                    </td>
-                    <td style="width: 33%;" valign="top">
-                        <asp:UpdatePanel ID="UpdatePanel5" runat="server">
-                            <ContentTemplate>
-                                <asp:DropDownList ID="ddlCourseName" runat="server" Height="22px" SkinID="ddl250"
-                                    AutoPostBack="True" OnSelectedIndexChanged="ddlCourseName_SelectedIndexChanged">
-                                    <asp:ListItem Value="0">--Select One--</asp:ListItem>
-                                </asp:DropDownList>
-                            </ContentTemplate>
-                            <Triggers>
-                                <asp:AsyncPostBackTrigger ControlID="ddlCourseCategry" />
-                            </Triggers>
-                        </asp:UpdatePanel>
                     </td>
                     <td style="width: 33%;" valign="top">
                         <asp:UpdatePanel ID="UpdatePanel2" runat="server">
@@ -254,6 +241,20 @@
                             </Triggers>
                         </asp:UpdatePanel>
                     </td>
+                    <td style="width: 33%;" valign="top">
+                        <asp:UpdatePanel ID="UpdatePanel5" runat="server">
+                            <ContentTemplate>
+                                <asp:DropDownList ID="ddlCourseName" runat="server" Height="22px" SkinID="ddl250"
+                                    AutoPostBack="True" OnSelectedIndexChanged="ddlCourseName_SelectedIndexChanged">
+                                    <asp:ListItem Value="0">--Select One--</asp:ListItem>
+                                </asp:DropDownList>
+                            </ContentTemplate>
+                            <Triggers>
+                                <asp:AsyncPostBackTrigger ControlID="ddlCourseCategry" />
+                            </Triggers>
+                        </asp:UpdatePanel>
+                    </td>
+
                 </tr>
                 <tr>
                     <td style="width: 33%;" valign="top">
@@ -318,14 +319,13 @@
                         </asp:CalendarExtender>
                         <img id="imgdate" alt="Calender" src="../images/calendaricon.jpg" />
                     </td>
-                    <td valign="top" colspan="2">
-                    </td>
+                    <td valign="top" colspan="2"></td>
                     <%--<td style="width: 33%;" valign="top">
                     </td>--%>
                 </tr>
             </table>
             <div id="btns" runat="server" style="text-align: right; margin-top: 10px; margin-bottom: 6px;">
-                <asp:Button ID="btnscan" runat="server" OnClick="btnscan_Click" Text="Start Scanning" style="width: 130px" />
+                <asp:Button ID="btnscan" runat="server" OnClick="btnscan_Click" Text="Start Scanning" />
                 <asp:Button ID="btnSave" runat="server" OnClick="SaveRecord" OnClientClick="return ValidateFormFields()"
                     Text="Save" />
                 <asp:Button ID="btnCancel" runat="server" OnClick="btnCancel_Click" Text="Cancel" />

@@ -199,8 +199,15 @@ public partial class DownloadPurskarCandListForPlacementAmtReleasedToBank : Base
             System.IO.StringWriter StringWrite = new System.IO.StringWriter();
             Html32TextWriter htmlWrite;
             divReportData.Visible = true;
-         
-            divReportData.Controls.Add(tbl);
+             divReportData.Controls.Add(tbl);
+//Added for Audit
+            foreach (System.Web.UI.WebControls.TableRow row in tbl.Rows)
+            {
+                foreach (System.Web.UI.WebControls.TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=PurskarCandListForAmountReleased.xls");
             Response.Charset = "";
@@ -718,7 +725,7 @@ public partial class DownloadPurskarCandListForPlacementAmtReleasedToBank : Base
             Response.AddHeader("content-disposition", "attachment;filename=PurskarPlacementCandListForAmountReleased.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
             
-            Response.Write(pdfDoc);
+            Response.Write(HttpUtility.HtmlEncode(pdfDoc));
             Response.End();
 
         }

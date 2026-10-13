@@ -130,15 +130,9 @@ public partial class HO_Rpt_RunningProjStatus : System.Web.UI.Page
     }
     protected void ShowTableHeader2(string centrename)
     {
-
-        
         try
         {
-
-            // added DateTime variable on 10-03-2025
-
-            DateTime AsOnDate = Convert.ToDateTime(Request.QueryString["AsOnDate"]);
-
+	 DateTime AsOnDate = Convert.ToDateTime(Request.QueryString["AsOnDate"]);
             TableRow tr = new TableRow();
             TableCell tc=new TableCell() ;
             
@@ -374,7 +368,14 @@ public partial class HO_Rpt_RunningProjStatus : System.Web.UI.Page
 
             ShowData();
             divpdf.Controls.Add(tbl);
-
+				//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             divpdf.RenderControl(hw);
             hw.RenderEndTag();
             Response.Clear();
@@ -417,7 +418,14 @@ public partial class HO_Rpt_RunningProjStatus : System.Web.UI.Page
 
         ShowData();
         divpdf.Controls.Add(tbl);
-
+		//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
         divpdf.RenderControl(hw);
         hw.RenderEndTag();
         Response.Clear();
@@ -446,7 +454,14 @@ public partial class HO_Rpt_RunningProjStatus : System.Web.UI.Page
 
         ShowData();
         divpdf.Controls.Add(tbl);
-
+			//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
         divpdf.RenderControl(hw);
         hw.RenderEndTag();
         Response.Clear();

@@ -12,9 +12,7 @@ using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
-//November_2024
 using System.Data.SqlClient;
-
 
 public partial class HO_NEFTDetailupload : BasePage
 {
@@ -866,40 +864,29 @@ public partial class HO_NEFTDetailupload : BasePage
             con.Open();
             DataTable dt = new DataTable();
             BreadCrumb1.Render();
-
             //Dynamic Array for Paramters_01_11_2024
             List<SqlParameter> paramList = new List<SqlParameter>();                 //November_2024
-
             DateTime fromdate = Convert.ToDateTime(txtflFromDate.Text);
             DateTime todate = Convert.ToDateTime(txtToDate.Text);
             if (ddlStatus.SelectedValue == "1")
             {
                 //string strQuery = "select SUBSTRING(nbt.UTR_NUMBER,1,6) + REPLICATE('X',LEN(nbt.UTR_NUMBER)-6) as UTR_Number,nbt.Sender_Ifsc,nbt.Sender_Name,REPLACE(CONVERT(Varchar, nbt.Transaction_Date, 106),' ','-')as Transaction_Date ,nbt.Transaction_Amt, REPLACE(CONVERT(Varchar, nbt.Uploaded_Date, 106),' ','-')as Uploaded_Date,'Verified'+ ' ( ' + cast(nbt.Demand_Note_ID as varchar) + ' ) ' as Status from Neft_Bank_Transaction nbt inner join NEFT_Transaction nt on " +
                 //                 " nbt.Demand_Note_ID=nt.Demand_Note_ID where cast(nbt.Transaction_Date as DATE) >='" + fromdate.ToString("dd-MMM-yyyy") + "'and cast(nbt.Transaction_Date as DATE) <='" + todate.ToString("dd-MMM-yyyy") + "'and nbt.Demand_Note_ID Is Not Null";
-
-
                 //November_2024
                 string strQuery = "select SUBSTRING(nbt.UTR_NUMBER,1,6) + REPLICATE('X',LEN(nbt.UTR_NUMBER)-6) as UTR_Number,nbt.Sender_Ifsc,nbt.Sender_Name,REPLACE(CONVERT(Varchar, nbt.Transaction_Date, 106),' ','-')as Transaction_Date ,nbt.Transaction_Amt, REPLACE(CONVERT(Varchar, nbt.Uploaded_Date, 106),' ','-')as Uploaded_Date,'Verified'+ ' ( ' + cast(nbt.Demand_Note_ID as varchar) + ' ) ' as Status from Neft_Bank_Transaction nbt inner join NEFT_Transaction nt on " +
                                 " nbt.Demand_Note_ID=nt.Demand_Note_ID where cast(nbt.Transaction_Date as DATE) >=@fromDate and cast(nbt.Transaction_Date as DATE) <=@toDate and nbt.Demand_Note_ID Is Not Null";
                 paramList.Add(new SqlParameter("@fromDate", fromdate.ToString("dd-MMM-yyyy")));
                 paramList.Add(new SqlParameter("@toDate", todate.ToString("dd-MMM-yyyy")));
-
-
                 string sheetname = "NEFT_RTGS";
                 string searchString = ucSearchBar.SearchText.Trim().ToUpper();
                 if (!String.IsNullOrEmpty(searchString))
                 {
-                    //strQuery += " and UPPER(nbt.UTR_NUMBER)='" + searchString + "'";
-
+                   // strQuery += " and UPPER(nbt.UTR_NUMBER)='" + searchString + "'";
                     //November_2024
                     strQuery += " and UPPER(nbt.UTR_NUMBER)=@searchString";
                     paramList.Add(new SqlParameter("@searchString", searchString));
-
                 }
-                //dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
-                //November_2024
-                dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, paramList.ToArray(), CommandType.Text, true);
-
+                dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
                 if (dt.Rows.Count > 0)
                 {
                     GridView GridView1 = new GridView();
@@ -941,28 +928,21 @@ public partial class HO_NEFTDetailupload : BasePage
             {
                 //string strQuery = "select SUBSTRING(UTR_NUMBER,1,6) + REPLICATE('X',LEN(UTR_NUMBER)-6) as UTR_Number ,Sender_Ifsc,Sender_Name,REPLACE(CONVERT(Varchar, Transaction_Date, 106),' ','-')as Transaction_Date,Transaction_Amt, REPLACE(CONVERT(Varchar, Uploaded_Date, 106),' ','-') as Uploaded_Date, 'Not Verified' as Status from Neft_Bank_Transaction  " +
                 //               " where cast(Transaction_Date as DATE) >='" + fromdate.ToString("dd-MMM-yyyy") + "'and cast(Transaction_Date as DATE) <='" + todate.ToString("dd-MMM-yyyy") + "' and Demand_Note_ID Is Null and ID not in ( select Neft_Bank_Transaction_ID from NEFT_Refund) ";
-
                 //November_2024
                 string strQuery = "select SUBSTRING(UTR_NUMBER,1,6) + REPLICATE('X',LEN(UTR_NUMBER)-6) as UTR_Number ,Sender_Ifsc,Sender_Name,REPLACE(CONVERT(Varchar, Transaction_Date, 106),' ','-')as Transaction_Date,Transaction_Amt, REPLACE(CONVERT(Varchar, Uploaded_Date, 106),' ','-') as Uploaded_Date, 'Not Verified' as Status from Neft_Bank_Transaction  " +
                                " where cast(Transaction_Date as DATE) >=@fromDate and cast(Transaction_Date as DATE) <=@toDate and Demand_Note_ID Is Null and ID not in ( select Neft_Bank_Transaction_ID from NEFT_Refund) ";
-
-
                 paramList.Add(new SqlParameter("@fromDate", fromdate.ToString("dd-MMM-yyyy")));
                 paramList.Add(new SqlParameter("@toDate", todate.ToString("dd-MMM-yyyy")));
-
                 string sheetname = "NEFT_RTGS";
                 string searchString = ucSearchBar.SearchText.Trim().ToUpper();
                 if (!String.IsNullOrEmpty(searchString))
                 {
-                    //strQuery += " and Upper(UTR_NUMBER)='" + searchString + "'";
-
+                   // strQuery += " and Upper(UTR_NUMBER)='" + searchString + "'";
                     //November_2024
                     strQuery += " and UPPER(nbt.UTR_NUMBER)=@searchString";
                     paramList.Add(new SqlParameter("@searchString", searchString));
                 }
-                //dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
-                //November_2024
-                dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, paramList.ToArray(), CommandType.Text, true);
+                dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
                 if (dt.Rows.Count > 0)
                 {
                     GridView GridView1 = new GridView();

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.Entity;
 using System.Data.Entity.SqlServer;
-using System.Data.SqlClient;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -13,7 +12,7 @@ using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
-using Independentsoft.Office.Word.Fields;
+using System.Data.SqlClient;
 
 public partial class FrmApplicationReciept : BasePage
 {
@@ -779,48 +778,49 @@ public partial class FrmApplicationReciept : BasePage
             //EConnect.Connections.SqlCon con = new EConnect.Connections.SqlCon();
             con.Open();
             DataTable dt = new DataTable();
-
             //December_2024
             List<SqlParameter> parameters = new List<SqlParameter>();       //Dynamic_Array
-                                                                            
+
             if ((applicationstatusid == Convert.ToInt32(enmCertificateExamApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToRegionalCentre)) && (paymentStatusId == Convert.ToInt32(enmPaymentStatus.Pending)))
             {
-                //strQuery = "select ce.Number, REPLACE(CONVERT(VARCHAR(11), ce.Date, 106), ' ', '-') as Application_Date , ce.Salutaion + '' + ce.Name as Candidate_Name , isnull('Mr.'+ ce.Father_Name,'N/A') as Father_Name , lower(ce.Email) as Email_Address , ce.Mobile as Mobile_Number, 'Fee Pending to be Paid by Institute' as Application_Status from Certificate_Exam_Application ce " +
-                //                 ", Application_Status a where ce.Application_Status_ID = a.ID and ce.Application_Status_ID = " + applicationstatusid + " and  ce.Exam_ID = " + examid + " and ce.Payment_Status_ID = " + paymentStatusId + " order by ce.Number asc ";
-
                 //December_2024
-                parameters.Add(new SqlParameter("@applicationStatusId", applicationstatusid));             
+                parameters.Add(new SqlParameter("@applicationStatusId", applicationstatusid));
                 parameters.Add(new SqlParameter("@examId", examid));
                 parameters.Add(new SqlParameter("@paymentStatusId", paymentStatusId));
                 strQuery = "select ce.Number, REPLACE(CONVERT(VARCHAR(11), ce.Date, 106), ' ', '-') as Application_Date , ce.Salutaion + '' + ce.Name as Candidate_Name , isnull('Mr.'+ ce.Father_Name,'N/A') as Father_Name , lower(ce.Email) as Email_Address , ce.Mobile as Mobile_Number, 'Fee Pending to be Paid by Institute' as Application_Status from Certificate_Exam_Application ce " +
                                   ", Application_Status a where ce.Application_Status_ID = a.ID and ce.Application_Status_ID = @applicationStatusId and  ce.Exam_ID = @examId and ce.Payment_Status_ID = @paymentStatusId order by ce.Number asc ";
+
+                //strQuery = "select ce.Number, REPLACE(CONVERT(VARCHAR(11), ce.Date, 106), ' ', '-') as Application_Date , ce.Salutaion + '' + ce.Name as Candidate_Name , isnull('Mr.'+ ce.Father_Name,'N/A') as Father_Name , lower(ce.Email) as Email_Address , ce.Mobile as Mobile_Number, 'Fee Pending to be Paid by Institute' as Application_Status from Certificate_Exam_Application ce " +
+                //                  ", Application_Status a where ce.Application_Status_ID = a.ID and ce.Application_Status_ID = " + applicationstatusid + " and  ce.Exam_ID = " + examid + " and ce.Payment_Status_ID = " + paymentStatusId + " order by ce.Number asc ";
             }
             else if ((applicationstatusid == Convert.ToInt32(enmCertificateExamApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToRegionalCentre)) && (paymentStatusId == Convert.ToInt32(enmPaymentStatus.Paid) || paymentStatusId == Convert.ToInt32(enmPaymentStatus.PaidButNotVerified)))
             {
-                //strQuery = "select ce.Number, REPLACE(CONVERT(VARCHAR(11), ce.Date, 106), ' ', '-') as Application_Date , ce.Salutaion + '' + ce.Name as Candidate_Name , isnull('Mr.'+ ce.Father_Name,'N/A') as Father_Name , lower(ce.Email) as Email_Address , ce.Mobile as Mobile_Number, a.Description as Application_Status from Certificate_Exam_Application ce " +
-                //                  ", Application_Status a where ce.Application_Status_ID = a.ID and ce.Application_Status_ID = " + applicationstatusid + " and  ce.Exam_ID = " + examid + " and ce.Payment_Status_ID in (" + paymentstatus.Trim().TrimEnd(',') + ") order by ce.Number asc";
-
                 //December_2024
                 parameters.Add(new SqlParameter("@applicationStatusId", applicationstatusid));
                 parameters.Add(new SqlParameter("@examId", examid));
                 parameters.Add(new SqlParameter("@paymentStatus", paymentstatus.Trim().TrimEnd(',')));
                 strQuery = "select ce.Number, REPLACE(CONVERT(VARCHAR(11), ce.Date, 106), ' ', '-') as Application_Date , ce.Salutaion + '' + ce.Name as Candidate_Name , isnull('Mr.'+ ce.Father_Name,'N/A') as Father_Name , lower(ce.Email) as Email_Address , ce.Mobile as Mobile_Number, a.Description as Application_Status from Certificate_Exam_Application ce " +
                                   ", Application_Status a where ce.Application_Status_ID = a.ID and ce.Application_Status_ID = @applicationStatusId and  ce.Exam_ID = @examId and ce.Payment_Status_ID in (@paymentStatus) order by ce.Number asc";
+
+                //strQuery = "select ce.Number, REPLACE(CONVERT(VARCHAR(11), ce.Date, 106), ' ', '-') as Application_Date , ce.Salutaion + '' + ce.Name as Candidate_Name , isnull('Mr.'+ ce.Father_Name,'N/A') as Father_Name , lower(ce.Email) as Email_Address , ce.Mobile as Mobile_Number, a.Description as Application_Status from Certificate_Exam_Application ce " +
+                //                  ", Application_Status a where ce.Application_Status_ID = a.ID and ce.Application_Status_ID = " + applicationstatusid + " and  ce.Exam_ID = " + examid + " and ce.Payment_Status_ID in (" + paymentstatus.Trim().TrimEnd(',') + ") order by ce.Number asc";
             }
             else
             {
-                //strQuery = "select ce.Number, REPLACE(CONVERT(VARCHAR(11), ce.Date, 106), ' ', '-') as Application_Date , ce.Salutaion + '' + ce.Name as Candidate_Name , isnull('Mr.'+ ce.Father_Name,'N/A') as Father_Name , lower(ce.Email) as Email_Address , ce.Mobile as Mobile_Number, a.Description as Application_Status from Certificate_Exam_Application ce " +
-                //                  ", Application_Status a where ce.Application_Status_ID = a.ID and ce.Application_Status_ID = " + applicationstatusid + " and  ce.Exam_ID = " + examid + " order by ce.Number asc";
-
                 //December_2024
                 parameters.Add(new SqlParameter("@applicationStatusId", applicationstatusid));
                 parameters.Add(new SqlParameter("@examId", examid));
                 strQuery = "select ce.Number, REPLACE(CONVERT(VARCHAR(11), ce.Date, 106), ' ', '-') as Application_Date , ce.Salutaion + '' + ce.Name as Candidate_Name , isnull('Mr.'+ ce.Father_Name,'N/A') as Father_Name , lower(ce.Email) as Email_Address , ce.Mobile as Mobile_Number, a.Description as Application_Status from Certificate_Exam_Application ce " +
                                  ", Application_Status a where ce.Application_Status_ID = a.ID and ce.Application_Status_ID = @applicationStatusId and  ce.Exam_ID = @examId order by ce.Number asc";
+
+                //strQuery = "select ce.Number, REPLACE(CONVERT(VARCHAR(11), ce.Date, 106), ' ', '-') as Application_Date , ce.Salutaion + '' + ce.Name as Candidate_Name , isnull('Mr.'+ ce.Father_Name,'N/A') as Father_Name , lower(ce.Email) as Email_Address , ce.Mobile as Mobile_Number, a.Description as Application_Status from Certificate_Exam_Application ce " +
+                //                  ", Application_Status a where ce.Application_Status_ID = a.ID and ce.Application_Status_ID = " + applicationstatusid + " and  ce.Exam_ID = " + examid + " order by ce.Number asc";
             }
 
             string sheetname = examname.Replace(",", "_") + "_Candidate_Details";
+           // dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
             dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, parameters.ToArray(), CommandType.Text, true);
+
 
             foreach (DataRow dr in dt.Rows)
             {

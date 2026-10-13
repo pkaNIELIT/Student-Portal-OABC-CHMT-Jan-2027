@@ -105,6 +105,32 @@
                 <PagerSettings Visible="False" />
             </asp:GridView>
         </div>
+         <div class="summary_block" id="Div1" runat="server">
+     <span>VAF ACF Payment Status </span>
+     <asp:Label ID="lblVafAcf" class="error" EnableTheming="False" runat="server"
+         ForeColor="#FF3300" Visible="False"></asp:Label>
+     <br />
+     <asp:GridView ID="GvVafAcf" runat="server" DataKeyNames="ID" AutoGenerateColumns="False"
+         Width="100%" OnSorting="gvVafAcf_Sorting" OnRowDataBound="gvVafAcf_RowDataBound">
+         <Columns>
+             <asp:BoundField HeaderStyle-Width="2%" HeaderText="#">
+                 <HeaderStyle Width="2%"></HeaderStyle>
+             </asp:BoundField>
+             <asp:BoundField DataField="Name" SortExpression="Name" HeaderStyle-Width="20%" HeaderText="Payment Mode">
+             <ItemStyle HorizontalAlign="Left" Width="20%" />
+             </asp:BoundField>
+             <asp:BoundField DataField="Pending" SortExpression="Pending" HeaderStyle-Width="15%"
+                 HeaderText="Pending">
+             </asp:BoundField>
+             <asp:BoundField DataField="Paidnotverified" SortExpression="Paidnotverified" HeaderStyle-Width="30%"
+                 HeaderText="Paid But Not Verified">
+             </asp:BoundField>
+             <asp:BoundField DataField="Paid" SortExpression="Paid" HeaderStyle-Width="15%" HeaderText="Paid">
+             </asp:BoundField>
+         </Columns>
+         <PagerSettings Visible="False" />
+     </asp:GridView>
+ </div>
     </div>
 </asp:Content>
 <asp:Content ID="Content6" ContentPlaceHolderID="cphNavigation" runat="Server">

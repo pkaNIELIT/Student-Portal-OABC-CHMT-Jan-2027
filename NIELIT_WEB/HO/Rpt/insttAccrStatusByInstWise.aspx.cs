@@ -86,8 +86,6 @@ public partial class insttAccrStatusByInstWise : BasePage
         {
             context = new EConnectContext();           
             Int32 instId = 0;
-
-
             if (DdlAccCentre.SelectedValue != "0")
                 instId = Convert.ToInt32(DdlAccCentre.SelectedValue);
             string vAccrNo = txtAccrNo.Text;

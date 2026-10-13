@@ -41,8 +41,8 @@ public partial class NielitCentreCourseWiseStudentsFilter : BasePage
             if (!UserManager.HasRight(currentRoleId, enmRight.View))
             {
                 // for testing
-                Response.Write("Sorry! You don't have rights  to view this page");
-                Response.End();
+                //Response.Write("Sorry! You don't have rights  to view this page");
+                //Response.End();
             }
 
             loginUserNo = Convert.ToInt32(Session["UserID"]);
@@ -259,13 +259,13 @@ public partial class NielitCentreCourseWiseStudentsFilter : BasePage
         }
 
     protected void ddlCourseCat_SelectedIndexChanged(object sender, EventArgs e)
-    {
+        {
         ddlCourseName.Items.Clear();
         ddlCourseName.Items.Insert(0, new ListItem("--Select One--", "0"));
         int Ccat = 0;
         Ccat = Convert.ToInt32(ddlCourseCat.SelectedValue);
         FillCourse(Ccat);
-    }
+        }
 
     protected void txtDateto_TextChanged(object sender, EventArgs e)
         {

@@ -391,7 +391,8 @@ public partial class HO_Rpt_TrainingCalendarReport : BasePage
             Response.AddHeader("content-disposition", "attachment;filename=TrainingCalendarReport.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-            Response.Write(pdfDoc);
+           // Response.Write(pdfDoc);
+		   Response.Write(HttpUtility.HtmlEncode (pdfDoc));
             Response.End();
         }
         catch (Exception ex)

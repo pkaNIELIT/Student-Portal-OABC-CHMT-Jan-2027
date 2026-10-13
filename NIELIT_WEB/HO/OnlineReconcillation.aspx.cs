@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Data.OleDb;
-using System.Data.SqlClient;                             //November_2024
+using System.Data.SqlClient;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -52,7 +52,7 @@ public partial class HO_OnlineReconcillation : BasePage
                 Int32 NEFTRTGS = Convert.ToInt32(enmPaymentMode.NEFTRTGS);
                 ListItem lst = new ListItem("--Select One--", "0");
                 var Category = from p in context.PaymentModes
-                               where p.ID != multicheque && p.ID != cash && p.ID != DemandDraft && p.ID != NEFTRTGS && p.ID !=7
+                               where p.ID != multicheque && p.ID != cash && p.ID != DemandDraft && p.ID != NEFTRTGS && p.ID != 7
                                orderby (p.Name)
                                select new { ValueField = p.ID, TextField = p.Name };
 
@@ -143,10 +143,13 @@ public partial class HO_OnlineReconcillation : BasePage
                                         if (demandNote != null)
                                         {
                                             Int32 coursexamcount = context.CourseExamApplications.Where(s => s.DemandNoteID == demandNote.ID).Count();
+                                            //---vaf acf start---------
+                                            Int32 coursexamvafacfcount = context.CourseExamVafAcfs.Where(s => s.DemandNoteID == demandNote.ID).Count();
+                                            //---vaf acf end-----------
                                             Int32 certificateexamcount = context.CertificateExamApplications.Where(s => s.DemandNoteID == demandNote.ID).Count();
                                             Int32 coursregcount = context.CourseRegistrationApplications.Where(s => s.DemandNoteID == demandNote.ID).Count();
 
-                                            if (demandNote.PaymentStatusID == Convert.ToInt32(enmPaymentStatus.Pending) && (coursexamcount > 0 || coursregcount > 0 || certificateexamcount > 0))
+                                            if (demandNote.PaymentStatusID == Convert.ToInt32(enmPaymentStatus.Pending) && (coursexamcount > 0 || coursexamvafacfcount > 0 || coursregcount > 0 || certificateexamcount > 0))
                                             {
                                                 var trans = (from r in context.OnlineTransaction
                                                              where r.DemandNoteID == demandNote.ID && r.ResponseStatusCode == "0300" && r.ResponseStatusMessage == "Success"
@@ -192,14 +195,13 @@ public partial class HO_OnlineReconcillation : BasePage
 
                                                         //context.Database.ExecuteSqlCommand("Update Certificate_Exam_Application set Application_Status_ID = " + statusID
                                                         //    + ", Payment_Status_ID = " + Convert.ToInt32(enmPaymentStatus.Paid) + " where Demand_Note_ID = " + objdemandnote.ID);
-
                                                         //November_2024
                                                         SqlParameter[] param1 = { new SqlParameter("@statusID", statusID),
                                                                                         new SqlParameter("@paymentStatus", Convert.ToInt32(enmPaymentStatus.Paid)),
                                                                                             new SqlParameter("@demandNoteID",  objdemandnote.ID)
-                                                                                                    };
+                                                                                };
                                                         context.Database.ExecuteSqlCommand("Update Certificate_Exam_Application set Application_Status_ID = @statusID "
-                                                                                        + ", Payment_Status_ID = @paymentStatus where Demand_Note_ID = @demandNoteID " , param1);
+                                                                                       + ", Payment_Status_ID = @paymentStatus where Demand_Note_ID = @demandNoteID ", param1);
                                                     }
                                                     else if (objdemandnote.enmApplicationType == enmApplicationType.CourseRegistrationApplication)
                                                     {
@@ -207,10 +209,8 @@ public partial class HO_OnlineReconcillation : BasePage
                                                             statusID = Convert.ToInt32(enmCourseApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT);
                                                         else
                                                             statusID = Convert.ToInt32(enmCourseApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT);
-
                                                         //context.Database.ExecuteSqlCommand("Update Course_Registration_Application set Application_Status_ID = " + statusID
                                                         //    + ", Payment_Status_ID = " + Convert.ToInt32(enmPaymentStatus.Paid) + " where Demand_Note_ID = " + objdemandnote.ID);
-
                                                         //November_2024
                                                         SqlParameter[] param2 = { new SqlParameter("@statusID", statusID),
                                                                                         new SqlParameter("@paymentStatus", Convert.ToInt32(enmPaymentStatus.Paid)),
@@ -219,32 +219,74 @@ public partial class HO_OnlineReconcillation : BasePage
                                                         context.Database.ExecuteSqlCommand("Update Course_Registration_Application set Application_Status_ID = @statusID "
                                                                                             + ", Payment_Status_ID = @paymentStatus where Demand_Note_ID = @demandNoteID ", param2);
 
+
                                                     }
                                                     else if (objdemandnote.enmApplicationType == enmApplicationType.CourseExamApplication)
                                                     {
-                                                        if (objdemandnote.enmDemandNoteType == enmDemandNoteType.Single)
+                                                        
+                                                        //Shivam Comment for vaf_acf----------------------------------
+                                                        if (demandNote.FeeTypeID == Convert.ToInt32(enmFeeType.ACF_VAF_fee))
                                                         {
-                                                            Int32 applicantType = (from c in context.CourseExamApplications
-                                                                                   where c.DemandNoteID == objdemandnote.ID
-                                                                                   select c.ApplicantTypeID).FirstOrDefault();
-                                                            if ((enmApplicantType)applicantType == enmApplicantType.Institute)
-                                                                statusID = Convert.ToInt32(enmCourseExamApplicationStatus.AppliedButPendingForInstituteVerification);
-                                                            else
-                                                                statusID = Convert.ToInt32(enmCourseExamApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT);
+                                                            var VerifiedAndVafAcfPaidByInstitute = Convert.ToInt32(enmVaf_AcfApplicationStatus.VerifiedAndVafAcfPaidByInstitute);
+                                                            var Paid = Convert.ToInt32(enmPaymentStatus.Paid);
+
+                                                            SqlParameter[] para2 ={
+				                                                            new SqlParameter("@StatusID",VerifiedAndVafAcfPaidByInstitute),
+                                                                            new SqlParameter("@PaidStatus",Paid),
+                                                                            new SqlParameter("@DemandNoteID",demandNote.ID)};
+
+                                                            context.Database.ExecuteSqlCommand("Update Course_Exam_Vaf_ACF set Application_Status_ID = @StatusID " +
+                                                            ", Payment_Status_ID = @PaidStatus where Demand_Note_ID = @DemandNoteID",para2);
+
+                                                            IQueryable<CourseExamVafAcf> tempAppl = context.CourseExamVafAcfs.Where(s => s.DemandNoteID == demandNote.ID);
+
+                                                            foreach (CourseExamVafAcf appl in tempAppl)
+                                                            {
+                                                                //var sqlquerytest = "Update Course_Exam_Application set Application_Status_ID = " + Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationVerifiedByInstitute)
+                                                                //  + ",Is_Verified_By_Institute = 1 ,Verified_On_By_Institute=" + DateTime.Now + " where Candidate_ID = " + appl.CandidateID + " and Course_Category_ID = " + appl.CourseCategoryID + " and Course_ID =" + appl.CourseID + " and Exam_ID=" + appl.ExamID + " and Institute_ID=" + appl.InstituteID;
+
+                                                                SqlParameter[] para3 ={
+				                                                            new SqlParameter("@StatusID",Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationVerifiedByInstitute)),
+                                                                            new SqlParameter("@PaidStatus",Paid),
+                                                                            new SqlParameter("@CandID",appl.CandidateID),
+                                                                            new SqlParameter("@CourseCatID",appl.CourseCategoryID),
+                                                                            new SqlParameter("@CourseID",appl.CourseID),
+                                                                            new SqlParameter("@ExamID",appl.ExamID),
+                                                                            new SqlParameter("@InstituteID",appl.InstituteID)
+                                                                            };
+
+                                                                //context.Database.ExecuteSqlCommand("Update Course_Exam_Application set Application_Status_ID = " + Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationVerifiedByInstitute)
+                                                                // + ",Is_Verified_By_Institute = 1 ,Verified_On_By_Institute= GETDATE() where Candidate_ID = " + appl.CandidateID + " and Course_Category_ID = " + appl.CourseCategoryID + " and Course_ID =" + appl.CourseID + " and Exam_ID=" + appl.ExamID + " and Institute_ID=" + appl.InstituteID);
+                                                                context.Database.ExecuteSqlCommand("Update Course_Exam_Application set Application_Status_ID = @StatusID " +
+                                                                " ,Is_Verified_By_Institute = 1 ,Verified_On_By_Institute= GETDATE() where Candidate_ID = @CandID and Course_Category_ID = @CourseCatID and Course_ID =@CourseID and Exam_ID = @ExamID and Institute_ID=@InstituteID",para3 );
+                                                            }
+
                                                         }
+                                                        //-----------------------------------shivam comment end
                                                         else
-                                                            statusID = Convert.ToInt32(enmCourseExamApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT);
-
-                                                        //context.Database.ExecuteSqlCommand("Update Course_Exam_Application set Application_Status_ID = " + statusID
-                                                        //    + ", Payment_Status_ID = " + Convert.ToInt32(enmPaymentStatus.Paid) + " where Demand_Note_ID = " + objdemandnote.ID);
-
-                                                        //November_2024
-                                                        SqlParameter[] param3 = { new SqlParameter("@statusID", statusID),
+                                                        {
+                                                            if (objdemandnote.enmDemandNoteType == enmDemandNoteType.Single)
+                                                            {
+                                                                Int32 applicantType = (from c in context.CourseExamApplications
+                                                                                       where c.DemandNoteID == objdemandnote.ID
+                                                                                       select c.ApplicantTypeID).FirstOrDefault();
+                                                                if ((enmApplicantType)applicantType == enmApplicantType.Institute)
+                                                                    statusID = Convert.ToInt32(enmCourseExamApplicationStatus.AppliedButPendingForInstituteVerification);
+                                                                else
+                                                                    statusID = Convert.ToInt32(enmCourseExamApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT);
+                                                            }
+                                                            else
+                                                                statusID = Convert.ToInt32(enmCourseExamApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT);
+                                                            //context.Database.ExecuteSqlCommand("Update Course_Exam_Application set Application_Status_ID = " + statusID
+                                                            //    + ", Payment_Status_ID = " + Convert.ToInt32(enmPaymentStatus.Paid) + " where Demand_Note_ID = " + objdemandnote.ID);
+                                                            //November_2024
+                                                            SqlParameter[] param3 = { new SqlParameter("@statusID", statusID),
                                                                                         new SqlParameter("@paymentStatus", Convert.ToInt32(enmPaymentStatus.Paid)),
                                                                                             new SqlParameter("@demandNoteID",  objdemandnote.ID)
                                                                                                     };
-                                                        context.Database.ExecuteSqlCommand("Update Course_Exam_Application set Application_Status_ID = @statusID "
-                                                                                            + ", Payment_Status_ID = @paymentStatus where Demand_Note_ID = @demandNoteID ", param3);
+                                                            context.Database.ExecuteSqlCommand("Update Course_Exam_Application set Application_Status_ID = @statusID "
+                                                                                                + ", Payment_Status_ID = @paymentStatus where Demand_Note_ID = @demandNoteID ", param3);
+                                                        }
                                                     }
                                                     context.SaveChanges();
                                                     ValidateRecords = ValidateRecords + 1;

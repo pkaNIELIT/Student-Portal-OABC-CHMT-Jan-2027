@@ -95,6 +95,8 @@
                             <asp:ListItem Value="0" Text="--Select One--"></asp:ListItem>
                         </asp:DropDownList>
                     </ContentTemplate>
+		<Triggers>
+                    </Triggers>
                 </asp:UpdatePanel>
             </td>
         </tr>
@@ -155,8 +157,8 @@
                                 <br />
                                 <%--<asp:TextBox ID="txtCertIssueDate" runat="server" Text='<%# Eval("certificateIssueDate") %>'></asp:TextBox>--%>
                                 <%--<asp:TextBox ID="txtCertIssueDate" runat="server" Text='<%# Eval("certificateIssueDate") %>' type="date"></asp:TextBox>--%>
-                                <asp:TextBox ID="txtCertIssueDate" runat="server" TextMode="Date" Text='<%# Eval("certificateIssueDate") %>' 
-              />
+                                <asp:TextBox ID="txtCertIssueDate" runat="server" TextMode="Date"   />
+		  <asp:Label ID="lblCertIssueDate" runat="server"  Text='<%# Eval("lblCertIssueDate") %>'    />
 
 
                             </ItemTemplate>

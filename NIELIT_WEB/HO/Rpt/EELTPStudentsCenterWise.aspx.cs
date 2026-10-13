@@ -59,7 +59,9 @@ public partial class EELTPStudentsCenterWise : BasePage
                 }
                 else
                 {
-                    Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                    //Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+		string urldecoded=HttpUtility.HtmlDecode (GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+		Response.Write(urldecoded);
                     Response.End();
                     return;
                 }
@@ -208,6 +210,12 @@ public partial class EELTPStudentsCenterWise : BasePage
                     tdRow10.Text = ds.Tables[0].Rows[i]["TPName"].ToString();
                     tdRow10.HorizontalAlign = HorizontalAlign.Center;
                     tr.Cells.Add(tdRow10);
+		
+		    TableCell tdRow10a = new TableCell();
+                    tdRow10a.Width = Unit.Percentage(15);
+                    tdRow10a.Text = ds.Tables[0].Rows[i]["AccrNo"].ToString();
+                    tdRow10a.HorizontalAlign = HorizontalAlign.Center;
+                    tr.Cells.Add(tdRow10a);
 
                     TableCell tdRow11 = new TableCell();
                     tdRow11.Width = Unit.Percentage(15);
@@ -269,7 +277,7 @@ public partial class EELTPStudentsCenterWise : BasePage
            datefrom = Convert.ToDateTime(Decrypt(HttpUtility.UrlDecode(Request.QueryString["startDate"])));
            dateto = Convert.ToDateTime(Decrypt(HttpUtility.UrlDecode(Request.QueryString["endDate"])));          
 
-           tc1.ColumnSpan = 18;
+           tc1.ColumnSpan = 19;
            tc1.Text = "MIS Report of Student Details of ProjectWise CenterWise From " + datefrom.ToString("dd-MMM-yyyy") + " To " + dateto.ToString("dd-MMM-yyyy") + ""; //" + ddlProjectName.SelectedItem.Text + "";
 
            tc1.HorizontalAlign = HorizontalAlign.Center;
@@ -283,7 +291,7 @@ public partial class EELTPStudentsCenterWise : BasePage
            TableHeaderCell tc2 = new TableHeaderCell();
            tc2.Width = Unit.Percentage(100);
 
-           tc2.ColumnSpan = 18;
+           tc2.ColumnSpan = 19;
            tc2.Text = "Report Generated on: " + System.DateTime.Now.ToLongDateString();
            tc2.HorizontalAlign = HorizontalAlign.Right;
            th2.Cells.Add(tc2);
@@ -379,6 +387,12 @@ public partial class EELTPStudentsCenterWise : BasePage
             tcCol11.HorizontalAlign = HorizontalAlign.Center;
             th.Cells.Add(tcCol11);
 
+	    TableHeaderCell tcCol11a = new TableHeaderCell();
+            tcCol11a.Width = Unit.Percentage(5);
+            tcCol11a.Text = "Accr No";
+            tcCol11a.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol11a);
+
             TableHeaderCell tcCol14 = new TableHeaderCell();
             tcCol14.Width = Unit.Percentage(20);
             tcCol14.Text = "Batch Name/Code ";
@@ -450,7 +464,8 @@ public partial class EELTPStudentsCenterWise : BasePage
             Response.AddHeader("content-disposition", "attachment;filename=MisReportProjectWiseCenterWiseEELTP.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
             
-            Response.Write(pdfDoc);
+           // Response.Write(pdfDoc);
+	      Response.Write(HttpUtility.HtmlEncode (pdfDoc));
             Response.End();           
         }
         catch (Exception ex)
@@ -496,6 +511,14 @@ public partial class EELTPStudentsCenterWise : BasePage
             ShowData();
             divReportData.Controls.Add(tbl);
             divReportData.Visible = true;
+		//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=EELTPStudentDetail.xls");
             Response.Charset = "";

@@ -63,10 +63,10 @@
             </div>
         </div>
     </asp:Panel>--%>
-    <%--<uc1:SearchBar ID="ucSearchBar" OnLnkBtnResetSearch="SearchBar_Reset" SearchTextToolTip="Search by Updation Detail "
+    <uc1:SearchBar ID="ucSearchBar" OnLnkBtnResetSearch="SearchBar_Reset" SearchTextToolTip="Search by Annexure No or Status "
         OnLnkBtnGO="SearchBar_ApplySearch" runat="server" AutoCompleteFirstRowSelected="True"
         AutoCompleteMinimumPrefixLength="1" AutoCompleteServiceMethod="GetSearchText"
-        AutoCompleteCompletionSetCount="10" />--%>
+        AutoCompleteCompletionSetCount="10" />
 </asp:Content>
 <asp:Content ID="Content4" ContentPlaceHolderID="cphBreadScrum" runat="Server">
     <uc4:BreadCrumb ID="BreadCrumb2" runat="server" />
@@ -75,7 +75,7 @@
 
     <asp:MultiView ID="mltvTab" runat="server" ActiveViewIndex="0">
         <asp:View ID="List" runat="server">
-          <%--  <table class="sample2" id="tbls2" runat="server" cellpadding="0" cellspacing="0" width="100%">
+            <%--    <table class="sample2" id="tbls2" runat="server" cellpadding="0" cellspacing="0" width="100%">
                 <tr>
                     <td style="width: 50%;" valign="top">
                         <asp:Label ID="LabelCourseName"
@@ -120,7 +120,7 @@
                 </tr>
             </table>--%>
 
-  <%--          <div style="text-align: right; margin-top: 10px">
+            <%--            <div style="text-align: right; margin-top: 10px">
                 <asp:Button ID="btnView" runat="server"
                     Text="Show Data"
                     OnClick="btnView_Click" />
@@ -155,30 +155,36 @@
                             <Columns>
 
                                 <%-- Serial Number --%>
-                                <asp:BoundField DataField="SNo" HeaderText="#" ReadOnly="true">
+                                <asp:BoundField DataField="SNo" HeaderText="S.No" ReadOnly="true">
                                     <ItemStyle HorizontalAlign="Right" />
-                                    <HeaderStyle Width="5%" />
+                                    <HeaderStyle Width="4%" Wrap="False" />
                                 </asp:BoundField>
 
-                                <%-- Candidate ID --%>
+                                <%-- Registrtion number --%>
                                 <asp:HyperLinkField
                                     DataNavigateUrlFields="requestNo"
                                     DataNavigateUrlFormatString="UpdationRequestDocVerification.aspx?Key={0}&Back=1"
-                                    DataTextField="CandID"
-                                    HeaderText="Candidate ID"
-                                    SortExpression="CandID">
-                                    <HeaderStyle Width="8%" />
+                                    DataTextField="regnNo"
+                                    HeaderText="Registration No"
+                                    SortExpression="regnNo">
+                                    <HeaderStyle Width="11%" Wrap="False" />
                                     <ItemStyle HorizontalAlign="Left" />
                                 </asp:HyperLinkField>
+
+                                <%-- Annexure Number --%>
+                                <asp:BoundField DataField="AnnxNumb" HeaderText="Annex No" ReadOnly="true">
+                                    <ItemStyle HorizontalAlign="Left" />
+                                    <HeaderStyle Width="10%" Wrap="False" />
+                                </asp:BoundField>
 
                                 <%-- Request Number --%>
                                 <asp:HyperLinkField
                                     DataNavigateUrlFields="requestNo"
                                     DataNavigateUrlFormatString="UpdationRequestDocVerification.aspx?Key={0}&Back=1"
                                     DataTextField="requestNo"
-                                    HeaderText="Request Number"
+                                    HeaderText="Request No"
                                     SortExpression="requestNo">
-                                    <HeaderStyle Width="10%" />
+                                    <HeaderStyle Width="10%" Wrap="False" />
                                     <ItemStyle HorizontalAlign="Left" />
                                 </asp:HyperLinkField>
 
@@ -189,7 +195,7 @@
                                     DataTextField="updateFieldID"
                                     HeaderText="Request Details"
                                     SortExpression="updateFieldID">
-                                    <HeaderStyle Width="30%" />
+                                    <HeaderStyle Width="25%" Wrap="False" />
                                     <ItemStyle HorizontalAlign="Left" />
                                 </asp:HyperLinkField>
 
@@ -200,14 +206,14 @@
                                     DataTextField="newValue"
                                     HeaderText="Requested Updation"
                                     SortExpression="newValue">
-                                    <HeaderStyle Width="30%" />
+                                    <HeaderStyle Width="25%" Wrap="False" />
                                     <ItemStyle HorizontalAlign="Left" />
                                 </asp:HyperLinkField>
 
                                 <%-- Requested date --%>
                                 <asp:BoundField DataField="enterDate" HeaderText="Request Date"
-                                    SortExpression="enterDate" DataFormatString="{0:dd-MMM-yyyy}">
-                                    <HeaderStyle Width="12%" />
+                                    SortExpression="enterDate" DataFormatString="{0:dd/MM/yyyy}">
+                                    <HeaderStyle Width="10%" Wrap="False" />
                                     <ItemStyle HorizontalAlign="Left" />
                                 </asp:BoundField>
 
@@ -251,30 +257,37 @@
 
             <br />
             <asp:Label ID="LabelNote" runat="server" ForeColor="black" Style="font-size: 14px;">
-            <b>Please Read Carefully:</b><br />
-            &bull; If any document requires further review, the entire request should be placed On Hold. In such cases, do not verify or reject any document. Click the 'Hold Request' button.<br />
-            &bull; If one or more documents are found to be incorrect and are rejected, carefully review the request before clicking the Final Submit button.
+           <b>Please Read Carefully:</b><br />
+            • If any document requires further review or correction, click the <b>'Hold'</b> button to put that document on hold.<br />
+            • <b>First Hold:</b> If a document is kept on hold for the first time, the candidate will be allowed to re-upload the required document.<br />
+            • <b>Second Hold:</b> If the re-uploaded document is again kept on hold for the second time, the <b>HO must upload the document received from the candidate via email</b> and verify the document.<br />
             </asp:Label>
-
             <br />
             <br />
 
             <table class="sample2" cellpadding="2" cellspacing="0" width="100%">
                 <tr>
-                    <td><b>Candidate ID :</b></td>
+                    <td><b>Registration Number :</b></td>
                     <td>
-                        <asp:Label ID="lblCandidateID" runat="server" />
+                        <asp:Label ID="lblregnNumber" runat="server" />
                     </td>
 
                     <td><b>Request No :</b></td>
                     <td>
                         <asp:Label ID="lblRequestNo" runat="server" />
                     </td>
-					<td><b>Annexure Number :</b></td>
+
+                    <td><b>Annexure Number :</b></td>
                     <td>
                         <asp:Label ID="lblAnnexureNumber" runat="server" />
-                    </td>               
-                     </tr>
+                    </td>
+
+                    <td><b>Course Level:</b></td>
+                    <td>
+                        <asp:Label ID="lblCourseLevel" runat="server" />
+                    </td>
+
+                </tr>
             </table>
 
             <br />
@@ -288,26 +301,32 @@
                 <Columns>
                     <asp:BoundField
                         DataField="UpdateField"
-                        HeaderText="Request Details" />
+                        HeaderText="Request Details">
+                        <HeaderStyle Width="14%" Wrap="False" />
+                        <ItemStyle HorizontalAlign="Left" />
+                    </asp:BoundField>
+
+
                     <asp:BoundField
                         DataField="UpdateValue"
-                        HeaderText="Requested Updation" />
+                        HeaderText="Updation">
+                        <HeaderStyle Width="23%" Wrap="False" />
+                        <ItemStyle HorizontalAlign="Left" />
+                    </asp:BoundField>
 
-                    <%--<asp:BoundField
-                        DataField="FileName"
-                        HeaderText="Document Name" />
+
+
+                    <asp:BoundField
+                        DataField="reupload"
+                        HeaderText="ReUploaded">
+                        <HeaderStyle Width="14%" Wrap="False" />
+                        <ItemStyle HorizontalAlign="Center" />
+                    </asp:BoundField>
+
 
                     <asp:TemplateField HeaderText="Document">
-                        <ItemTemplate>
-                            <asp:HyperLink ID="lnkDocument"
-                                runat="server"
-                                Text="View Document"
-                                NavigateUrl='<%# Eval("FilePath") %>'
-                                Target="_blank" />
-                        </ItemTemplate>
-                    </asp:TemplateField>--%>
-
-                    <asp:TemplateField HeaderText="Document">
+                        <HeaderStyle Width="9%" Wrap="False" />
+                        <ItemStyle HorizontalAlign="Left" />
                         <ItemTemplate>
                             <asp:HyperLink ID="lnkDocument"
                                 runat="server"
@@ -318,6 +337,8 @@
                     </asp:TemplateField>
 
                     <asp:TemplateField HeaderText="Verification">
+                        <HeaderStyle Width="10%" Wrap="False" />
+                        <ItemStyle HorizontalAlign="Center" />
                         <ItemTemplate>
 
                             <asp:Button ID="btnVerify"
@@ -331,6 +352,8 @@
                     </asp:TemplateField>
 
                     <asp:TemplateField HeaderText="Rejection">
+                        <HeaderStyle Width="10%" Wrap="False" />
+                        <ItemStyle HorizontalAlign="Center" />
                         <ItemTemplate>
 
                             <asp:Button ID="btnReject"
@@ -342,17 +365,24 @@
 
                         </ItemTemplate>
                     </asp:TemplateField>
-					<asp:TemplateField HeaderText="Hold">
+
+                    <asp:TemplateField HeaderText="Hold">
+                        <HeaderStyle Width="10%" Wrap="False" />
+                        <ItemStyle HorizontalAlign="Center" />
                         <ItemTemplate>
                             <asp:Button ID="btnHold"
                                 runat="server"
-                                Text='<%# Convert.ToBoolean(Eval("docsHold")) ? "On Hold" : "Hold" %>' 
-                                CommandName="Hold" 
+                                Text='<%# Convert.ToBoolean(Eval("docsHold")) ? "On Hold" : "Hold" %>'
+                                CommandName="Hold"
                                 CommandArgument='<%# Eval("ID") %>' Enabled='<%# !Convert.ToBoolean(Eval("docsHold")) %>' />
 
                         </ItemTemplate>
                     </asp:TemplateField>
+
+
                     <asp:TemplateField HeaderText="Remark">
+                        <HeaderStyle Width="10%" Wrap="False" />
+                        <ItemStyle HorizontalAlign="Left" />
                         <ItemTemplate>
                             <asp:TextBox ID="txtRemark"
                                 runat="server"
@@ -369,7 +399,7 @@
 
             <asp:Label ID="LabelReject" runat="server" ForeColor="Red" Style="font-size: 14px;">
             <b>Note:</b><br />
-            &bull; In case any document is found to be incorrect or invalid, please enter the reason for rejection in the <b>Remark</b> field and then click the <b>Reject</b> button to reject that document.<br />
+            &bull; In case any document is found to be incorrect or invalid and is to be Rejected/Hold, please enter the reason for rejection/hold in the <b>Remark</b> field and then click the <b>Reject/Hold</b> button to reject/hold that document.<br />
             &bull; Please ensure that the remarks entered are clear, specific, and appropriate, as they will be communicated to the candidate for necessary corrective action.
             </asp:Label>
 
@@ -437,6 +467,7 @@
             <asp:Button ID="btnBack"
                 runat="server"
                 Text="Back"
+                CausesValidation="false"
                 OnClick="btnBack_Click" />
             &nbsp;&nbsp;
             <asp:Button ID="btnFinalSubmit"
@@ -444,12 +475,92 @@
                 runat="server"
                 Text="Final Submit"
                 OnClick="btnFinalSubmit_Click"
-                OnClientClick="return confirm('No further changes can be made once Final Submit is done.\n\nClick OK to proceed or Cancel to stay on this page.');"/>
-            <%--&nbsp;&nbsp;
-            <asp:Button ID="BtnKeepOnHold"
+                OnClientClick="return confirm('No further changes can be made once Final Submit is done.\n\nClick OK to proceed or Cancel to stay on this page.');" />
+
+            &nbsp;&nbsp;
+
+            <asp:Button ID="btnSentApproval"
+                Visible="false"
                 runat="server"
-                Text="Hold Request"
-                OnClick="BtnKeepOnHold_Click" />--%>
+                Text="Send for Approval"
+                OnClick="btnSentApproval_Click"
+                OnClientClick="return confirm('Are you sure, request is being sent for approval?');" />
+
+            &nbsp;&nbsp;
+
+            <asp:Button ID="btnSendHoldMail"
+                Visible="false"
+                 runat="server"
+                 Text="Send Hold Mail"
+                 OnClick="btnSendHoldMail_Click"
+                 OnClientClick="return confirm('Are you sure you want to send the consolidated hold mail?');" />
+
+             &nbsp;&nbsp;
+
+            <asp:Button ID="btnDownloadDocuments"
+                runat="server"
+                Text="Download Documents"
+                Visible="false"
+                CausesValidation="false"
+                OnClick="btnDownloadDocuments_Click" />
+
+            &nbsp;&nbsp;
+
+            <asp:Panel ID="pnlApprovalDetails"
+                runat="server"
+                Visible="false">
+
+                <br />
+
+
+                <table class="sample2" cellpadding="5" cellspacing="0" width="100%">
+                    <tr>
+                        <td style="width: 20%;">
+                            <b>E-file Number :</b>
+                        </td>
+
+                        <td style="width: 30%;">
+                            <asp:TextBox ID="txtEfileNumber"
+                                runat="server"
+                                Width="200px"
+                                MaxLength="100">
+                            </asp:TextBox>
+
+                            <asp:RequiredFieldValidator
+                                ID="rfvEfileNumber"
+                                runat="server"
+                                ControlToValidate="txtEfileNumber"
+                                ErrorMessage="E-file Number is required."
+                                ForeColor="Red"
+                                Display="Dynamic">
+                            </asp:RequiredFieldValidator>
+                        </td>
+
+                        <td style="width: 20%;">
+                            <b>Approval Date :</b>
+                        </td>
+
+                        <td style="width: 30%;">
+                            <asp:TextBox ID="txtApprovalDate"
+                                runat="server"
+                                TextMode="Date"
+                                Width="150px">
+                            </asp:TextBox>
+
+                            <asp:RequiredFieldValidator
+                                ID="rfvApprovalDate"
+                                runat="server"
+                                ControlToValidate="txtApprovalDate"
+                                ErrorMessage="Approval Date is required."
+                                ForeColor="Red"
+                                Display="Dynamic">
+                            </asp:RequiredFieldValidator>
+                        </td>
+                    </tr>
+                </table>
+
+            </asp:Panel>
+
         </asp:View>
     </asp:MultiView>
 </asp:Content>

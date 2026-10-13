@@ -28,26 +28,25 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
     {
         try
         {
-            //if (!IsSessionAlive())
-            //{
-            //    Response.Redirect("~/Index.aspx");
-            //    return;
-            //}
+            if (!IsSessionAlive())
+            {
+                Response.Redirect("~/Index.aspx");
+                return;
+            }
 
-            //currentRoleId = Convert.ToInt32(Session["RoleID"]);
+            currentRoleId = Convert.ToInt32(Session["RoleID"]);
 
-            //if (!UserManager.HasRight(currentRoleId, enmRight.View))
-            //{
-            //    Response.Write("Sorry! You don't have rights  to view this page");
-            //    Response.End();
-            //}
+            if (!UserManager.HasRight(currentRoleId, enmRight.View))
+            {
+                Response.Write("Sorry! You don't have rights  to view this page");
+                Response.End();
+            }
 
-          
 
-            //loginUserType = (UserType)Session["UserType"];
-            //entityID = Convert.ToInt64(Session["EntityID"]);
-            //entityID = 45000003;
-            entityID = 2492;
+
+            loginUserType = (UserType)Session["UserType"];
+            entityID = Convert.ToInt64(Session["EntityID"]);
+
 
             if (!checkUser())
             {
@@ -55,21 +54,17 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
                 Response.End();
             }
 
-            //entityID = 2492;
+
             if (!IsPostBack)
             {
-                //entityID = Convert.ToInt64(Session["EntityID"]);
-           //entityID = 45000003;
+                entityID = Convert.ToInt64(Session["EntityID"]);
+
 
                 tbl.Width = Unit.Percentage(100);
 
-               entityID = 2492;
-
-                // for O level
-                //int courseID = enm
 
                 FillProjects();
-                //FillInstitutes();
+
             }
         }
         catch (Exception ex)
@@ -124,7 +119,7 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
                 {
                     command.CommandType = CommandType.StoredProcedure;
                     command.Parameters.Clear();
-                 //   command.Parameters.AddWithValue("@entityid", entityID);
+                    //   command.Parameters.AddWithValue("@entityid", entityID);
 
 
                     using (SqlDataAdapter da = new SqlDataAdapter(command))
@@ -195,7 +190,7 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
                     else
                     {
                         btnDownload.Visible = false;
-                        btnDownloadpdf.Visible = false ;
+                        btnDownloadpdf.Visible = false;
                         lblMessage.Visible = true;
                         lblMessage.Text = dt.Rows.Count == 0 ? "No record found." : "";
                     }
@@ -223,7 +218,7 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
     }
     protected void btnShowData_Click(object sender, EventArgs e)
     {
-        
+
         if (!isValidForm())
             return;
 
@@ -280,7 +275,7 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
             PdfWriter writer = PdfWriter.GetInstance(pdfDoc, memoryStream);
             pdfDoc.Open();
 
-            
+
             // important to change, if number of columns changes
             PdfPTable pdfTable = new PdfPTable(32);
             pdfTable.WidthPercentage = 100;
@@ -290,12 +285,12 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
 
 
 
-       
+
             Font titleFont = new Font(Font.FontFamily.HELVETICA, 8f, Font.BOLD, BaseColor.WHITE);
             Font headerFont = new Font(Font.FontFamily.HELVETICA, 4f, Font.BOLD, BaseColor.WHITE);
             Font cellFont = new Font(Font.FontFamily.HELVETICA, 4f, Font.NORMAL, BaseColor.BLACK);
 
-            string imagePath = Server.MapPath("../../images/NIELIT-Logo.png"); 
+            string imagePath = Server.MapPath("../../images/NIELIT-Logo.png");
 
 
             PdfPTable headertable = new PdfPTable(2);
@@ -330,7 +325,7 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
             pdfDoc.Add(new Paragraph("\n"));
 
 
-         
+
 
             BaseColor headerBg = new BaseColor(39, 59, 110);
             BaseColor alternateRowBg = new BaseColor(230, 240, 240); // #E6F0F0 light blue-ish
@@ -338,7 +333,7 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
 
             // Add main title header
             PdfPCell cell = new PdfPCell(new Phrase("Project Complete Data", titleFont));
-            cell.Colspan = 32;  
+            cell.Colspan = 32;
             cell.HorizontalAlignment = Element.ALIGN_CENTER;
             cell.BackgroundColor = headerBg;
             pdfTable.AddCell(cell);
@@ -361,19 +356,10 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
                 pdfTable.AddCell(cell);
             }
 
-            int testing = 10;
-
-            loadingtxt.Text = "setirnsdf"; //test
-
-
             // Add data rows with alternating blue shades
             for (int i = 0; i < ds.Tables[0].Rows.Count; i++)
             {
-
-
-                testing = i;
-
-                BaseColor currentRowBg = (i % 2 == 0) ? alternateRowBg : rowBg; 
+                BaseColor currentRowBg = (i % 2 == 0) ? alternateRowBg : rowBg;
                 // Sr. No.
                 cell = new PdfPCell(new Phrase((i + 1).ToString(), cellFont));
                 cell.BackgroundColor = currentRowBg;
@@ -381,7 +367,7 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
                 pdfTable.AddCell(cell);
 
                 // Assuming 'ds' is a DataSet, 'pdfTable' is a PdfPTable, 'cellFont' is a Font, 'currentRowBg' is a BaseColor, and 'i' is the row index
-               
+
 
                 // NIELIT Centre
                 cell = new PdfPCell(new Phrase(string.IsNullOrEmpty(ds.Tables[0].Rows[i]["NIELIT Centre"].ToString()) ? "-" : ds.Tables[0].Rows[i]["NIELIT Centre"].ToString(), cellFont));
@@ -458,11 +444,11 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
                 pdfTable.AddCell(cell);
 
                 // Date of Birth
-                cell = new PdfPCell(new Phrase(ds.Tables[0].Rows[i]["Date of Birth"] == DBNull.Value ? "-" : Convert.ToDateTime(ds.Tables[0].Rows[i]["Date of Birth"]).ToString("dd-MMM-yyyy"), cellFont));
+                cell = new PdfPCell(new Phrase(ds.Tables[0].Rows[i]["Date of Birth"] == DBNull.Value ? "-" : ds.Tables[0].Rows[i]["Date of Birth"].ToString(), cellFont));
                 cell.BackgroundColor = currentRowBg;
                 cell.HorizontalAlignment = Element.ALIGN_CENTER;
                 pdfTable.AddCell(cell);
-              
+
 
                 // Course
                 cell = new PdfPCell(new Phrase(string.IsNullOrEmpty(ds.Tables[0].Rows[i]["Course"].ToString()) ? "-" : ds.Tables[0].Rows[i]["Course"].ToString(), cellFont));
@@ -471,13 +457,13 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
                 pdfTable.AddCell(cell);
 
                 // Batch Start Date
-                cell = new PdfPCell(new Phrase(ds.Tables[0].Rows[i]["Batch Start Date"] == DBNull.Value ? "-" : Convert.ToDateTime(ds.Tables[0].Rows[i]["Batch Start Date"]).ToString("dd-MMM-yyyy"), cellFont));
+                cell = new PdfPCell(new Phrase(ds.Tables[0].Rows[i]["Batch Start Date"] == DBNull.Value ? "-" : ds.Tables[0].Rows[i]["Batch Start Date"].ToString(), cellFont));
                 cell.BackgroundColor = currentRowBg;
                 cell.HorizontalAlignment = Element.ALIGN_CENTER;
                 pdfTable.AddCell(cell);
 
                 // Batch End Date
-                cell = new PdfPCell(new Phrase(ds.Tables[0].Rows[i]["Batch End Date"] == DBNull.Value ? "-" : Convert.ToDateTime(ds.Tables[0].Rows[i]["Batch End Date"]).ToString("dd-MMM-yyyy"), cellFont));
+                cell = new PdfPCell(new Phrase(ds.Tables[0].Rows[i]["Batch End Date"] == DBNull.Value ? "-" : ds.Tables[0].Rows[i]["Batch End Date"].ToString(), cellFont));
                 cell.BackgroundColor = currentRowBg;
                 cell.HorizontalAlignment = Element.ALIGN_CENTER;
                 pdfTable.AddCell(cell);
@@ -571,8 +557,6 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
                 cell.BackgroundColor = currentRowBg;
                 cell.HorizontalAlignment = Element.ALIGN_CENTER;
                 pdfTable.AddCell(cell);
-
-     
             }
 
             // Add table to document
@@ -587,10 +571,6 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
             Response.BinaryWrite(memoryStream.ToArray());
             Response.Flush();
-
-            // loading code
-            loadingtxt.Text = Convert.ToString(testing) + '%';
-
             HttpContext.Current.ApplicationInstance.CompleteRequest();
         }
         catch (Exception ex)
@@ -741,12 +721,12 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
                             // Date of Birth
                             TableCell tdDOB = new TableCell();
                             tdDOB.Width = Unit.Percentage(5);
-                            tdDOB.Text = ds.Tables[0].Rows[i]["Date of Birth"] == DBNull.Value ? "-" : Convert.ToDateTime(ds.Tables[0].Rows[i]["Date of Birth"]).ToString("dd-MMM-yyyy");
+                            tdDOB.Text = ds.Tables[0].Rows[i]["Date of Birth"] == DBNull.Value ? "-" : ds.Tables[0].Rows[i]["Date of Birth"].ToString();
                             tdDOB.HorizontalAlign = HorizontalAlign.Center;
                             tr.Cells.Add(tdDOB);
 
-                 
-                          
+
+
 
                             // Course Enrolled
                             TableCell tdCourse = new TableCell();
@@ -758,14 +738,14 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
                             // Batch Start Date
                             TableCell tdBatchStartDate = new TableCell();
                             tdBatchStartDate.Width = Unit.Percentage(5);
-                            tdBatchStartDate.Text = ds.Tables[0].Rows[i]["Batch Start Date"] == DBNull.Value ? "-" : Convert.ToDateTime(ds.Tables[0].Rows[i]["Batch Start Date"]).ToString("dd-MMM-yyyy");
+                            tdBatchStartDate.Text = ds.Tables[0].Rows[i]["Batch Start Date"] == DBNull.Value ? "-" : ds.Tables[0].Rows[i]["Batch Start Date"].ToString();
                             tdBatchStartDate.HorizontalAlign = HorizontalAlign.Center;
                             tr.Cells.Add(tdBatchStartDate);
 
                             // Batch End Date
                             TableCell tdBatchEndDate = new TableCell();
                             tdBatchEndDate.Width = Unit.Percentage(5);
-                            tdBatchEndDate.Text = ds.Tables[0].Rows[i]["Batch End Date"] == DBNull.Value ? "-" : Convert.ToDateTime(ds.Tables[0].Rows[i]["Batch End Date"]).ToString("dd-MMM-yyyy");
+                            tdBatchEndDate.Text = ds.Tables[0].Rows[i]["Batch End Date"] == DBNull.Value ? "-" : ds.Tables[0].Rows[i]["Batch End Date"].ToString();
                             tdBatchEndDate.HorizontalAlign = HorizontalAlign.Center;
                             tr.Cells.Add(tdBatchEndDate);
 
@@ -874,7 +854,7 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
                             tdDropOut.HorizontalAlign = HorizontalAlign.Center;
                             tr.Cells.Add(tdDropOut);
 
-                            
+
                             tbl.Rows.Add(tr);
                         }
                     }
@@ -1169,7 +1149,7 @@ public partial class HO_Rpt_ProjectCompleteData : BasePage
         lblMessage.Text = string.Empty;
         lblerror.Visible = false;
         ddlproject.SelectedIndex = 0;
-        
+
         uPnlGrid.Update();
         gvMain.DataSource = null;
         gvMain.Visible = false;

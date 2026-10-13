@@ -1,5 +1,5 @@
-﻿<%@ Page Language="C#" AutoEventWireup="true" MasterPageFile="~/MasterPages/MyInfo.master"
-    CodeFile="NielitCentrePeriodWiseStudentFilter.aspx.cs" Inherits="NielitCentrePeriodWiseStudentFilter" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true"  MasterPageFile="~/MasterPages/MyInfo.master"
+     CodeFile="NielitCentrePeriodWiseStudentFilter.aspx.cs" Inherits="NielitCentrePeriodWiseStudentFilter" %>
 
 <%@ Register Src="../../UserControl/BreadCrumb.ascx" TagName="BreadCrumb" TagPrefix="uc1" %>
 <%@ Register Assembly="AjaxControlToolkit" Namespace="AjaxControlToolkit" TagPrefix="asp" %>
@@ -27,7 +27,7 @@
             if (!isBlankDate("<%=txtBatchFrom.ClientID %>", "From Date", "dd-MMM-yyyy"))
                 return false;
             if (!isBlankDate("<%=txtBatchto.ClientID %>", "To Date", "dd-MMM-yyyy"))
-                return false;
+                return false;            
 
             var centreID;
             if (!isSelected("<%=ddlCentreName.ClientID %>", "Centre Name"))
@@ -67,7 +67,7 @@
             var categoryId = 0, genderId = 0;
 
             if (rdSearchby == "N") {
-
+                
                 var urlN = "NielitCentrePeriodWiseStudentRep.aspx?centreID=" + centreID + "&TypeYear=" + rdSearchby + "&FromDate=" + FromDate + "&ToDate=" + ToDate + "&categoryId=" + categoryId + "&genderId=" + genderId;
                 window.open(urlN);
                 return false;
@@ -93,7 +93,7 @@
                 var urlG = "NielitCentrePeriodWiseStudentRep.aspx?centreID=" + centreID + "&TypeYear=" + rdSearchby + "&FromDate=" + FromDate + "&ToDate=" + ToDate + "&categoryId=" + categoryId + "&genderId=" + genderId;
                 window.open(urlG);
                 return false;
-            }
+            }                         
         }
     </script>
 
@@ -107,7 +107,7 @@
             height: 20px;
             margin-left: 100px;
         }
-    </style>
+        </style>
 
     <asp:Label ID="lblerror" runat="server"></asp:Label>
     <table class="sample2" width="100%" border="0" cellpadding="2" cellspacing="0">
@@ -118,7 +118,7 @@
             <td>
                 <asp:Label ID="lblReport" runat="server" SkinID="CaptionLabel" Text="Year Type (Report Display On) &lt;b class='mandatory'&gt;*&lt;/b&gt;"></asp:Label>
             </td>
-
+            
         </tr>
         <tr class="even">
             <%--<td>
@@ -130,8 +130,8 @@
                     </ContentTemplate>
                 </asp:UpdatePanel>
             </td>--%>
-            <td style="width: 34%;" valign="top">
-                <asp:DropDownList ID="ddlCentreName" runat="server" Style="width: 270px;" AutoPostBack="True"
+                        <td style="width: 34%;" valign="top">
+                <asp:DropDownList ID="ddlCentreName" runat="server" Style="width: 270px;" AutoPostBack="True"  
                     OnSelectedIndexChanged="ddlCentreName_SelectedIndexChanged" EnableTheming="True">
                     <asp:ListItem Value="0" Text="--Select One--"></asp:ListItem>
                 </asp:DropDownList>
@@ -144,18 +144,18 @@
 
 
             <td>
-
-                <asp:DropDownList ID="ddlReportType" runat="server" Height="21px" SkinID="ddl250"
-                    AutoPostBack="True" OnSelectedIndexChanged="ddlReportType_SelectedIndexChanged" Width="182px">
-                    <asp:ListItem Value="0">--Select One--</asp:ListItem>
-                    <asp:ListItem Value="C">Calendar Year</asp:ListItem>
-                    <asp:ListItem Value="F">Financial Year</asp:ListItem>
-                </asp:DropDownList>
-
+             
+                        <asp:DropDownList ID="ddlReportType" runat="server" Height="21px" SkinID="ddl250" 
+                            AutoPostBack="True" OnSelectedIndexChanged="ddlReportType_SelectedIndexChanged" Width="182px">
+                            <asp:ListItem Value="0">--Select One--</asp:ListItem>
+                            <asp:ListItem Value="C">Calendar Year</asp:ListItem>
+                            <asp:ListItem Value="F">Financial Year</asp:ListItem>
+                        </asp:DropDownList>
+                   
             </td>
-
+          
         </tr>
-
+        
 
         <tr id="trBatchdate" runat="server" visible="false">
             <td>
@@ -164,11 +164,11 @@
             <td>
                 <asp:Label ID="lblbatchto" runat="server" SkinID="CaptionLabel" Text="Batch Starting Date To"></asp:Label>
             </td>
-
+            
         </tr>
 
         <tr id="trbatchfrom" runat="server" visible="false">
-
+            
             <td width="33%">
                 <asp:TextBox ID="txtBatchFrom" runat="server" Width="200px" MaxLength="11" AutoPostBack="True" OnTextChanged="txtBatchFrom_TextChanged"></asp:TextBox>
                 <img id="imgFrom" src="../../images/calendaricon.jpg" style="width: 20px; height: 22px; vertical-align: top;" />
@@ -184,24 +184,24 @@
                 </asp:CalendarExtender>
             </td>
         </tr>
-        <tr class="gdalternate1">
-            <td width="20%" valign="top">
-                <asp:Label ID="Label1" runat="server" SkinID="CaptionLabel" Text="Search By:- &lt;b class='mandatory'&gt;*&lt;/b&gt;"></asp:Label>
-            </td>
-            <td>
+         <tr class="gdalternate1">                                                
+                                <td width="20%" valign="top">
+                                     <asp:Label ID="Label1" runat="server" SkinID="CaptionLabel" Text="Search By:- &lt;b class='mandatory'&gt;*&lt;/b&gt;"></asp:Label>
+                                </td>                    
+            <td>          
+                   
+                       <asp:RadioButtonList ID="Rdsearchby" runat="server" RepeatDirection="Horizontal"
+                                TabIndex="2" Width="412px" AutoPostBack="True" Style="height: 27px" Font-Bold="True" OnSelectedIndexChanged="Rdsearchby_SelectedIndexChanged" >
+                           <asp:ListItem Value="N" Selected="True">None</asp:ListItem>     
+                           <asp:ListItem Value="C">Category</asp:ListItem>
+                                <asp:ListItem Value="G">Gender</asp:ListItem>   
+                           </asp:RadioButtonList>
 
-                <asp:RadioButtonList ID="Rdsearchby" runat="server" RepeatDirection="Horizontal"
-                    TabIndex="2" Width="412px" AutoPostBack="True" Style="height: 27px" Font-Bold="True" OnSelectedIndexChanged="Rdsearchby_SelectedIndexChanged">
-                    <asp:ListItem Value="N" Selected="True">None</asp:ListItem>
-                    <asp:ListItem Value="C">Category</asp:ListItem>
-                    <asp:ListItem Value="G">Gender</asp:ListItem>
-                </asp:RadioButtonList>
-
-
-            </td>
+                   
+            </td>         
         </tr>
         <tr id="trCategory" runat="server" visible="false">
-
+            
             <td width="33%">
                 <asp:Label ID="lblCategory" Text="Category" runat="server"></asp:Label>
             </td>
@@ -216,8 +216,8 @@
                 </asp:UpdatePanel>
             </td>
         </tr>
-        <tr id="trGender" runat="server" visible="false">
-
+         <tr id="trGender" runat="server" visible="false">
+            
             <td width="33%">
                 <asp:Label ID="lblGender" Text="Gender" runat="server"></asp:Label>
             </td>
@@ -238,14 +238,14 @@
     </table>
     <div style="text-align: right; margin-top: 10px">
         <asp:Button ID="btnView" runat="server" Text="View" OnClientClick="return OpenWindow();" />
-        <asp:Button ID="btnReset" runat="server" Text="Reset" OnClick="btnReset_Click" />
+        <asp:Button ID="btnReset" runat="server" Text="Reset"  OnClick="btnReset_Click" />
     </div>
     <asp:UpdatePanel ID="UpdatePanel1" runat="server">
-        <ContentTemplate>
-
-            <asp:HiddenField ID="HNonAfflAfflInst" runat="server" />
-        </ContentTemplate>
-    </asp:UpdatePanel>
+                <ContentTemplate>
+                   
+                    <asp:HiddenField ID="HNonAfflAfflInst" runat="server" />
+                </ContentTemplate>
+            </asp:UpdatePanel>
 </asp:Content>
 <asp:Content ID="Content6" ContentPlaceHolderID="cphNavigation" runat="Server">
 </asp:Content>

@@ -4,6 +4,8 @@ using System.Web.UI.WebControls;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
+using System.Data.SqlClient;
+using System.Data;
 
 public partial class verifycoursecompletionaffidavitdateacc : BasePage
 {
@@ -51,7 +53,7 @@ public partial class verifycoursecompletionaffidavitdateacc : BasePage
             {
                 ListItem lst = new ListItem("--Select One--", "0");
 
-                var RegnCyleList = vContext.Exams.Where(s => s.CourseID == CourseId && s.ExamYear == Year )
+                var RegnCyleList = vContext.Exams.Where(s => s.CourseID == CourseId && s.ExamYear == Year)
                     //&& s.ExamStartDate < DateTime.Now
                                     .Select(s => new { ValueField = s.ID, TextField = s.Name })
                                     .OrderByDescending(s => s.ValueField);
@@ -118,7 +120,7 @@ public partial class verifycoursecompletionaffidavitdateacc : BasePage
             { capplicants = (VerificationStatus == "Y") ? capplicants.Where(s => s.IsVerified == true) : capplicants.Where(s => s.IsVerified == false); }
             if (CertificateIssued != "0")
             { capplicants = (CertificateIssued == "Y") ? capplicants.Where(s => s.CertificateIssued == true) : capplicants.Where(s => s.CertificateIssued == false); }
-                        
+
             PagingBar1.Bind(capplicants, ref gbapplicant);
             uPnlGrid.Update();
             uPnlNavigation.Update();
@@ -174,7 +176,7 @@ public partial class verifycoursecompletionaffidavitdateacc : BasePage
 
         TextBox txtADStart = (TextBox)row.FindControl("txtAfdStart");
         TextBox txtADEnd = (TextBox)row.FindControl("txtAfdEnd");
-        
+
         DateTime StartDate = Convert.ToDateTime(txtADStart.Text.ToString());
         DateTime EndDate = Convert.ToDateTime(txtADEnd.Text.ToString());
 
@@ -186,10 +188,27 @@ public partial class verifycoursecompletionaffidavitdateacc : BasePage
             {
                 if (DateValidate(RegistrationNo, StartDate, EndDate))
                 {
+                    //Added for Audit 
+
+                    SqlParameter regParam = new SqlParameter("@RegistrationNo", SqlDbType.Int);
+                    regParam.Value = RegistrationNo;
+
+                    SqlParameter courseParam = new SqlParameter("@CourseId", SqlDbType.Int);
+                    courseParam.Value = CourseId;
+
+                    SqlParameter userParam = new SqlParameter("@UserID", SqlDbType.Int);
+                    userParam.Value = Convert.ToInt32(Session["UserID"]);
+
+                    SqlParameter[] parameters = { regParam, courseParam, userParam };
+
                     var app = vContext.AccCourseCompletionDates.Find(RegistrationNo, CourseId);
+
                     String sqlI = "INSERT INTO Acc_Course_Completion_Dates_History(Acc_Course_Completion_Dates_Id, Registration_No, Name, Course_Id, Exam_Id, Institute_Id, Old_StartDate, Old_EndDate, Phase_No, PhaseDate, Certificate_Issued, Created_by, Created_On)" +
-                          "(select ID, Registration_No, Name, Course_Id, Exam_Id, Institute_Id, StartDate, EndDate, Phase_No, PhaseDate, Certificate_Issued, '" + Convert.ToInt32(Session["UserID"]) + "', '" + DateTime.Now + "' from Acc_Course_Completion_Dates Where Registration_No = " + RegistrationNo + " and Course_Id = " + CourseId + " )";
-                    vContext.Database.ExecuteSqlCommand(sqlI);
+                          "(select ID, Registration_No, Name, Course_Id, Exam_Id, Institute_Id, StartDate, EndDate, Phase_No, PhaseDate, Certificate_Issued, @UserID,GETDATE()  from Acc_Course_Completion_Dates Where Registration_No = @RegistrationNo and Course_Id =@CourseId)";
+                    vContext.Database.ExecuteSqlCommand(sqlI, parameters);
+                    //String sqlI = "INSERT INTO Acc_Course_Completion_Dates_History(Acc_Course_Completion_Dates_Id, Registration_No, Name, Course_Id, Exam_Id, Institute_Id, Old_StartDate, Old_EndDate, Phase_No, PhaseDate, Certificate_Issued, Created_by, Created_On)" +
+                    //      "(select ID, Registration_No, Name, Course_Id, Exam_Id, Institute_Id, StartDate, EndDate, Phase_No, PhaseDate, Certificate_Issued, '" + Convert.ToInt32(Session["UserID"]) + "', '" + DateTime.Now + "' from Acc_Course_Completion_Dates Where Registration_No = " + RegistrationNo + " and Course_Id = " + CourseId + " )";
+                    //vContext.Database.ExecuteSqlCommand(sqlI);
                     vContext.SaveChanges();
 
                     app.StartDate = Convert.ToDateTime(txtADStart.Text.ToString());

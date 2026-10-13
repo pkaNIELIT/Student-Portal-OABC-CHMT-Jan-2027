@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Data;
+using System.Data.SqlClient;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -68,13 +70,13 @@ public partial class HO_StateWisePaymentReportForRC : BasePage
             {
                 ListItem lst = new ListItem("--Select One--", "0");
                 Int32 Catid = Convert.ToInt32(ddlCourseCategry.SelectedValue);
-               // String[] course = {"CCC", "BCC" };
-                String[] course = { "CCC", "BCC", "CCCP","ECC" };
+                // String[] course = {"CCC", "BCC" };
+                String[] course = { "CCC", "BCC", "CCCP", "ECC" };
                 var CourseList = from p in context.Courses
                                  where p.CourseCategoryID == Catid && p.ShowOnWeb == true && course.Contains(p.Code)
                                  orderby p.Code
                                  select new { ValueField = p.ID, TextField = p.Code };
-               
+
                 EConnect.Utils.Common.ControlUtility.BindListObject(ddlCourseName, CourseList, lst);
             };
         }
@@ -134,6 +136,8 @@ public partial class HO_StateWisePaymentReportForRC : BasePage
         //string ServiceCodeRegn = context.Courses.Find(CourseId).RegistrationServiceID;
         StringBuilder mySql = new StringBuilder();
 
+
+
         DateTime FromDate = new DateTime(2010, 1, 1);
         if (ddlDateRange.SelectedValue == "2") // From Start Date
         {
@@ -146,20 +150,45 @@ public partial class HO_StateWisePaymentReportForRC : BasePage
             }
         }
 
+
+        //Added for Audit
+        // SqlParameter fromDateParam = new SqlParameter("@fromDate", SqlDbType.DateTime);
+        // fromDateParam.Value = FromDate.ToString("dd-MMM-yyyy");
+
+        // SqlParameter serviceParam = new SqlParameter("@ServiceCodeExam", SqlDbType.VarChar);
+        // serviceParam.Value = ServiceCodeExam;
+
+        // //SqlParameter RegParam = new SqlParameter("@ServiceCodeRegn", SqlDbType.VarChar);
+        //// RegParam.Value = ServiceCodeRegn;
+
+        // SqlParameter courseParam = new SqlParameter("@CourseCatId", SqlDbType.Int);
+        // courseParam.Value = CourseCatId;
+
+        // SqlParameter[] parameters = { fromDateParam, serviceParam, courseParam };
+
+        List<SqlParameter> parameters = new List<SqlParameter>();
+
         #region NEFT-RTGS
         if (PaymentMode == "NEFT/RTGS")
         {
             if (ddlDateRange.SelectedItem.Text == "From Start Date")
             {
+                parameters.Add(new SqlParameter("@ServiceCodeExam", ServiceCodeExam));
+                parameters.Add(new SqlParameter("@fromDate", FromDate.ToString("dd-MMM-yyyy")));
+
                 mySql.Append("select d.Name, sum(c.Fee_Amt) as Total_Amount, cast(a.[date] as date) as Neft_Settle_Date  " +
                                 "from NEFT_Transaction a, Demand_Note b,Certificate_Exam_Application c, Regional_Center d   " +
-                                "where a.Demand_Note_ID =b.ID and b.ServiceID ='" + ServiceCodeExam + "' and a.Demand_Note_ID =c.Demand_Note_ID and c.Regional_Center_ID =d.ID " +
-                                "and a.date >= CAST('" + FromDate.ToString("dd-MMM-yyyy") + "' as DATE) group by d.Name ,cast(a.[date] as date) order by Neft_Settle_Date  desc ");
+                                "where a.Demand_Note_ID =b.ID and b.ServiceID = @ServiceCodeExam and a.Demand_Note_ID =c.Demand_Note_ID and c.Regional_Center_ID =d.ID " +
+                                "and a.date >= CAST(@fromDate as DATE) group by d.Name ,cast(a.[date] as date) order by Neft_Settle_Date  desc ");
             }
-            else {
+            else
+            {
+
+                parameters.Add(new SqlParameter("@ServiceCodeExam", ServiceCodeExam));
+
                 mySql.Append("select d.Name, sum(c.Fee_Amt) as Total_Amount, cast(a.[date] as date) as Neft_Settle_Date  " +
                                    "from NEFT_Transaction a, Demand_Note b,Certificate_Exam_Application c, Regional_Center d   " +
-                                   "where a.Demand_Note_ID =b.ID and b.ServiceID ='" + ServiceCodeExam + "' and a.Demand_Note_ID =c.Demand_Note_ID and c.Regional_Center_ID =d.ID " +
+                                   "where a.Demand_Note_ID =b.ID and b.ServiceID = @ServiceCodeExam and a.Demand_Note_ID =c.Demand_Note_ID and c.Regional_Center_ID =d.ID " +
                                    "group by d.Name ,cast(a.[date] as date) order by Neft_Settle_Date  desc ");
             }
         }
@@ -170,15 +199,22 @@ public partial class HO_StateWisePaymentReportForRC : BasePage
         {
             if (ddlDateRange.SelectedItem.Text == "From Start Date")
             {
+                parameters.Add(new SqlParameter("@ServiceCodeExam", ServiceCodeExam));
+                parameters.Add(new SqlParameter("@fromDate", FromDate.ToString("dd-MMM-yyyy")));
+
                 mySql.Append("select d.Name, sum(c.Fee_Amt) as Total_Amount, cast([Settled_On] as date) as Online_Settle_Date  " +
                                 "from Online_Transaction a, Demand_Note b,Certificate_Exam_Application c, Regional_Center d   " +
-                                "where a.Demand_Note_ID =b.ID and b.ServiceID ='" + ServiceCodeExam + "' and a.Demand_Note_ID =c.Demand_Note_ID and c.Regional_Center_ID =d.ID	 " +
-                                "and a.Settled_On >= CAST('" + FromDate.ToString("dd-MMM-yyyy") + "' as DATE) group by d.Name ,cast([Settled_On] as date) order by Online_Settle_Date desc ");
+                                "where a.Demand_Note_ID =b.ID and b.ServiceID = @ServiceCodeExam  and a.Demand_Note_ID =c.Demand_Note_ID and c.Regional_Center_ID =d.ID	 " +
+                                "and a.Settled_On >= CAST(@fromDate as DATE) group by d.Name ,cast([Settled_On] as date) order by Online_Settle_Date desc ");
             }
-            else {
+            else
+            {
+
+                parameters.Add(new SqlParameter("@ServiceCodeExam", ServiceCodeExam));
+
                 mySql.Append("select d.Name, sum(c.Fee_Amt) as Total_Amount,cast([Settled_On] as date) as Online_Settle_Date  " +
                                    "from Online_Transaction a, Demand_Note b,Certificate_Exam_Application c, Regional_Center d   " +
-                                   "where a.Demand_Note_ID =b.ID and b.ServiceID ='" + ServiceCodeExam + "' and a.Demand_Note_ID =c.Demand_Note_ID and c.Regional_Center_ID =d.ID	 " +
+                                   "where a.Demand_Note_ID =b.ID and b.ServiceID = @ServiceCodeExam  and a.Demand_Note_ID =c.Demand_Note_ID and c.Regional_Center_ID =d.ID	 " +
                                    "group by d.Name ,cast([Settled_On] as date) order by Online_Settle_Date desc ");
             }
         }
@@ -189,25 +225,33 @@ public partial class HO_StateWisePaymentReportForRC : BasePage
         {
             if (ddlDateRange.SelectedItem.Text == "From Start Date")
             {
+                parameters.Add(new SqlParameter("@ServiceCodeExam", ServiceCodeExam));
+                parameters.Add(new SqlParameter("@fromDate", FromDate.ToString("dd-MMM-yyyy")));
+
                 mySql.Append("select d.Name, sum(c.Fee_Amt) as Total_Amount, cast(a.[date] as date) as CSC_Settle_Date  " +
                                 "from CSC_Transaction a, Demand_Note b,Certificate_Exam_Application c, Regional_Center d	 " +
-                                "where a.Demand_Note_ID =b.ID and b.ServiceID ='" + ServiceCodeExam + "' and  a.Response_Message ='success' " +
+                                "where a.Demand_Note_ID =b.ID and b.ServiceID = @ServiceCodeExam and  a.Response_Message ='success' " +
                                 "and a.Demand_Note_ID =c.Demand_Note_ID and c.Regional_Center_ID =d.ID	" +
-                                "and a.date >= CAST('" + FromDate.ToString("dd-MMM-yyyy") + "' as DATE) group by d.Name ,cast(a.[date] as date) order by CSC_Settle_Date,d.Name, Total_Amount   ");
+                                "and a.date >= CAST(@fromDate as DATE) group by d.Name ,cast(a.[date] as date) order by CSC_Settle_Date,d.Name, Total_Amount   ");
             }
-            else {
+            else
+            {
+
+                parameters.Add(new SqlParameter("@ServiceCodeExam", ServiceCodeExam));
+
                 mySql.Append("select d.Name, sum(c.Fee_Amt) as Total_Amount,cast(a.[date] as date) as CSC_Settle_Date  " +
                                 "from CSC_Transaction a, Demand_Note b,Certificate_Exam_Application c, Regional_Center d	 " +
-                                "where a.Demand_Note_ID =b.ID and b.ServiceID ='" + ServiceCodeExam + "' and  a.Response_Message ='success' " +
+                                "where a.Demand_Note_ID =b.ID and b.ServiceID = @ServiceCodeExam and  a.Response_Message ='success' " +
                                 "and a.Demand_Note_ID =c.Demand_Note_ID and c.Regional_Center_ID =d.ID	" +
                                 "group by d.Name ,cast(a.[date] as date) order by CSC_Settle_Date,d.Name, Total_Amount   ");
             }
         }
         #endregion
 
-        dt = EConnect.Utils.Data.DbUtility.GetDataTable(mySql.ToString(), new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
+        //dt = EConnect.Utils.Data.DbUtility.GetDataTable(mySql.ToString(), new EConnect.Connections.SqlCon(), parameters, CommandType.Text, false);
+        dt = EConnect.Utils.Data.DbUtility.GetDataTable(mySql.ToString(), new EConnect.Connections.SqlCon(), parameters.ToArray(), CommandType.Text, false);
         string sheetname = "RC_" + ddlpaymentmode.SelectedItem.Text.Replace("/", "_") + "_" + ddlCourseName.SelectedItem.Text.Replace("/", "_") + "_" + DateTime.Now;
-       
+
         if (dt.Rows.Count > 0)
         {
             GridView GridView1 = new GridView();

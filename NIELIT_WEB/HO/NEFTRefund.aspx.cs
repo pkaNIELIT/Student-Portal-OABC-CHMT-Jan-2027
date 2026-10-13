@@ -396,22 +396,19 @@ public partial class HO_NEFTRefund : BasePage
             BreadCrumb1.Render();
             DateTime fromdate = Convert.ToDateTime(txtflFromDate.Text);
             DateTime todate = Convert.ToDateTime(txtToDate.Text);
-           
             if (ddlRefundMode.SelectedValue == "3")
             {
                 //string strQuery = "select Cheque_Issuer_Name as Name , Refund_Amount,REPLACE(CONVERT(Varchar, Refund_Date, 106),' ','-')as Refund_Date,Cheque_Number,Refund_Reason, UTR_Number from NEFT_Refund  " +
                 //               " where cast(Date as DATE) >='" + fromdate.ToString("dd-MMM-yyyy") + "'and cast(Date as DATE) <='" + todate.ToString("dd-MMM-yyyy") + "'";
-
-
                 // November_2024
-                    SqlParameter[] para1 = { new SqlParameter("@fromDate", fromdate.ToString("dd-MMM-yyyy")),
+                SqlParameter[] para1 = { new SqlParameter("@fromDate", fromdate.ToString("dd-MMM-yyyy")),
                                                new SqlParameter("@toDate", todate.ToString("dd-MMM-yyyy"))};
                 string strQuery = "select Cheque_Issuer_Name as Name , Refund_Amount,REPLACE(CONVERT(Varchar, Refund_Date, 106),' ','-')as Refund_Date,Cheque_Number,Refund_Reason, UTR_Number from NEFT_Refund  " +
                                " where cast(Date as DATE) >=@fromDate and cast(Date as DATE) <=@toDate";
 
                 string sheetname = "NEFT_RTGS_REFUND";
                 strQuery += " and Refund_Mode = 3 ";
-                //dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
+               // dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
                 // November_2024
                 dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, para1, CommandType.Text, true);
                 if (dt.Rows.Count > 0)
@@ -454,16 +451,14 @@ public partial class HO_NEFTRefund : BasePage
             {
                 //string strQuery = "select Refund_Amount,REPLACE(CONVERT(Varchar, Refund_Date, 106),' ','-')as Refund_Date,Account_Number,Account_Holder_Name,Account_Type,IFSC_Code,Refund_Reason, UTR_Number from NEFT_Refund  " +
                 //               " where cast(Date as DATE) >='" + fromdate.ToString("dd-MMM-yyyy") + "'and cast(Date as DATE) <='" + todate.ToString("dd-MMM-yyyy") + "'";
-
                 // November_2024
                 SqlParameter[] para2 = { new SqlParameter("@fromDate", fromdate.ToString("dd-MMM-yyyy")),
                                                new SqlParameter("@toDate", todate.ToString("dd-MMM-yyyy"))};
                 string strQuery = "select Refund_Amount,REPLACE(CONVERT(Varchar, Refund_Date, 106),' ','-')as Refund_Date,Account_Number,Account_Holder_Name,Account_Type,IFSC_Code,Refund_Reason, UTR_Number from NEFT_Refund  " +
                               " where cast(Date as DATE) >=@fromDate and cast(Date as DATE) <=@toDate";
-
                 string sheetname = "NEFT_RTGS_REFUND";
                 strQuery += " and Refund_Mode = 6 ";
-                //dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
+               // dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
                 // November_2024
                 dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, para2, CommandType.Text, true);
                 if (dt.Rows.Count > 0)

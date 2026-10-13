@@ -1,10 +1,13 @@
 ﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/MyInfo.master" AutoEventWireup="true"
-    CodeFile="downloadImages_course.aspx.cs" Inherits="downloadImages" Debug="true" %>
+    CodeFile="downloadImages_course.aspx.cs" Inherits="downloadImages" Debug="false" %>
 
 <%@ Register Src="../UserControl/BreadCrumb.ascx" TagName="BreadCrumb" TagPrefix="uc1" %>
+
+
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
 </asp:Content>
 <asp:content id="Content2" contentplaceholderid="chpHeading" runat="Server">
+    &nbsp;&nbsp;&nbsp;
     Download Candidate Photographs
 </asp:content>
 <asp:content id="Content3" contentplaceholderid="cphAddNew" runat="Server">
@@ -52,7 +55,12 @@
             else
                 ExamId = "0";
 
-            // window.open("../HO/Rpt/ApplicationReceiptReport.aspx?StatusId=" + StatusId + "&ExamId=" + ExamId + "&CourseId=" + CourseId + "&TypeId=" + TypeId + "&applicantTypeID=" + applicantTypeID);
+            var btn = document.getElementById('<%= btnView.ClientID %>');
+            btn.value = "Processing...";
+
+            var lbl = document.getElementById('<%= warning.ClientID %>');
+            lbl.innerHTML = "Your file will download shortly. Please do not click the button again.";
+           
         }
     </script>
     <asp:label id="Lblerror" runat="server" enabletheming="false" cssclass="error" width="99%"
@@ -85,18 +93,13 @@
                 </asp:dropdownlist>
             </td>
             <td>
-             <%--   <asp:updatepanel id="UpdatePanel3" runat="server">
-                    <contenttemplate>--%>
+
                         <asp:DropDownList ID="ddlCourseName" runat="server" AutoPostBack="True" 
                             Height="22px" OnSelectedIndexChanged="ddlCourseName_SelectedIndexChanged" 
                             SkinID="ddl250">
                             <asp:ListItem Value="0">--Select One--</asp:ListItem>
                         </asp:DropDownList>
-                    <%--</contenttemplate>
-                    <triggers>
-                        <asp:AsyncPostBackTrigger ControlID="ddlCourseCategry" EventName="SelectedIndexChanged" />
-                    </triggers>
-                </asp:updatepanel>--%>
+
             </td>
         </tr>
         <tr id="TrExamHead" runat="server">
@@ -115,46 +118,31 @@
         </tr>
         <tr id="TrExamInput" runat="server" class="even">
             <td>
-                <%--<asp:updatepanel id="UpdatePanel5" runat="server">
-                    <contenttemplate>--%>
+
                         <asp:DropDownList ID="ddlAppType" runat="server" AutoPostBack="True" 
                             Height="22px" OnSelectedIndexChanged="ddlAppType_SelectedIndexChanged" 
                             SkinID="ddl250">
                             <asp:ListItem Value="0">--Select One--</asp:ListItem>
                         </asp:DropDownList>
-                   <%-- </contenttemplate>
-                    <triggers>
-                        <asp:AsyncPostBackTrigger ControlID="ddlCourseName" EventName="SelectedIndexChanged" />
-                    </triggers>
-                </asp:updatepanel>--%>
+
             </td>
             <td>
-                <%--<asp:updatepanel id="UpdatePanel4" runat="server">
-                    <contenttemplate>--%>
+
                         <asp:DropDownList ID="ddlExamCycle" runat="server" AutoPostBack="True" 
                             Height="22px" OnSelectedIndexChanged="ddlExamCycle_SelectedIndexChanged" 
                             SkinID="ddl250">
                             <asp:ListItem Value="0">--Select One--</asp:ListItem>
                         </asp:DropDownList>
-                   <%-- </contenttemplate>
-                    <triggers>
-                        <asp:AsyncPostBackTrigger ControlID="ddlCourseName" EventName="SelectedIndexChanged" />
-                    </triggers>
-                </asp:updatepanel>--%>
+
             </td>
             <td>
-              <%--  <asp:updatepanel id="UpdatePanel7" runat="server">
-                    <contenttemplate>--%>
+
                         <asp:DropDownList ID="ddlExamYear" runat="server" SkinID="ddl250" 
                             AutoPostBack="true" onselectedindexchanged="ddlExamYear_SelectedIndexChanged"
                             >
                             <asp:ListItem Value="0">--Select One--</asp:ListItem>
                         </asp:DropDownList>
-                   <%-- </contenttemplate>
-                    <triggers>
-                        <asp:AsyncPostBackTrigger ControlID="ddlExamCycle" EventName="SelectedIndexChanged" />
-                    </triggers>
-                </asp:updatepanel>--%>
+
             </td>
         </tr>
         <tr id="Tr1" runat="server">
@@ -173,33 +161,21 @@
         </tr>
         <tr id="Tr2" runat="server" class="even">
             <td>
-               <%-- <asp:updatepanel id="UpdatePanel1" runat="server">
-                    <contenttemplate>--%>
+
                         <asp:DropDownList ID="ddlExamName" runat="server" SkinID="ddl250" AutoPostBack="true"
                             OnSelectedIndexChanged="ddlExamName_SelectedIndexChanged">
                             <asp:ListItem Value="0">--Select One--</asp:ListItem>
                         </asp:DropDownList>
-                    <%--</contenttemplate>
-                    <triggers>
-                        <asp:AsyncPostBackTrigger ControlID="ddlExamYear" EventName="SelectedIndexChanged" />
-                    </triggers>
-                </asp:updatepanel>--%>
+
             </td>
             <td>
-               <%-- <asp:updatepanel id="UpdatePanel2" runat="server">
-                    <contenttemplate>
-                      --%>
-                          <asp:DropDownList ID="ddlDownloadType" runat="server" Height="22px" AutoPostBack="true"  
-                             SkinID="ddl250" 
-                            onselectedindexchanged="ddlDownloadType_SelectedIndexChanged"  >
-                            <asp:ListItem Value="0">All Batches</asp:ListItem>
-                             <asp:ListItem Value="1">Select Batches</asp:ListItem>
-                        </asp:DropDownList>
-                    <%--</contenttemplate>--%>
-                   <%-- <triggers>
-                        <asp:AsyncPostBackTrigger ControlID="ddlExamName" EventName="SelectedIndexChanged" />
-                    </triggers>--%>
-                <%--</asp:updatepanel>--%>
+                <%-- Download Type Dropdown: Select All Batches or Select Specific Batches --%>
+                <asp:DropDownList ID="ddlDownloadType" runat="server" Height="22px" AutoPostBack="true"  
+                    SkinID="ddl250" 
+                    onselectedindexchanged="ddlDownloadType_SelectedIndexChanged"  >
+                    <asp:ListItem Value="0">All Batches</asp:ListItem>
+                    <asp:ListItem Value="1">Select Batches</asp:ListItem>
+                </asp:DropDownList>
             </td>
             <td>
                 <asp:dropdownlist id="ddlNameFormat" runat="server" skinid="ddl250">
@@ -228,15 +204,84 @@
     <div style="text-align: right; margin-top: 10px">
         <div style="float:left;background:lightcoral;color:black">
             <asp:label runat="server" id="lblImageDetailsCount" cssclass="error" width="100%"></asp:label>
-            <%--<label id="lblImageDetailsCount" runat="server"/>--%>
+
         </div>
+                <asp:Label ID="warning" runat="server" Text=""  ForeColor="Red"></asp:Label>
+
+
+
         <div style="float:right">
-        <asp:button id="btnView" runat="server" text="Download Images" onclientclick="return OpenWindow();"
-            onclick="btnView_Click" />
-      
-        <asp:button id="btnReset" runat="server" text="Reset" onclick="btnReset_Click" />
+
+        <asp:button id="btnFastDownload" runat="server" text="Fast Download Photos" 
+            onclientclick="return OpenWindow();" onclick="btnFastDownload_Click" 
+            style="background-color: #28a745; color: white; font-weight: bold; margin-right: 5px;" 
+            ToolTip="Based on Last Creation - Uses existing folder to avoid database locks" />
+
+
+        <asp:button id="btnView" runat="server" text="Normal Download Photos" 
+            onclientclick="return OpenWindow();" onclick="btnView_Click" 
+            style="background-color: #007bff; color: white; margin-right: 5px;" 
+            ToolTip="Recreation - Downloads photos from database" />
+
+        <asp:button id="btnReset" runat="server" text="Reset" onclick="btnReset_Click" 
+            ToolTip="Clear all selections" />
         </div>
         </div>
+
+
+    <div style="margin-top: 10px; clear: both;">
+        <asp:Label ID="lblMissingPhotoWarning" runat="server" Text="" ForeColor="Red" Font-Bold="true" Font-Size="12pt"></asp:Label>
+    </div>
+
+
+    <asp:HiddenField ID="hdnFolderCreated" runat="server" Value="false" />
+    <asp:HiddenField ID="hdnTotalPhotos" runat="server" Value="0" />
+    <asp:HiddenField ID="hdnPhotosPerZip" runat="server" Value="0" />
+    <asp:HiddenField ID="hdnDirectoryName" runat="server" Value="0" />
+    <asp:HiddenField ID="hdnTotalZips" runat="server" Value="0" />
+    <asp:HiddenField ID="hdnFolderCreationDate" runat="server" Value="" />
+    <asp:HiddenField ID="hdnExpectedPhotoCount" runat="server" Value="0" />
+
+
+    <asp:HiddenField ID="hdnNewPhotosCount" runat="server" Value="0" />
+    <asp:HiddenField ID="hdnExistingPhotosCount" runat="server" Value="0" />
+    <asp:HiddenField ID="hdnDeletedPhotosCount" runat="server" Value="0" />
+    <asp:HiddenField ID="hdnDeletedPhotosFilePath" runat="server" Value="" />
+
+
+    <asp:Panel ID="pnlDownloadOptions" runat="server" Visible="false" style="margin-top: 20px; padding: 15px; border: 2px solid #2196F3; background-color: #f0f8ff;">
+        <h3 style="color: #2196F3; margin-top: 0;">Download ZIP Files (Fixed 300MB per ZIP)</h3>
+        <div style="margin-bottom: 15px;">
+            <asp:Label ID="lblZipInfo" runat="server" Font-Bold="true" ForeColor="DarkGreen"></asp:Label>
+        </div>
+
+
+        <div style="padding: 10px; background-color: white; border: 1px solid #ddd; max-height: 400px; overflow-y: auto;">
+            <h4 style="margin-top: 0; color: #333;">Available ZIP Files:</h4>
+            <p style="color: #666;">Click any ZIP file below to download (each ZIP is approximately 300MB):</p>
+
+
+            <asp:Repeater ID="rptZipFiles" runat="server" OnItemCommand="rptZipFiles_ItemCommand">
+                <ItemTemplate>
+                    <asp:Panel runat="server" 
+                        style="padding: 8px; margin: 5px 0; padding-left: 20px; border-bottom: 1px solid #eee;">
+                        <asp:LinkButton ID="lnkDownloadZip" runat="server" 
+                            CommandArgument='<%# Eval("ZipNumber") + "|" + Eval("IsNewPhoto") %>'
+                            OnClick="lnkDownloadZip_Click"
+                            style="font-size: 14px; font-weight: bold; color: #2196F3; text-decoration: none;">
+                            <%# Eval("FileName") %>
+                        </asp:LinkButton>
+                        <span style="margin-left: 15px; color: #666; font-size: 12px;">
+                            (Photos: <%# Eval("StartPhoto") %> - <%# Eval("EndPhoto") %>, Size: ~<%# Eval("SizeMB") %>MB)
+                        </span>
+                    </asp:Panel>
+                </ItemTemplate>
+            </asp:Repeater>
+        </div>
+
+
+    </asp:Panel>
+
 </asp:content>
 <asp:content id="Content6" contentplaceholderid="cphNavigation" runat="Server">
 </asp:content>

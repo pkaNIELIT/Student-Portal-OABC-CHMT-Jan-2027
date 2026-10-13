@@ -27,17 +27,16 @@ public partial class ReportPgae : BasePage
     {
         try
         {
-        //    if (!IsSessionAlive())
-        //    {
-        //        Response.Redirect("~/index.aspx");
-        //    }
+            if (!IsSessionAlive())
+            {
+                Response.Redirect("~/index.aspx");
+            }
             currentRoleId = Convert.ToInt32(Session["RoleID"]);
-
-            //if (!UserManager.HasRight(currentRoleId, enmRight.View, "Common/ApplicationReceiptFilter.aspx"))
-            //{
-            //    Response.Write("Sorry! You don't have rights  to view this page");
-            //    Response.End();
-            //}
+            if (!UserManager.HasRight(currentRoleId, enmRight.View, "Common/ApplicationReceiptFilter.aspx"))
+            {
+                Response.Write("Sorry! You don't have rights  to view this page");
+                Response.End();
+            }
             loginUserType = (UserType)Session["UserType"];
             entityID = Convert.ToInt64(Session["EntityID"]);
             if (!Page.IsPostBack)
@@ -48,7 +47,7 @@ public partial class ReportPgae : BasePage
                 tbl.CellSpacing = 1;
                 tbl.Width = Unit.Percentage(100);
                 ShowData();
-                //divReportData.Controls.Add(tbl);
+                divReportData.Controls.Add(tbl);
             }
         }
         catch (Exception ex)
@@ -849,6 +848,894 @@ public partial class ReportPgae : BasePage
                 #region------Course Registration Application------------
 
                 else if (TypeId == Convert.ToInt32(enmApplicationType.CourseRegistrationApplication))
+                {
+                    if (StatusId == 0)
+                        strHead += "</br> <b>Application Status :</b> All ";
+                    else
+                    {
+                        if (StatusId == 100)
+                        {
+                            strHead += "</br> <b>Application Status :</b> " + "Fee Pending to be Paid By Institute";
+                        }
+                        else
+                        {
+                            strHead += "</br> <b>Application Status :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmCourseApplicationStatus)(StatusId)).ToString();
+                        }
+                    }
+                    var application = (from a in context.CourseRegistrationApplications.AsNoTracking()
+                                       where a.ApplicableExamID == ExamId && a.CourseID == CourseId && a.FinalSubmitted == true
+                                       select new
+                                       {
+                                           ID = a.ID,
+                                           ApplicationDate = a.ApplicationDate,
+                                           Number = a.Number,
+                                           CourseCategoryID = a.CourseCategoryID,
+                                           CourseID = a.CourseID,
+                                           ExamID = a.ApplicableExamID,
+                                           ApplicantTypeID = a.ApplicantTypeID,
+                                           InstituteID = a.InstituteID,
+                                           Name = a.Name,
+                                           FatherName = a.FatherName,
+                                           GuardianName = a.GuardianName,
+                                           Gender = a.Gender,
+                                           DateOfBirth = a.DateOfBirth,
+                                           CastCategoryID = a.CastCategoryID,
+                                           MobileNumber = a.MobileNumber,
+                                           EmailAddress = a.EmailAddress,
+                                           FinalSubmitted = a.FinalSubmitted,
+                                           PaymentStatusID = a.PaymentStatusID,
+                                           ApplicationStatusID = a.ApplicationStatusID,
+                                           CorStateID = a.CorStateID,
+                                           FeeAmount = a.FeeAmount,
+                                           CorStateName = a.CorState.Name,
+                                           InstituteName = a.Institute.Name,
+                                           CastCategoryName = a.CastCategory.Name
+
+                                       }).ToList();
+                    if (StatusId != 0)
+                    {
+                        if (StatusId == Convert.ToInt32(enmCourseApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT))
+                        {
+                            application = application.Where(s => paymentstatus.Contains(s.PaymentStatusID.Value) && s.ApplicationStatusID == StatusId).ToList();
+                        }
+                        else if (StatusId == 100)
+                        {
+                            application = application.Where(s => s.PaymentStatusID == paymentpending && s.ApplicationStatusID == Convert.ToInt32(enmCourseApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT)).ToList();
+                        }
+                        else
+                        {
+                            application = application.Where(s => s.ApplicationStatusID == StatusId).ToList();
+                        }
+                    }
+                    if (loginUserType == UserType.Institute)
+                        application = application.Where(s => s.InstituteID == entityID).ToList();
+                    if (loginUserType == UserType.HeadOffice)
+                    {
+                        if (applicantTypeID == 0)
+                            strHead += "</br> <b>Applicant Type :</b>Both";
+                        else
+                            strHead += "</br> <b>Applicant Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
+                        if (applicantTypeID == 1)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct)).ToList();
+                        }
+                        else if (applicantTypeID == 2)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Institute)).ToList();
+                            if (InstituteID != 0)
+                            {
+                                application = application.Where(s => s.InstituteID == InstituteID).ToList();
+                                Institute inst = context.Institutes.Find(InstituteID);
+                                strHead += "</br> <b> Institute Name :</b> " + GetInitCap(inst.Name).ToString();
+                            }
+                        }
+                        if (Gender == 0)
+                            strHead += "</br> <b>Gender :</b>All";
+
+                        else if (Gender == 1)
+                        {
+                            string gender = "Female";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Female";
+                        }
+                        else if (Gender == 2)
+                        {
+                            string gender = "Male";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Male";
+                        }
+                        if (Category == 0)
+                            strHead += "</br> <b>Category :</b>All";
+
+                        else if (Category != 0)
+                        {
+                            application = application.Where(s => s.CastCategoryID == Category).ToList();
+                            CastCategory ct = context.CastCategories.Where(s => s.ID == Category).FirstOrDefault();
+                            strHead += "</br> <b>Cateogry:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                        if (CandidateState == 0)
+                            strHead += "</br> <b>Candidate State :</b>All";
+
+                        else if (CandidateState != 0)
+                        {
+                            application = application.Where(s => s.CorStateID == CandidateState).ToList();
+                            Location ct = context.Locations.Where(s => s.ID == CandidateState && s.LocationTypeID == 2).FirstOrDefault();
+                            strHead += "</br> <b>Candidate State:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                    }
+                    if (loginUserType == UserType.RegionalCenter)
+                    {
+                        if (applicantTypeID == 0)
+                            strHead += "</br> <b>Applicant Type :</b>Both";
+                        else
+                            strHead += "</br> <b>Applicant Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
+                        if (applicantTypeID == 1)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct)).ToList();
+                        }
+                        else if (applicantTypeID == 2)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Institute)).ToList();
+                            if (InstituteID != 0)
+                            {
+                                application = application.Where(s => s.InstituteID == InstituteID).ToList();
+                                Institute inst = context.Institutes.Find(InstituteID);
+                                strHead += "</br> <b> Institute Name :</b> " + GetInitCap(inst.Name).ToString();
+                            }
+                        }
+                        if (Gender == 0)
+                            strHead += "</br> <b>Gender :</b>All";
+
+                        else if (Gender == 1)
+                        {
+                            string gender = "Female";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Female";
+                        }
+                        else if (Gender == 2)
+                        {
+                            string gender = "Male";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Male";
+                        }
+                        if (Category == 0)
+                            strHead += "</br> <b>Category :</b>All";
+
+                        else if (Category != 0)
+                        {
+                            application = application.Where(s => s.CastCategoryID == Category).ToList();
+                            CastCategory ct = context.CastCategories.Where(s => s.ID == Category).FirstOrDefault();
+                            strHead += "</br> <b>Cateogry:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                        if (CandidateState == 0)
+                            strHead += "</br> <b>Candidate State :</b>All";
+
+                        else if (CandidateState != 0)
+                        {
+                            application = application.Where(s => s.CorStateID == CandidateState).ToList();
+                            Location ct = context.Locations.Where(s => s.ID == CandidateState && s.LocationTypeID == 2).FirstOrDefault();
+                            strHead += "</br> <b>Candidate State:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                    }
+                    if (loginUserType == UserType.Admin || loginUserType == UserType.ExternalAdmin)
+                    {
+                        if (applicantTypeID == 0)
+                            strHead += "</br> <b>Applicant Type :</b>Both";
+                        else
+                            strHead += "</br> <b>Applicant Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
+                        if (applicantTypeID == 1)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct)).ToList();
+                        }
+                        else if (applicantTypeID == 2)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Institute)).ToList();
+                            if (InstituteID != 0)
+                            {
+                                application = application.Where(s => s.InstituteID == InstituteID).ToList();
+                                Institute inst = context.Institutes.Find(InstituteID);
+                                strHead += "</br> <b> Institute Name :</b> " + GetInitCap(inst.Name).ToString();
+                            }
+                        }
+                        if (Gender == 0)
+                            strHead += "</br> <b>Gender :</b>All";
+
+                        else if (Gender == 1)
+                        {
+                            string gender = "Female";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Female";
+                        }
+                        else if (Gender == 2)
+                        {
+                            string gender = "Male";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Male";
+                        }
+                        if (Category == 0)
+                            strHead += "</br> <b>Category :</b>All";
+
+                        else if (Category != 0)
+                        {
+                            application = application.Where(s => s.CastCategoryID == Category).ToList();
+                            CastCategory ct = context.CastCategories.Where(s => s.ID == Category).FirstOrDefault();
+                            strHead += "</br> <b>Cateogry:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                        if (CandidateState == 0)
+                            strHead += "</br> <b>Candidate State :</b>All";
+
+                        else if (CandidateState != 0)
+                        {
+                            application = application.Where(s => s.CorStateID == CandidateState).ToList();
+                            Location ct = context.Locations.Where(s => s.ID == CandidateState && s.LocationTypeID == 2).FirstOrDefault();
+                            strHead += "</br> <b>Candidate State:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                    }
+                    if (loginUserType == UserType.Institute)
+                    {
+                        if (applicantTypeID == 0)
+                            strHead += "</br> <b>Applicant Type :</b>Both";
+                        else
+                            strHead += "</br> <b>Applicant Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
+                        if (applicantTypeID == 1)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct)).ToList();
+                        }
+                        else if (applicantTypeID == 2)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Institute)).ToList();
+                            if (InstituteID != 0)
+                            {
+                                application = application.Where(s => s.InstituteID == InstituteID).ToList();
+                                Institute inst = context.Institutes.Find(InstituteID);
+                                strHead += "</br> <b> Institute Name :</b> " + GetInitCap(inst.Name).ToString();
+                            }
+                        }
+                        if (Gender == 0)
+                            strHead += "</br> <b>Gender :</b>All";
+
+                        else if (Gender == 1)
+                        {
+                            string gender = "Female";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Female";
+                        }
+                        else if (Gender == 2)
+                        {
+                            string gender = "Male";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Male";
+                        }
+                        if (Category == 0)
+                            strHead += "</br> <b>Category :</b>All";
+
+                        else if (Category != 0)
+                        {
+                            application = application.Where(s => s.CastCategoryID == Category).ToList();
+                            CastCategory ct = context.CastCategories.Where(s => s.ID == Category).FirstOrDefault();
+                            strHead += "</br> <b>Cateogry:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                        if (CandidateState == 0)
+                            strHead += "</br> <b>Candidate State :</b>All";
+
+                        else if (CandidateState != 0)
+                        {
+                            application = application.Where(s => s.CorStateID == CandidateState).ToList();
+                            Location ct = context.Locations.Where(s => s.ID == CandidateState && s.LocationTypeID == 2).FirstOrDefault();
+                            strHead += "</br> <b>Candidate State:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                    }
+                    if (application.Count() > 0)
+                    {
+                        ShowTableHeader();
+                        for (int i = 0; i < application.Count(); i++)
+                        {
+                            TableRow tr = new TableRow();
+                            if (i % 2 == 0)
+                                tr.CssClass = "gdalternate1";
+                            else
+                                tr.CssClass = "gdrow1";
+
+                            TableCell tdRow = new TableCell();
+                            tdRow.Width = Unit.Percentage(1);
+                            tdRow.Text = (i + 1).ToString();
+                            tdRow.HorizontalAlign = HorizontalAlign.Right;
+                            tr.Cells.Add(tdRow);
+
+                            TableCell tdRow1 = new TableCell();
+                            tdRow1.Width = Unit.Percentage(1);
+                            tdRow1.Text = application[i].Number.ToString();
+                            tdRow1.HorizontalAlign = HorizontalAlign.Right;
+                            tr.Cells.Add(tdRow1);
+
+                            TableCell tdRow2 = new TableCell();
+                            tdRow2.Width = Unit.Percentage(13);
+                            if (application[i].ApplicationDate != null)
+                                tdRow2.Text = application[i].ApplicationDate.ToString("dd-MMM-yyyy");
+                            tdRow2.HorizontalAlign = HorizontalAlign.Center;
+                            tr.Cells.Add(tdRow2);
+
+                            TableCell tdRow3 = new TableCell();
+                            tdRow3.Width = Unit.Percentage(14);
+                            if (application[i].Name != null)
+                                tdRow3.Text = GetInitCap(application[i].Name.Trim().ToString());
+                            tdRow3.HorizontalAlign = HorizontalAlign.Left;
+                            tr.Cells.Add(tdRow3);
+                            if (string.IsNullOrEmpty(application[i].GuardianName) == true && string.IsNullOrWhiteSpace(application[i].GuardianName) == true)
+                            {
+                                TableCell tdRow4 = new TableCell();
+                                tdRow4.Width = Unit.Percentage(12);
+                                if (application[i].FatherName != null)
+                                    tdRow4.Text = GetInitCap(application[i].FatherName.ToString());
+                                tdRow4.HorizontalAlign = HorizontalAlign.Left;
+                                tr.Cells.Add(tdRow4);
+                            }
+                            else
+                            {
+                                TableCell tdRow4 = new TableCell();
+                                tdRow4.Width = Unit.Percentage(12);
+                                if (application[i].GuardianName != null)
+                                    tdRow4.Text = GetInitCap(application[i].GuardianName.ToString());
+                                tdRow4.HorizontalAlign = HorizontalAlign.Left;
+                                tr.Cells.Add(tdRow4);
+                            }
+                            TableCell tdRow5 = new TableCell();
+                            tdRow5.Width = Unit.Percentage(5);
+                            if (application[i].MobileNumber != 0)
+                                tdRow5.Text = application[i].MobileNumber.ToString();
+                            tdRow5.HorizontalAlign = HorizontalAlign.Left;
+                            tr.Cells.Add(tdRow5);
+
+                            TableCell tdrow30 = new TableCell();
+                            tdrow30.Width = Unit.Percentage(7);
+                            if (!string.IsNullOrEmpty(application[i].EmailAddress))
+                                tdrow30.Text = application[i].EmailAddress.ToString().ToLower();
+                            tdrow30.HorizontalAlign = HorizontalAlign.Left;
+                            tr.Cells.Add(tdrow30);
+
+                            TableCell tdRow6 = new TableCell();
+                            tdRow6.Width = Unit.Percentage(13);
+                            if (application[i].DateOfBirth != null)
+                                tdRow6.Text = application[i].DateOfBirth.ToString("dd-MMM-yyyy");
+                            tdRow6.HorizontalAlign = HorizontalAlign.Center;
+                            tr.Cells.Add(tdRow6);
+
+                            if (TypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication) || TypeId == Convert.ToInt32(enmApplicationType.CourseExamApplication))
+                            {
+                                TableCell tdRow13 = new TableCell();
+                                tdRow13.Width = Unit.Percentage(10);
+                                tdRow13.Text = "";
+                                tdRow13.HorizontalAlign = HorizontalAlign.Center;
+                                tr.Cells.Add(tdRow13);
+                            }
+
+                            if (TypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication) || TypeId == Convert.ToInt32(enmApplicationType.CourseExamApplication))
+                            {
+                                TableCell tdRow15 = new TableCell();
+                                tdRow15.Width = Unit.Percentage(10);
+                                tdRow15.Text = "";
+                                tdRow15.HorizontalAlign = HorizontalAlign.Center;
+                                tr.Cells.Add(tdRow15);
+
+                                TableCell tdRow16 = new TableCell();
+                                tdRow16.Width = Unit.Percentage(10);
+                                tdRow16.Text = "";
+                                tdRow16.HorizontalAlign = HorizontalAlign.Center;
+                                tr.Cells.Add(tdRow16);
+                            }
+                            if (StatusId == 0)
+                            {
+                                TableCell tdRow7 = new TableCell();
+                                tdRow7.Width = Unit.Percentage(16);
+                                if (application[i].ApplicationStatusID != 0)
+                                {
+                                    if ((application[i].ApplicationStatusID == Convert.ToInt32(enmCourseApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT)) && (application[i].PaymentStatusID.Value == Convert.ToInt32(enmPaymentStatus.Pending)))
+                                    {
+                                        tdRow7.Text = "Fee Pending to be Paid by Institute";
+                                    }
+                                    else
+                                    {
+                                        tdRow7.Text = EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmCourseApplicationStatus)(application[i].ApplicationStatusID)).ToString();
+                                    }
+                                }
+                                tdRow7.HorizontalAlign = HorizontalAlign.Left;
+                                tr.Cells.Add(tdRow7);
+                            }
+
+                            TableCell tdRow8 = new TableCell();
+                            tdRow8.Width = Unit.Percentage(14);
+                            tdRow8.HorizontalAlign = HorizontalAlign.Left;
+                            tdRow8.Text = EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.enmPaymentStatus)(application[i].PaymentStatusID)).ToString();
+                            tr.Cells.Add(tdRow8);
+
+                            if (loginUserType == UserType.RegionalCenter || loginUserType == UserType.HeadOffice || loginUserType == UserType.Admin || loginUserType == UserType.ExternalAdmin)
+                            {
+                                TableCell tdRow7 = new TableCell();
+                                tdRow7.Width = Unit.Percentage(15);
+                                tdRow7.Text = "Direct";
+                                tdRow7.HorizontalAlign = HorizontalAlign.Left;
+                                tr.Cells.Add(tdRow7);
+                                if (application[i].ApplicantTypeID == 2)
+                                {
+                                    if (application[i].InstituteID != null)
+                                        tdRow7.Text = application[i].InstituteName;
+                                }
+                            }
+
+                            TableCell tdRow17 = new TableCell();
+                            tdRow17.Width = Unit.Percentage(10);
+                            if (application[i].FeeAmount.HasValue)
+                                tdRow17.Text = application[i].FeeAmount.Value.ToString("F");
+                            else
+                                tdRow17.Text = "NA";
+                            tr.Cells.Add(tdRow17);
+                            tbl.Rows.Add(tr);
+                        }
+                    }
+                    else
+                    {
+                        lblError.Visible = true;
+                        lblError.Text = "No Record Found";
+                    }
+
+                }
+                #endregion--------------
+
+                #region------Special Registration Application------------
+
+                else if (TypeId == Convert.ToInt32(enmApplicationType.SpecialRegistration))
+                {
+                    if (StatusId == 0)
+                        strHead += "</br> <b>Application Status :</b> All ";
+                    else
+                    {
+                        if (StatusId == 100)
+                        {
+                            strHead += "</br> <b>Application Status :</b> " + "Fee Pending to be Paid By Institute";
+                        }
+                        else
+                        {
+                            strHead += "</br> <b>Application Status :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmCourseApplicationStatus)(StatusId)).ToString();
+                        }
+                    }
+                    var application = (from a in context.CourseRegistrationApplications.AsNoTracking()
+                                       where a.ApplicableExamID == ExamId && a.CourseID == CourseId && a.FinalSubmitted == true
+                                       select new
+                                       {
+                                           ID = a.ID,
+                                           ApplicationDate = a.ApplicationDate,
+                                           Number = a.Number,
+                                           CourseCategoryID = a.CourseCategoryID,
+                                           CourseID = a.CourseID,
+                                           ExamID = a.ApplicableExamID,
+                                           ApplicantTypeID = a.ApplicantTypeID,
+                                           InstituteID = a.InstituteID,
+                                           Name = a.Name,
+                                           FatherName = a.FatherName,
+                                           GuardianName = a.GuardianName,
+                                           Gender = a.Gender,
+                                           DateOfBirth = a.DateOfBirth,
+                                           CastCategoryID = a.CastCategoryID,
+                                           MobileNumber = a.MobileNumber,
+                                           EmailAddress = a.EmailAddress,
+                                           FinalSubmitted = a.FinalSubmitted,
+                                           PaymentStatusID = a.PaymentStatusID,
+                                           ApplicationStatusID = a.ApplicationStatusID,
+                                           CorStateID = a.CorStateID,
+                                           FeeAmount = a.FeeAmount,
+                                           CorStateName = a.CorState.Name,
+                                           InstituteName = a.Institute.Name,
+                                           CastCategoryName = a.CastCategory.Name
+
+                                       }).ToList();
+                    if (StatusId != 0)
+                    {
+                        if (StatusId == Convert.ToInt32(enmCourseApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT))
+                        {
+                            application = application.Where(s => paymentstatus.Contains(s.PaymentStatusID.Value) && s.ApplicationStatusID == StatusId).ToList();
+                        }
+                        else if (StatusId == 100)
+                        {
+                            application = application.Where(s => s.PaymentStatusID == paymentpending && s.ApplicationStatusID == Convert.ToInt32(enmCourseApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT)).ToList();
+                        }
+                        else
+                        {
+                            application = application.Where(s => s.ApplicationStatusID == StatusId).ToList();
+                        }
+                    }
+                    if (loginUserType == UserType.Institute)
+                        application = application.Where(s => s.InstituteID == entityID).ToList();
+                    if (loginUserType == UserType.HeadOffice)
+                    {
+                        if (applicantTypeID == 0)
+                            strHead += "</br> <b>Applicant Type :</b>Both";
+                        else
+                            strHead += "</br> <b>Applicant Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
+                        if (applicantTypeID == 1)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct)).ToList();
+                        }
+                        else if (applicantTypeID == 2)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Institute)).ToList();
+                            if (InstituteID != 0)
+                            {
+                                application = application.Where(s => s.InstituteID == InstituteID).ToList();
+                                Institute inst = context.Institutes.Find(InstituteID);
+                                strHead += "</br> <b> Institute Name :</b> " + GetInitCap(inst.Name).ToString();
+                            }
+                        }
+                        if (Gender == 0)
+                            strHead += "</br> <b>Gender :</b>All";
+
+                        else if (Gender == 1)
+                        {
+                            string gender = "Female";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Female";
+                        }
+                        else if (Gender == 2)
+                        {
+                            string gender = "Male";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Male";
+                        }
+                        if (Category == 0)
+                            strHead += "</br> <b>Category :</b>All";
+
+                        else if (Category != 0)
+                        {
+                            application = application.Where(s => s.CastCategoryID == Category).ToList();
+                            CastCategory ct = context.CastCategories.Where(s => s.ID == Category).FirstOrDefault();
+                            strHead += "</br> <b>Cateogry:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                        if (CandidateState == 0)
+                            strHead += "</br> <b>Candidate State :</b>All";
+
+                        else if (CandidateState != 0)
+                        {
+                            application = application.Where(s => s.CorStateID == CandidateState).ToList();
+                            Location ct = context.Locations.Where(s => s.ID == CandidateState && s.LocationTypeID == 2).FirstOrDefault();
+                            strHead += "</br> <b>Candidate State:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                    }
+                    if (loginUserType == UserType.RegionalCenter)
+                    {
+                        if (applicantTypeID == 0)
+                            strHead += "</br> <b>Applicant Type :</b>Both";
+                        else
+                            strHead += "</br> <b>Applicant Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
+                        if (applicantTypeID == 1)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct)).ToList();
+                        }
+                        else if (applicantTypeID == 2)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Institute)).ToList();
+                            if (InstituteID != 0)
+                            {
+                                application = application.Where(s => s.InstituteID == InstituteID).ToList();
+                                Institute inst = context.Institutes.Find(InstituteID);
+                                strHead += "</br> <b> Institute Name :</b> " + GetInitCap(inst.Name).ToString();
+                            }
+                        }
+                        if (Gender == 0)
+                            strHead += "</br> <b>Gender :</b>All";
+
+                        else if (Gender == 1)
+                        {
+                            string gender = "Female";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Female";
+                        }
+                        else if (Gender == 2)
+                        {
+                            string gender = "Male";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Male";
+                        }
+                        if (Category == 0)
+                            strHead += "</br> <b>Category :</b>All";
+
+                        else if (Category != 0)
+                        {
+                            application = application.Where(s => s.CastCategoryID == Category).ToList();
+                            CastCategory ct = context.CastCategories.Where(s => s.ID == Category).FirstOrDefault();
+                            strHead += "</br> <b>Cateogry:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                        if (CandidateState == 0)
+                            strHead += "</br> <b>Candidate State :</b>All";
+
+                        else if (CandidateState != 0)
+                        {
+                            application = application.Where(s => s.CorStateID == CandidateState).ToList();
+                            Location ct = context.Locations.Where(s => s.ID == CandidateState && s.LocationTypeID == 2).FirstOrDefault();
+                            strHead += "</br> <b>Candidate State:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                    }
+                    if (loginUserType == UserType.Admin || loginUserType == UserType.ExternalAdmin)
+                    {
+                        if (applicantTypeID == 0)
+                            strHead += "</br> <b>Applicant Type :</b>Both";
+                        else
+                            strHead += "</br> <b>Applicant Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
+                        if (applicantTypeID == 1)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct)).ToList();
+                        }
+                        else if (applicantTypeID == 2)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Institute)).ToList();
+                            if (InstituteID != 0)
+                            {
+                                application = application.Where(s => s.InstituteID == InstituteID).ToList();
+                                Institute inst = context.Institutes.Find(InstituteID);
+                                strHead += "</br> <b> Institute Name :</b> " + GetInitCap(inst.Name).ToString();
+                            }
+                        }
+                        if (Gender == 0)
+                            strHead += "</br> <b>Gender :</b>All";
+
+                        else if (Gender == 1)
+                        {
+                            string gender = "Female";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Female";
+                        }
+                        else if (Gender == 2)
+                        {
+                            string gender = "Male";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Male";
+                        }
+                        if (Category == 0)
+                            strHead += "</br> <b>Category :</b>All";
+
+                        else if (Category != 0)
+                        {
+                            application = application.Where(s => s.CastCategoryID == Category).ToList();
+                            CastCategory ct = context.CastCategories.Where(s => s.ID == Category).FirstOrDefault();
+                            strHead += "</br> <b>Cateogry:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                        if (CandidateState == 0)
+                            strHead += "</br> <b>Candidate State :</b>All";
+
+                        else if (CandidateState != 0)
+                        {
+                            application = application.Where(s => s.CorStateID == CandidateState).ToList();
+                            Location ct = context.Locations.Where(s => s.ID == CandidateState && s.LocationTypeID == 2).FirstOrDefault();
+                            strHead += "</br> <b>Candidate State:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                    }
+                    if (loginUserType == UserType.Institute)
+                    {
+                        if (applicantTypeID == 0)
+                            strHead += "</br> <b>Applicant Type :</b>Both";
+                        else
+                            strHead += "</br> <b>Applicant Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
+                        if (applicantTypeID == 1)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct)).ToList();
+                        }
+                        else if (applicantTypeID == 2)
+                        {
+                            application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Institute)).ToList();
+                            if (InstituteID != 0)
+                            {
+                                application = application.Where(s => s.InstituteID == InstituteID).ToList();
+                                Institute inst = context.Institutes.Find(InstituteID);
+                                strHead += "</br> <b> Institute Name :</b> " + GetInitCap(inst.Name).ToString();
+                            }
+                        }
+                        if (Gender == 0)
+                            strHead += "</br> <b>Gender :</b>All";
+
+                        else if (Gender == 1)
+                        {
+                            string gender = "Female";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Female";
+                        }
+                        else if (Gender == 2)
+                        {
+                            string gender = "Male";
+                            application = application.Where(s => s.Gender.ToUpper().Trim() == gender.ToUpper().Trim()).ToList();
+                            strHead += "</br> <b>Gender :</b>Male";
+                        }
+                        if (Category == 0)
+                            strHead += "</br> <b>Category :</b>All";
+
+                        else if (Category != 0)
+                        {
+                            application = application.Where(s => s.CastCategoryID == Category).ToList();
+                            CastCategory ct = context.CastCategories.Where(s => s.ID == Category).FirstOrDefault();
+                            strHead += "</br> <b>Cateogry:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                        if (CandidateState == 0)
+                            strHead += "</br> <b>Candidate State :</b>All";
+
+                        else if (CandidateState != 0)
+                        {
+                            application = application.Where(s => s.CorStateID == CandidateState).ToList();
+                            Location ct = context.Locations.Where(s => s.ID == CandidateState && s.LocationTypeID == 2).FirstOrDefault();
+                            strHead += "</br> <b>Candidate State:</b>" + GetInitCap(ct.Name.ToString());
+                        }
+
+                    }
+                    if (application.Count() > 0)
+                    {
+                        ShowTableHeader();
+                        for (int i = 0; i < application.Count(); i++)
+                        {
+                            TableRow tr = new TableRow();
+                            if (i % 2 == 0)
+                                tr.CssClass = "gdalternate1";
+                            else
+                                tr.CssClass = "gdrow1";
+
+                            TableCell tdRow = new TableCell();
+                            tdRow.Width = Unit.Percentage(1);
+                            tdRow.Text = (i + 1).ToString();
+                            tdRow.HorizontalAlign = HorizontalAlign.Right;
+                            tr.Cells.Add(tdRow);
+
+                            TableCell tdRow1 = new TableCell();
+                            tdRow1.Width = Unit.Percentage(1);
+                            tdRow1.Text = application[i].Number.ToString();
+                            tdRow1.HorizontalAlign = HorizontalAlign.Right;
+                            tr.Cells.Add(tdRow1);
+
+                            TableCell tdRow2 = new TableCell();
+                            tdRow2.Width = Unit.Percentage(13);
+                            if (application[i].ApplicationDate != null)
+                                tdRow2.Text = application[i].ApplicationDate.ToString("dd-MMM-yyyy");
+                            tdRow2.HorizontalAlign = HorizontalAlign.Center;
+                            tr.Cells.Add(tdRow2);
+
+                            TableCell tdRow3 = new TableCell();
+                            tdRow3.Width = Unit.Percentage(14);
+                            if (application[i].Name != null)
+                                tdRow3.Text = GetInitCap(application[i].Name.Trim().ToString());
+                            tdRow3.HorizontalAlign = HorizontalAlign.Left;
+                            tr.Cells.Add(tdRow3);
+                            if (string.IsNullOrEmpty(application[i].GuardianName) == true && string.IsNullOrWhiteSpace(application[i].GuardianName) == true)
+                            {
+                                TableCell tdRow4 = new TableCell();
+                                tdRow4.Width = Unit.Percentage(12);
+                                if (application[i].FatherName != null)
+                                    tdRow4.Text = GetInitCap(application[i].FatherName.ToString());
+                                tdRow4.HorizontalAlign = HorizontalAlign.Left;
+                                tr.Cells.Add(tdRow4);
+                            }
+                            else
+                            {
+                                TableCell tdRow4 = new TableCell();
+                                tdRow4.Width = Unit.Percentage(12);
+                                if (application[i].GuardianName != null)
+                                    tdRow4.Text = GetInitCap(application[i].GuardianName.ToString());
+                                tdRow4.HorizontalAlign = HorizontalAlign.Left;
+                                tr.Cells.Add(tdRow4);
+                            }
+                            TableCell tdRow5 = new TableCell();
+                            tdRow5.Width = Unit.Percentage(5);
+                            if (application[i].MobileNumber != 0)
+                                tdRow5.Text = application[i].MobileNumber.ToString();
+                            tdRow5.HorizontalAlign = HorizontalAlign.Left;
+                            tr.Cells.Add(tdRow5);
+
+                            TableCell tdrow30 = new TableCell();
+                            tdrow30.Width = Unit.Percentage(7);
+                            if (!string.IsNullOrEmpty(application[i].EmailAddress))
+                                tdrow30.Text = application[i].EmailAddress.ToString().ToLower();
+                            tdrow30.HorizontalAlign = HorizontalAlign.Left;
+                            tr.Cells.Add(tdrow30);
+
+                            TableCell tdRow6 = new TableCell();
+                            tdRow6.Width = Unit.Percentage(13);
+                            if (application[i].DateOfBirth != null)
+                                tdRow6.Text = application[i].DateOfBirth.ToString("dd-MMM-yyyy");
+                            tdRow6.HorizontalAlign = HorizontalAlign.Center;
+                            tr.Cells.Add(tdRow6);
+
+                            if (TypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication) || TypeId == Convert.ToInt32(enmApplicationType.CourseExamApplication))
+                            {
+                                TableCell tdRow13 = new TableCell();
+                                tdRow13.Width = Unit.Percentage(10);
+                                tdRow13.Text = "";
+                                tdRow13.HorizontalAlign = HorizontalAlign.Center;
+                                tr.Cells.Add(tdRow13);
+                            }
+
+                            if (TypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication) || TypeId == Convert.ToInt32(enmApplicationType.CourseExamApplication))
+                            {
+                                TableCell tdRow15 = new TableCell();
+                                tdRow15.Width = Unit.Percentage(10);
+                                tdRow15.Text = "";
+                                tdRow15.HorizontalAlign = HorizontalAlign.Center;
+                                tr.Cells.Add(tdRow15);
+
+                                TableCell tdRow16 = new TableCell();
+                                tdRow16.Width = Unit.Percentage(10);
+                                tdRow16.Text = "";
+                                tdRow16.HorizontalAlign = HorizontalAlign.Center;
+                                tr.Cells.Add(tdRow16);
+                            }
+                            if (StatusId == 0)
+                            {
+                                TableCell tdRow7 = new TableCell();
+                                tdRow7.Width = Unit.Percentage(16);
+                                if (application[i].ApplicationStatusID != 0)
+                                {
+                                    if ((application[i].ApplicationStatusID == Convert.ToInt32(enmCourseApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT)) && (application[i].PaymentStatusID.Value == Convert.ToInt32(enmPaymentStatus.Pending)))
+                                    {
+                                        tdRow7.Text = "Fee Pending to be Paid by Institute";
+                                    }
+                                    else
+                                    {
+                                        tdRow7.Text = EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmCourseApplicationStatus)(application[i].ApplicationStatusID)).ToString();
+                                    }
+                                }
+                                tdRow7.HorizontalAlign = HorizontalAlign.Left;
+                                tr.Cells.Add(tdRow7);
+                            }
+
+                            TableCell tdRow8 = new TableCell();
+                            tdRow8.Width = Unit.Percentage(14);
+                            tdRow8.HorizontalAlign = HorizontalAlign.Left;
+                            tdRow8.Text = EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.enmPaymentStatus)(application[i].PaymentStatusID)).ToString();
+                            tr.Cells.Add(tdRow8);
+
+                            if (loginUserType == UserType.RegionalCenter || loginUserType == UserType.HeadOffice || loginUserType == UserType.Admin || loginUserType == UserType.ExternalAdmin)
+                            {
+                                TableCell tdRow7 = new TableCell();
+                                tdRow7.Width = Unit.Percentage(15);
+                                tdRow7.Text = "Direct";
+                                tdRow7.HorizontalAlign = HorizontalAlign.Left;
+                                tr.Cells.Add(tdRow7);
+                                if (application[i].ApplicantTypeID == 2)
+                                {
+                                    if (application[i].InstituteID != null)
+                                        tdRow7.Text = application[i].InstituteName;
+                                }
+                            }
+
+                            TableCell tdRow17 = new TableCell();
+                            tdRow17.Width = Unit.Percentage(10);
+                            if (application[i].FeeAmount.HasValue)
+                                tdRow17.Text = application[i].FeeAmount.Value.ToString("F");
+                            else
+                                tdRow17.Text = "NA";
+                            tr.Cells.Add(tdRow17);
+                            tbl.Rows.Add(tr);
+                        }
+                    }
+                    else
+                    {
+                        lblError.Visible = true;
+                        lblError.Text = "No Record Found";
+                    }
+
+                }
+                #endregion--------------
+
+                #region------Special Extension Application------------
+
+                else if (TypeId == Convert.ToInt32(enmApplicationType.SpecialExtension))
                 {
                     if (StatusId == 0)
                         strHead += "</br> <b>Application Status :</b> All ";

@@ -8,6 +8,7 @@ using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
 using EConnect.Utils.Data;
+using System.Web;
 
 public partial class ReportPgae : BasePage
 {
@@ -23,7 +24,7 @@ public partial class ReportPgae : BasePage
                 Response.Redirect("~/index.aspx");
             }
             currentRoleId = Convert.ToInt32(Session["RoleID"]);
-            if (!UserManager.HasRight(currentRoleId, enmRight.View,"HO/PaymentReconciliationFilter.aspx"))
+            if (!UserManager.HasRight(currentRoleId, enmRight.View, "HO/PaymentReconciliationFilter.aspx"))
             {
                 Response.Write("Sorry! You don't have rights  to view this page");
                 Response.End();
@@ -109,7 +110,7 @@ public partial class ReportPgae : BasePage
         }
     }
     protected void ShowData()
-     {
+    {
         try
         {
 
@@ -182,6 +183,19 @@ public partial class ReportPgae : BasePage
                             else
                                 mySql.Append(" where ");
                         }
+                        //-----vaf acf----------------------------------------------------------------------
+                        else if (AppTypeId == Convert.ToInt32(enmApplicationType.CourseVafAcfApplication))
+                        {
+                            mySql.Append(" right outer join Course_Exam_VAF_ACF cr" +
+                                         " on d.ID = cr.Demand_Note_ID");
+                            if (TransactionStatus == "SUNV")
+                                //mySql.Append(" where cr.Application_Status_ID in (" + Convert.ToInt32(enmCourseExamApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT) + "," +
+                                //      Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationDispatchedByTheInstituteToNIELIT) + "," + Convert.ToInt32(enmCourseExamApplicationStatus.AppliedButPendingForInstituteVerification) + ") and ");
+                                mySql.Append(" where cr.Application_Status_ID =" + Convert.ToInt32(enmVaf_AcfApplicationStatus.VerifiedButVafAcfNotPaidByInstitute) + " and ");
+                            else
+                                mySql.Append(" where ");
+                        }
+                        //----end vaf acf-------------------------------------------------------------------
                         else if (AppTypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication))
                         {
                             mySql.Append("right outer join Certificate_Exam_Application cr" +
@@ -219,12 +233,12 @@ public partial class ReportPgae : BasePage
                             " and d.Online_Transaction_ID is not null and d.Status_ID = " + Convert.ToInt32(enmPaymentStatus.PaidButNotVerified));
                     if (TransactionStatus == "F")//Failed
                         mySql.Append(" and o.Response_Status_Code is null and o.Response_Status_Message is null");
-                           
+
                 }
 
                 if (PayModeId == CSCSPV)
                 {
-                     mySql.Append(" select distinct o.Response_Number as TransactionNumber," );
+                    mySql.Append(" select distinct o.Response_Number as TransactionNumber,");
                     if (AppTypeId != 0)
                     {
                         if (AppTypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication) || AppTypeId == Convert.ToInt32(enmApplicationType.CourseRegistrationApplication))
@@ -249,6 +263,19 @@ public partial class ReportPgae : BasePage
                             else
                                 mySql.Append(" where ");
                         }
+                        //-----vaf acf----------------------------------------------------------------------
+                        else if (AppTypeId == Convert.ToInt32(enmApplicationType.CourseVafAcfApplication))
+                        {
+                            mySql.Append(" right outer join Course_Exam_VAF_ACF cr" +
+                                         " on d.ID = cr.Demand_Note_ID");
+                            if (TransactionStatus == "SUNV")
+                                //mySql.Append(" where cr.Application_Status_ID in (" + Convert.ToInt32(enmCourseExamApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT) + "," +
+                                //      Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationDispatchedByTheInstituteToNIELIT) + "," + Convert.ToInt32(enmCourseExamApplicationStatus.AppliedButPendingForInstituteVerification) + ") and ");
+                                mySql.Append(" where cr.Application_Status_ID =" + Convert.ToInt32(enmVaf_AcfApplicationStatus.VerifiedButVafAcfNotPaidByInstitute) + " and ");
+                            else
+                                mySql.Append(" where ");
+                        }
+                        //----end vaf acf-------------------------------------------------------------------
                         else if (AppTypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication))
                         {
                             mySql.Append("right outer join Certificate_Exam_Application cr" +
@@ -320,6 +347,19 @@ public partial class ReportPgae : BasePage
                                 else
                                     mySql.Append(" where ");
                             }
+                            //-----vaf acf----------------------------------------------------------------------
+                            else if (AppTypeId == Convert.ToInt32(enmApplicationType.CourseVafAcfApplication))
+                            {
+                                mySql.Append(" right outer join Course_Exam_VAF_ACF cr" +
+                                             " on d.ID = cr.Demand_Note_ID");
+                                if (TransactionStatus == "SUNV")
+                                    //mySql.Append(" where cr.Application_Status_ID in (" + Convert.ToInt32(enmCourseExamApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT) + "," +
+                                    //      Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationDispatchedByTheInstituteToNIELIT) + "," + Convert.ToInt32(enmCourseExamApplicationStatus.AppliedButPendingForInstituteVerification) + ") and ");
+                                    mySql.Append(" where cr.Application_Status_ID =" + Convert.ToInt32(enmVaf_AcfApplicationStatus.VerifiedButVafAcfNotPaidByInstitute) + " and ");
+                                else
+                                    mySql.Append(" where ");
+                            }
+                            //----end vaf acf-------------------------------------------------------------------
                             else if (AppTypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication))
                             {
                                 mySql.Append("right outer join Certificate_Exam_Application cr" +
@@ -390,6 +430,19 @@ public partial class ReportPgae : BasePage
                                 else
                                     mySql.Append(" where ");
                             }
+                            //-----vaf acf----------------------------------------------------------------------
+                            else if (AppTypeId == Convert.ToInt32(enmApplicationType.CourseVafAcfApplication))
+                            {
+                                mySql.Append(" right outer join Course_Exam_VAF_ACF cr" +
+                                             " on d.ID = cr.Demand_Note_ID");
+                                if (TransactionStatus == "SUNV")
+                                    //mySql.Append(" where cr.Application_Status_ID in (" + Convert.ToInt32(enmCourseExamApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT) + "," +
+                                    //      Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationDispatchedByTheInstituteToNIELIT) + "," + Convert.ToInt32(enmCourseExamApplicationStatus.AppliedButPendingForInstituteVerification) + ") and ");
+                                    mySql.Append(" where cr.Application_Status_ID = " + Convert.ToInt32(enmVaf_AcfApplicationStatus.VerifiedButVafAcfNotPaidByInstitute) + " and ");
+                                else
+                                    mySql.Append(" where ");
+                            }
+                            //----end vaf acf-------------------------------------------------------------------
                             else if (AppTypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication))
                             {
                                 mySql.Append("right outer join Certificate_Exam_Application cr" +
@@ -529,6 +582,14 @@ public partial class ReportPgae : BasePage
             divReportData.Visible = true;
             ShowData();
             divReportData.Controls.Add(tbl);
+            //Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=Applications.xls");
             Response.Charset = "";

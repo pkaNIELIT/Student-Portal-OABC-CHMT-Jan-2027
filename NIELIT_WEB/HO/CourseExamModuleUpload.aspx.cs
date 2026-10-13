@@ -14,7 +14,6 @@ using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
-using RestSharp;
 
 public partial class HO_CourseExamModuleUpload : BasePage
 {
@@ -934,7 +933,6 @@ public partial class HO_CourseExamModuleUpload : BasePage
                                 {
                                     //string sqle = "insert into Temp_Table values (" + RegistrationNumber + ", " + module.ID + ", " + ExamID + ", " + CourseID + ")";
                                     //context.Database.ExecuteSqlCommand(sqle);
-
                                     //December_2024
                                     SqlParameter[] param1 = { new SqlParameter("@registrationNumber", RegistrationNumber),
                                                                 new SqlParameter("@moduleId", module.ID),
@@ -944,6 +942,7 @@ public partial class HO_CourseExamModuleUpload : BasePage
 
                                     string sqle = "insert into Temp_Table values (@registrationNumber, @moduleId, @examID, @courseID)";
                                     context.Database.ExecuteSqlCommand(sqle, param1);
+
                                     context.SaveChanges();
                                 }
                             }
@@ -978,9 +977,8 @@ public partial class HO_CourseExamModuleUpload : BasePage
                                 }
                                 else
                                 {
-                                    //string sqle = "insert into Temp_Table values (" + RegistrationNumber + ", " + module.ID + ", " + ExamID + ", " + CourseID + ")";
-                                    //context.Database.ExecuteSqlCommand(sqle);
-
+                                  // string sqle = "insert into Temp_Table values (" + RegistrationNumber + ", " + module.ID + ", " + ExamID + ", " + CourseID + ")";
+                                   // context.Database.ExecuteSqlCommand(sqle);
                                     //December_2024
                                     SqlParameter[] param2 = { new SqlParameter("@registrationNumber", RegistrationNumber),
                                                                 new SqlParameter("@moduleId", module.ID),
@@ -988,7 +986,7 @@ public partial class HO_CourseExamModuleUpload : BasePage
                                                                         new SqlParameter("@courseID", CourseID)
                                                                         };
                                     string sqle = "insert into Temp_Table values (@registrationNumber, @moduleId, @examID, @courseID)";
-                                    context.Database.ExecuteSqlCommand(sqle,param2);
+                                    context.Database.ExecuteSqlCommand(sqle, param2);
 
                                     context.SaveChanges();
                                 }

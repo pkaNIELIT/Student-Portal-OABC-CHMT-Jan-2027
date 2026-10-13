@@ -19,17 +19,31 @@ using System.IO;
 using EConnect.Utils.Data;
 using System.Data.SqlClient;
 using System.Configuration;
-
+using System.Text;
 using System.Security.Cryptography;
 
 public partial class MISProjectStudentsReport : BasePage
 {
     string cs = ConfigurationManager.ConnectionStrings["NIELITMISContext"].ConnectionString;
-
+	 Int32 currentRoleId = 0;
     protected void Page_Load(object sender, EventArgs e)
     {
         try
         {
+
+            if (!IsSessionAlive())
+            {
+                Response.Redirect("~/index.aspx");
+            }
+
+            currentRoleId = Convert.ToInt32(Session["RoleID"]);
+
+            if (!UserManager.HasRight(currentRoleId, enmRight.View, "Common/StateWiseNSQFTPReportFilter.aspx"))
+            {
+                //Testing
+                Response.Write("Sorry! You don't have rights  to view this page");
+                Response.End();
+            }
             if (!IsPostBack)
             {
                 LoadProjects();
@@ -131,6 +145,7 @@ public partial class MISProjectStudentsReport : BasePage
     {
         try
         {
+
             if (ddlProjects.SelectedValue == "0")
             {
                 ClientScript.RegisterStartupScript(this.GetType(), "alert", "alert('Please select a project.');", true);
@@ -155,6 +170,8 @@ public partial class MISProjectStudentsReport : BasePage
                 return;
             }
 
+            //ShowAlert("CentreIDs param: " + selectedCentres.ToString());
+
             using (SqlConnection con = new SqlConnection(cs))
             using (SqlCommand cmd = new SqlCommand("getMIS_StudentdataforProjects", con))
             {
@@ -163,50 +180,15 @@ public partial class MISProjectStudentsReport : BasePage
 
                 DateTime start, end;
 
-
-                if (!string.IsNullOrWhiteSpace(txtStartDate.Text))
-                {
-                    if (!DateTime.TryParse(txtStartDate.Text, out start))
-                    {
-                        ClientScript.RegisterStartupScript(this.GetType(), "alert", "alert('Please enter a valid Start Date.');", true);
-                        return;
-                    }
-                    if (start > DateTime.Today)
-                    {
-                        ClientScript.RegisterStartupScript(this.GetType(), "alert", "alert('Start Date cannot be greater than today.');", true);
-                        return;
-                    }
+                if (DateTime.TryParse(txtStartDate.Text, out start))
                     cmd.Parameters.Add("@batch_start", SqlDbType.Date).Value = start;
-                }
                 else
-                {
-                    start = DateTime.MinValue;
                     cmd.Parameters.Add("@batch_start", SqlDbType.Date).Value = DBNull.Value;
-                }
 
-
-                if (!string.IsNullOrWhiteSpace(txtEndDate.Text))
-                {
-                    if (!DateTime.TryParse(txtEndDate.Text, out end))
-                    {
-                        ClientScript.RegisterStartupScript(this.GetType(), "alert", "alert('Please enter a valid End Date.');", true);
-                        return;
-                    }
-
-
-                    if (start != DateTime.MinValue && start > end)
-                    {
-                        ClientScript.RegisterStartupScript(this.GetType(), "alert", "alert('Start Date cannot be greater than End Date.');", true);
-                        return;
-                    }
-
+                if (DateTime.TryParse(txtEndDate.Text, out end))
                     cmd.Parameters.Add("@batch_end", SqlDbType.Date).Value = end;
-                }
                 else
-                {
                     cmd.Parameters.Add("@batch_end", SqlDbType.Date).Value = DBNull.Value;
-                }
-
                 cmd.Parameters.Add("@CentreIDs", SqlDbType.NVarChar).Value = selectedCentres.ToString();
 
                 SqlDataAdapter da = new SqlDataAdapter(cmd);
@@ -217,8 +199,11 @@ public partial class MISProjectStudentsReport : BasePage
                 gvReport.DataBind();
                 gvReport.Style["display"] = "none";
 
+
                 //btnExportExcel.Visible = dt.Rows.Count > 0;
                 //btnExportPDF.Visible = dt.Rows.Count > 0;
+
+
             }
         }
         catch (Exception ex)
@@ -226,7 +211,6 @@ public partial class MISProjectStudentsReport : BasePage
             ShowAlert(ex.Message);
         }
     }
-
 
 
     //protected void btnConfirm_Click(object sender, EventArgs e)
@@ -298,7 +282,7 @@ public partial class MISProjectStudentsReport : BasePage
 
             Response.ClearContent();
             Response.Buffer = true;
-            Response.AddHeader("content-disposition", "attachment;filename=MIS_ProjectStudentReport.xls");
+            Response.AddHeader("content-disposition", "attachment;filename=StudentReport..xls");
             Response.ContentType = "application/vnd.ms-excel";
             Response.Charset = "";
 
@@ -306,15 +290,6 @@ public partial class MISProjectStudentsReport : BasePage
             {
                 using (System.Web.UI.HtmlTextWriter hw = new System.Web.UI.HtmlTextWriter(sw))
                 {
-                    hw.Write("<h2 style='text-align:Left;'>MIS Project Student Report for Project "
-    + ddlProjects.SelectedItem.Text
-    + " and Batch Starting Between "
-    + Convert.ToDateTime(txtStartDate.Text).ToString("dd-MM-yyyy")
-    + " and "
-    + Convert.ToDateTime(txtEndDate.Text).ToString("dd-MM-yyyy")
-    + " (DD-MM-YYYY)"
-    + "</h2>");
-
                     gvReport.RenderControl(hw);
 
                     Response.Write(sw.ToString());
@@ -344,27 +319,13 @@ public partial class MISProjectStudentsReport : BasePage
 
 
             Response.ContentType = "application/pdf";
-            Response.AddHeader("content-disposition", "attachment;filename=MIS_ProjectStudentReport.pdf");
+            Response.AddHeader("content-disposition", "attachment;filename=StudentReport.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
             // Use A3 landscape instead of A4 (wider page)
             Document pdfDoc = new Document(PageSize.A4.Rotate(), 10f, 10f, 10f, 10f);
             PdfWriter.GetInstance(pdfDoc, Response.OutputStream);
             pdfDoc.Open();
-            Font headerFont = FontFactory.GetFont("Arial", 12f, Font.BOLD, BaseColor.BLACK);
-            Paragraph heading = new Paragraph(
-                "MIS Project Student Report for Project "
-                + ddlProjects.SelectedItem.Text
-                + " and Batch Starting Between "
-                + Convert.ToDateTime(txtStartDate.Text).ToString("dd-MM-yyyy")
-                + " and "
-                + Convert.ToDateTime(txtEndDate.Text).ToString("dd-MM-yyyy")
-                + " (DD-MM-YYYY)",
-                headerFont
-            );
-            heading.Alignment = Element.ALIGN_CENTER;
-            heading.SpacingAfter = 10f;
-            pdfDoc.Add(heading);
 
             // Create table with same number of columns as GridView
             PdfPTable table = new PdfPTable(gvReport.Columns.Count);
@@ -427,7 +388,8 @@ public partial class MISProjectStudentsReport : BasePage
             gvReport.DataSource = null;
 
             gvReport.DataBind();
-            gvReport.Visible = false;
+
+             gvReport.Visible = false;
         }
         catch (Exception ex)
         {

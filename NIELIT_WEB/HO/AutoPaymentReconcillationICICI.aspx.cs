@@ -59,60 +59,61 @@ public partial class HO_AutoPaymentReconcillationICICI : System.Web.UI.Page
     StringBuilder appIdList4 = new StringBuilder();
     StringBuilder appIdList5 = new StringBuilder();
     int NotValidateRecords = 0;
-    
+
     protected String requestURL = "https://eazypay.icicibank.com/EazyPGVerify?";
     protected String msg = "";
-    
+
     String merchant_ID = "394294";
 
-   
+
     String ServiceID = "";
-   
-   
+
+
     //string merchant_id = "111111";
     string key = "3923571242901002";
     string ref_no = "";
-    
-    
+
+
     private async Task<string> GetJsonAsync(string url)
     {
-try{
-	ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-	
-        using (HttpClient client = new HttpClient())
+        try
         {
-	client.DefaultRequestHeaders.ConnectionClose = true;
-            string json = await client.GetStringAsync(url);
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
 
-            return json;
+            using (HttpClient client = new HttpClient())
+            {
+                client.DefaultRequestHeaders.ConnectionClose = true;
+                string json = await client.GetStringAsync(url);
+
+                return json;
+            }
         }
-}
-catch (HttpRequestException ex)
-{
-    
-    if (ex.InnerException != null)
-    {
-        return("Inner Exception:"+ex.InnerException.Message.ToString());
-    }
-else
+        catch (HttpRequestException ex)
+        {
 
-	return("Error occurred:"+ex.Message.ToString());
-    // Log the full exception details
-}
-}
+            if (ex.InnerException != null)
+            {
+                return ("Inner Exception:" + ex.InnerException.Message.ToString());
+            }
+            else
+
+                return ("Error occurred:" + ex.Message.ToString());
+            // Log the full exception details
+        }
+    }
     protected void Page_Load(object sender, EventArgs e)
     {
         try
         {
 
             //if (IsSessionAlive() == false)
-             //  Response.Redirect("../Index.aspx");
-              currentRoleId = Convert.ToInt32(Session["RoleID"]);
-              if (!UserManager.HasRight(currentRoleId, enmRight.View))
-              {
-                  Response.Write("Sorry! You don't have rights  to view this page");
-                  Response.End();
-              }
+            //  Response.Redirect("../Index.aspx");
+            currentRoleId = Convert.ToInt32(Session["RoleID"]);
+            if (!UserManager.HasRight(currentRoleId, enmRight.View))
+            {
+                Response.Write("Sorry! You don't have rights  to view this page");
+                Response.End();
+            }
             if (!Page.IsPostBack)
             {
 
@@ -198,7 +199,9 @@ else
                                          ExaminationServiceID = r.ExaminationServiceID,
                                          CertificateServiceID = r.CertificateServiceID,
                                          VafAcfServiceID = r.VAFACFServiceID,
-                                         projectServiceID = r.ProjectServiceID
+                                         projectServiceID = r.ProjectServiceID,
+                                         retotalingServiceID = r.RetotalingServiceID,
+                                         disclosureServiceID = r.DisclosureServiceID
                                      }).ToList();
 
                     foreach (var service in ServiceID)
@@ -208,6 +211,8 @@ else
                         refernce3.Add(service.CertificateServiceID);
                         refernce3.Add(service.VafAcfServiceID);
                         refernce3.Add(service.projectServiceID);
+                        refernce3.Add(service.retotalingServiceID);
+                        refernce3.Add(service.disclosureServiceID);
                     }
                     int cnt = Convert.ToInt32(ds.Tables[0].Rows.Count);
                     totalRecordsCount = 0;
@@ -218,13 +223,13 @@ else
                         transid = Convert.ToInt32(ds.Tables[0].Rows[totalRecordsCount - 1].ItemArray[0].ToString());
                         String str1 = "ezpaytranid=&amount=&paymentmode=&merchantid=" + merchant_ID + "&trandate=&pgreferenceno=I" + transid.ToString();
                         string apiUrl = requestURL + str1; // the API endpoint
-                                                          // lblTotalRecords.Text = apiUrl;
-//return;
-                        
-			string result1 = "";
+                        // lblTotalRecords.Text = apiUrl;
+                        //return;
+
+                        string result1 = "";
                         result1 = await GetJsonAsync(apiUrl);
-			// lblTotalRecords.Text = result1;
-			//return;
+                        // lblTotalRecords.Text = result1;
+                        //return;
                         ApiResponse result = new ApiResponse();
                         result = ParseQueryToClass(result1);
 
@@ -258,11 +263,16 @@ else
                                                   ReferenceNumber = r.ReferenceNumber,
                                                   RequestDate = r.RequestDate,
                                                   ResponseStatusMessage = r.ResponseStatusMessage,
-                                                  IsSettled = r.IsSettled
+                                                  IsSettled = r.IsSettled,
+                                                  ApplicationTypeID = d.ApplicationTypeID
                                               }).FirstOrDefault();
 
                                 if (online != null)
                                 {
+                                    if (online.ApplicationTypeID == Convert.ToInt32(enmApplicationType.CoursePostExamApplication))
+                                    {
+                                        continue;
+                                    }
                                     TxReferencenumber = result.ezpaytranid;
                                     Productcode = result.PaymentMode;
                                     BankID = "";
@@ -361,7 +371,7 @@ else
                                                                         context.SaveChanges();
                                                                     }
                                                                 }
-                                                                else if (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.CourseRegistrationApplication))
+                                                                else if ((demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.CourseRegistrationApplication)) || (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.SpecialRegistration)) || (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.SpecialExtension)))
                                                                 {
 
                                                                     var application = context.CourseRegistrationApplications.Where(s => s.DemandNoteID == demandNote.ID);
@@ -489,40 +499,6 @@ else
                                                                         context.SaveChanges();
                                                                     }
                                                                 }
-                                                                else if (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.MercyCaseRegistration))   // Added by Komal for Special Registration
-                                                                {
-
-                                                                    var application = context.CourseRegistrationApplications.Where(s => s.DemandNoteID == demandNote.ID);
-                                                                    if (application != null)
-                                                                    {
-                                                                        SqlParameter[] para6 ={
-                                                                            new SqlParameter("@PaymentPaid",PaymentPaid),
-                                                                            new SqlParameter("@ID",demandNote.ID)
-
-                                                                            };
-                                                                        context.Database.ExecuteSqlCommand(" Update Course_Registration_Application set  Payment_Status_ID = @PaymentPaid Where Demand_Note_ID = @ID", para6);
-                                                                        //context.Database.ExecuteSqlCommand(" Update Course_Registration_Application set  Payment_Status_ID = " + PaymentPaid + " Where Demand_Note_ID = " + demandNote.ID);
-                                                                        context.SaveChanges();
-                                                                    }
-
-                                                                }
-                                                                else if (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.SpecialExtension))   // Added by Komal for Special Extension
-                                                                {
-
-                                                                    var application = context.CourseRegistrationApplications.Where(s => s.DemandNoteID == demandNote.ID);
-                                                                    if (application != null)
-                                                                    {
-                                                                        SqlParameter[] para7 ={
-                                                                            new SqlParameter("@PaymentPaid",PaymentPaid),
-                                                                            new SqlParameter("@ID",demandNote.ID)
-
-                                                                            };
-                                                                        context.Database.ExecuteSqlCommand(" Update Course_Registration_Application set  Payment_Status_ID = @PaymentPaid Where Demand_Note_ID = @ID", para7);
-                                                                        //context.Database.ExecuteSqlCommand(" Update Course_Registration_Application set  Payment_Status_ID = " + PaymentPaid + " Where Demand_Note_ID = " + demandNote.ID);
-                                                                        context.SaveChanges();
-                                                                    }
-
-                                                                }
 
                                                                 //saving demand note 
                                                                 context.Entry(demandNote).State = System.Data.Entity.EntityState.Modified;
@@ -575,13 +551,15 @@ else
                                         appIdList3.Append(WebUtility.HtmlDecode("<br/>"));
                                 }
                                 scope.Complete();
-                            };
+                            }
+                            ;
                         }
 
                     }
 
 
-                };
+                }
+                ;
 
                 lblTotalRecords.Text = totalRecordsCount.ToString();
                 lblSettledRecords.Text = reconcilledRecordsCount.ToString();
@@ -774,34 +752,7 @@ else
                                 //if (cutoffdates.AddDays(matchedDuration).Date < DateTime.Now.Date)
                                 return true;
                             }
-                            else if (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.MercyCaseRegistration)) // Special Registration
-                            {
-                                var coursReg = context.CourseRegistrationApplications.Where(s => s.DemandNoteID == demandNote.ID).ToList();
-                                courseID = coursReg.FirstOrDefault().CourseID;
-                                examID = coursReg.FirstOrDefault().ApplicableExamID.Value;
-                                ApplicantTypeID = coursReg.FirstOrDefault().ApplicantTypeID;
-                                var FeeSubmissionInstituteExtPeriod = (from s in context.Exams where s.ID == examID select s.FeeSubmissioInstituteExtPeriod).FirstOrDefault(); //this line added by abhi singh and dated on 21062023
-                                var cutoffdates = context.CutOffDates.Where(s => s.ActivityID == latedateOfRegistrationformfee && s.CourseID == courseID && s.ExamID == examID && s.ApplicantTypeID == ApplicantTypeID).FirstOrDefault().EfferctiveDate;
-                                //if (cutoffdates.AddDays(matchedDuration).Date < DateTime.Now.Date)
-                                // if (cutoffdates.AddDays(FeeSubmissionInstituteExtPeriod).Date < DateTime.Now.Date)
-                                //28 Jul 2023
-                                if (cutoffdates.AddDays(FeeSubmissionInstituteExtPeriod).Date < date1)
-                                    return true;
-                            }
-                            else if (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.SpecialExtension)) // Special Extension
-                            {
-                                var coursReg = context.CourseRegistrationApplications.Where(s => s.DemandNoteID == demandNote.ID).ToList();
-                                courseID = coursReg.FirstOrDefault().CourseID;
-                                examID = coursReg.FirstOrDefault().ApplicableExamID.Value;
-                                ApplicantTypeID = coursReg.FirstOrDefault().ApplicantTypeID;
-                                var FeeSubmissionInstituteExtPeriod = (from s in context.Exams where s.ID == examID select s.FeeSubmissioInstituteExtPeriod).FirstOrDefault(); //this line added by abhi singh and dated on 21062023
-                                var cutoffdates = context.CutOffDates.Where(s => s.ActivityID == latedateOfRegistrationformfee && s.CourseID == courseID && s.ExamID == examID && s.ApplicantTypeID == ApplicantTypeID).FirstOrDefault().EfferctiveDate;
-                                //if (cutoffdates.AddDays(matchedDuration).Date < DateTime.Now.Date)
-                                // if (cutoffdates.AddDays(FeeSubmissionInstituteExtPeriod).Date < DateTime.Now.Date)
-                                //28 Jul 2023
-                                if (cutoffdates.AddDays(FeeSubmissionInstituteExtPeriod).Date < date1)
-                                    return true;
-                            }
+
                         }
                         else
                         {
@@ -815,7 +766,8 @@ else
                         //    return true;
                         //}
                     }
-                };
+                }
+                ;
             }
             catch (Exception ex)
             {
@@ -854,7 +806,8 @@ else
                     {
                         return true;
                     }
-                };
+                }
+                ;
             }
             catch
             {
@@ -878,6 +831,10 @@ else
                         DemandNote demandNote = context.DemandNotes.Find(online.DemandNoteID);
                         if (demandNote != null)
                         {
+                            if (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.CoursePostExamApplication))
+                            {
+                                return;
+                            }
                             Int32 coursexamcount = context.CourseExamApplications.Where(s => s.DemandNoteID == demandNote.ID).Count();
                             Int32 coursevafacfcount = context.CourseExamVafAcfs.Where(s => s.DemandNoteID == demandNote.ID).Count();
                             Int32 certificateexamcount = context.CertificateExamApplications.Where(s => s.DemandNoteID == demandNote.ID).Count();
@@ -953,7 +910,7 @@ else
                                              + ", Payment_Status_ID = " + Convert.ToInt32(enmPaymentStatus.Paid) + " where Demand_Note_ID = " + objdemandnote.ID);*/
                                         context.SaveChanges();
                                     }
-                                    else if (objdemandnote.enmApplicationType == enmApplicationType.CourseRegistrationApplication)
+                                    else if ((objdemandnote.enmApplicationType == enmApplicationType.CourseRegistrationApplication) || (objdemandnote.enmApplicationType == enmApplicationType.SpecialRegistration) || (objdemandnote.enmApplicationType == enmApplicationType.SpecialExtension))
                                     {
                                         if (objdemandnote.enmDemandNoteType == enmDemandNoteType.Single)
                                             statusID = Convert.ToInt32(enmCourseApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT);
@@ -1063,42 +1020,6 @@ else
                                         // context.Database.ExecuteSqlCommand("Update ModuleCertificateRequest set  Payment_Status_ID = " + Convert.ToInt32(enmPaymentStatus.Paid) + " where Demand_Note_ID = " + objdemandnote.ID);
                                         context.SaveChanges();
                                     }
-                                    else if (objdemandnote.enmApplicationType == enmApplicationType.MercyCaseRegistration)   // Added by Komal for Special Registration
-                                    {
-                                        if (objdemandnote.enmDemandNoteType == enmDemandNoteType.Single)
-                                            statusID = Convert.ToInt32(enmCourseApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT);
-                                        else
-                                            //statusID = Convert.ToInt32(enmCourseApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT);
-                                            statusID = Convert.ToInt32(enmCourseApplicationStatus.ApplicationDispatchedByTheInstituteToNIELIT);
-                                        SqlParameter[] para7 ={
-                                                            new SqlParameter("@statusID",statusID),
-                                                             new SqlParameter("@PaymentStatusID",Convert.ToInt32(enmPaymentStatus.Paid)),
-                                                             new SqlParameter("@ID",objdemandnote.ID)
-                                                               };
-                                        context.Database.ExecuteSqlCommand("Update Course_Registration_Application set Application_Status_ID = @statusID"
-                                                            + ", Payment_Status_ID = @PaymentStatusID where Demand_Note_ID = @ID", para7);
-                                        /*                                        context.Database.ExecuteSqlCommand("Update Course_Registration_Application set Application_Status_ID = " + statusID
-                                                                                    + ", Payment_Status_ID = " + Convert.ToInt32(enmPaymentStatus.Paid) + " where Demand_Note_ID = " + objdemandnote.ID);*/
-                                        context.SaveChanges();
-                                    }
-                                    else if (objdemandnote.enmApplicationType == enmApplicationType.SpecialExtension)   // Added by Komal for Special Extension
-                                    {
-                                        if (objdemandnote.enmDemandNoteType == enmDemandNoteType.Single)
-                                            statusID = Convert.ToInt32(enmCourseApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT);
-                                        else
-                                            //statusID = Convert.ToInt32(enmCourseApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT);
-                                            statusID = Convert.ToInt32(enmCourseApplicationStatus.ApplicationDispatchedByTheInstituteToNIELIT);
-                                        SqlParameter[] para8 ={
-                                                            new SqlParameter("@statusID",statusID),
-                                                             new SqlParameter("@PaymentStatusID",Convert.ToInt32(enmPaymentStatus.Paid)),
-                                                             new SqlParameter("@ID",objdemandnote.ID)
-                                                               };
-                                        context.Database.ExecuteSqlCommand("Update Course_Registration_Application set Application_Status_ID = @statusID"
-                                                            + ", Payment_Status_ID = @PaymentStatusID where Demand_Note_ID = @ID", para8);
-                                        /*                                        context.Database.ExecuteSqlCommand("Update Course_Registration_Application set Application_Status_ID = " + statusID
-                                                                                    + ", Payment_Status_ID = " + Convert.ToInt32(enmPaymentStatus.Paid) + " where Demand_Note_ID = " + objdemandnote.ID);*/
-                                        context.SaveChanges();
-                                    }
 
                                     //saving demand note 
                                     context.Entry(demandNote).State = System.Data.Entity.EntityState.Modified;
@@ -1146,7 +1067,8 @@ else
                     if (NotValidateRecords % 10 == 0 && NotValidateRecords > 0)
                         appIdList3.Append(WebUtility.HtmlDecode("<br/>"));
                 }
-            };
+            }
+            ;
         }
         catch (Exception ex)
         {
@@ -1165,15 +1087,20 @@ else
                 OnlineRefund refund;
                 var online = context.OnlineTransaction.Find(OnlineTransactionId);
                 var demandnote = context.DemandNotes.Find(online.DemandNoteID);
+                if (demandnote != null && demandnote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.CoursePostExamApplication))
+                {
+                    return;
+                }
                 var coursExam = context.CourseExamApplications.Where(s => s.DemandNoteID == demandnote.ID).ToList();
                 var courseVAFACF = context.CourseExamVafAcfs.Where(s => s.DemandNoteID == demandnote.ID).ToList();
                 var certificateExam = context.CertificateExamApplications.Where(s => s.DemandNoteID == demandnote.ID).ToList();
                 var coursReg = context.CourseRegistrationApplications.Where(s => s.DemandNoteID == demandnote.ID).ToList();
                 var moduleCertificate = context.ModuleCertificateRequests.Where(s => s.DemandNoteID == demandnote.ID).ToList();
                 var courseProject = context.CourseProjectApplications.Where(s => s.DemandNoteID == demandnote.ID).ToList();
+                //var postExam = context.CoursePostExamApplications.Where(s => s.DemandNoteID == demandnote.ID).ToList();
 
                 //if (online != null && demandnote.OnlineTransactionID!=online.ID)
-		if (online != null )
+                if (online != null)
                 {
                     // string[] date = TransactionDate.ToString().Substring(0, 10).Split('/');
                     //  DateTime date1 = new DateTime(Convert.ToInt32(date[2]), Convert.ToInt32(date[1]), Convert.ToInt32(date[0]));
@@ -1348,7 +1275,8 @@ else
                         }
                     }
                 }
-            };
+            }
+            ;
         }
         catch (Exception ex)
         {
@@ -1362,8 +1290,8 @@ else
         {
             BreadCrumb1.Render();
             // ddlpaymentmode.SelectedValue = "0";
-		txtDateFrom.Text="";
-		txtDateto.Text="";
+            txtDateFrom.Text = "";
+            txtDateto.Text = "";
             divValidateData.Visible = false;
             btndownload.Visible = false;
             btnSave.Visible = true;

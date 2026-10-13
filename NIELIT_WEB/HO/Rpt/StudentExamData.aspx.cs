@@ -3,11 +3,12 @@ using System.Data;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 using EConnect.URM;
+using System.Data.SqlClient;
 
 public partial class Rpt_StudentExamData : BasePage
 {
     Table tbl = new Table();
-    public static int j;    
+    public static int j;
     Int32 currentRoleId = 0;
 
     protected void Page_Load(object sender, EventArgs e)
@@ -54,16 +55,60 @@ public partial class Rpt_StudentExamData : BasePage
             DateTime ExamDate = Convert.ToDateTime(Request.QueryString["ExamDate"]);
             int ExamBatch = Convert.ToInt32(Request.QueryString["ExamBatch"]);
             string ExamCenter = Request.QueryString["ExamCenter"];
+            //Added for Audit
+
+            //SqlParameter rcParam = new SqlParameter("@RcId", SqlDbType.Int);
+            //rcParam.Value = RcId;
+
+            //SqlParameter examDateParam = new SqlParameter("@examDate", SqlDbType.DateTime);
+            //examDateParam.Value = ExamDate.ToString("dd-MMM-yyyy");
+
+            //SqlParameter courseParam = new SqlParameter("@CourseId", SqlDbType.Int);
+            //courseParam.Value = CourseId;
+
+            //SqlParameter batchParam = new SqlParameter("@ExamBatch", SqlDbType.Int);
+            //batchParam.Value = ExamBatch;
+
+            //SqlParameter examParam = new SqlParameter("@ExamId", SqlDbType.Int);
+            //examParam.Value = ExamId;
+
+            //SqlParameter courseCatParam = new SqlParameter("@CourseCatId", SqlDbType.Int);
+            //courseCatParam.Value = CourseCatId;
+
+            //SqlParameter ExCentreParam = new SqlParameter("@ExamCenter", SqlDbType.VarChar);
+            //ExCentreParam.Value = ExamCenter;
+
+            //SqlParameter[] parameters = { rcParam, examDateParam, courseParam, batchParam, examParam, courseCatParam, ExCentreParam  };
+            SqlParameter[] para1 = {
+                             new SqlParameter("@RcId", SqlDbType.BigInt) { Value = RcId }
+            };
+
+            SqlParameter[] para2 = {                            
+                             new SqlParameter("@CourseId", SqlDbType.BigInt) { Value = CourseId }
+            };
+
+            SqlParameter[] para3 = {
+                             new SqlParameter("@CourseCatId", CourseCatId),
+                             new SqlParameter("@CourseId", CourseId),
+                             new SqlParameter("@ExamId", ExamId),
+                             new SqlParameter("@RcId", RcId),
+                             new SqlParameter("@ExamDate", ExamDate.ToString("dd-MMM-yyyy")),
+                             new SqlParameter("@ExamBatch", ExamBatch),
+                             new SqlParameter("@ExamCenter", ExamCenter),
+            };
             int i = 0;
             string strheader = "";
-            strheader += "</br><b>Regional Center :</b> " + EConnect.Utils.Data.DbUtility.ExecuteScaller("select Name from Regional_Center where id=" + RcId.ToString(), new EConnect.Connections.SqlCon(), null, CommandType.Text, false).ToString();
+            strheader += "</br><b>Regional Center :</b> " + EConnect.Utils.Data.DbUtility.ExecuteScaller("select Name from Regional_Center where id= @RcId", new EConnect.Connections.SqlCon(), para1, CommandType.Text, false).ToString();
+            //strheader += "</br><b>Regional Center :</b> " + EConnect.Utils.Data.DbUtility.ExecuteScaller("select Name from Regional_Center where id=" + RcId.ToString(), new EConnect.Connections.SqlCon(), null, CommandType.Text, false).ToString();
             strheader += "</br><b>Exam Center :</b> " + ExamCenter;
-            strheader += "</br><b>Course Name :</b> " + EConnect.Utils.Data.DbUtility.ExecuteScaller("select code from course where id=" + CourseId.ToString(), new EConnect.Connections.SqlCon(), null, CommandType.Text, false).ToString();
+           // strheader += "</br><b>Course Name :</b> " + EConnect.Utils.Data.DbUtility.ExecuteScaller("select code from course where id=" + CourseId.ToString(), new EConnect.Connections.SqlCon(), null, CommandType.Text, false).ToString();
+            strheader += "</br><b>Course Name :</b> " + EConnect.Utils.Data.DbUtility.ExecuteScaller("select code from course where id= @CourseId", new EConnect.Connections.SqlCon(), para2, CommandType.Text, false).ToString();
             strheader += "</br><b>Exam Date :</b> " + ExamDate.ToString("dd-MMM-yyyy") + "</br><b>Batch Number :</b> " + ExamBatch;
             LblRptSubHeader.Text = strheader;
-
-            string query = "select Roll_Number, Name, Father_Name, Mother_Name, Guardian_Name, Photo, [Signature], Left_Thumb, Exam_Centre_Name, Date_of_Exam, Exam_Batch_Number from Certificate_Exam_Application where Course_Category_ID = '" + CourseCatId + "' and Course_ID = '" + CourseId + "' and Exam_ID = '" + ExamId + "' and Regional_Center_ID = '" + RcId + "' and Date_of_Exam = '" + ExamDate.ToString("dd-MMM-yyyy") + "' and Exam_Batch_Number = '" + ExamBatch + "' and Exam_Centre_Name = '" + ExamCenter + "'  order by Roll_Number ";
-            dt = EConnect.Utils.Data.DbUtility.GetDataTable(query.ToString(), new EConnect.Connections.SqlCon(), null, CommandType.Text, false);           
+            string query = "select Roll_Number, Name, Father_Name, Mother_Name, Guardian_Name, Photo, [Signature], Left_Thumb, Exam_Centre_Name, Date_of_Exam, Exam_Batch_Number from Certificate_Exam_Application where Course_Category_ID =@CourseCatId " + " and Course_ID = @CourseId and Exam_ID = @ExamId and Regional_Center_ID = @RcId and Date_of_Exam = @examDate and Exam_Batch_Number = @ExamBatch and Exam_Centre_Name = @ExamCenter order by Roll_Number ";
+            dt = EConnect.Utils.Data.DbUtility.GetDataTable(query.ToString(), new EConnect.Connections.SqlCon(), para3, CommandType.Text, false);  
+            //string query = "select Roll_Number, Name, Father_Name, Mother_Name, Guardian_Name, Photo, [Signature], Left_Thumb, Exam_Centre_Name, Date_of_Exam, Exam_Batch_Number from Certificate_Exam_Application where Course_Category_ID = '" + CourseCatId + "' and Course_ID = '" + CourseId + "' and Exam_ID = '" + ExamId + "' and Regional_Center_ID = '" + RcId + "' and Date_of_Exam = '" + ExamDate.ToString("dd-MMM-yyyy") + "' and Exam_Batch_Number = '" + ExamBatch + "' and Exam_Centre_Name = '" + ExamCenter + "'  order by Roll_Number ";
+           // dt = EConnect.Utils.Data.DbUtility.GetDataTable(query.ToString(), new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
             if (dt.Rows.Count > 0)
             {
                 ShowTableHeader();
@@ -138,14 +183,14 @@ public partial class Rpt_StudentExamData : BasePage
                 lblError.Visible = true;
                 lblError.Text = "No Record Found !";
             }
-           
+
         }
         catch (Exception ex) { ShowAlert(ex.Message.ToString()); }
     }
     protected void ShowTableHeader()
     {
         try
-        {         
+        {
             TableHeaderRow th = new TableHeaderRow();
             th.CssClass = "head1";
 
@@ -200,5 +245,5 @@ public partial class Rpt_StudentExamData : BasePage
 
     }
 
-   
+
 }

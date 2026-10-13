@@ -7,6 +7,7 @@ using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
+using System.Web;
 
 public partial class ReportPgae : BasePage
 {
@@ -47,7 +48,9 @@ public partial class ReportPgae : BasePage
                 }
                 else
                 {
-                    Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                   // Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+				    string urldecoded = HttpUtility.HtmlDecode(GeInvalidRequestMessage("Goto Home Page", ("Index.aspx")));
+					Response.Write(urldecoded);
                     Response.End();
                     return;
                 }
@@ -287,6 +290,14 @@ public partial class ReportPgae : BasePage
             divReportData.Visible = true;
             ShowTableData();
             divReportData.Controls.Add(tbl);
+			//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=RegionalDataUpload.xls");
             Response.Charset = "";

@@ -1,6 +1,6 @@
 ﻿<%@ Page Title="MIS Bulk Upload Students" Language="C#" AutoEventWireup="True" CodeFile="MISBulkUploadStudents.aspx.cs"
     Inherits="HO_MISBulkUploadStudents"
-    MasterPageFile="~/MasterPages/Main.master" Debug="true" %>
+    MasterPageFile="~/MasterPages/Main.master" %>
 
 <%@ Register Assembly="AjaxControlToolkit" Namespace="AjaxControlToolkit" TagPrefix="asp" %>
 <%@ Register Src="../UserControl/SearchBar.ascx" TagName="SearchBar" TagPrefix="uc1" %>
@@ -10,7 +10,10 @@
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
 
+
+
     <script type="text/javascript" language="javascript">  
+
         function validateFormFields() {
             if (!isSelected("<%=ddlCenter.ClientID %>", "Centre"))
                 return false;
@@ -21,6 +24,7 @@
             if (!isSelected("<%=ddlBatch.ClientID %>", "Batch"))
                 return false;
         }
+
 
         function CheckAll(Sender, CheckBoxName) {
             CheckUncheckAll(dtgp, Sender, CheckBoxName)
@@ -40,6 +44,7 @@
             for (var i = 0; i < inputList.length; i++) {
                 //The First element is the Header Checkbox
                 var headerCheckBox = inputList[0];
+
                 //Based on all or none checkboxes
                 //are checked check/uncheck Header Checkbox
                 var checked = true;
@@ -50,8 +55,10 @@
                     }
                 }
             }
-            headerCheckBox.checked = checked;
+            //headerCheckBox.checked = checked;
+
         }
+
 
         function checkAll(objRef) {
             var GridView = objRef.parentNode.parentNode.parentNode;
@@ -79,6 +86,9 @@
                 }
             }
         }
+
+
+
     </script>
 
 
@@ -99,25 +109,18 @@
         .gdbody tr {
             background-color: #cad7e2;
         }
-
-        .btnDisabled {
-    background: #d3d3d3 !important;
-    color: #666 !important;
-    border: 1px solid #aaa !important;
-    cursor: not-allowed !important;
-    opacity: 1 !important;
-}
     </style>
 
 </asp:Content>
+
 
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
     MIS Bulk Data Upload
 </asp:Content>
 
+
 <asp:Content ID="Content3" ContentPlaceHolderID="cphBreadScrum" runat="Server">
     <uc4:BreadCrumb ID="BreadCrumb1" runat="server" />
-
 </asp:Content>
 
 
@@ -136,7 +139,7 @@
             <td colspan="2" align="center">
                 <asp:UpdatePanel ID="UpdatePanel1" runat="server">
                     <ContentTemplate>
-                        <asp:Label ID="lblerror" runat="server" EnableTheming="false"  CssClass="error" Visible="false"
+                        <asp:Label ID="lblerror" runat="server" EnableTheming="False" CssClass="error" Visible="False"
                             Width="100%"></asp:Label>
                     </ContentTemplate>
                 </asp:UpdatePanel>
@@ -144,7 +147,7 @@
         </tr>
 
         <tr class="gdrow1">
-            <td>Choose Institute: </td>
+            <td>Choose Institute</td>
             <td>
                 <asp:UpdatePanel ID="UpdatePanel2" runat="server">
                     <ContentTemplate>
@@ -162,11 +165,11 @@
 
 
         <tr class="gdalternate1">
-            <td>Select Centre: </td>
+            <td>Select Centre</td>
             <td>
                 <asp:UpdatePanel ID="UpdatePanel6" runat="server">
                     <ContentTemplate>
-                        <asp:DropDownList ID="ddlCenter" Width="250px" runat="server" AutoPostBack="True" OnSelectedIndexChanged="ddlCenter_SelectedIndexChanged">
+                        <asp:DropDownList ID="ddlCenter" Width="100%" runat="server" AutoPostBack="True" OnSelectedIndexChanged="ddlCenter_SelectedIndexChanged">
                             <asp:ListItem Value="0" Text="--Select One--"></asp:ListItem>
                         </asp:DropDownList>
                     </ContentTemplate>
@@ -177,11 +180,11 @@
 
 
         <tr class="gdrow1">
-            <td>Select Course: </td>
+            <td>Select Course</td>
             <td>
                 <asp:UpdatePanel ID="UpdatePanel5" runat="server">
                     <ContentTemplate>
-                        <asp:DropDownList ID="ddlCourse" runat="server" Width="250px" AutoPostBack="True" OnSelectedIndexChanged="ddlCourse_SelectedIndexChanged" TabIndex="1">
+                        <asp:DropDownList ID="ddlCourse" runat="server" Width="100%" AutoPostBack="True" OnSelectedIndexChanged="ddlCourse_SelectedIndexChanged" TabIndex="1">
                               <asp:ListItem Value="0" Text="--Select One--"></asp:ListItem>
                         </asp:DropDownList>
                     </ContentTemplate>
@@ -195,11 +198,9 @@
             <td>
                 <asp:UpdatePanel ID="UpdatePanel7" runat="server">
                     <ContentTemplate>
-                        <asp:DropDownList ID="ddlBatch" runat="server" Width="250px" TabIndex="1">
+                        <asp:DropDownList ID="ddlBatch" runat="server" Width="337px" TabIndex="1">
                               <asp:ListItem Value="0" Text="--Select One--"></asp:ListItem>
                         </asp:DropDownList>
-                        <asp:Label runat="server" Font-Bold="true" ID="lblBatchStart" Text=""></asp:Label>
-                        <asp:Label runat="server"  Font-Bold="true" ID="lblBatchEnd" Text=""></asp:Label>
                     </ContentTemplate>
                 </asp:UpdatePanel>
             </td>
@@ -217,10 +218,10 @@
     </table>
 
     <div id="divGrid" runat="server">
-        <asp:Label ID="lblimportantAlert" runat="server" EnableTheming="false"
+        <asp:Label ID="lblimportantAlert" runat="server"
             Width="100%">
 
-             <strong style="color:red" >Note: Centres have to upload all required Certificates later through Edit Form.</strong>
+             <strong >Note: Centres have to upload all required Certificates later through Edit Form.</strong>
         </asp:Label>
 
         <asp:UpdatePanel EnableViewState="true" ID="uPnlGrid" UpdateMode="Conditional" runat="server">

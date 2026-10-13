@@ -10,7 +10,7 @@
 </script>
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="cpReportHeader" Runat="Server">
-    StateWise NSQF Short Term Courses TP Statistics as on date
+    StateWise TP Statistics as on date 
 </asp:Content>
 <asp:Content ID="Content3"  ContentPlaceHolderID="cpButtons" runat="server">
     <asp:ImageButton OnClientClick="return printwindow();" ClientIDMode="Static" AlternateText="Print"

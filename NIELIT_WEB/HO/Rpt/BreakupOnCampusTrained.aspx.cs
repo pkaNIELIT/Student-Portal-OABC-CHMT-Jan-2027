@@ -365,7 +365,7 @@ public partial class HO_Rpt_BreakupOnCampusTrained : System.Web.UI.Page
             Response.AddHeader("content-disposition", "attachment;filename=BreakupOnCampusTrained.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-            Response.Write(pdfDoc);
+            Response.Write(HttpUtility .HtmlEncode (pdfDoc));
             Response.End();
         }
         catch (Exception ex)

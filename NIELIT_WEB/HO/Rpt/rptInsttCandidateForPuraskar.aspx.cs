@@ -413,6 +413,14 @@ public partial class rptInsttCandidateForPuraskar : BasePage
                 divReportData.Visible = true;                
                 ShowData();
                 divReportData.Controls.Add(tbl);
+				//Added for Audit
+				foreach (TableRow row in tbl.Rows)
+				{
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+				}
                 Response.Clear();
             
             Response.AddHeader("content-disposition", "attachment;filename=PuraskarAppStudentReport.xls");
@@ -457,7 +465,14 @@ public partial class rptInsttCandidateForPuraskar : BasePage
             tbl.Width = Unit.Percentage(200);            
             ShowData();
             divReportData.Controls.Add(tbl);
-            
+            //Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             divReportData.RenderControl(hw);
             hw.RenderEndTag();
             Response.Clear();

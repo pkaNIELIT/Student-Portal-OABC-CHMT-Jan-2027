@@ -104,7 +104,8 @@ public partial class ProtsahanPurskarReports : BasePage
         Response.AddHeader("content-disposition", "attachment;filename=PuruskarDBTBankReport.pdf");
         Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-        Response.Write(pdfDoc);
+      //  Response.Write(pdfDoc);
+	Response.Write(HttpUtility.HtmlEncode (pdfDoc));
         Response.End();
     }
       
@@ -365,7 +366,8 @@ public partial class ProtsahanPurskarReports : BasePage
         Response.AddHeader("content-disposition", "attachment;filename=PuruskarMasterListOfAllReport.pdf");
         Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-        Response.Write(pdfDoc);
+       // Response.Write(pdfDoc);
+	Response.Write(HttpUtility.HtmlEncode (pdfDoc));
         Response.End();
     }
       
@@ -677,7 +679,8 @@ public partial class ProtsahanPurskarReports : BasePage
         Response.AddHeader("content-disposition", "attachment;filename=PuruskarRecommendedReport.pdf");
         Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-        Response.Write(pdfDoc);
+      //  Response.Write(pdfDoc);
+	Response.Write(HttpUtility.HtmlEncode (pdfDoc));
         Response.End();
     }
     

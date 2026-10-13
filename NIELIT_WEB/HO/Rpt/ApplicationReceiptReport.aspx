@@ -1,8 +1,5 @@
-﻿<%@ Page Title="Application Receipt Report"
-    Language="C#" MasterPageFile="~/MasterPages/Report.master"
-    AutoEventWireup="true"
-    CodeFile="ApplicationReceiptReport.aspx.cs" 
-    Inherits="ReportPgae"  Debug="false"%>
+﻿<%@ Page Title="Application Receipt Report" Language="C#" MasterPageFile="~/MasterPages/Report.master" AutoEventWireup="true"
+    CodeFile="ApplicationReceiptReport.aspx.cs" Inherits="ReportPgae"  Debug="false"%>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
     <script language="javascript" type="text/javascript" src="../../Script/GlobalFunction.js"></script>
@@ -17,13 +14,9 @@
         }
     </script>
 </asp:Content>
-
-
 <asp:Content ID="Content2" ContentPlaceHolderID="cpReportHeader" runat="Server">
     Application Receipt Report
 </asp:Content>
-
-
 <asp:Content ID="Content3" ContentPlaceHolderID="cpButtons" runat="server">
     <asp:ImageButton OnClientClick="return printwindow();" ClientIDMode="Static" AlternateText="Print"
         ToolTip="Print" ID="imPrint" ImageUrl="~/images/print.gif" runat="server" />&nbsp;
@@ -36,8 +29,6 @@
     <asp:Button ID="btnUpload" runat="server" Text="Upload" OnClientClick="return validateform();"
         OnClick="btnUpload_Click" Visible="False" />
 </asp:Content>
-
-
 <asp:Content ID="Content4" ContentPlaceHolderID="cpSubHeader" runat="Server">
     <asp:Label ID="LblRptSubHeader" runat="server"></asp:Label>
     
@@ -47,16 +38,9 @@
     Report Date:
     <%=DateTime.Now.ToString("dd-MMM-yyyy") %>
 </asp:Content>
-
-
-
 <asp:Content ID="Content6" ContentPlaceHolderID="cpReportData" runat="Server">
 <asp:Label Width="100%" EnableTheming="false" CssClass="error" ID="lblError" Visible="false"
         runat="server"></asp:Label>
-
-
     <div id="divReportData" runat="server" style="width: 100%;">
     </div>
-
-
 </asp:Content>

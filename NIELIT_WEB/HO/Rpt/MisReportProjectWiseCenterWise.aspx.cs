@@ -25,7 +25,7 @@ using System.Security.Cryptography;
 public partial class MisReportProjectWiseCenterWise : BasePage
 {
     Table tbl = new Table();
-    
+
     EConnectContext context;
     UserType loginUserType;
     Int64 entityID = 0;
@@ -59,7 +59,9 @@ public partial class MisReportProjectWiseCenterWise : BasePage
                 }
                 else
                 {
-                    Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                    //Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                    string urldecoded = HttpUtility.HtmlDecode(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                    Response.Write(urldecoded);
                     Response.End();
                     return;
                 }
@@ -69,15 +71,15 @@ public partial class MisReportProjectWiseCenterWise : BasePage
         {
             ShowAlert(ex.Message);
         }
-    }  
-   
+    }
+
     protected void ShowData()
-    {      
+    {
         try
         {
             DateTime startDate, endDate;
-            Int64 ProjID = 0, centreID = 0, status=0;
-      
+            Int64 ProjID = 0, centreID = 0, status = 0;
+
             startDate = Convert.ToDateTime(Decrypt(HttpUtility.UrlDecode(Request.QueryString["startDate"])));
             endDate = Convert.ToDateTime(Decrypt(HttpUtility.UrlDecode(Request.QueryString["endDate"])));
             ProjID = Convert.ToInt64(Decrypt(HttpUtility.UrlDecode(Request.QueryString["ProjID"])));
@@ -94,7 +96,7 @@ public partial class MisReportProjectWiseCenterWise : BasePage
             scCommand.Parameters.Add("@startDate", SqlDbType.Date).Value = startDate;
             scCommand.Parameters.Add("@endDate", SqlDbType.Date).Value = endDate;
             scCommand.Parameters.Add("@status", SqlDbType.Int).Value = status;
-           
+
             scCommand.CommandTimeout = 50000;
             if (scCommand.Connection.State == ConnectionState.Closed)
             {
@@ -117,7 +119,7 @@ public partial class MisReportProjectWiseCenterWise : BasePage
                         tr.CssClass = "gdalternate1";
                     else
                         tr.CssClass = "gdrow1";
-         
+
                     TableCell tdRow = new TableCell();
                     tdRow.Width = Unit.Percentage(1);
                     tdRow.Text = (i + 1).ToString();
@@ -143,7 +145,21 @@ public partial class MisReportProjectWiseCenterWise : BasePage
                     tdRow16.Text = ds.Tables[0].Rows[i]["CourseName"].ToString();
                     tdRow16.HorizontalAlign = HorizontalAlign.Center;
 
-                    tr.Cells.Add(tdRow16);                   
+                    tr.Cells.Add(tdRow16);
+
+                    TableCell tdRow12a = new TableCell();
+                    tdRow12a.Width = Unit.Percentage(4);
+                    tdRow12a.Text = ds.Tables[0].Rows[i]["number"].ToString();
+                    tdRow12a.HorizontalAlign = HorizontalAlign.Left;
+
+                    tr.Cells.Add(tdRow12a);
+
+                    TableCell tdRow12b = new TableCell();
+                    tdRow12b.Width = Unit.Percentage(4);
+                    tdRow12b.Text = ds.Tables[0].Rows[i]["RegnNo"].ToString();
+                    tdRow12b.HorizontalAlign = HorizontalAlign.Left;
+
+                    tr.Cells.Add(tdRow12b);
 
                     TableCell tdRow12 = new TableCell();
                     tdRow12.Width = Unit.Percentage(4);
@@ -153,7 +169,7 @@ public partial class MisReportProjectWiseCenterWise : BasePage
                     tr.Cells.Add(tdRow12);
 
                     TableCell tdRow13 = new TableCell();
-                    tdRow13.Width = Unit.Percentage(5);                   
+                    tdRow13.Width = Unit.Percentage(5);
                     tdRow13.Text = ds.Tables[0].Rows[i]["Father_Name"].ToString();
                     tdRow13.HorizontalAlign = HorizontalAlign.Center;
 
@@ -167,10 +183,10 @@ public partial class MisReportProjectWiseCenterWise : BasePage
 
                     TableCell tdRow5 = new TableCell();
                     tdRow5.Width = Unit.Percentage(15);
-		     if(ProjID ==1 && ds.Tables[0].Rows[i]["Gender"].ToString()=="Female" && ds.Tables[0].Rows[i]["Is_EWS"].ToString()=="True")
+                    if (ProjID == 1 && ds.Tables[0].Rows[i]["Gender"].ToString() == "Female" && ds.Tables[0].Rows[i]["Is_EWS"].ToString() == "True")
                         tdRow5.Text = "EWS(W)";
                     else
-	                    tdRow5.Text = ds.Tables[0].Rows[i]["CastCategory"].ToString();
+                        tdRow5.Text = ds.Tables[0].Rows[i]["CastCategory"].ToString();
                     tdRow5.HorizontalAlign = HorizontalAlign.Center;
                     tr.Cells.Add(tdRow5);
 
@@ -197,10 +213,10 @@ public partial class MisReportProjectWiseCenterWise : BasePage
                     tdRow8.Text = ds.Tables[0].Rows[i]["Status"].ToString();
                     tdRow8.HorizontalAlign = HorizontalAlign.Center;
                     tr.Cells.Add(tdRow8);
-                   
+
                     tbl.Rows.Add(tr);
 
-                }               
+                }
                 lblError.Visible = false;
                 //lblheading.Visible = true; 
             }
@@ -215,158 +231,172 @@ public partial class MisReportProjectWiseCenterWise : BasePage
         {
             ShowAlert(ex.Message);
         }
-                      
-   }   
-   protected void ShowTableHeader()
-   {      
-       
-       try
-       {
-           TableHeaderRow th1 = new TableHeaderRow();
-           th1.CssClass = "head1";
 
-           TableHeaderCell tc1 = new TableHeaderCell();
-           tc1.Width = Unit.Percentage(100);
+    }
+    protected void ShowTableHeader()
+    {
 
-           DateTime datefrom, dateto;
-           datefrom = Convert.ToDateTime(Decrypt(HttpUtility.UrlDecode(Request.QueryString["startDate"])));
-           dateto = Convert.ToDateTime(Decrypt(HttpUtility.UrlDecode(Request.QueryString["endDate"])));          
+        try
+        {
+            TableHeaderRow th1 = new TableHeaderRow();
+            th1.CssClass = "head1";
 
-           tc1.ColumnSpan = 12;
-           tc1.Text = "MIS Report of Student Details of ProjectWise CenterWise From " + datefrom.ToString("dd-MMM-yyyy") + " To " + dateto.ToString("dd-MMM-yyyy") + ""; //" + ddlProjectName.SelectedItem.Text + "";
+            TableHeaderCell tc1 = new TableHeaderCell();
+            tc1.Width = Unit.Percentage(100);
 
-           tc1.HorizontalAlign = HorizontalAlign.Center;
-           th1.Cells.Add(tc1);
+            DateTime datefrom, dateto;
+            datefrom = Convert.ToDateTime(Decrypt(HttpUtility.UrlDecode(Request.QueryString["startDate"])));
+            dateto = Convert.ToDateTime(Decrypt(HttpUtility.UrlDecode(Request.QueryString["endDate"])));
 
-           tbl.Rows.Add(th1);
+            tc1.ColumnSpan = 14;
+            tc1.Text = "MIS Report of Student Details of ProjectWise CenterWise From " + datefrom.ToString("dd-MMM-yyyy") + " To " + dateto.ToString("dd-MMM-yyyy") + ""; //" + ddlProjectName.SelectedItem.Text + "";
 
-           TableHeaderRow th2 = new TableHeaderRow();
-           th2.CssClass = "head1";
+            tc1.HorizontalAlign = HorizontalAlign.Center;
+            th1.Cells.Add(tc1);
 
-           TableHeaderCell tc2 = new TableHeaderCell();
-           tc2.Width = Unit.Percentage(100);
+            tbl.Rows.Add(th1);
 
-           tc2.ColumnSpan = 12;
-           tc2.Text = "Report Generated on: " + System.DateTime.Now.ToLongDateString();
-           tc2.HorizontalAlign = HorizontalAlign.Right;
-           th2.Cells.Add(tc2);
+            TableHeaderRow th2 = new TableHeaderRow();
+            th2.CssClass = "head1";
 
-           tbl.Rows.Add(th2);
+            TableHeaderCell tc2 = new TableHeaderCell();
+            tc2.Width = Unit.Percentage(100);
 
-           TableHeaderRow th = new TableHeaderRow();
-           th.CssClass = "head1";
+            tc2.ColumnSpan = 14;
+            tc2.Text = "Report Generated on: " + System.DateTime.Now.ToLongDateString();
+            tc2.HorizontalAlign = HorizontalAlign.Right;
+            th2.Cells.Add(tc2);
 
-           TableHeaderCell tcCol = new TableHeaderCell();
-           tcCol.Width = Unit.Percentage(1);
-           tcCol.Text = "#";
-           tcCol.HorizontalAlign = HorizontalAlign.Center;
-           th.Cells.Add(tcCol);
+            tbl.Rows.Add(th2);
+
+            TableHeaderRow th = new TableHeaderRow();
+            th.CssClass = "head1";
+
+            TableHeaderCell tcCol = new TableHeaderCell();
+            tcCol.Width = Unit.Percentage(1);
+            tcCol.Text = "#";
+            tcCol.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol);
 
 
-           TableHeaderCell tcCol2 = new TableHeaderCell();
-           tcCol2.Width = Unit.Percentage(10);
-           tcCol2.Text = "Project Name";
-           tcCol2.HorizontalAlign = HorizontalAlign.Center;
-           th.Cells.Add(tcCol2);
+            TableHeaderCell tcCol2 = new TableHeaderCell();
+            tcCol2.Width = Unit.Percentage(10);
+            tcCol2.Text = "Project Name";
+            tcCol2.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol2);
 
-           TableCell tdRow113 = new TableCell();
-           tdRow113.Width = Unit.Percentage(15);
-           tdRow113.Text = "Course Name";
-           tdRow113.HorizontalAlign = HorizontalAlign.Center;
+            TableCell tdRow113 = new TableCell();
+            tdRow113.Width = Unit.Percentage(15);
+            tdRow113.Text = "Course Name";
+            tdRow113.HorizontalAlign = HorizontalAlign.Center;
 
-           TableHeaderCell tcCol6 = new TableHeaderCell();
-           tcCol6.Width = Unit.Percentage(15);
-           tcCol6.Text = "Centre Name";
-           tcCol6.HorizontalAlign = HorizontalAlign.Center;
-           th.Cells.Add(tcCol6);
+            TableHeaderCell tcCol6 = new TableHeaderCell();
+            tcCol6.Width = Unit.Percentage(15);
+            tcCol6.Text = "Centre Name";
+            tcCol6.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol6);
 
-           th.Cells.Add(tdRow113);
-           TableHeaderCell tcCol3 = new TableHeaderCell();
-           tcCol3.Width = Unit.Percentage(15);
-           tcCol3.Text = "Student Name";
-           tcCol3.HorizontalAlign = HorizontalAlign.Center;
-           th.Cells.Add(tcCol3);
+            th.Cells.Add(tdRow113);
 
-           TableHeaderCell tcCol4 = new TableHeaderCell();
-           tcCol4.Width = Unit.Percentage(15);
-           tcCol4.Text = "Father / Guardian Name";
-           tcCol4.HorizontalAlign = HorizontalAlign.Center;
-           th.Cells.Add(tcCol4);
+            TableHeaderCell tcCol3a = new TableHeaderCell();
+            tcCol3a.Width = Unit.Percentage(15);
+            tcCol3a.Text = "Ref No.";
+            tcCol3a.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol3a);
 
-           TableHeaderCell tcCol5 = new TableHeaderCell();
-           tcCol5.Width = Unit.Percentage(20);
-           tcCol5.Text = "Date Of Birth ";
-           tcCol5.HorizontalAlign = HorizontalAlign.Center;
-           th.Cells.Add(tcCol5);
+            TableHeaderCell tcCol3b = new TableHeaderCell();
+            tcCol3b.Width = Unit.Percentage(15);
+            tcCol3b.Text = "Reg No.";
+            tcCol3b.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol3b);
 
-           TableHeaderCell tcCol15 = new TableHeaderCell();
-           tcCol15.Width = Unit.Percentage(20);
-           tcCol15.Text = "Category ";
-           tcCol15.HorizontalAlign = HorizontalAlign.Center;
-           th.Cells.Add(tcCol15);
 
-           TableHeaderCell tcCol7 = new TableHeaderCell();
-           tcCol7.Width = Unit.Percentage(5);
-           tcCol7.Text = "Gender";
-           tcCol7.HorizontalAlign = HorizontalAlign.Center;
-           th.Cells.Add(tcCol7);
+            TableHeaderCell tcCol3 = new TableHeaderCell();
+            tcCol3.Width = Unit.Percentage(15);
+            tcCol3.Text = "Student Name";
+            tcCol3.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol3);
 
-           TableHeaderCell tcCol8 = new TableHeaderCell();
-           tcCol8.Width = Unit.Percentage(5);
-           tcCol8.Text = "Batch From ";
-           tcCol8.HorizontalAlign = HorizontalAlign.Center;
-           th.Cells.Add(tcCol8);
+            TableHeaderCell tcCol4 = new TableHeaderCell();
+            tcCol4.Width = Unit.Percentage(15);
+            tcCol4.Text = "Father / Guardian Name";
+            tcCol4.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol4);
 
-           TableHeaderCell tcCol9 = new TableHeaderCell();
-           tcCol9.Width = Unit.Percentage(5);
-           tcCol9.Text = "Batch To ";
-           tcCol9.HorizontalAlign = HorizontalAlign.Center;
-           th.Cells.Add(tcCol9);
+            TableHeaderCell tcCol5 = new TableHeaderCell();
+            tcCol5.Width = Unit.Percentage(20);
+            tcCol5.Text = "Date Of Birth ";
+            tcCol5.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol5);
 
-           TableHeaderCell tcCol10 = new TableHeaderCell();
-           tcCol10.Width = Unit.Percentage(5);
-           tcCol10.Text = "Status  ";
-           tcCol10.HorizontalAlign = HorizontalAlign.Center;
-           th.Cells.Add(tcCol10);
+            TableHeaderCell tcCol15 = new TableHeaderCell();
+            tcCol15.Width = Unit.Percentage(20);
+            tcCol15.Text = "Category ";
+            tcCol15.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol15);
 
-           tbl.Rows.Add(th);
-       }
-       catch (Exception ex)
-       {
-           ShowAlert(ex.Message);
-       }
-   }
+            TableHeaderCell tcCol7 = new TableHeaderCell();
+            tcCol7.Width = Unit.Percentage(5);
+            tcCol7.Text = "Gender";
+            tcCol7.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol7);
 
-  
-   
+            TableHeaderCell tcCol8 = new TableHeaderCell();
+            tcCol8.Width = Unit.Percentage(5);
+            tcCol8.Text = "Batch From ";
+            tcCol8.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol8);
+
+            TableHeaderCell tcCol9 = new TableHeaderCell();
+            tcCol9.Width = Unit.Percentage(5);
+            tcCol9.Text = "Batch To ";
+            tcCol9.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol9);
+
+            TableHeaderCell tcCol10 = new TableHeaderCell();
+            tcCol10.Width = Unit.Percentage(5);
+            tcCol10.Text = "Status  ";
+            tcCol10.HorizontalAlign = HorizontalAlign.Center;
+            th.Cells.Add(tcCol10);
+
+            tbl.Rows.Add(th);
+        }
+        catch (Exception ex)
+        {
+            ShowAlert(ex.Message);
+        }
+    }
+
+
+
     protected void imgPDF_Click(object sender, ImageClickEventArgs e)
-    {        
-       
-          try
-        {        
+    {
+
+        try
+        {
             StringWriter sw = new StringWriter();
             HtmlTextWriter hw = new HtmlTextWriter(sw);
             hw.AddAttribute("border", "1");
-              hw.RenderBeginTag(HtmlTextWriterTag.Font );
-              hw.AddStyleAttribute(HtmlTextWriterStyle.FontSize , "9");
+            hw.RenderBeginTag(HtmlTextWriterTag.Font);
+            hw.AddStyleAttribute(HtmlTextWriterStyle.FontSize, "9");
 
             divReportData.Visible = true;
-            tbl.BorderStyle = BorderStyle .Solid ;
+            tbl.BorderStyle = BorderStyle.Solid;
             tbl.CssClass = "sample3";
             tbl.CellPadding = 2;
             tbl.CellSpacing = 1;
             tbl.Width = Unit.Percentage(200);
-          
-                ShowData();
-           
+
+            ShowData();
+
             divReportData.Controls.Add(tbl);
             divReportData.RenderControl(hw);
             hw.RenderEndTag();
             Response.Clear();
             StringReader sr = new StringReader(sw.ToString());
-           // Document pdfDoc = new Document(PageSize.A4, 5f, 5f, 5f, 0f);
+            // Document pdfDoc = new Document(PageSize.A4, 5f, 5f, 5f, 0f);
             Document pdfDoc = new Document(PageSize.A4.Rotate(), 5f, 5f, 5f, 0f);
-              
+
             HTMLWorker htmlparser = new HTMLWorker(pdfDoc);
             PdfWriter.GetInstance(pdfDoc, Response.OutputStream);
             pdfDoc.Open();
@@ -375,9 +405,10 @@ public partial class MisReportProjectWiseCenterWise : BasePage
             Response.ContentType = "application/pdf";
             Response.AddHeader("content-disposition", "attachment;filename=MisReportProjectWiseCenterWise.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
-            
-            Response.Write(pdfDoc);
-            Response.End();           
+
+            //            Response.Write(pdfDoc);
+            Response.Write(HttpUtility.HtmlEncode(pdfDoc));
+            Response.End();
         }
         catch (Exception ex)
         {
@@ -407,9 +438,9 @@ public partial class MisReportProjectWiseCenterWise : BasePage
         }
         return cipherText;
     }
- protected void ibExport_Click(object sender, ImageClickEventArgs e)
+    protected void ibExport_Click(object sender, ImageClickEventArgs e)
     {
-        
+
 
         try
         {
@@ -420,6 +451,14 @@ public partial class MisReportProjectWiseCenterWise : BasePage
             divReportData.Visible = true;
             //getData();
             divReportData.Controls.Add(tbl);
+            //Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
 
             Response.AddHeader("content-disposition", "attachment;filename=ProjectCentreWise.xls");
@@ -437,9 +476,9 @@ public partial class MisReportProjectWiseCenterWise : BasePage
         }
 
     }
-  
+
     public override void VerifyRenderingInServerForm(Control control)
     {
         /* Verifies that the control is rendered */
-    }    
+    }
 }

@@ -48,7 +48,7 @@ public partial class StateWiseNSQFTP : BasePage
 
             if (!Page.IsPostBack)
             {
-                if ( (!string.IsNullOrEmpty(Request.QueryString["asOnDate"])))
+                if ( (!string.IsNullOrEmpty(Request.QueryString["asOnDate"]) && (!string.IsNullOrEmpty(Request.QueryString["courseCat"]))))
                 
                 {
                     tbl.CssClass = "sample3";
@@ -60,7 +60,9 @@ public partial class StateWiseNSQFTP : BasePage
                 }
                 else
                 {
-                    Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../../Home.aspx")));
+                    //Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../../Home.aspx")));
+					 string urldecoded = HttpUtility.HtmlDecode(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                Response.Write(urldecoded);
                     Response.End();
                     return;
                 }
@@ -81,10 +83,10 @@ public partial class StateWiseNSQFTP : BasePage
             
             {
               DateTime asOnDate = Convert.ToDateTime(Request.QueryString["asOnDate"]);
-
+                int pCourseCategory=Convert.ToInt32(Request.QueryString["courseCat"]);
                 int gTotal = 0;
                 
-                using (DataTable dt = StateWiseNSQFTPStat( asOnDate))
+                using (DataTable dt = StateWiseNSQFTPStat( asOnDate,pCourseCategory))
                 {
                     if (dt.Rows.Count > 0)
                     {
@@ -186,7 +188,10 @@ public partial class StateWiseNSQFTP : BasePage
         try
         {
             DateTime asOnDate = Convert.ToDateTime(Request.QueryString["asOnDate"]);
-                      
+            int pCourseCategory = Convert.ToInt32(Request.QueryString["pCourseCategory"]);
+
+            string cName = getCategoryName(pCourseCategory);
+
             TableHeaderCell tc1 = new TableHeaderCell();
             tc1.Width = Unit.Percentage(100);
 
@@ -195,7 +200,7 @@ public partial class StateWiseNSQFTP : BasePage
             TableHeaderCell tcCol11 = new TableHeaderCell();
             tcCol11.ColumnSpan = 3;
             tcCol11.Width = Unit.Percentage(18);
-            tcCol11.Text = "State Wise Short Term NSQF Courses TP Report ";
+            tcCol11.Text = "State Wise TP Report for "+ cName + " Category Courses";
             tcCol11.HorizontalAlign = HorizontalAlign.Center;
             th1.Cells.Add(tcCol11);
             tbl.Rows.Add(th1);
@@ -247,24 +252,57 @@ public partial class StateWiseNSQFTP : BasePage
             ShowAlert(ex.Message);
         }
     }
-    public DataTable StateWiseNSQFTPStat(DateTime asOnDate)
+    public string getCategoryName(int pCourseCategory)
+    {
+        string constr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
+        string catName = "";
+        DataTable myDt = new DataTable();
+        using (SqlConnection con = new SqlConnection(constr))
+        {
+            using (SqlCommand scCommand = new SqlCommand("getCourseCategoryName", con))
+            {
+                scCommand.CommandType = CommandType.StoredProcedure;
+
+                
+               
+                scCommand.Parameters.Add(new SqlParameter("@pCourseCategory", SqlDbType.Int));
+                scCommand.Parameters["@pCourseCategory"].Value = pCourseCategory;
+
+                con.Open();
+                using (SqlDataAdapter sda = new SqlDataAdapter(scCommand))
+                {
+                    sda.Fill(myDt);
+                    if (myDt.Rows.Count > 0)
+                        catName = myDt.Rows[0][0].ToString();
+                }
+            }
+        }
+        return catName;
+    }
+
+    public DataTable StateWiseNSQFTPStat(DateTime asOnDate, int pCourseCategory)
     {
         string constr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
         DataTable myDt = new DataTable();
         using (SqlConnection con = new SqlConnection(constr))
         {
+
             using (SqlCommand scCommand = new SqlCommand("getStateWiseNSQFTPStat", con))
             {
                 scCommand.CommandType = CommandType.StoredProcedure;
 
-                
+
                 scCommand.Parameters.Add(new SqlParameter("@pAsOnDate", SqlDbType.Date));
                 scCommand.Parameters["@pAsOnDate"].Value = asOnDate;
-                
-                 con.Open();
+                scCommand.Parameters.Add(new SqlParameter("@pCourseCategory", SqlDbType.Int));
+                scCommand.Parameters["@pCourseCategory"].Value = pCourseCategory;
+
+                con.Open();
                 using (SqlDataAdapter sda = new SqlDataAdapter(scCommand))
                 {
                     sda.Fill(myDt);
+                    
+
                 }
             }
         }
@@ -290,7 +328,14 @@ public partial class StateWiseNSQFTP : BasePage
 
             ShowData();
             divReportData.Controls.Add(tbl);
-
+		//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             divReportData.RenderControl(hw);
             hw.RenderEndTag();
             Response.Clear();
@@ -323,6 +368,14 @@ public partial class StateWiseNSQFTP : BasePage
             divReportData.Visible = true;
             ShowData();
             divReportData.Controls.Add(tbl);
+			//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=StateWiseNSQFTPStat.xls");
             Response.Charset = "";

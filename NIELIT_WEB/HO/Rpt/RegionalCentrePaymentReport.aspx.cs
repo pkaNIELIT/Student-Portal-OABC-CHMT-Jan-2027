@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Data;
-using System.Data.SqlClient;                                            //November_2024
 using System.Linq;
 using System.Text;
 using System.Web.UI;
@@ -9,6 +8,7 @@ using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
+using System.Web;
 
 public partial class HO_Rpt_RegionalCentrePaymentReport : BasePage
 {
@@ -52,7 +52,9 @@ public partial class HO_Rpt_RegionalCentrePaymentReport : BasePage
                 }
                 else
                 {
-                    Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                   // Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+				    string urldecoded = HttpUtility.HtmlDecode(GeInvalidRequestMessage("Goto Home Page", ("Index.aspx")));
+					Response.Write(urldecoded);
                     Response.End();
                     return;
                 }
@@ -320,30 +322,13 @@ public partial class HO_Rpt_RegionalCentrePaymentReport : BasePage
                                 //count = (count1 + count3) - count2;
                                 // ----------------------------------------------------------------------------------
                                 //----at present with current exam_ID = 302
-
-                                //Int32 count1 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("SELECT COUNT(Distinct Number) from Certificate_Exam_Application c where c.Regional_Center_ID = " + e.RegId + " and  c.Exam_ID = " + ExamId + " and c.Course_ID= " + e.CourseID + " and c.Payment_Status_ID = " + paymentStatus + " and c.Final_Submitted = 'true' and  c.Is_Exempted <> 1  ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                SqlParameter[] para1 ={
-                                                                        new SqlParameter("@regId", e.RegId),
-                                                                        new SqlParameter("@examId", ExamId),
-                                                                        new SqlParameter("@courseID", e.CourseID),
-                                                                        new SqlParameter("@paymentStatus", paymentStatus)
-                                                                };
-                                Int32 count1 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("SELECT COUNT(Distinct Number) from Certificate_Exam_Application c where c.Regional_Center_ID = @regId and  c.Exam_ID = @examId and c.Course_ID= @courseID and c.Payment_Status_ID = @paymentStatus and c.Final_Submitted = 'true' and  c.Is_Exempted <> 1  ", new EConnect.Connections.SqlCon(),para1, CommandType.Text, false));
-
+                                Int32 count1 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("SELECT COUNT(Distinct Number) from Certificate_Exam_Application c where c.Regional_Center_ID = " + e.RegId + " and  c.Exam_ID = " + ExamId + " and c.Course_ID= " + e.CourseID + " and c.Payment_Status_ID = " + paymentStatus + " and c.Final_Submitted = 'true' and  c.Is_Exempted <> 1  ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
                                 //-------------------------------------------------------------------------------------
                                 //----at present forwarded to other exam_id( != 302 ) from current exam_id = 302
-
-                                //Int32 count2 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("Select COUNT(Distinct Number) FROM Certificate_Exam_Application_History h where h.Regional_Center_ID = " + e.RegId + " and h.Exam_ID = " + ExamId + " and h.Course_ID= " + e.CourseID + " and h.Payment_Status_ID = " + paymentStatus + " and h.Number in(SELECT Distinct Number FROM Certificate_Exam_Application c where c.Regional_Center_ID = " + e.RegId + " and  c.Exam_ID != " + ExamId + " and c.Course_ID= " + e.CourseID + " and c.Payment_Status_ID = " + paymentStatus + " ) ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                Int32 count2 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("Select COUNT(Distinct Number) FROM Certificate_Exam_Application_History h where h.Regional_Center_ID = @regId and h.Exam_ID = @examId and h.Course_ID= @courseID and h.Payment_Status_ID = @paymentStatus and h.Number in(SELECT Distinct Number FROM Certificate_Exam_Application c where c.Regional_Center_ID = @regId and  c.Exam_ID != @examId and c.Course_ID= @courseID and c.Payment_Status_ID = @paymentStatus ) ", new EConnect.Connections.SqlCon(),para1, CommandType.Text, false));
-
-
+                                Int32 count2 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("Select COUNT(Distinct Number) FROM Certificate_Exam_Application_History h where h.Regional_Center_ID = " + e.RegId + " and h.Exam_ID = " + ExamId + " and h.Course_ID= " + e.CourseID + " and h.Payment_Status_ID = " + paymentStatus + " and h.Number in(SELECT Distinct Number FROM Certificate_Exam_Application c where c.Regional_Center_ID = " + e.RegId + " and  c.Exam_ID != " + ExamId + " and c.Course_ID= " + e.CourseID + " and c.Payment_Status_ID = " + paymentStatus + " ) ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
                                 //------------------------------------------------------------------------------------------
                                 //--- at present forwarded to current exam_id = 302 from other exam_id
-                                //Int32 count3 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("SELECT COUNT(Distinct Number) from Certificate_Exam_Application c where c.Regional_Center_ID = " + e.RegId + " and  c.Exam_ID = " + ExamId + " and c.Course_ID= " + e.CourseID + " and c.Payment_Status_ID = " + paymentStatus + " and c.Final_Submitted = 'true' and  c.Is_Exempted <> 1 and c.Number IN(SELECT Distinct Number from Certificate_Exam_Application_History h where h.Regional_Center_ID = " + e.RegId + " and  h.Exam_ID != " + ExamId + " and h.Course_ID= " + e.CourseID + " and h.Payment_Status_ID = " + paymentStatus + ")  ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                Int32 count3 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("SELECT COUNT(Distinct Number) from Certificate_Exam_Application c where c.Regional_Center_ID = @regId and  c.Exam_ID = @examId and c.Course_ID= @courseID and c.Payment_Status_ID = @paymentStatus and c.Final_Submitted = 'true' and  c.Is_Exempted <> 1 and c.Number IN(SELECT Distinct Number from Certificate_Exam_Application_History h where h.Regional_Center_ID = @regId and  h.Exam_ID != @examId and h.Course_ID= @courseID and h.Payment_Status_ID = @paymentStatus)  ", new EConnect.Connections.SqlCon(),para1, CommandType.Text, false));
+                                Int32 count3 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("SELECT COUNT(Distinct Number) from Certificate_Exam_Application c where c.Regional_Center_ID = " + e.RegId + " and  c.Exam_ID = " + ExamId + " and c.Course_ID= " + e.CourseID + " and c.Payment_Status_ID = " + paymentStatus + " and c.Final_Submitted = 'true' and  c.Is_Exempted <> 1 and c.Number IN(SELECT Distinct Number from Certificate_Exam_Application_History h where h.Regional_Center_ID = " + e.RegId + " and  h.Exam_ID != " + ExamId + " and h.Course_ID= " + e.CourseID + " and h.Payment_Status_ID = " + paymentStatus + ")  ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
                                 //-------------------------------------------------------------------------------------------
                                 count = (count1 + count2) - count3;
                                 //count = context.CertificateExamApplications.Where(a => a.RegionalCenterID == e.RegId && a.ExamID == ExamId && a.CourseCategoryID == CourseCategoryID && a.CourseID == e.CourseID && a.FinalSubmitted == true && a.PaymentStatusID > paymentStatus && a.DemandNote.PaymentModeID != demandmode).Count();
@@ -519,28 +504,10 @@ public partial class HO_Rpt_RegionalCentrePaymentReport : BasePage
                             ShowTableHeader();
                             foreach (var e in Exam)
                             {
-                                //November_2024
-                                SqlParameter[] para2 = {   new SqlParameter("@regId", e.RegId),
-                                                           new SqlParameter("@examId", ExamId),
-                                                           new SqlParameter("@courseID", e.CourseID),
-                                                           new SqlParameter("@paymentStatus", paymentStatus) };
 
-                                SqlParameter[] para3 = {   new SqlParameter("@regId", e.RegId),
-                                                           new SqlParameter("@examId", ExamId),
-                                                           new SqlParameter("@courseID", e.CourseID) };
-
-                                //Int32 count1 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("SELECT COUNT(Distinct Number) from Certificate_Exam_Application c where c.Regional_Center_ID = " + e.RegId + " and  c.Exam_ID = " + ExamId + " and c.Course_ID= " + e.CourseID + " and c.Payment_Status_ID = " + paymentStatus + " and c.Final_Submitted = 'true' and  c.Is_Exempted <> 1 ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                Int32 count1 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("SELECT COUNT(Distinct Number) from Certificate_Exam_Application c where c.Regional_Center_ID =@regId and  c.Exam_ID = @examId and c.Course_ID= @courseID and c.Payment_Status_ID = @paymentStatus and c.Final_Submitted = 'true' and  c.Is_Exempted <> 1 ", new EConnect.Connections.SqlCon(),para2, CommandType.Text, false));
-
-                                //Int32 count2 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("SELECT COUNT(Distinct Number) from Certificate_Exam_Application c where c.Regional_Center_ID = " + e.RegId + " and  c.Exam_ID = " + ExamId + " and c.Course_ID= " + e.CourseID + " and c.Payment_Status_ID = " + paymentStatus + " and c.Final_Submitted = 'true' and  c.Is_Exempted <> 1  and c.Number IN(SELECT distinct Number from Certificate_Exam_Application_History)", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                Int32 count2 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("SELECT COUNT(Distinct Number) from Certificate_Exam_Application c where c.Regional_Center_ID = @regId and  c.Exam_ID = @examId and c.Course_ID= @courseID and c.Payment_Status_ID = @paymentStatus and c.Final_Submitted = 'true' and  c.Is_Exempted <> 1  and c.Number IN(SELECT distinct Number from Certificate_Exam_Application_History)", new EConnect.Connections.SqlCon(),para2, CommandType.Text, false));
-
-                                //Int32 count3 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("Select COUNT(distinct Number) FROM Certificate_Exam_Application_History h where h.Regional_Center_ID = " + e.RegId + " and h.Exam_ID = " + ExamId + " and h.Course_ID= " + e.CourseID + " and h.Number not in(SELECT Number FROM Certificate_Exam_Application c where c.Exam_ID = " + ExamId + " and c.Course_ID= " + e.CourseID + " ) and h.Number not in(SELECT distinct Number FROM Certificate_Exam_Application_History h1 where h1.Exam_ID = " + ExamId + " and h1.Course_ID= " + e.CourseID + ")", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                Int32 count3 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("Select COUNT(distinct Number) FROM Certificate_Exam_Application_History h where h.Regional_Center_ID = @regId and h.Exam_ID = @examId and h.Course_ID= @courseID and h.Number not in(SELECT Number FROM Certificate_Exam_Application c where c.Exam_ID = @examId and c.Course_ID= @courseID) and h.Number not in(SELECT distinct Number FROM Certificate_Exam_Application_History h1 where h1.Exam_ID = @examId and h1.Course_ID= @courseID)", new EConnect.Connections.SqlCon(),para3, CommandType.Text, false));
-
+                                Int32 count1 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("SELECT COUNT(Distinct Number) from Certificate_Exam_Application c where c.Regional_Center_ID = " + e.RegId + " and  c.Exam_ID = " + ExamId + " and c.Course_ID= " + e.CourseID + " and c.Payment_Status_ID = " + paymentStatus + " and c.Final_Submitted = 'true' and  c.Is_Exempted <> 1 ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
+                                Int32 count2 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("SELECT COUNT(Distinct Number) from Certificate_Exam_Application c where c.Regional_Center_ID = " + e.RegId + " and  c.Exam_ID = " + ExamId + " and c.Course_ID= " + e.CourseID + " and c.Payment_Status_ID = " + paymentStatus + " and c.Final_Submitted = 'true' and  c.Is_Exempted <> 1  and c.Number IN(SELECT distinct Number from Certificate_Exam_Application_History)", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
+                                Int32 count3 = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("Select COUNT(distinct Number) FROM Certificate_Exam_Application_History h where h.Regional_Center_ID = " + e.RegId + " and h.Exam_ID = " + ExamId + " and h.Course_ID= " + e.CourseID + " and h.Number not in(SELECT Number FROM Certificate_Exam_Application c where c.Exam_ID = " + ExamId + " and c.Course_ID= " + e.CourseID + " ) and h.Number not in(SELECT distinct Number FROM Certificate_Exam_Application_History h1 where h1.Exam_ID = " + ExamId + " and h1.Course_ID= " + e.CourseID + ")", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
                                 count = (count1 + count3) - count2;
 
                                 //count = context.CertificateExamApplications.Where(a => a.RegionalCenterID == e.RegId && a.ExamID == ExamId && a.CourseCategoryID == CourseCategoryID && a.CourseID == e.CourseID && a.FinalSubmitted == true && a.PaymentStatusID > paymentStatus && a.DemandNote.PaymentModeID != demandmode).Count();
@@ -695,24 +662,11 @@ public partial class HO_Rpt_RegionalCentrePaymentReport : BasePage
 
                         if (RegionalCentreID != 0)
                         {
-                            //November_2024
-                            SqlParameter[] para4 = {  new SqlParameter("@examId", ExamId),
-                                                     new SqlParameter("@courseCategoryID", CourseCategoryID),
-                                                    new SqlParameter("@regionalCentreID",RegionalCentreID),
-                                                    new SqlParameter("@paymentStatus", paymentStatus) };
-                            //dt = EConnect.Utils.Data.DbUtility.GetDataTable("select c.Regional_Center_ID, c.Course_ID,c.New_Exam_ID , c.Exam_ID from  Certificate_Exam_Application_history c where c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Final_Submitted = 'true' and c.Regional_Center_ID=" + RegionalCentreID + " and c.Remarks_ID is not null and c.Exam_ID is not null and c.New_Exam_ID is not null and c.Payment_Status_ID = " + paymentStatus + " group by c.Regional_Center_ID, c.Course_ID, c.New_Exam_ID, c.Exam_ID ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
-                            //November_2024
-                            dt = EConnect.Utils.Data.DbUtility.GetDataTable("select c.Regional_Center_ID, c.Course_ID,c.New_Exam_ID , c.Exam_ID from  Certificate_Exam_Application_history c where c.Exam_ID = @examId and c.Course_Category_ID = @courseCategoryID and c.Final_Submitted = 'true' and c.Regional_Center_ID=@regionalCentreID and c.Remarks_ID is not null and c.Exam_ID is not null and c.New_Exam_ID is not null and c.Payment_Status_ID = @paymentStatus group by c.Regional_Center_ID, c.Course_ID, c.New_Exam_ID, c.Exam_ID ", new EConnect.Connections.SqlCon(),para4, CommandType.Text, false);
+                            dt = EConnect.Utils.Data.DbUtility.GetDataTable("select c.Regional_Center_ID, c.Course_ID,c.New_Exam_ID , c.Exam_ID from  Certificate_Exam_Application_history c where c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Final_Submitted = 'true' and c.Regional_Center_ID=" + RegionalCentreID + " and c.Remarks_ID is not null and c.Exam_ID is not null and c.New_Exam_ID is not null and c.Payment_Status_ID = " + paymentStatus + " group by c.Regional_Center_ID, c.Course_ID, c.New_Exam_ID, c.Exam_ID ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
                         }
                         else
                         {
-                            //November_2024
-                            SqlParameter[] para5 = {  new SqlParameter("@examId", ExamId),
-                                                      new SqlParameter("@courseCategoryID", CourseCategoryID),
-                                                      new SqlParameter("@paymentStatus", paymentStatus) };
-                            //dt = EConnect.Utils.Data.DbUtility.GetDataTable("select c.Regional_Center_ID, c.Course_ID,c.New_Exam_ID, c.Exam_ID from  Certificate_Exam_Application_history c where c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Final_Submitted = 'true' and c.Remarks_ID is not null and c.Exam_ID is not null and c.New_Exam_ID is not null and c.Payment_Status_ID = " + paymentStatus + " group by c.Regional_Center_ID, c.Course_ID,c.New_Exam_ID, c.Exam_ID ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
-                            //November_2024
-                            dt = EConnect.Utils.Data.DbUtility.GetDataTable("select c.Regional_Center_ID, c.Course_ID,c.New_Exam_ID, c.Exam_ID from  Certificate_Exam_Application_history c where c.Exam_ID = @examId and c.Course_Category_ID = @courseCategoryID and c.Final_Submitted = 'true' and c.Remarks_ID is not null and c.Exam_ID is not null and c.New_Exam_ID is not null and c.Payment_Status_ID = @paymentStatus group by c.Regional_Center_ID, c.Course_ID,c.New_Exam_ID, c.Exam_ID ", new EConnect.Connections.SqlCon(),para5, CommandType.Text, false);
+                            dt = EConnect.Utils.Data.DbUtility.GetDataTable("select c.Regional_Center_ID, c.Course_ID,c.New_Exam_ID, c.Exam_ID from  Certificate_Exam_Application_history c where c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Final_Submitted = 'true' and c.Remarks_ID is not null and c.Exam_ID is not null and c.New_Exam_ID is not null and c.Payment_Status_ID = " + paymentStatus + " group by c.Regional_Center_ID, c.Course_ID,c.New_Exam_ID, c.Exam_ID ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
                         }
 
                         if (dt.Rows.Count > 0)
@@ -721,18 +675,7 @@ public partial class HO_Rpt_RegionalCentrePaymentReport : BasePage
                             ShowTableHeader1();
                             foreach (DataRow dr in dt.Rows)
                             {
-                                //November_2024
-                                SqlParameter[] para6 = {   new SqlParameter("@regionalCenterID", dr[0]),
-                                                                                new SqlParameter("@examId", ExamId),
-                                                                                new SqlParameter("@courseCategoryID", CourseCategoryID),
-                                                                                new SqlParameter("@courseID", dr[1]),
-                                                                                new SqlParameter("@newExamID", dr[2]),
-                                                                                new SqlParameter("@paymentStatus", paymentStatus),
-                                                                                new SqlParameter("@demandmode", demandmode) };
-                                //fcount = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = " + dr[0] + "  and c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Course_ID = " + dr[1] + " and c.Remarks_ID is not null and c.New_Exam_ID = " + dr[2] + " and c.Final_Submitted = 'true' and c.Payment_Status_ID = " + paymentStatus + " and d.Payment_Mode_ID != " + demandmode, new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                fcount = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = @regionalCenterID  and c.Exam_ID = @examId and c.Course_Category_ID = @courseCategoryID and c.Course_ID = @courseID and c.Remarks_ID is not null and c.New_Exam_ID = @newExamID and c.Final_Submitted = 'true' and c.Payment_Status_ID = @paymentStatus and d.Payment_Mode_ID != @demandmode", new EConnect.Connections.SqlCon(),para6, CommandType.Text, false));
-
+                                fcount = Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = " + dr[0] + "  and c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Course_ID = " + dr[1] + " and c.Remarks_ID is not null and c.New_Exam_ID = " + dr[2] + " and c.Final_Submitted = 'true' and c.Payment_Status_ID = " + paymentStatus + " and d.Payment_Mode_ID != " + demandmode, new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
                                 totfcount += fcount;
                                 TableRow tr = new TableRow();
                                 if (i % 2 == 0)
@@ -748,41 +691,19 @@ public partial class HO_Rpt_RegionalCentrePaymentReport : BasePage
 
                                 TableCell tdRow1 = new TableCell();
                                 tdRow1.Width = Unit.Percentage(8);
-
-                                //November_2024
-                                SqlParameter[] para7 = { new SqlParameter("@id", dr[0]) };
-
-                                //tdRow1.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select Name from Regional_Center d where d.ID = " + dr[0], new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                tdRow1.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select Name from Regional_Center d where d.ID = @id ", new EConnect.Connections.SqlCon(),para7, CommandType.Text, false));
-
+                                tdRow1.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select Name from Regional_Center d where d.ID = " + dr[0], new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
                                 tdRow1.HorizontalAlign = HorizontalAlign.Left;
                                 tr.Cells.Add(tdRow1);
 
                                 TableCell tdRow61 = new TableCell();
                                 tdRow61.Width = Unit.Percentage(8);
-
-                                //November_2024
-                                SqlParameter[] para8 = { new SqlParameter("@id", dr[3]) };
-
-                                //tdRow61.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select Name from Exam d where d.ID= " + dr[3], new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                tdRow61.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select Name from Exam d where d.ID= @id ", new EConnect.Connections.SqlCon(),para8, CommandType.Text, false));
-                                
+                                tdRow61.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select Name from Exam d where d.ID= " + dr[3], new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
                                 tdRow61.HorizontalAlign = HorizontalAlign.Left;
                                 tr.Cells.Add(tdRow61);
 
                                 TableCell tdRow51 = new TableCell();
                                 tdRow51.Width = Unit.Percentage(8);
-
-
-                                //November_2024
-                                SqlParameter[] para9 = { new SqlParameter("@id", dr[2]) };
-
-                                //tdRow51.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select Name from Exam d where d.ID= " + dr[2], new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                tdRow51.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select Name from Exam d where d.ID= @id", new EConnect.Connections.SqlCon(),para9, CommandType.Text, false));
-                                
+                                tdRow51.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select Name from Exam d where d.ID= " + dr[2], new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
                                 tdRow51.HorizontalAlign = HorizontalAlign.Left;
                                 tr.Cells.Add(tdRow51);
 
@@ -794,23 +715,7 @@ public partial class HO_Rpt_RegionalCentrePaymentReport : BasePage
 
                                 TableCell tdRow3 = new TableCell();
                                 tdRow3.Width = Unit.Percentage(8);
-
-
-
-                                //November_2024
-                                SqlParameter[] para10 = {  new SqlParameter("@regionalCenterID",dr[0]),
-                                                                                        new SqlParameter("@examId", ExamId),
-                                                                                        new SqlParameter("@courseCategoryID", CourseCategoryID),
-                                                                                        new SqlParameter("@courseID", dr[1]),
-                                                                                        new SqlParameter("@newExamID", dr[2]),
-                                                                                        new SqlParameter("@paymentStatus", paymentStatus),
-                                                                                        new SqlParameter("@onlineMode", onlinemode) };
-
-
-                                //tdRow3.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = " + dr[0] + "  and c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Course_ID = " + dr[1] + " and c.Remarks_ID is not null and c.New_Exam_ID = " + dr[2] + " and c.Final_Submitted = 'true' and c.Payment_Status_ID = " + paymentStatus + " and d.Payment_Mode_ID = " + onlinemode + " and d.Online_Transaction_ID is not null and d.Status_ID = " + paymentStatus, new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                tdRow3.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = @regionalCenterID  and c.Exam_ID = @examId and c.Course_Category_ID = @courseCategoryID and c.Course_ID = @courseID and c.Remarks_ID is not null and c.New_Exam_ID = @newExamID and c.Final_Submitted = 'true' and c.Payment_Status_ID = @paymentStatus and d.Payment_Mode_ID = @onlineMode and d.Online_Transaction_ID is not null and d.Status_ID =@paymentStatus ", new EConnect.Connections.SqlCon(),para10, CommandType.Text, false));
-
+                                tdRow3.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = " + dr[0] + "  and c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Course_ID = " + dr[1] + " and c.Remarks_ID is not null and c.New_Exam_ID = " + dr[2] + " and c.Final_Submitted = 'true' and c.Payment_Status_ID = " + paymentStatus + " and d.Payment_Mode_ID = " + onlinemode + " and d.Online_Transaction_ID is not null and d.Status_ID = " + paymentStatus, new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
                                 onlinefcount += Convert.ToInt32(tdRow3.Text);
                                 tdRow3.HorizontalAlign = HorizontalAlign.Right;
                                 tr.Cells.Add(tdRow3);
@@ -818,78 +723,28 @@ public partial class HO_Rpt_RegionalCentrePaymentReport : BasePage
 
                                 TableCell tdRow15 = new TableCell();
                                 tdRow15.Width = Unit.Percentage(8);
-
-
-                                //November_2024
-                                SqlParameter[] para11 = {   new SqlParameter("@regionalCenterID",dr[0]),
-                                                            new SqlParameter("@examId", ExamId),
-                                                            new SqlParameter("@courseCategoryID", CourseCategoryID),
-                                                            new SqlParameter("@courseID", dr[1]),
-                                                             new SqlParameter("@newExamID", dr[2]),
-                                                             new SqlParameter("@paymentStatus", paymentStatus),
-                                                             new SqlParameter("@neftMode", neftmode) };
-
-                                //tdRow15.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = " + dr[0] + "  and c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Course_ID = " + dr[1] + "and c.Remarks_ID is not null and c.New_Exam_ID = " + dr[2] + " and c.Final_Submitted = 'true' and c.Payment_Status_ID = " + paymentStatus + " and d.Payment_Mode_ID = " + neftmode + " and d.NEFT_Transaction_ID is not null and d.Status_ID = " + paymentStatus, new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                tdRow15.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = @regionalCenterID  and c.Exam_ID = @examId and c.Course_Category_ID = @courseCategoryID and c.Course_ID = @courseID and c.Remarks_ID is not null and c.New_Exam_ID = @newExamID and c.Final_Submitted = 'true' and c.Payment_Status_ID = @paymentStatus and d.Payment_Mode_ID = @neftMode and d.NEFT_Transaction_ID is not null and d.Status_ID = @paymentStatus", new EConnect.Connections.SqlCon(),para11, CommandType.Text, false));
-
+                                tdRow15.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = " + dr[0] + "  and c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Course_ID = " + dr[1] + "and c.Remarks_ID is not null and c.New_Exam_ID = " + dr[2] + " and c.Final_Submitted = 'true' and c.Payment_Status_ID = " + paymentStatus + " and d.Payment_Mode_ID = " + neftmode + " and d.NEFT_Transaction_ID is not null and d.Status_ID = " + paymentStatus, new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
                                 neftfcount += Convert.ToInt32(tdRow15.Text);
                                 tdRow15.HorizontalAlign = HorizontalAlign.Right;
                                 tr.Cells.Add(tdRow15);
 
                                 TableCell tdRow14 = new TableCell();
                                 tdRow14.Width = Unit.Percentage(8);
-
-
-                                //November_2024
-                                SqlParameter[] para12 = {   new SqlParameter("@regionalCenterID",dr[0]),
-                                                            new SqlParameter("@examId", ExamId),
-                                                            new SqlParameter("@courseCategoryID", CourseCategoryID),
-                                                            new SqlParameter("@courseID", dr[1]),
-                                                            new SqlParameter("@newExamID", dr[2]),
-                                                            new SqlParameter("@paymentStatus", paymentStatus),
-                                                            new SqlParameter("@cscMode", cscmode) };
-
-                                //tdRow14.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = " + dr[0] + "  and c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Course_ID = " + dr[1] + "and c.Remarks_ID is not null and c.New_Exam_ID = " + dr[2] + " and c.Final_Submitted = 'true' and c.Payment_Status_ID = " + paymentStatus + " and d.Payment_Mode_ID = " + cscmode + " and d.CSC_Transaction_ID is not null and d.Status_ID = " + paymentStatus, new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                tdRow14.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = @regionalCenterID  and c.Exam_ID = @examId and c.Course_Category_ID = @courseCategoryID and c.Course_ID = @courseID and c.Remarks_ID is not null and c.New_Exam_ID = @newExamID and c.Final_Submitted = 'true' and c.Payment_Status_ID = @paymentStatus and d.Payment_Mode_ID = @cscMode and d.CSC_Transaction_ID is not null and d.Status_ID = @paymentStatus", new EConnect.Connections.SqlCon(),para12, CommandType.Text, false));
-
+                                tdRow14.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = " + dr[0] + "  and c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Course_ID = " + dr[1] + "and c.Remarks_ID is not null and c.New_Exam_ID = " + dr[2] + " and c.Final_Submitted = 'true' and c.Payment_Status_ID = " + paymentStatus + " and d.Payment_Mode_ID = " + cscmode + " and d.CSC_Transaction_ID is not null and d.Status_ID = " + paymentStatus, new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
                                 cscfcount += Convert.ToInt32(tdRow14.Text);
                                 tdRow14.HorizontalAlign = HorizontalAlign.Right;
                                 tr.Cells.Add(tdRow14);
 
                                 TableCell tdRow16 = new TableCell();
                                 tdRow16.Width = Unit.Percentage(8);
-
-
-                                //November_2024
-                                SqlParameter[] para13 = {    new SqlParameter("@regionalCenterID",dr[0]),
-                                                             new SqlParameter("@examId", ExamId),
-                                                              new SqlParameter("@courseCategoryID", CourseCategoryID),
-                                                              new SqlParameter("@courseID", dr[1]),
-                                                             new SqlParameter("@newExamID", dr[2]),
-                                                             new SqlParameter("@paymentStatus", paymentStatus),
-                                                             new SqlParameter("@demandMode", demandmode) };
-
-                                //tdRow16.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = " + dr[0] + "  and c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Course_ID = " + dr[1] + "and c.Remarks_ID is not null and c.New_Exam_ID = " + dr[2] + " and c.Final_Submitted = 'true' and c.Payment_Status_ID = " + paymentStatus + " and d.Payment_Mode_ID = " + demandmode + " and d.DD_Transaction_ID is not null and d.Status_ID = " + paymentStatus, new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-                                //November_2024
-                                tdRow16.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = @regionalCenterID  and c.Exam_ID = @examId and c.Course_Category_ID = @courseCategoryID and c.Course_ID = @courseID and c.Remarks_ID is not null and c.New_Exam_ID = @newExamID and c.Final_Submitted = 'true' and c.Payment_Status_ID = @paymentStatus and d.Payment_Mode_ID = @demandMode and d.DD_Transaction_ID is not null and d.Status_ID = @paymentStatus", new EConnect.Connections.SqlCon(),para13, CommandType.Text, false));
-
+                                tdRow16.Text = Convert.ToString(EConnect.Utils.Data.DbUtility.ExecuteScaller("select count(*) from Certificate_Exam_Application_history c , Demand_note d where c.Demand_Note_Id = d.ID and c.Regional_Center_ID = " + dr[0] + "  and c.Exam_ID = " + ExamId + " and c.Course_Category_ID = " + CourseCategoryID + " and c.Course_ID = " + dr[1] + "and c.Remarks_ID is not null and c.New_Exam_ID = " + dr[2] + " and c.Final_Submitted = 'true' and c.Payment_Status_ID = " + paymentStatus + " and d.Payment_Mode_ID = " + demandmode + " and d.DD_Transaction_ID is not null and d.Status_ID = " + paymentStatus, new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
                                 demandfcount += Convert.ToInt32(tdRow16.Text);
                                 tdRow16.HorizontalAlign = HorizontalAlign.Right;
                                 tr.Cells.Add(tdRow16);
 
                                 TableCell tdRow4 = new TableCell();
                                 tdRow4.Width = Unit.Percentage(8);
-
-
-                                //November_2024
-                                SqlParameter[] para14 = { new SqlParameter("@courseID", dr[1]) };
-
-                                //tdRow4.Text = "" + (fcount * Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("select Fee_Amount from Fee_Detail d where d.Course_ID = " + dr[1], new EConnect.Connections.SqlCon(), null, CommandType.Text, false))).ToString();
-                                //November_2024
-                                tdRow4.Text = "" + (fcount * Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("select Fee_Amount from Fee_Detail d where d.Course_ID = @courseID ", new EConnect.Connections.SqlCon(),para14, CommandType.Text, false))).ToString();
-
+                                tdRow4.Text = "" + (fcount * Convert.ToInt32(EConnect.Utils.Data.DbUtility.ExecuteScaller("select Fee_Amount from Fee_Detail d where d.Course_ID = " + dr[1], new EConnect.Connections.SqlCon(), null, CommandType.Text, false))).ToString();
                                 feefamount += Convert.ToInt32(tdRow4.Text);
                                 tdRow4.HorizontalAlign = HorizontalAlign.Right;
                                 tr.Cells.Add(tdRow4);
@@ -1062,6 +917,14 @@ public partial class HO_Rpt_RegionalCentrePaymentReport : BasePage
             divReportData.Visible = true;
             ShowTableData();
             divReportData.Controls.Add(tbl);
+			//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=RegionalCenterPaymentReport.xls");
             Response.Charset = "";

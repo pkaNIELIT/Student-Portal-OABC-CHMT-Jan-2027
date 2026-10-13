@@ -182,7 +182,7 @@
                                         <ItemStyle HorizontalAlign="Right" />
                                     </asp:BoundField>--%>
                                  <asp:BoundField DataField="SrNo" HeaderText="Sr No." SortExpression="SerialNumber" ItemStyle-HorizontalAlign="Center" />
-                                <%-- %> <asp:BoundField DataField="ID" HeaderText="Application No" SortExpression="SerialNumber" ItemStyle-HorizontalAlign="Center" />--%>
+                                 <%--<asp:BoundField DataField="ID" HeaderText="Application No" SortExpression="SerialNumber" ItemStyle-HorizontalAlign="Center" />--%>
                                  <asp:BoundField DataField="Registration_Number" HeaderText="Registration No" SortExpression="SerialNumber" ItemStyle-HorizontalAlign="Center" />
                                  <asp:BoundField DataField="Candidate_Name" HeaderText="Candidate Name" SortExpression="SerialNumber" ItemStyle-HorizontalAlign="Center" />
                                     <asp:TemplateField HeaderText="Project Title">

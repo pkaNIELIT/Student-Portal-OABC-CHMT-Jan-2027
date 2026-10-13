@@ -351,6 +351,14 @@ public partial class HO_Rpt_VirtualAcademyPaymentStatusReportBatchWiseRpt : Base
             divReportData.Visible = true;
             newShowData();
             divReportData.Controls.Add(tbl);
+			//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=VirtualAcademyPaymentStatusReportBatchWise.xls");
             Response.Charset = "";
@@ -437,7 +445,8 @@ public partial class HO_Rpt_VirtualAcademyPaymentStatusReportBatchWiseRpt : Base
             Response.ContentType = "application/pdf";
             Response.AddHeader("content-disposition", "attachment;filename=VirtualAcademyPaymentStatusReportBatchWise.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
-            Response.Write(pdfDoc);
+           // Response.Write(pdfDoc);
+		   Response.Write(HttpUtility.HtmlEncode(pdfDoc));
             Response.End();
 
 

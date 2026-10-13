@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.Objects;
 using System.Data.OleDb;
-using System.Data.SqlClient;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -14,7 +13,7 @@ using System.Web.UI.WebControls;
 using EConnect;
 using EConnect.DAL;
 using EConnect.URM;
-using RestSharp;
+using System.Data.SqlClient;
 
 public partial class HO_FinalRefund : BasePage
 {
@@ -110,6 +109,7 @@ public partial class HO_FinalRefund : BasePage
                     var ServiceID = (from r in context.Courses
                                      select new
                                      {
+                                         VafAcfServiceID = r.VAFACFServiceID,      //----vaf acf
                                          RegistrationServiceID = r.RegistrationServiceID,
                                          ExaminationServiceID = r.ExaminationServiceID
                                      }).ToList();
@@ -118,67 +118,68 @@ public partial class HO_FinalRefund : BasePage
                     {
                         refernce3.Add(service.ExaminationServiceID);
                         refernce3.Add(service.RegistrationServiceID);
+                        refernce3.Add(service.VafAcfServiceID); //----vaf acf 
                     }
                     while (dr.Read())
                     {
-                            TotalRecords = TotalRecords + 1;
-                            if (CommonFunctions.IsNumeric(dr[6].ToString()))
+                        TotalRecords = TotalRecords + 1;
+                        if (CommonFunctions.IsNumeric(dr[6].ToString()))
+                        {
+                            if (refernce3.Contains(dr[8].ToString()))
                             {
-                                 if (refernce3.Contains(dr[8].ToString()))
-                                 {
-                                      transid = Convert.ToInt32(dr[6]);
-                                 }
-                                 else
-                                 {
-                                     NotValidateRecords = NotValidateRecords + 1;
-                                     appIdList.Append(dr[6].ToString() + ",");
-                                     if (NotValidateRecords % 10 == 0 && NotValidateRecords > 0)
-                                        appIdList.Append(WebUtility.HtmlDecode("<br/>"));
-                                    continue;
-                                 }
+                                transid = Convert.ToInt32(dr[6]);
                             }
                             else
                             {
                                 NotValidateRecords = NotValidateRecords + 1;
                                 appIdList.Append(dr[6].ToString() + ",");
                                 if (NotValidateRecords % 10 == 0 && NotValidateRecords > 0)
-                                appIdList.Append(WebUtility.HtmlDecode("<br/>"));
-                                 continue;
+                                    appIdList.Append(WebUtility.HtmlDecode("<br/>"));
+                                continue;
                             }
-                            string[] BillDeskDate = dr[13].ToString().Substring(0, 10).Split('/');
-                            DateTime BillDeskRefundDate = new DateTime(Convert.ToInt32(BillDeskDate[2]), Convert.ToInt32(BillDeskDate[1]), Convert.ToInt32(BillDeskDate[0]));
-                            if(context.OnlineRefunds.Where(s => s.TransactionID == transid).Count() > 0)
+                        }
+                        else
+                        {
+                            NotValidateRecords = NotValidateRecords + 1;
+                            appIdList.Append(dr[6].ToString() + ",");
+                            if (NotValidateRecords % 10 == 0 && NotValidateRecords > 0)
+                                appIdList.Append(WebUtility.HtmlDecode("<br/>"));
+                            continue;
+                        }
+                        string[] BillDeskDate = dr[13].ToString().Substring(0, 10).Split('/');
+                        DateTime BillDeskRefundDate = new DateTime(Convert.ToInt32(BillDeskDate[2]), Convert.ToInt32(BillDeskDate[1]), Convert.ToInt32(BillDeskDate[0]));
+                        if (context.OnlineRefunds.Where(s => s.TransactionID == transid).Count() > 0)
+                        {
+                            var onrefund = context.OnlineRefunds.Where(s => s.TransactionID == transid).FirstOrDefault();
+                            if (onrefund.BillDeskRefundDate.HasValue == false)
                             {
-                                var onrefund = context.OnlineRefunds.Where(s => s.TransactionID == transid).FirstOrDefault();
-                                if(onrefund.BillDeskRefundDate.HasValue == false)
-                                {
-                                    onrefund.BillDeskRefundDate = BillDeskRefundDate;
-                                    onrefund.BillDeskRefundID  = Convert.ToInt64(dr[12]);
-                                    context.Entry(onrefund).State = System.Data.Entity.EntityState.Modified;
-                                    context.SaveChanges();
-                                    ValidateRecords = ValidateRecords + 1;
-                                }
-                                else
-                                {
-                                    NotValidateRecords = NotValidateRecords + 1;
-                                    appIdList2.Append(dr[6].ToString() + ",");
-                                    if (NotValidateRecords % 10 == 0 && NotValidateRecords > 0)
-                                    appIdList2.Append(WebUtility.HtmlDecode("<br/>"));
-                                }
+                                onrefund.BillDeskRefundDate = BillDeskRefundDate;
+                                onrefund.BillDeskRefundID = Convert.ToInt64(dr[12]);
+                                context.Entry(onrefund).State = System.Data.Entity.EntityState.Modified;
+                                context.SaveChanges();
+                                ValidateRecords = ValidateRecords + 1;
                             }
                             else
                             {
-                                 NotValidateRecords = NotValidateRecords + 1;
-                                appIdList1.Append(dr[6].ToString() + ",");
+                                NotValidateRecords = NotValidateRecords + 1;
+                                appIdList2.Append(dr[6].ToString() + ",");
                                 if (NotValidateRecords % 10 == 0 && NotValidateRecords > 0)
-                                appIdList1.Append(WebUtility.HtmlDecode("<br/>"));
+                                    appIdList2.Append(WebUtility.HtmlDecode("<br/>"));
                             }
                         }
-                        context.SaveChanges();
-                        context.Dispose();
-                        command.Dispose();
-                        connection.Dispose();
-                        connection.Close();
+                        else
+                        {
+                            NotValidateRecords = NotValidateRecords + 1;
+                            appIdList1.Append(dr[6].ToString() + ",");
+                            if (NotValidateRecords % 10 == 0 && NotValidateRecords > 0)
+                                appIdList1.Append(WebUtility.HtmlDecode("<br/>"));
+                        }
+                    }
+                    context.SaveChanges();
+                    context.Dispose();
+                    command.Dispose();
+                    connection.Dispose();
+                    connection.Close();
                 };
                 lblTotalRecords.Text = TotalRecords.ToString();
                 lblValidateRecords.Text = ValidateRecords.ToString();
@@ -328,109 +329,109 @@ public partial class HO_FinalRefund : BasePage
                 if (!string.IsNullOrEmpty(fromdate.ToString()) && !string.IsNullOrEmpty(todate.ToString()) && datetype != 0)
                 {
 
-                        Int32[] onlinetransactionid = context.Online_ChargeBackTransactions.Select(t => t.Ref1).ToArray();
-                        var verified = from nbt in context.OnlineRefunds 
-                                       where !onlinetransactionid.Contains(nbt.TransactionID)
-                                       select new
-                                       {
-                                           ID = nbt.ID,
-                                           bdreferenceNo = nbt.Txt_Ref_No,
-                                           transid = nbt.TransactionID,
-                                           refundid = nbt.BillDeskRefundID.HasValue ? nbt.BillDeskRefundID : null,
-                                           refundDate = nbt.RefundDate,
-                                           Amount = nbt.Refund_Amount / 100 ,
-                                           createdon = nbt.TransactionDate ,
-                                           billdeskdate = nbt.BillDeskRefundDate.HasValue ? nbt.BillDeskRefundDate : null,
-                                           dddetails =   nbt.onlineTransaction.DemandNoteID
-                                       };
-                        if (datetype == 1)
+                    Int32[] onlinetransactionid = context.Online_ChargeBackTransactions.Select(t => t.Ref1).ToArray();
+                    var verified = from nbt in context.OnlineRefunds
+                                   where !onlinetransactionid.Contains(nbt.TransactionID)
+                                   select new
+                                   {
+                                       ID = nbt.ID,
+                                       bdreferenceNo = nbt.Txt_Ref_No,
+                                       transid = nbt.TransactionID,
+                                       refundid = nbt.BillDeskRefundID.HasValue ? nbt.BillDeskRefundID : null,
+                                       refundDate = nbt.RefundDate,
+                                       Amount = nbt.Refund_Amount / 100,
+                                       createdon = nbt.TransactionDate,
+                                       billdeskdate = nbt.BillDeskRefundDate.HasValue ? nbt.BillDeskRefundDate : null,
+                                       dddetails = nbt.onlineTransaction.DemandNoteID
+                                   };
+                    if (datetype == 1)
+                    {
+                        verified = verified.Where(s => System.Data.Entity.DbFunctions.TruncateTime(s.refundDate) >= System.Data.Entity.DbFunctions.TruncateTime(fromdate)
+                                                  && System.Data.Entity.DbFunctions.TruncateTime(s.refundDate) <= System.Data.Entity.DbFunctions.TruncateTime(todate));
+                    }
+                    else if (datetype == 2)
+                    {
+                        verified = verified.Where(s => System.Data.Entity.DbFunctions.TruncateTime(s.billdeskdate) >= System.Data.Entity.DbFunctions.TruncateTime(fromdate)
+                                                  && System.Data.Entity.DbFunctions.TruncateTime(s.billdeskdate) <= System.Data.Entity.DbFunctions.TruncateTime(todate));
+                    }
+                    if (!string.IsNullOrEmpty(sortOrder))
+                    {
+                        switch (sortField)
                         {
-                            verified = verified.Where(s => System.Data.Entity.DbFunctions.TruncateTime(s.refundDate) >= System.Data.Entity.DbFunctions.TruncateTime(fromdate)
-                                                      && System.Data.Entity.DbFunctions.TruncateTime(s.refundDate) <= System.Data.Entity.DbFunctions.TruncateTime(todate));
+                            case "bdreferenceNo":
+                                if (sortOrder == "DESC")
+                                    verified = verified.OrderByDescending(s => s.bdreferenceNo);
+                                else
+                                    verified = verified.OrderBy(s => s.bdreferenceNo);
+                                break;
+                            case "transid":
+                                if (sortOrder == "DESC")
+                                    verified = verified.OrderByDescending(s => s.transid);
+                                else
+                                    verified = verified.OrderBy(s => s.transid);
+                                break;
+                            case "refundid":
+                                if (sortOrder == "DESC")
+                                    verified = verified.OrderByDescending(s => s.refundid);
+                                else
+                                    verified = verified.OrderBy(s => s.refundid);
+                                break;
+                            case "dddetails":
+                                if (sortOrder == "DESC")
+                                    verified = verified.OrderByDescending(s => s.dddetails);
+                                else
+                                    verified = verified.OrderBy(s => s.dddetails);
+                                break;
+                            case "refundDate":
+                                if (sortOrder == "DESC")
+                                    verified = verified.OrderByDescending(s => s.refundDate);
+                                else
+                                    verified = verified.OrderBy(s => s.refundDate);
+                                break;
+                            case "billdeskdate":
+                                if (sortOrder == "DESC")
+                                    verified = verified.OrderByDescending(s => s.billdeskdate);
+                                else
+                                    verified = verified.OrderBy(s => s.billdeskdate);
+                                break;
+                            case "createdon":
+                                if (sortOrder == "DESC")
+                                    verified = verified.OrderByDescending(s => s.createdon);
+                                else
+                                    verified = verified.OrderBy(s => s.createdon);
+                                break;
+                            case "Amount":
+                                if (sortOrder == "DESC")
+                                    verified = verified.OrderByDescending(s => s.Amount);
+                                else
+                                    verified = verified.OrderBy(s => s.Amount);
+                                break;
+                            default:
+                                verified = verified.OrderBy(s => s.ID);
+                                break;
                         }
-                        else if (datetype == 2)
-                        {
-                            verified = verified.Where(s => System.Data.Entity.DbFunctions.TruncateTime(s.billdeskdate) >= System.Data.Entity.DbFunctions.TruncateTime(fromdate)
-                                                      && System.Data.Entity.DbFunctions.TruncateTime(s.billdeskdate) <= System.Data.Entity.DbFunctions.TruncateTime(todate));
-                        }
-                        if (!string.IsNullOrEmpty(sortOrder))
-                        {
-                            switch (sortField)
-                            {
-                                case "bdreferenceNo":
-                                    if (sortOrder == "DESC")
-                                        verified = verified.OrderByDescending(s => s.bdreferenceNo);
-                                    else
-                                        verified = verified.OrderBy(s => s.bdreferenceNo);
-                                    break;
-                                case "transid":
-                                    if (sortOrder == "DESC")
-                                        verified = verified.OrderByDescending(s => s.transid);
-                                    else
-                                        verified = verified.OrderBy(s => s.transid);
-                                    break;
-                                case "refundid":
-                                    if (sortOrder == "DESC")
-                                        verified = verified.OrderByDescending(s => s.refundid);
-                                    else
-                                        verified = verified.OrderBy(s => s.refundid);
-                                    break;
-                                case "dddetails":
-                                    if (sortOrder == "DESC")
-                                        verified = verified.OrderByDescending(s => s.dddetails);
-                                    else
-                                        verified = verified.OrderBy(s => s.dddetails);
-                                    break;
-                                case "refundDate":
-                                    if (sortOrder == "DESC")
-                                        verified = verified.OrderByDescending(s => s.refundDate);
-                                    else
-                                        verified = verified.OrderBy(s => s.refundDate);
-                                    break;
-                                case "billdeskdate":
-                                    if (sortOrder == "DESC")
-                                        verified = verified.OrderByDescending(s => s.billdeskdate);
-                                    else
-                                        verified = verified.OrderBy(s => s.billdeskdate);
-                                    break;
-                                case "createdon":
-                                    if (sortOrder == "DESC")
-                                        verified = verified.OrderByDescending(s => s.createdon);
-                                    else
-                                        verified = verified.OrderBy(s => s.createdon);
-                                    break;
-                                case "Amount":
-                                    if (sortOrder == "DESC")
-                                        verified = verified.OrderByDescending(s => s.Amount);
-                                    else
-                                        verified = verified.OrderBy(s => s.Amount);
-                                    break;
-                                default:
-                                    verified = verified.OrderBy(s => s.ID);
-                                    break;
-                            }
-                        }
-                        PagingBar1.Bind(verified, ref gvMain);
-                        uPnlGrid.Update();
-                        uPnlNavigation.Update();
-                        if (gvMain.Rows.Count <= 0)
-                        {
-                            lblError.Visible = true;
-                            lblTotal.Visible = false;
-                            lbltxttotal.Visible = false;
-                            lblError.Text = "No Record Found";
-                            pnlMain.Visible = false;
-                        }
-                        else
-                        {
-                            lblError.Visible = false;
-                            lblError.Text = "";
-                            lblTotal.Visible = true;
-                            lbltxttotal.Visible = true;
-                            pnlMain.Visible = true;
-                            lblTotal.Text = verified.Sum(a => a.Amount).ToString();
-                            ibExport.Visible = true;
-                        }
+                    }
+                    PagingBar1.Bind(verified, ref gvMain);
+                    uPnlGrid.Update();
+                    uPnlNavigation.Update();
+                    if (gvMain.Rows.Count <= 0)
+                    {
+                        lblError.Visible = true;
+                        lblTotal.Visible = false;
+                        lbltxttotal.Visible = false;
+                        lblError.Text = "No Record Found";
+                        pnlMain.Visible = false;
+                    }
+                    else
+                    {
+                        lblError.Visible = false;
+                        lblError.Text = "";
+                        lblTotal.Visible = true;
+                        lbltxttotal.Visible = true;
+                        pnlMain.Visible = true;
+                        lblTotal.Text = verified.Sum(a => a.Amount).ToString();
+                        ibExport.Visible = true;
+                    }
                 }
                 else
                 {
@@ -493,67 +494,65 @@ public partial class HO_FinalRefund : BasePage
             DateTime todate = Convert.ToDateTime(txtToDate.Text);
             Int32 datetype = Convert.ToInt32(ddldatetype.SelectedValue);
             string strQuery = String.Empty;
-
-                //December_2024
-                SqlParameter[] param1 = { new SqlParameter("@fromDate", fromdate.ToString("dd-MMM-yyyy")),
+            //December_2024
+            SqlParameter[] param1 = { new SqlParameter("@fromDate", fromdate.ToString("dd-MMM-yyyy")),
                                             new SqlParameter("@toDate", todate.ToString("dd-MMM-yyyy"))
                                                 };
-                if (datetype == 1)
-                {
-                    //strQuery = "select nbt.Transation_ID, REPLACE(CONVERT(Varchar, nbt.Transaction_Date, 106),' ','-') as Transaction_Date, nbt.Txt_Ref_No, nbt.Product_ID,REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-') as Refund_Date, nbt.BillDesk_Refund_ID, REPLACE(CONVERT(Varchar, nbt.BillDesk_Refund_Date, 106),' ','-') as BillDesk_Refund_Date , nbt.Refund_Amount / 100 as Refund_Amount , t.Demand_Note_ID as Demand_Note_ID from OnlineRefund nbt , Online_Transaction t    " +
-                    //            " where nbt.Transation_ID = t.ID and cast(nbt.Refund_Date as DATE) >='" + fromdate.ToString("dd-MMM-yyyy") + "'and cast(nbt.Refund_Date as DATE) <='" + todate.ToString("dd-MMM-yyyy") + "' and nbt.Transation_ID not in ( select Ref_1 from Online_Charge_Back_Transaction)";
-                    
-                    //December_2024
-                    strQuery = " select nbt.Transation_ID, REPLACE(CONVERT(Varchar, nbt.Transaction_Date, 106),' ','-') as Transaction_Date, nbt.Txt_Ref_No, nbt.Product_ID,REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-') as Refund_Date, nbt.BillDesk_Refund_ID, REPLACE(CONVERT(Varchar, nbt.BillDesk_Refund_Date, 106),' ','-') as BillDesk_Refund_Date , nbt.Refund_Amount / 100 as Refund_Amount , t.Demand_Note_ID as Demand_Note_ID from OnlineRefund nbt , Online_Transaction t    " +
-                                " where nbt.Transation_ID = t.ID and cast(nbt.Refund_Date as DATE) >=@fromDate and cast(nbt.Refund_Date as DATE) <=@toDate and nbt.Transation_ID not in ( select Ref_1 from Online_Charge_Back_Transaction) ";
-                }
-                else if (datetype == 2)
-                {
-                    //strQuery = "select nbt.Transation_ID, REPLACE(CONVERT(Varchar, nbt.Transaction_Date, 106),' ','-') as Transaction_Date, nbt.Txt_Ref_No, nbt.Product_ID, REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-') as Refund_Date, nbt.BillDesk_Refund_ID, REPLACE(CONVERT(Varchar, nbt.BillDesk_Refund_Date, 106),' ','-')as BillDesk_Refund_Date, nbt.Refund_Amount / 100 as Refund_Amount , t.Demand_Note_ID as Demand_Note_ID from OnlineRefund nbt , Online_Transaction t   " +
-                    //           " where nbt.Transation_ID = t.ID and cast(nbt.BillDesk_Refund_Date as DATE) >='" + fromdate.ToString("dd-MMM-yyyy") + "'and cast(nbt.BillDesk_Refund_Date as DATE) <='" + todate.ToString("dd-MMM-yyyy") + "' and nbt.Transation_ID not in ( select Ref_1 from Online_Charge_Back_Transaction)";
 
-                    //December_2024
-                    strQuery = " select nbt.Transation_ID, REPLACE(CONVERT(Varchar, nbt.Transaction_Date, 106),' ','-') as Transaction_Date, nbt.Txt_Ref_No, nbt.Product_ID, REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-') as Refund_Date, nbt.BillDesk_Refund_ID, REPLACE(CONVERT(Varchar, nbt.BillDesk_Refund_Date, 106),' ','-')as BillDesk_Refund_Date, nbt.Refund_Amount / 100 as Refund_Amount , t.Demand_Note_ID as Demand_Note_ID from OnlineRefund nbt , Online_Transaction t   " +
-                                " where nbt.Transation_ID = t.ID and cast(nbt.BillDesk_Refund_Date as DATE) >=@fromDate and cast(nbt.BillDesk_Refund_Date as DATE) <=@toDate and nbt.Transation_ID not in ( select Ref_1 from Online_Charge_Back_Transaction) ";
-                }
-                string sheetname =  "Online_Refund_Transaction_Details";
-                dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, param1, CommandType.Text, true);
-                if (dt.Rows.Count > 0)
+            if (datetype == 1)
+            {
+                /*   strQuery = "select nbt.Transation_ID, REPLACE(CONVERT(Varchar, nbt.Transaction_Date, 106),' ','-') as Transaction_Date, nbt.Txt_Ref_No, nbt.Product_ID,REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-') as Refund_Date, nbt.BillDesk_Refund_ID, REPLACE(CONVERT(Varchar, nbt.BillDesk_Refund_Date, 106),' ','-') as BillDesk_Refund_Date , nbt.Refund_Amount / 100 as Refund_Amount , t.Demand_Note_ID as Demand_Note_ID from OnlineRefund nbt , Online_Transaction t    " +
+                               " where nbt.Transation_ID = t.ID and cast(nbt.Refund_Date as DATE) >='" + fromdate.ToString("dd-MMM-yyyy") + "'and cast(nbt.Refund_Date as DATE) <='" + todate.ToString("dd-MMM-yyyy") + "' and nbt.Transation_ID not in ( select Ref_1 from Online_Charge_Back_Transaction)";*/
+                //December_2024
+                strQuery = " select nbt.Transation_ID, REPLACE(CONVERT(Varchar, nbt.Transaction_Date, 106),' ','-') as Transaction_Date, nbt.Txt_Ref_No, nbt.Product_ID,REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-') as Refund_Date, nbt.BillDesk_Refund_ID, REPLACE(CONVERT(Varchar, nbt.BillDesk_Refund_Date, 106),' ','-') as BillDesk_Refund_Date , nbt.Refund_Amount / 100 as Refund_Amount , t.Demand_Note_ID as Demand_Note_ID from OnlineRefund nbt , Online_Transaction t    " +
+                            " where nbt.Transation_ID = t.ID and cast(nbt.Refund_Date as DATE) >=@fromDate and cast(nbt.Refund_Date as DATE) <=@toDate and nbt.Transation_ID not in ( select Ref_1 from Online_Charge_Back_Transaction) ";
+            }
+            else if (datetype == 2)
+            {
+                /* strQuery = "select nbt.Transation_ID, REPLACE(CONVERT(Varchar, nbt.Transaction_Date, 106),' ','-') as Transaction_Date, nbt.Txt_Ref_No, nbt.Product_ID, REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-') as Refund_Date, nbt.BillDesk_Refund_ID, REPLACE(CONVERT(Varchar, nbt.BillDesk_Refund_Date, 106),' ','-')as BillDesk_Refund_Date, nbt.Refund_Amount / 100 as Refund_Amount , t.Demand_Note_ID as Demand_Note_ID from OnlineRefund nbt , Online_Transaction t   " +
+                            " where nbt.Transation_ID = t.ID and cast(nbt.BillDesk_Refund_Date as DATE) >='" + fromdate.ToString("dd-MMM-yyyy") + "'and cast(nbt.BillDesk_Refund_Date as DATE) <='" + todate.ToString("dd-MMM-yyyy") + "' and nbt.Transation_ID not in ( select Ref_1 from Online_Charge_Back_Transaction)";*/
+                //December_2024
+                strQuery = " select nbt.Transation_ID, REPLACE(CONVERT(Varchar, nbt.Transaction_Date, 106),' ','-') as Transaction_Date, nbt.Txt_Ref_No, nbt.Product_ID, REPLACE(CONVERT(Varchar, nbt.Refund_Date, 106),' ','-') as Refund_Date, nbt.BillDesk_Refund_ID, REPLACE(CONVERT(Varchar, nbt.BillDesk_Refund_Date, 106),' ','-')as BillDesk_Refund_Date, nbt.Refund_Amount / 100 as Refund_Amount , t.Demand_Note_ID as Demand_Note_ID from OnlineRefund nbt , Online_Transaction t   " +
+                            " where nbt.Transation_ID = t.ID and cast(nbt.BillDesk_Refund_Date as DATE) >=@fromDate and cast(nbt.BillDesk_Refund_Date as DATE) <=@toDate and nbt.Transation_ID not in ( select Ref_1 from Online_Charge_Back_Transaction) ";
+            }
+            string sheetname = "Online_Refund_Transaction_Details";
+            dt = EConnect.Utils.Data.DbUtility.GetDataTable(strQuery, con, null, CommandType.Text, true);
+            if (dt.Rows.Count > 0)
+            {
+                GridView GridView1 = new GridView();
+                GridView1.AllowPaging = false;
+                GridView1.DataSource = dt;
+                GridView1.DataBind();
+                GridView1.CaptionAlign = TableCaptionAlign.Left;
+                GridView1.Caption = "<b>" + ddldatetype.SelectedItem.Text + " From : " + fromdate.ToString("dd-MMM-yyyy") + " to " + todate.ToString("dd-MMM-yyyy") + HttpUtility.HtmlDecode("<br/>") + " Date Type :-  " + ddldatetype.SelectedItem.Text;
+                Response.Clear();
+                Response.Buffer = true;
+                Response.AddHeader("content-disposition", "attachment;filename=" + sheetname + ".xls");
+                Response.Charset = "";
+                Response.ContentType = "application/vnd.ms-excel";
+                StringWriter sw = new StringWriter();
+                HtmlTextWriter hw = new HtmlTextWriter(sw);
+                for (int i = 0; i < GridView1.Rows.Count; i++)
                 {
-                    GridView GridView1 = new GridView();
-                    GridView1.AllowPaging = false;
-                    GridView1.DataSource = dt;
-                    GridView1.DataBind();
-                    GridView1.CaptionAlign = TableCaptionAlign.Left;
-                    GridView1.Caption = "<b>" + ddldatetype.SelectedItem.Text + " From : " + fromdate.ToString("dd-MMM-yyyy") + " to " + todate.ToString("dd-MMM-yyyy") + HttpUtility.HtmlDecode("<br/>") + " Date Type :-  " + ddldatetype.SelectedItem.Text;
-                    Response.Clear();
-                    Response.Buffer = true;
-                    Response.AddHeader("content-disposition", "attachment;filename=" + sheetname + ".xls");
-                    Response.Charset = "";
-                    Response.ContentType = "application/vnd.ms-excel";
-                    StringWriter sw = new StringWriter();
-                    HtmlTextWriter hw = new HtmlTextWriter(sw);
-                    for (int i = 0; i < GridView1.Rows.Count; i++)
-                    {
-                        //Apply text style to each Row
-                        GridView1.Rows[i].Attributes.Add("class", "textmode");
-                    }
-                    GridView1.RenderControl(hw);
-
-                    //style to format numbers to string
-
-                    string style = @"<style> .textmode { mso-number-format:\@; } </style>";
-                    Response.Write(style);
-                    Response.Output.Write(sw.ToString());
-                    Response.Flush();
-                    Response.End();
-                    con.Close();
+                    //Apply text style to each Row
+                    GridView1.Rows[i].Attributes.Add("class", "textmode");
                 }
-                else
-                {
-                    ShowAlert("No record found.");
-                    con.Close();
-                }
+                GridView1.RenderControl(hw);
+
+                //style to format numbers to string
+
+                string style = @"<style> .textmode { mso-number-format:\@; } </style>";
+                Response.Write(style);
+                Response.Output.Write(sw.ToString());
+                Response.Flush();
+                Response.End();
+                con.Close();
+            }
+            else
+            {
+                ShowAlert("No record found.");
+                con.Close();
+            }
         }
         catch (Exception ex)
         {

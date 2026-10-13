@@ -62,7 +62,9 @@ public partial class VANielitCentrePaymentReportForGstRep : BasePage
                 }
                 else
                 {
-                    Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../../Home.aspx")));
+                  // Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../../Home.aspx")));
+				   string urldecoded = HttpUtility.HtmlDecode(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                Response.Write(urldecoded);
                     Response.End();
                     return;
                 }
@@ -786,7 +788,8 @@ public partial class VANielitCentrePaymentReportForGstRep : BasePage
             Response.AddHeader("content-disposition", "attachment;filename=VANielitCentrePaymentReportForGstRep.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-            Response.Write(pdfDoc);
+           // Response.Write(pdfDoc);
+		   Response.Write(HttpUtility.HtmlEncode(pdfDoc));
             Response.End();
         }
         catch (Exception ex)
@@ -803,6 +806,14 @@ public partial class VANielitCentrePaymentReportForGstRep : BasePage
             divReportData.Visible = true;
             ShowData();
             divReportData.Controls.Add(tbl);
+			//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=VANielitCentrePaymentReportForGstRep.xls");
             Response.Charset = "";

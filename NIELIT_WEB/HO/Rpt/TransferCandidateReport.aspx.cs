@@ -7,6 +7,7 @@ using EConnect.URM;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using System.Data.Objects;
+using System.Web;
 
 public partial class HO_Rpt_TransferCandidateReport : BasePage
 {
@@ -224,6 +225,14 @@ public partial class HO_Rpt_TransferCandidateReport : BasePage
             divReportData.Visible = true;
             ShowData();
             divReportData.Controls.Add(tbl);
+			//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=Applications.xls");
             Response.Charset = "";

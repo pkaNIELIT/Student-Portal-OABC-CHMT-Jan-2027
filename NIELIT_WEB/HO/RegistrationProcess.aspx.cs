@@ -30,15 +30,15 @@ public partial class RegistrationProcess : BasePage
         Response.Expires = -1500;
         try
         {
-            //if (IsSessionAlive() == false)
-            //{ Response.Redirect("../Index.aspx"); }
-            //currentRoleId = Convert.ToInt32(Session["RoleID"]);
-            //loginUserNo = Convert.ToInt32(Session["UserID"]);
-            //if (!UserManager.HasRight(currentRoleId, enmRight.View))
-            //{
-            //    Response.Write("Sorry! You don't have rights  to view this page");
-            //    Response.End();
-            //}
+            if (IsSessionAlive() == false)
+            { Response.Redirect("../Index.aspx"); }
+            currentRoleId = Convert.ToInt32(Session["RoleID"]);
+            loginUserNo = Convert.ToInt32(Session["UserID"]);
+            if (!UserManager.HasRight(currentRoleId, enmRight.View))
+            {
+                Response.Write("Sorry! You don't have rights  to view this page");
+                Response.End();
+            }
             loginUserType = (UserType)Session["UserType"];
             entityID = Convert.ToInt64(Session["EntityID"]);
             if (!Page.IsPostBack)
@@ -237,14 +237,16 @@ public partial class RegistrationProcess : BasePage
                 if (cr.AlreadyRegistered == true)
                 {
                     var currentRegistration = (from c in context.RegistrationDetails
-                                               where c.CandidateID == cr.CandidateID
+                                               where 
+						c.RegistrationNo==cr.RegisteredCourseRegistrationNo
+						//c.CandidateID == cr.CandidateID
                                                orderby c.CommencementFromDate descending
                                                select c).FirstOrDefault();
                     lblRegNo.Text = cr.RegisteredCourseRegistrationNo.ToString();
                     lblRegDate.Text = currentRegistration.RegistrationDate.ToString("dd-MMM-yyyy");
                     lblRegCourse.Text = cr.RegisteredCourse.Name;
                     var reRegistrationPolicy = context.CourseRegistrationPolicies.Where(a => a.CourseID == currentRegistration.CourseID && a.EffectiveFromDate <= DateTime.Now).OrderByDescending(c => c.EffectiveFromDate).FirstOrDefault();
-                  
+
                     if (currentRegistration.enmRegistrationStatus == enmRegistrationStatus.Completed)
                     {
                         //Current Level Registration status is completed
@@ -262,7 +264,8 @@ public partial class RegistrationProcess : BasePage
                         {
                             if (reRegistrationPolicy.ReRegistrationChance == true)
                             {
-                                if (DateTime.Now > currentRegistration.ValidUptoDate.AddMonths(reRegistrationPolicy.ReRegistrationGapInMonths.Value))
+                               // if (DateTime.Now > currentRegistration.ValidUptoDate.AddMonths(reRegistrationPolicy.ReRegistrationGapInMonths.Value))
+				 if (cr.FinalSubmissionDate > currentRegistration.ValidUptoDate.AddMonths(reRegistrationPolicy.ReRegistrationGapInMonths.Value))
                                 {
                                     //Registration validity period is over and no chances for reregistration
                                     reasons = enmCurrentRegistrationStatus.ExpiredAsAllModulesOfCurrentLevelNotPassedCompletedWithinReRegistrationValidityPeriod;
@@ -294,7 +297,7 @@ public partial class RegistrationProcess : BasePage
                                 //if (DateTime.Now > currentRegistration.ValidUptoDate.AddMonths(reRegistrationPolicy.ReRegistrationGapInMonths.Value))
                                 //compare application date with valid upto date rather than current date.
 
-                                if (cr.ApplicationDate.Date > currentRegistration.ValidUptoDate.AddMonths(reRegistrationPolicy.ReRegistrationGapInMonths.Value).Date)
+                                if (cr.FinalSubmissionDate > currentRegistration.ValidUptoDate.AddMonths(reRegistrationPolicy.ReRegistrationGapInMonths.Value).Date)
                                 {
                                     //Registration validity period is over and no chances for reregistration
                                     reasons = enmCurrentRegistrationStatus.ExpiredAsAllModulesOfCurrentLevelNotPassedCompletedWithinReRegistrationValidityPeriod;
@@ -379,11 +382,6 @@ public partial class RegistrationProcess : BasePage
                             reasons = enmCurrentRegistrationStatus.ReRegisteredAsAllModulesOfCurrentLevelNotPassedCompletelyTillDateAndReRegistrationValidityPeriodNotLapsed;
                         }
                     }
-                    //if (cr.RegistrationTypeID == Convert.ToInt16(enmRegistrationType.RegistrationMercy))
-                    //{
-                    //    reasons = enmCurrentRegistrationStatus.EligibleForNewRegistrationAsPreviousRegistrationNotFound;
-                    //    //  UpdateRegistrationForMercyCase(batchItemID, context);
-                    //}
                 }
                 else if (cr.AlreadyRegistered == false)
                 {
@@ -1029,13 +1027,7 @@ public partial class RegistrationProcess : BasePage
                                            CandidateTypeId = s.ApplicantTypeID,
                                            ID = b.ID,
                                            BatchId = b.Batch.ID,
-                                           ApplTypeID = applTypeID,
-                                           // Add these
-                                           RegistrationTypeID = s.RegistrationTypeID,                                       
-
-                                           // Optional but useful
-                                           IsMercyCase = s.RegistrationTypeID == 7
-                      
+                                           ApplTypeID = applTypeID
                                        };
 
                     if (!String.IsNullOrEmpty(searchString))

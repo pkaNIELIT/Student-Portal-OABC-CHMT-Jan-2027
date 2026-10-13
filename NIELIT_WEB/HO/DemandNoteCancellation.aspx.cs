@@ -1,11 +1,11 @@
 ﻿using System;
-using System.Data.SqlClient;
 using System.Linq;
 using System.Web.UI;
 using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
+using System.Data.SqlClient;
 
 public partial class HO_DemandNoteCancellation : BasePage
 {
@@ -69,51 +69,106 @@ public partial class HO_DemandNoteCancellation : BasePage
                 if (demand.PaymentStatusID == Convert.ToInt32(enmPaymentStatus.Pending))
                 {
                     if (demand.ApplicationTypeID == Convert.ToInt32(enmApplicationType.CourseExamApplication))
-                    {
-                        Int32 demandnotcount = (from r in context.CourseExamApplications
-                                                where r.DemandNoteID == demand.ID
-                                                select r).Count();
-
-                        //Int32 Applicationstatuscount = (from r in context.CourseExamApplications
-                        //                                where r.ApplicationStatusID == CourseExamApplStatus && r.DemandNoteID == demand.ID
-                        //                                select r).Count();
-
-                        //if (demandnotcount != 0 && Applicationstatuscount != 0 && demandnotcount == Applicationstatuscount && OnlineSuccesscount == 0 && CSCSuccessCount == 0)
-                        if (demandnotcount != 0 && OnlineSuccesscount == 0 && CSCSuccessCount == 0)
+                    {  //-----------vaf acf----------------------
+                        if (demand.FeeTypeID == Convert.ToInt32(enmFeeType.ACF_VAF_fee))
                         {
-                            if (context.CourseExamApplications.Any(s => s.DemandNoteID == demand.ID))
-                            {
-                                //creating history for demand note cancelled
-                                //context.Database.ExecuteSqlCommand("insert into Demand_Note_Cancel_History (Date,Fee_Type_ID,Payment_Mode_ID,Demand_Note_Type_ID,Amount,Application_Type_ID,Online_Transaction_ID,CSC_Transaction_ID,DD_Transaction_ID,Status_ID,Created_By,NEFT_Transaction_ID,Cancel_Reason,History_Created_By,History_Created_On,Demand_Note_ID,Request_Person_Email_ID)(select s.Date,s.Fee_Type_ID,s.Payment_Mode_ID,s.Demand_Note_Type_ID,s.Amount,s.Application_Type_ID,s.Online_Transaction_ID,s.CSC_Transaction_ID,s.DD_Transaction_ID,s.Status_ID,s.Created_By,s.NEFT_Transaction_ID, '" + txtreason.Text + "'," + createdByID + " , '" + createdDate + "', s.ID, '" + txtemailid.Text.Trim() + "' from Demand_Note s where s.ID = " + demand.ID + ")");
+                            var demandnotcountvafacf = (from r in context.CourseExamVafAcfs
+                                                        where r.DemandNoteID == demand.ID
+                                                        select r);
+                            //var InstituteID = (from r in context.CourseExamVafAcfs
+                            //                     where r.DemandNoteID == demand.ID
+                            //                     select r.InstituteID).FirstOrDefault();
+                            var InstituteID = demandnotcountvafacf.Select(r => r.InstituteID).FirstOrDefault();
+                            var examID = demandnotcountvafacf.Select(r => r.ExamID).FirstOrDefault();
+                            var courseID = demandnotcountvafacf.Select(r => r.CourseID).FirstOrDefault();
 
-                                //December_2024
-                                SqlParameter[] param1 = { new SqlParameter("@reason", txtreason.Text),
+
+                            var highestDemandNoteInVafAcf = (from r in context.CourseExamVafAcfs
+                                                             where r.InstituteID == InstituteID
+                                                             && r.ExamID == examID
+                                                             && r.CourseID == courseID
+                                                             orderby r.DemandNoteID descending
+                                                             select r.DemandNoteID).FirstOrDefault();
+
+                            if (demandnotcountvafacf.Count() != 0 && OnlineSuccesscount == 0 && CSCSuccessCount == 0)
+                            {
+                                if (demand.ID == highestDemandNoteInVafAcf)
+                                {
+                                    if (context.CourseExamVafAcfs.Any(s => s.DemandNoteID == demand.ID))
+                                    {
+                                        //creating history for demand note cancelled
+                                       // var data2 = "insert into Demand_Note_Cancel_History (Date,Fee_Type_ID,Payment_Mode_ID,Demand_Note_Type_ID,Amount,Application_Type_ID,Online_Transaction_ID,CSC_Transaction_ID,DD_Transaction_ID,Status_ID,Created_By,NEFT_Transaction_ID,Cancel_Reason,History_Created_By,History_Created_On,Demand_Note_ID,Request_Person_Email_ID)(select s.Date,s.Fee_Type_ID,s.Payment_Mode_ID,s.Demand_Note_Type_ID,s.Amount,s.Application_Type_ID,s.Online_Transaction_ID,s.CSC_Transaction_ID,s.DD_Transaction_ID,s.Status_ID,s.Created_By,s.NEFT_Transaction_ID, '" + txtreason.Text + "'," + createdByID + " , '" + createdDate + "'," + demand.ID + ",'" + txtemailid.Text.Trim() + "' from Demand_Note s where s.ID = " + demand.ID + ")";
+
+                                        context.Database.ExecuteSqlCommand("insert into Demand_Note_Cancel_History (Date,Fee_Type_ID,Payment_Mode_ID,Demand_Note_Type_ID,Amount,Application_Type_ID,Online_Transaction_ID,CSC_Transaction_ID,DD_Transaction_ID,Status_ID,Created_By,NEFT_Transaction_ID,Cancel_Reason,History_Created_By,History_Created_On,Demand_Note_ID,Request_Person_Email_ID)(select s.Date,s.Fee_Type_ID,s.Payment_Mode_ID,s.Demand_Note_Type_ID,s.Amount,s.Application_Type_ID,s.Online_Transaction_ID,s.CSC_Transaction_ID,s.DD_Transaction_ID,s.Status_ID,s.Created_By,s.NEFT_Transaction_ID, '" + txtreason.Text + "'," + createdByID + " , '" + createdDate + "', s.ID, '" + txtemailid.Text.Trim() + "' from Demand_Note s where s.ID = " + demand.ID + ")");
+                                        context.SaveChanges();
+
+                                        context.Database.ExecuteSqlCommand("Delete from course_exam_vaf_acf Where  Demand_Note_ID= " + demand.ID);
+                                        context.SaveChanges();
+                                        strMessage = "DemandNote with DemandNoteID:- " + demandnoteNo + " cancelled successfully.";
+                                    }
+                                    else
+                                    {
+                                        strMessage = "No record found for this DemandNoteID :- " + demandnoteNo;
+                                    }
+                                }
+                                else
+                                {
+                                    strMessage = "Cannot cancel this demand note, first cancel higher demand note.";
+                                }
+                            }
+                            else
+                            {
+                                strMessage = " DemandNote with DemandNoteID :- " + demandnoteNo + " cannot be cancelled because records does not match / Already Cancelled.";
+                            }
+                        }
+                        else
+                        {
+                            //-----------end -vaf acf-----------------
+                            Int32 demandnotcount = (from r in context.CourseExamApplications
+                                                    where r.DemandNoteID == demand.ID
+                                                    select r).Count();
+
+                            //Int32 Applicationstatuscount = (from r in context.CourseExamApplications
+                            //                                where r.ApplicationStatusID == CourseExamApplStatus && r.DemandNoteID == demand.ID
+                            //                                select r).Count();
+
+                            //if (demandnotcount != 0 && Applicationstatuscount != 0 && demandnotcount == Applicationstatuscount && OnlineSuccesscount == 0 && CSCSuccessCount == 0)
+                            if (demandnotcount != 0 && OnlineSuccesscount == 0 && CSCSuccessCount == 0)
+                            {
+                                if (context.CourseExamApplications.Any(s => s.DemandNoteID == demand.ID))
+                                {
+                                    //creating history for demand note cancelled
+                                    // context.Database.ExecuteSqlCommand("insert into Demand_Note_Cancel_History (Date,Fee_Type_ID,Payment_Mode_ID,Demand_Note_Type_ID,Amount,Application_Type_ID,Online_Transaction_ID,CSC_Transaction_ID,DD_Transaction_ID,Status_ID,Created_By,NEFT_Transaction_ID,Cancel_Reason,History_Created_By,History_Created_On,Demand_Note_ID,Request_Person_Email_ID)(select s.Date,s.Fee_Type_ID,s.Payment_Mode_ID,s.Demand_Note_Type_ID,s.Amount,s.Application_Type_ID,s.Online_Transaction_ID,s.CSC_Transaction_ID,s.DD_Transaction_ID,s.Status_ID,s.Created_By,s.NEFT_Transaction_ID, '" + txtreason.Text + "'," + createdByID + " , '" + createdDate + "', s.ID, '" + txtemailid.Text.Trim() + "' from Demand_Note s where s.ID = " + demand.ID + ")");
+                                    //December_2024
+                                    SqlParameter[] param1 = { new SqlParameter("@reason", txtreason.Text),
                                                             new SqlParameter("@createdByID", createdByID),
                                                               new SqlParameter("@createdDate",  createdDate),
                                                                 new SqlParameter("@emailId",  txtemailid.Text.Trim() ),
                                                                     new SqlParameter("@demandNoteID",  demand.ID)
                                                                             };
-                                context.Database.ExecuteSqlCommand("insert into Demand_Note_Cancel_History (Date,Fee_Type_ID,Payment_Mode_ID,Demand_Note_Type_ID,Amount,Application_Type_ID,Online_Transaction_ID,CSC_Transaction_ID,DD_Transaction_ID,Status_ID,Created_By,NEFT_Transaction_ID,Cancel_Reason,History_Created_By,History_Created_On,Demand_Note_ID,Request_Person_Email_ID)(select s.Date,s.Fee_Type_ID,s.Payment_Mode_ID,s.Demand_Note_Type_ID,s.Amount,s.Application_Type_ID,s.Online_Transaction_ID,s.CSC_Transaction_ID,s.DD_Transaction_ID,s.Status_ID,s.Created_By,s.NEFT_Transaction_ID, @reason,@createdByID , @createdDate, s.ID, @emailId from Demand_Note s where s.ID = @demandNoteID)", param1);
-                                context.SaveChanges();
+                                    context.Database.ExecuteSqlCommand("insert into Demand_Note_Cancel_History (Date,Fee_Type_ID,Payment_Mode_ID,Demand_Note_Type_ID,Amount,Application_Type_ID,Online_Transaction_ID,CSC_Transaction_ID,DD_Transaction_ID,Status_ID,Created_By,NEFT_Transaction_ID,Cancel_Reason,History_Created_By,History_Created_On,Demand_Note_ID,Request_Person_Email_ID)(select s.Date,s.Fee_Type_ID,s.Payment_Mode_ID,s.Demand_Note_Type_ID,s.Amount,s.Application_Type_ID,s.Online_Transaction_ID,s.CSC_Transaction_ID,s.DD_Transaction_ID,s.Status_ID,s.Created_By,s.NEFT_Transaction_ID, @reason,@createdByID , @createdDate, s.ID, @emailId from Demand_Note s where s.ID = @demandNoteID)", param1);
 
-                                //context.Database.ExecuteSqlCommand("Update Course_Exam_Application set Application_Status_ID = " + Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationVerifiedByInstitute) + " , Demand_Note_ID = null Where  Demand_Note_ID= " + demand.ID);
+                                    context.SaveChanges();
 
-                                //December_2024
-                                SqlParameter[] param2 = { new SqlParameter("@applicationStatusID",  Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationVerifiedByInstitute)),
+                                    // context.Database.ExecuteSqlCommand("Update Course_Exam_Application set Application_Status_ID = " + Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationVerifiedByInstitute) + " , Demand_Note_ID = null Where  Demand_Note_ID= " + demand.ID);
+                                    //December_2024
+                                    SqlParameter[] param2 = { new SqlParameter("@applicationStatusID",  Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationVerifiedByInstitute)),
                                                                     new SqlParameter("@demandNoteID",  demand.ID)
                                                                             };
-                                context.Database.ExecuteSqlCommand("Update Course_Exam_Application set Application_Status_ID = @applicationStatusID , Demand_Note_ID = null Where  Demand_Note_ID= @demandNoteID ",param2);
-                                context.SaveChanges();
-                                strMessage = "DemandNote with DemandNoteID:- " + demandnoteNo + " cancelled successfully.";
+                                    context.Database.ExecuteSqlCommand("Update Course_Exam_Application set Application_Status_ID = @applicationStatusID , Demand_Note_ID = null Where  Demand_Note_ID= @demandNoteID ", param2);
+
+                                    context.SaveChanges();
+                                    strMessage = "DemandNote with DemandNoteID:- " + demandnoteNo + " cancelled successfully.";
+                                }
+                                else
+                                {
+                                    strMessage = "No record found for this DemandNoteID :- " + demandnoteNo;
+                                }
                             }
                             else
                             {
-                                strMessage = "No record found for this DemandNoteID :- " + demandnoteNo;
+                                strMessage = " DemandNote with DemandNoteID :- " + demandnoteNo + " cannot be cancelled because records does not match / Already Cancelled.";
                             }
-                        }
-                        else
-                        {
-                            strMessage = " DemandNote with DemandNoteID :- " + demandnoteNo + " cannot be cancelled because records does not match / Already Cancelled.";
                         }
                     }
                     else if (demand.ApplicationTypeID == Convert.ToInt32(enmApplicationType.CourseRegistrationApplication))
@@ -131,8 +186,7 @@ public partial class HO_DemandNoteCancellation : BasePage
                             if (context.CourseRegistrationApplications.Any(s => s.DemandNoteID == demand.ID))
                             {
                                 //creating history for demand note cancelled
-                                //context.Database.ExecuteSqlCommand("insert into Demand_Note_Cancel_History (Date,Fee_Type_ID,Payment_Mode_ID,Demand_Note_Type_ID,Amount,Application_Type_ID,Online_Transaction_ID,CSC_Transaction_ID,DD_Transaction_ID,Status_ID,Created_By,NEFT_Transaction_ID,Cancel_Reason,History_Created_By,History_Created_On,Demand_Note_ID,Request_Person_Email_ID)(select s.Date,s.Fee_Type_ID,s.Payment_Mode_ID,s.Demand_Note_Type_ID,s.Amount,s.Application_Type_ID,s.Online_Transaction_ID,s.CSC_Transaction_ID,s.DD_Transaction_ID,s.Status_ID,s.Created_By,s.NEFT_Transaction_ID, '" + txtreason.Text + "'," + createdByID + " , '" + createdDate + "', s.ID , '" + txtemailid.Text.Trim() + "' from Demand_Note s where s.ID = " + demand.ID + ")");
-
+                                // context.Database.ExecuteSqlCommand("insert into Demand_Note_Cancel_History (Date,Fee_Type_ID,Payment_Mode_ID,Demand_Note_Type_ID,Amount,Application_Type_ID,Online_Transaction_ID,CSC_Transaction_ID,DD_Transaction_ID,Status_ID,Created_By,NEFT_Transaction_ID,Cancel_Reason,History_Created_By,History_Created_On,Demand_Note_ID,Request_Person_Email_ID)(select s.Date,s.Fee_Type_ID,s.Payment_Mode_ID,s.Demand_Note_Type_ID,s.Amount,s.Application_Type_ID,s.Online_Transaction_ID,s.CSC_Transaction_ID,s.DD_Transaction_ID,s.Status_ID,s.Created_By,s.NEFT_Transaction_ID, '" + txtreason.Text + "'," + createdByID + " , '" + createdDate + "', s.ID , '" + txtemailid.Text.Trim() + "' from Demand_Note s where s.ID = " + demand.ID + ")");
                                 //December_2024
                                 SqlParameter[] param3 = { new SqlParameter("@reason", txtreason.Text),
                                                             new SqlParameter("@createdByID", createdByID),
@@ -141,10 +195,10 @@ public partial class HO_DemandNoteCancellation : BasePage
                                                                     new SqlParameter("@demandNoteID",  demand.ID)
                                                                             };
                                 context.Database.ExecuteSqlCommand("insert into Demand_Note_Cancel_History (Date,Fee_Type_ID,Payment_Mode_ID,Demand_Note_Type_ID,Amount,Application_Type_ID,Online_Transaction_ID,CSC_Transaction_ID,DD_Transaction_ID,Status_ID,Created_By,NEFT_Transaction_ID,Cancel_Reason,History_Created_By,History_Created_On,Demand_Note_ID,Request_Person_Email_ID)(select s.Date,s.Fee_Type_ID,s.Payment_Mode_ID,s.Demand_Note_Type_ID,s.Amount,s.Application_Type_ID,s.Online_Transaction_ID,s.CSC_Transaction_ID,s.DD_Transaction_ID,s.Status_ID,s.Created_By,s.NEFT_Transaction_ID, @reason,@createdByID, @createdDate, s.ID , @emailId from Demand_Note s where s.ID = @demandNoteID)", param3);
+
                                 context.SaveChanges();
 
-                                //context.Database.ExecuteSqlCommand("Update Course_Registration_Application set Application_Status_ID = " + Convert.ToInt32(enmCourseApplicationStatus.ApplicationVerifiedByInstitute) + " , Demand_Note_ID = null Where  Demand_Note_ID= " + demand.ID);
-
+                                // context.Database.ExecuteSqlCommand("Update Course_Registration_Application set Application_Status_ID = " + Convert.ToInt32(enmCourseApplicationStatus.ApplicationVerifiedByInstitute) + " , Demand_Note_ID = null Where  Demand_Note_ID= " + demand.ID);
                                 //December_2024
                                 SqlParameter[] param4 = { new SqlParameter("@applicationStatusID",  Convert.ToInt32(enmCourseApplicationStatus.ApplicationVerifiedByInstitute)),
                                                                     new SqlParameter("@demandNoteID",  demand.ID)
@@ -179,8 +233,7 @@ public partial class HO_DemandNoteCancellation : BasePage
                             if (context.CertificateExamApplications.Any(s => s.DemandNoteID == demand.ID))
                             {
                                 //creating history for demand note cancelled
-                                //context.Database.ExecuteSqlCommand("insert into Demand_Note_Cancel_History (Date,Fee_Type_ID,Payment_Mode_ID,Demand_Note_Type_ID,Amount,Application_Type_ID,Online_Transaction_ID,CSC_Transaction_ID,DD_Transaction_ID,Status_ID,Created_By,NEFT_Transaction_ID,Cancel_Reason,History_Created_By,History_Created_On,Demand_Note_ID,Request_Person_Email_ID)(select s.Date,s.Fee_Type_ID,s.Payment_Mode_ID,s.Demand_Note_Type_ID,s.Amount,s.Application_Type_ID,s.Online_Transaction_ID,s.CSC_Transaction_ID,s.DD_Transaction_ID,s.Status_ID,s.Created_By,s.NEFT_Transaction_ID, '" + txtreason.Text + "'," + createdByID + " , '" + createdDate + "', s.ID,'" + txtemailid.Text.Trim() + "' from Demand_Note s where s.ID = " + demand.ID + ")");
-
+                                // context.Database.ExecuteSqlCommand("insert into Demand_Note_Cancel_History (Date,Fee_Type_ID,Payment_Mode_ID,Demand_Note_Type_ID,Amount,Application_Type_ID,Online_Transaction_ID,CSC_Transaction_ID,DD_Transaction_ID,Status_ID,Created_By,NEFT_Transaction_ID,Cancel_Reason,History_Created_By,History_Created_On,Demand_Note_ID,Request_Person_Email_ID)(select s.Date,s.Fee_Type_ID,s.Payment_Mode_ID,s.Demand_Note_Type_ID,s.Amount,s.Application_Type_ID,s.Online_Transaction_ID,s.CSC_Transaction_ID,s.DD_Transaction_ID,s.Status_ID,s.Created_By,s.NEFT_Transaction_ID, '" + txtreason.Text + "'," + createdByID + " , '" + createdDate + "', s.ID,'" + txtemailid.Text.Trim() + "' from Demand_Note s where s.ID = " + demand.ID + ")");
                                 //December_2024
                                 SqlParameter[] param5 = { new SqlParameter("@reason", txtreason.Text),
                                                             new SqlParameter("@createdByID", createdByID),
@@ -191,13 +244,13 @@ public partial class HO_DemandNoteCancellation : BasePage
                                 context.Database.ExecuteSqlCommand("insert into Demand_Note_Cancel_History (Date,Fee_Type_ID,Payment_Mode_ID,Demand_Note_Type_ID,Amount,Application_Type_ID,Online_Transaction_ID,CSC_Transaction_ID,DD_Transaction_ID,Status_ID,Created_By,NEFT_Transaction_ID,Cancel_Reason,History_Created_By,History_Created_On,Demand_Note_ID,Request_Person_Email_ID)(select s.Date,s.Fee_Type_ID,s.Payment_Mode_ID,s.Demand_Note_Type_ID,s.Amount,s.Application_Type_ID,s.Online_Transaction_ID,s.CSC_Transaction_ID,s.DD_Transaction_ID,s.Status_ID,s.Created_By,s.NEFT_Transaction_ID, @reason,@createdByID, @createdDate, s.ID,@emailId from Demand_Note s where s.ID = @demandNoteID)", param5);
                                 context.SaveChanges();
 
-                                //context.Database.ExecuteSqlCommand("Update Certificate_Exam_Application set Application_Status_ID = " + Convert.ToInt32(enmCertificateExamApplicationStatus.ApplicationVerifiedByInstitute) + " , Demand_Note_ID = null Where  Demand_Note_ID= " + demand.ID);
-
+                                // context.Database.ExecuteSqlCommand("Update Certificate_Exam_Application set Application_Status_ID = " + Convert.ToInt32(enmCertificateExamApplicationStatus.ApplicationVerifiedByInstitute) + " , Demand_Note_ID = null Where  Demand_Note_ID= " + demand.ID);
                                 //December_2024
                                 SqlParameter[] param6 = { new SqlParameter("@applicationStatusID",  Convert.ToInt32(enmCertificateExamApplicationStatus.ApplicationVerifiedByInstitute)),
                                                                     new SqlParameter("@demandNoteID",  demand.ID)
                                                                             };
                                 context.Database.ExecuteSqlCommand("Update Certificate_Exam_Application set Application_Status_ID = @applicationStatusID , Demand_Note_ID = null Where  Demand_Note_ID= @demandNoteID ", param6);
+
                                 context.SaveChanges();
                                 strMessage = "DemandNote with DemandNoteID:- " + demandnoteNo + " cancelled successfully.";
                             }

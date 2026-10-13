@@ -820,6 +820,14 @@ public partial class NSQFAccrAppliedApplRpt : BasePage
                 //getData();
                 ShowData();
                 divReportData.Controls.Add(tbl);
+		//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
                 Response.Clear();
 
                 Response.AddHeader("content-disposition", "attachment;filename=NSQFAccrAppliedReport.xls");
@@ -878,7 +886,8 @@ public partial class NSQFAccrAppliedApplRpt : BasePage
             Response.AddHeader("content-disposition", "attachment;filename=NSQFAccrAppliedReport.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
             
-            Response.Write(pdfDoc);
+           // Response.Write(pdfDoc);
+	  Response.Write(HttpUtility.HtmlEncode (pdfDoc));
             Response.End();           
         }
         catch (Exception ex)

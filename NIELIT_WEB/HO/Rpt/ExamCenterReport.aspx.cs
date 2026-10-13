@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Data;
 using System.Data.OleDb;
-using System.Data.SqlClient;
 using System.IO;
 using System.Linq;
 using System.Web.UI;
@@ -11,6 +10,8 @@ using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
 using EConnect.Utils.Data;
+using System.Data.SqlClient;
+using System.Web;
 
 public partial class ExamCenterReportPage : BasePage
 {
@@ -932,6 +933,14 @@ public partial class ExamCenterReportPage : BasePage
             divReportData.Visible = true;
             ShowData();
             divReportData.Controls.Add(tbl);
+	//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=Applications.xls");
             Response.Charset = "";
@@ -1013,17 +1022,14 @@ public partial class ExamCenterReportPage : BasePage
                 string connect = "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=" + Access + ";Persist Security Info=False;";
                 connection.ConnectionString = connect;
                 connection.Open();
-                //command = new OleDbCommand("delete from  [MS Access;Database="+ Access + "].[Exam_Database]", connection);
-                //December_2024
-                command = new OleDbCommand("delete from  [MS Access;Database=@access].[Exam_Database]", connection);
-                command.Parameters.AddWithValue("@access", Access);
+                command = new OleDbCommand("delete from  [Exam_Database]", connection);
                 command.ExecuteNonQuery();
                 foreach (var certificate in result)
                 {
-                    //command = new OleDbCommand("insert into [MS Access;Database=" + Access + "].[Exam_Database](Folder_no, batch_no,sr_no,exam_year,NAME,F_NAME,M_NAME,D_O_B,SEX,H_Qual,ADD1,ADD2,ADD3,CITY,STATE,PINCODE,PH_NO_C,EMAIL_C,CCC_NO,INST_NAME,INST_ADD,INST_STAT,TH_CENT_CH,SEC_TH_CEN,OCCUPATION,CATEGORY,PREV_APP,PREV_M,PREV_YEAR,PREV_ROLL,Rollno,cent_allot,cent_add,examDate,batch,rep_time)values('" + certificate.Folder_no + "','" + certificate.batch_no + "','" + certificate.sr_no + "','" + certificate.exam_year + "','" + certificate.NAME + "','" + certificate.F_NAME + "','" + certificate.M_NAME + "','" + certificate.D_O_B + "','" + certificate.SEX + "','" + certificate.H_Qual + "','" + certificate.ADD1 + "','" + certificate.ADD2 + "','" + certificate.ADD3 + "','" + certificate.CITY + "','" + certificate.STATE + "','" + certificate.PINCODE + "','" + certificate.PH_NO_C + "','" + certificate.EMAIL_C + "','" + certificate.CCC_NO + "','" + certificate.INST_NAME + "','" + certificate.INST_ADD + "','" + certificate.INST_STAT + "','" + certificate.TH_CENT_CH + "','" + certificate.SEC_TH_CEN + "','" + certificate.OCCUPATION + "','" + certificate.CATEGORY + "','" + certificate.PREV_APP + "','" + certificate.PREV_M + "','" + certificate.PREV_YEAR + "','" + certificate.PREV_ROLL + "','" + certificate.Rollno + "','" + certificate.cent_allot + "','" + certificate.cent_add + "','" + certificate.examDate + "','" + certificate.batch + "','" + certificate.rep_time + "')", connection);
+                   // command = new OleDbCommand("insert into [MS Access;Database=" + Access + "].[Exam_Database](Folder_no, batch_no,sr_no,exam_year,NAME,F_NAME,M_NAME,D_O_B,SEX,H_Qual,ADD1,ADD2,ADD3,CITY,STATE,PINCODE,PH_NO_C,EMAIL_C,CCC_NO,INST_NAME,INST_ADD,INST_STAT,TH_CENT_CH,SEC_TH_CEN,OCCUPATION,CATEGORY,PREV_APP,PREV_M,PREV_YEAR,PREV_ROLL,Rollno,cent_allot,cent_add,examDate,batch,rep_time)values('" + certificate.Folder_no + "','" + certificate.batch_no + "','" + certificate.sr_no + "','" + certificate.exam_year + "','" + certificate.NAME + "','" + certificate.F_NAME + "','" + certificate.M_NAME + "','" + certificate.D_O_B + "','" + certificate.SEX + "','" + certificate.H_Qual + "','" + certificate.ADD1 + "','" + certificate.ADD2 + "','" + certificate.ADD3 + "','" + certificate.CITY + "','" + certificate.STATE + "','" + certificate.PINCODE + "','" + certificate.PH_NO_C + "','" + certificate.EMAIL_C + "','" + certificate.CCC_NO + "','" + certificate.INST_NAME + "','" + certificate.INST_ADD + "','" + certificate.INST_STAT + "','" + certificate.TH_CENT_CH + "','" + certificate.SEC_TH_CEN + "','" + certificate.OCCUPATION + "','" + certificate.CATEGORY + "','" + certificate.PREV_APP + "','" + certificate.PREV_M + "','" + certificate.PREV_YEAR + "','" + certificate.PREV_ROLL + "','" + certificate.Rollno + "','" + certificate.cent_allot + "','" + certificate.cent_add + "','" + certificate.examDate + "','" + certificate.batch + "','" + certificate.rep_time + "')", connection);
                     //December_2024
-                    command = new OleDbCommand("insert into [MS Access;Database=@access].[Exam_Database](Folder_no, batch_no,sr_no,exam_year,NAME,F_NAME,M_NAME,D_O_B,SEX,H_Qual,ADD1,ADD2,ADD3,CITY,STATE,PINCODE,PH_NO_C,EMAIL_C,CCC_NO,INST_NAME,INST_ADD,INST_STAT,TH_CENT_CH,SEC_TH_CEN,OCCUPATION,CATEGORY,PREV_APP,PREV_M,PREV_YEAR,PREV_ROLL,Rollno,cent_allot,cent_add,examDate,batch,rep_time)values(@Folder_no,@batch_no,@sr_no,@exam_year,@NAME,@F_NAME,@M_NAME,@D_O_B,@SEX,@H_Qual,@ADD1,@ADD2,@ADD3,@CITY,@STATE,@PINCODE,@PH_NO_C,@EMAIL_C,@CCC_NO,@INST_NAME,@INST_ADD,@INST_STAT,@TH_CENT_CH,@SEC_TH_CEN,@OCCUPATION,@CATEGORY,@PREV_APP,@PREV_M,@PREV_YEAR,@PREV_ROLL,@Rollno,@cent_allot,@cent_add,@examDate,@batch,@rep_time)", connection);
-                    command.Parameters.AddWithValue("@access", Access);
+                    command = new OleDbCommand("insert into [Exam_Database](Folder_no, batch_no,sr_no,exam_year,NAME,F_NAME,M_NAME,D_O_B,SEX,H_Qual,ADD1,ADD2,ADD3,CITY,STATE,PINCODE,PH_NO_C,EMAIL_C,CCC_NO,INST_NAME,INST_ADD,INST_STAT,TH_CENT_CH,SEC_TH_CEN,OCCUPATION,CATEGORY,PREV_APP,PREV_M,PREV_YEAR,PREV_ROLL,Rollno,cent_allot,cent_add,examDate,batch,rep_time)values(@Folder_no,@batch_no,@sr_no,@exam_year,@NAME,@F_NAME,@M_NAME,@D_O_B,@SEX,@H_Qual,@ADD1,@ADD2,@ADD3,@CITY,@STATE,@PINCODE,@PH_NO_C,@EMAIL_C,@CCC_NO,@INST_NAME,@INST_ADD,@INST_STAT,@TH_CENT_CH,@SEC_TH_CEN,@OCCUPATION,@CATEGORY,@PREV_APP,@PREV_M,@PREV_YEAR,@PREV_ROLL,@Rollno,@cent_allot,@cent_add,@examDate,@batch,@rep_time)", connection);
+                    
                     command.Parameters.AddWithValue("@Folder_no", certificate.Folder_no);
                     command.Parameters.AddWithValue("@batch_no", certificate.batch_no);
                     command.Parameters.AddWithValue("@sr_no", certificate.sr_no);
@@ -1060,6 +1066,7 @@ public partial class ExamCenterReportPage : BasePage
                     command.Parameters.AddWithValue("@examDate", certificate.examDate);
                     command.Parameters.AddWithValue("@batch", certificate.batch);
                     command.Parameters.AddWithValue("@rep_time", certificate.rep_time);
+
                     command.ExecuteNonQuery();
                 }
                 Response.Clear();
@@ -1121,10 +1128,11 @@ public partial class ExamCenterReportPage : BasePage
                 DataTable dt = new DataTable();
                 dtAccess = conAccess.GetOleDbSchemaTable(OleDbSchemaGuid.Tables, null);
                 String SheetName = dtAccess.Rows[0]["TABLE_NAME"].ToString();
-                //cmdAccess.CommandText = "select sr_no,Rollno,cent_allot,cent_add,batch,rep_time,examDate from ["+ SheetName + "]";
+              //  cmdAccess.CommandText = "select sr_no,Rollno,cent_allot,cent_add,batch,rep_time,examDate from [" + SheetName + "]";
                 //December_2024
                 cmdAccess.CommandText = "select sr_no,Rollno,cent_allot,cent_add,batch,rep_time,examDate from [@SheetName]";
                 cmdAccess.Parameters.AddWithValue("@SheetName", SheetName);
+
                 oda.SelectCommand = cmdAccess;
                 oda.Fill(dt);
                 //int i = 0;
@@ -1150,6 +1158,7 @@ public partial class ExamCenterReportPage : BasePage
                                 SqlParameter[] param1 = { new SqlParameter("@sr_no", dtrow["sr_no"].ToString()) };
                                 String sql = "select Roll_Number from Certificate_Exam_Application where ID=@sr_no";
                                 DataTable dtTbl = DbUtility.GetDataTable(sql, new EConnect.Connections.SqlCon(), param1, CommandType.Text, false);
+
                                 if (dtTbl.Rows[0][0] is DBNull)
                                 {
 
@@ -1163,7 +1172,6 @@ public partial class ExamCenterReportPage : BasePage
                                     //                                   "Updated_On='" + Convert.ToDateTime(DateTime.Now) + "'," +
                                     //                                   "Date_of_Exam='" + Convert.ToDateTime(dtrow["examDate"].ToString()) + "'," +
                                     //                                   "Updated_By=" + Convert.ToInt32(Session["UserID"]) + " where ID='" + dtrow["sr_no"].ToString() + "'");
-
                                     //December_2024
                                     SqlParameter[] param2 = { new SqlParameter("@Rollno", Convert.ToInt64((dtrow["Rollno"].ToString().Trim()))),
                                                                     new SqlParameter("@cent_allot",dtrow["cent_allot"].ToString().Trim()),
@@ -1186,6 +1194,7 @@ public partial class ExamCenterReportPage : BasePage
                                                                        "Updated_On=@currentDate," +
                                                                        "Date_of_Exam=@examDate," +
                                                                        "Updated_By=@UserID where ID=@sr_no", param2);
+
 
                                     succeedCounter += 1;
                                 }

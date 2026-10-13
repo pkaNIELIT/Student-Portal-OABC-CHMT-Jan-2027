@@ -585,7 +585,7 @@ public partial class HO_Rpt_PaymentRecieptReport : BasePage
                     if (PayStatusId != "0")
                     {
                         if (PayStatusId == "S")
-                            mySql.Append(" and (T.Response_Status_Code = '0300' OR (T.Response_Status_Code = 'E000' AND T.Is_Settled = 1)  ) "); // changed by amit
+                            mySql.Append(" and (T.Response_Status_Code = '0300' OR (T.Response_Status_Code = 'E000' or T.Is_Settled = 1)  ) "); // changed by amit
                         if (PayStatusId == "F")
                             mySql.Append(" and (T.Response_Status_Code not in ('0300', 'E000') or T.Response_Status_Code not like '%Success%' )");
                     }
@@ -800,11 +800,7 @@ public partial class HO_Rpt_PaymentRecieptReport : BasePage
                         //-------vaf acf end-------------------
 
                         // added by amit start
-                        if (AppTypeId == Convert.ToInt32(enmApplicationType.CourseVafAcfApplication))
-                        {
-
-                        }
-                            TableCell tcnCol = new TableCell();
+                        TableCell tcnCol = new TableCell();
                         tcnCol.Width = Unit.Percentage(10);
                         tcnCol.HorizontalAlign = HorizontalAlign.Left;
                         tcnCol.Text = (!String.IsNullOrEmpty(dtRow["PaymentGatewayUsed"].ToString()) ? dtRow["PaymentGatewayUsed"].ToString() : "NA");

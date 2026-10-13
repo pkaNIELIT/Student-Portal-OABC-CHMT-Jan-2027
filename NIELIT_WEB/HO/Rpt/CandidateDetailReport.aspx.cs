@@ -12,6 +12,7 @@ using EConnect.NIELIT;
 using EConnect.URM;
 using EConnect.Utils.Data;
 using System.Data.SqlClient;
+using System.Web;
 
 public partial class CandidateDetailReportPage : BasePage
 {
@@ -51,71 +52,125 @@ public partial class CandidateDetailReportPage : BasePage
     {
         try
         {
-            Int32 DemandNoteID = Convert.ToInt32(Request.QueryString["DemandNoteId"]);
-            DemandNote demandNote = context.DemandNotes.Find(DemandNoteID);
-            int TypeId = Convert.ToInt32(demandNote.ApplicationTypeID);
-
-            TableHeaderRow th = new TableHeaderRow();
-            th.CssClass = "head1";
-
-            TableHeaderCell tcCol = new TableHeaderCell();
-            tcCol.Width = Unit.Percentage(1);
-            tcCol.Text = "#";
-            tcCol.HorizontalAlign = HorizontalAlign.Center;
-            th.Cells.Add(tcCol);
-
-            TableHeaderCell tcCol1 = new TableHeaderCell();
-            tcCol1.Width = Unit.Percentage(1);
-            tcCol1.Text = "Course";
-            tcCol1.HorizontalAlign = HorizontalAlign.Center;
-            th.Cells.Add(tcCol1);
-
-            TableHeaderCell tcCol2 = new TableHeaderCell();
-            tcCol2.Width = Unit.Percentage(10);
-            tcCol2.Text = "Application No.";
-            tcCol2.HorizontalAlign = HorizontalAlign.Center;
-            th.Cells.Add(tcCol2);
-
-            TableHeaderCell tcCol3 = new TableHeaderCell();
-            tcCol3.Width = Unit.Percentage(3);
-            tcCol3.Text = "Date";
-            tcCol3.HorizontalAlign = HorizontalAlign.Center;
-            th.Cells.Add(tcCol3);
-
-            if (TypeId != Convert.ToInt32(enmApplicationType.CertificateExamApplication))
+            var WhetherCandDetail = Convert.ToInt16(Request.QueryString["CountOfCand"]);
+            if (!(WhetherCandDetail == 0))
             {
+                Int32 DemandNoteID = Convert.ToInt32(Request.QueryString["DemandNoteId"]);
+                DemandNote demandNote = context.DemandNotes.Find(DemandNoteID);
+                int TypeId = Convert.ToInt32(demandNote.ApplicationTypeID);
+                int FeeTypeID = Convert.ToInt16(demandNote.FeeTypeID);
+                TableHeaderRow th = new TableHeaderRow();
+                th.CssClass = "head1";
+
+
+
+                TableHeaderCell tcCol = new TableHeaderCell();
+                tcCol.Width = Unit.Percentage(1);
+                tcCol.Text = "#";
+                tcCol.HorizontalAlign = HorizontalAlign.Center;
+                th.Cells.Add(tcCol);
+
+
                 TableHeaderCell tcCol4 = new TableHeaderCell();
                 tcCol4.Width = Unit.Percentage(8);
                 tcCol4.HorizontalAlign = HorizontalAlign.Center;
                 tcCol4.Text = "Registration No.";
                 th.Cells.Add(tcCol4);
+                TableHeaderCell tcCol5 = new TableHeaderCell();
+                tcCol5.Width = Unit.Percentage(12);
+                tcCol5.Text = "Candidate Name";
+                tcCol5.HorizontalAlign = HorizontalAlign.Center;
+                th.Cells.Add(tcCol5);
+
+                TableHeaderCell tcCol6 = new TableHeaderCell();
+                tcCol6.Width = Unit.Percentage(13);
+                tcCol6.Text = "Father/Guardian Name";
+                tcCol6.HorizontalAlign = HorizontalAlign.Center;
+                th.Cells.Add(tcCol6);
+
+                tbl.Rows.Add(th);
             }
+            else
+            {
+                Int32 DemandNoteID = Convert.ToInt32(Request.QueryString["DemandNoteId"]);
+                DemandNote demandNote = context.DemandNotes.Find(DemandNoteID);
+                int TypeId = Convert.ToInt32(demandNote.ApplicationTypeID);
+                int FeeTypeID = Convert.ToInt16(demandNote.FeeTypeID);
 
-            TableHeaderCell tcCol5 = new TableHeaderCell();
-            tcCol5.Width = Unit.Percentage(12);
-            tcCol5.Text = "Candidate Name";
-            tcCol5.HorizontalAlign = HorizontalAlign.Center;
-            th.Cells.Add(tcCol5);
+                TableHeaderRow th = new TableHeaderRow();
+                th.CssClass = "head1";
+                TableHeaderCell tcCol = new TableHeaderCell();
+                tcCol.Width = Unit.Percentage(1);
+                tcCol.Text = "#";
+                tcCol.HorizontalAlign = HorizontalAlign.Center;
+                th.Cells.Add(tcCol);
 
-            TableHeaderCell tcCol6 = new TableHeaderCell();
-            tcCol6.Width = Unit.Percentage(13);
-            tcCol6.Text = "Father/Guardian Name";
-            tcCol6.HorizontalAlign = HorizontalAlign.Center;
-            th.Cells.Add(tcCol6);
+                TableHeaderCell tcCol1 = new TableHeaderCell();
+                tcCol1.Width = Unit.Percentage(1);
+                tcCol1.Text = "Course";
+                tcCol1.HorizontalAlign = HorizontalAlign.Center;
+                th.Cells.Add(tcCol1);
 
-            TableHeaderCell tcCol7 = new TableHeaderCell();
-            tcCol7.Width = Unit.Percentage(8);
-            tcCol7.Text = "Fee Amount";
-            tcCol7.HorizontalAlign = HorizontalAlign.Center;
-            th.Cells.Add(tcCol7);
+                TableHeaderCell tcCol2 = new TableHeaderCell();
+                tcCol2.Width = Unit.Percentage(10);
+                tcCol2.Text = "Application No.";
+                tcCol2.HorizontalAlign = HorizontalAlign.Center;
+                th.Cells.Add(tcCol2);
 
-            TableHeaderCell tcCol8 = new TableHeaderCell();
-            tcCol8.Width = Unit.Percentage(15);
-            tcCol8.Text = "Payment status";
-            tcCol8.HorizontalAlign = HorizontalAlign.Center;
-            th.Cells.Add(tcCol8);
+                TableHeaderCell tcCol3 = new TableHeaderCell();
+                tcCol3.Width = Unit.Percentage(3);
+                tcCol3.Text = "Date";
+                tcCol3.HorizontalAlign = HorizontalAlign.Center;
+                th.Cells.Add(tcCol3);
 
-            tbl.Rows.Add(th);
+                if (TypeId != Convert.ToInt32(enmApplicationType.CertificateExamApplication))
+                {
+                    if ( FeeTypeID != Convert.ToInt16(enmFeeType.ACF_VAF_fee))// hidden for vaf and acf
+                    {
+                        TableHeaderCell tcCol4 = new TableHeaderCell();
+                        tcCol4.Width = Unit.Percentage(8);
+                        tcCol4.HorizontalAlign = HorizontalAlign.Center;
+                        tcCol4.Text = "Registration No.";
+                        th.Cells.Add(tcCol4);
+                    }
+
+                }
+                if ( FeeTypeID != Convert.ToInt16(enmFeeType.ACF_VAF_fee))// hidden for vaf and acf
+                {
+                    TableHeaderCell tcCol5 = new TableHeaderCell();
+                    tcCol5.Width = Unit.Percentage(12);
+                    tcCol5.Text = "Candidate Name";
+                    tcCol5.HorizontalAlign = HorizontalAlign.Center;
+                    th.Cells.Add(tcCol5);
+
+                    TableHeaderCell tcCol6 = new TableHeaderCell();
+                    tcCol6.Width = Unit.Percentage(13);
+                    tcCol6.Text = "Father/Guardian Name";
+                    tcCol6.HorizontalAlign = HorizontalAlign.Center;
+                    th.Cells.Add(tcCol6);
+                }
+                if (FeeTypeID == Convert.ToInt16(enmFeeType.ACF_VAF_fee))
+                {
+                    TableHeaderCell tcCol5 = new TableHeaderCell();
+                    tcCol5.Width = Unit.Percentage(12);
+                    tcCol5.Text = "Candidate Count";
+                    tcCol5.HorizontalAlign = HorizontalAlign.Center;
+                    th.Cells.Add(tcCol5);
+                }
+                TableHeaderCell tcCol7 = new TableHeaderCell();
+                tcCol7.Width = Unit.Percentage(8);
+                tcCol7.Text = "Fee Amount";
+                tcCol7.HorizontalAlign = HorizontalAlign.Center;
+                th.Cells.Add(tcCol7);
+
+                TableHeaderCell tcCol8 = new TableHeaderCell();
+                tcCol8.Width = Unit.Percentage(15);
+                tcCol8.Text = "Payment status";
+                tcCol8.HorizontalAlign = HorizontalAlign.Center;
+                th.Cells.Add(tcCol8);
+
+                tbl.Rows.Add(th);
+            }
         }
         catch (Exception ex)
         {
@@ -359,8 +414,294 @@ public partial class CandidateDetailReportPage : BasePage
                     tbl.Rows.Add(tr);
                     i++;
                 }
+            };
+        }
+        catch (Exception ex)
+        {
+            ShowAlert(ex.Message);
+        }
+
+    }
+    //shivam comment vaf acf
+    protected void ShowCourseExamVafAcfData(IEnumerable<CourseExamVafAcf> application)
+    {
+        try
+        {
+            ShowTableHeader();
+            int i = 1;
+            //String[] DemandNoteIDs = new String[] { };
+            Int32 DemandNoteID = 0;
+
+            //if (Request.QueryString["DemandNoteId"].ToString().Contains(","))
+            //{
+            //    DemandNoteIDs = Request.QueryString["DemandNoteId"].ToString().Split(',');
+            //}
+            //else
+            //{
+                DemandNoteID = Convert.ToInt32(Request.QueryString["DemandNoteId"]);
+            //}
+            var countOfCandidate = application.Select(c => c.ID).Count();
+
+            var WhetherCandDetail = Convert.ToInt16(Request.QueryString["CountOfCand"]);
+
+            if (!(WhetherCandDetail == 0))
+            {
+                foreach (CourseExamVafAcf app in application)
+                {
+                    TableRow tr = new TableRow();
+                    if (i % 2 == 0)
+                        tr.CssClass = "gdalternate1";
+                    else
+                        tr.CssClass = "gdrow1";
+
+                    TableCell tdRow = new TableCell();
+                    tdRow.Width = Unit.Percentage(1);
+                    tdRow.Text = i.ToString();
+                    tdRow.HorizontalAlign = HorizontalAlign.Left;
+                    tr.Cells.Add(tdRow);
+
+                    //TableCell tdRow1 = new TableCell();
+                    //tdRow1.Width = Unit.Percentage(8);
+                    //tdRow1.Text = app.Course.Name.ToString();
+                    //tdRow1.HorizontalAlign = HorizontalAlign.Left;
+                    //tr.Cells.Add(tdRow1);
+                    //Shivam comment vaf acf----------------------------------------
+                    //HyperLink link = new HyperLink();
+                    //link.NavigateUrl = EConnect.Utils.Security.QuertStringModule.Encrypt("~/CAND/ExamFormPreview.aspx?ID=" + app.CourseID + "&Appid=" + app.ID + "&Dob=" + app.Candidate.DateOfBirth + "&candidateID=" + app.CandidateID + "&Type=Print");
+                    //link.Target = "_blank";
+                    //link.Style.Add("text-decoration", "none");
+                    //link.ForeColor = System.Drawing.Color.Black;
+
+                    //TableCell tdRow2 = new TableCell();
+                    //tdRow2.Width = Unit.Percentage(8);
+                    ////link.Text = app.Number.ToString();
+                    ////tdRow2.Controls.Add(link);
+                    //tdRow2.Text = app.Number.ToString();
+                    //tdRow2.HorizontalAlign = HorizontalAlign.Right;
+                    //tr.Cells.Add(tdRow2);
+
+                    //TableCell tdRow3 = new TableCell();
+                    //tdRow3.Width = Unit.Percentage(8);
+                    //if (app.ApplicationDate != null)
+                    //    tdRow3.Text = app.ApplicationDate.ToString();//.ToString("dd-MMM-yyyy");
+                    //tdRow3.HorizontalAlign = HorizontalAlign.Center;
+                    //tr.Cells.Add(tdRow3);
+
+                    TableCell tdRow4 = new TableCell();
+                    tdRow4.Width = Unit.Percentage(12);
+                    if (app.RegistrationNumber != null)
+                        tdRow4.Text = app.RegistrationNumber.ToString();
+                    tdRow4.HorizontalAlign = HorizontalAlign.Left;
+                    tr.Cells.Add(tdRow4);
+
+                    TableCell tdRow5 = new TableCell();
+                    tdRow5.Width = Unit.Percentage(12);
+                    if (app.Candidate.Name != null)
+                        tdRow5.Text = app.Candidate.Name.ToString();
+                    tdRow5.HorizontalAlign = HorizontalAlign.Left;
+                    tr.Cells.Add(tdRow5);
+
+                    if (string.IsNullOrEmpty(app.Candidate.GuardianName) == true && string.IsNullOrWhiteSpace(app.Candidate.GuardianName) == true)
+                    {
+                        TableCell tdRow6 = new TableCell();
+                        tdRow6.Width = Unit.Percentage(13);
+                        if (app.Candidate.FatherName != null)
+                            tdRow6.Text = app.Candidate.FatherName.ToString();
+                        tdRow6.HorizontalAlign = HorizontalAlign.Left;
+                        tr.Cells.Add(tdRow6);
+                    }
+                    else
+                    {
+                        TableCell tdRow6 = new TableCell();
+                        tdRow6.Width = Unit.Percentage(13);
+                        if (app.Candidate.GuardianName != null)
+                            tdRow6.Text = app.Candidate.GuardianName.ToString();
+                        tdRow6.HorizontalAlign = HorizontalAlign.Left;
+                        tr.Cells.Add(tdRow6);
+                    }
+
+                    //HyperLink LinkToShowCand = new HyperLink();
+                    //LinkToShowCand.NavigateUrl = EConnect.Utils.Security.QuertStringModule.Encrypt("../HO/Rpt/CandidateDetailReport.aspx?DemandNoteId=" + DemandNoteID + "&CountOfCand=" + countOfCandidate);
+                    //LinkToShowCand.Target = "_blank";
+                    //LinkToShowCand.Text = countOfCandidate.ToString();
+
+                    //TableCell tdRow5 = new TableCell();
+                    //tdRow5.Width = Unit.Percentage(13);
+                    //// tdRow5.Text = countOfCandidate.ToString();
+                    //tdRow5.HorizontalAlign = HorizontalAlign.Center;
+                    //tdRow5.Controls.Add(LinkToShowCand);
+                    //tr.Cells.Add(tdRow5);
+
+
+
+                    //TableCell tdRow7 = new TableCell();
+                    //tdRow7.Width = Unit.Percentage(8);
+                    //if (app.DemandNote.DemandNoteTypeID == Convert.ToInt32(enmDemandNoteType.Single))
+                    //{
+                    //    if (app.DemandNote.Amount != null)
+                    //        tdRow7.Text = app.DemandNote.Amount.ToString("F");
+                    //}
+                    //else if (app.DemandNote.DemandNoteTypeID == Convert.ToInt32(enmDemandNoteType.Multiple))
+                    //{
+                    //    if (app.FeeAmount != null)
+                    //        tdRow7.Text = app.FeeAmount.ToString("F");
+                    //}
+
+                    //tdRow7.HorizontalAlign = HorizontalAlign.Left;
+                    //tr.Cells.Add(tdRow7);
+
+                    //Int32 PaymentStatusPending = Convert.ToInt32(enmPaymentStatus.Pending);
+                    //TableCell tdRow8 = new TableCell();
+                    //tdRow8.Width = Unit.Percentage(15);
+                    //if (app.DemandNote.PaymentStatusID == PaymentStatusPending)
+                    //    tdRow8.Text = "Not Paid";
+                    //else
+                    //{
+                    //    if (app.DemandNote.DDTransactionID != null)
+                    //        tdRow8.Text = app.DemandNote.PaymentMode.Name + "-" + app.DemandNote.DemandDraftTransaction.DemandDraftNumber.ToString();
+                    //    else if (app.DemandNote.CSCTransaction_ID != null)
+                    //        tdRow8.Text = app.DemandNote.PaymentMode.Name + "-" + app.DemandNote.CSCTransaction.ResponseTransactionNumber.ToString();
+                    //    else if (app.DemandNote.OnlineTransactionID != null)
+                    //        tdRow8.Text = app.DemandNote.PaymentMode.Name + "-" + app.DemandNote.OnlineTransaction.ReferenceNumber.ToString();
+                    //    else if (app.DemandNote.NEFTTransactionID != null)
+                    //        tdRow8.Text = app.DemandNote.PaymentMode.Name + "-" + app.DemandNote.NEFTTransaction.TransactionNumber.ToString();
+                    //}
+                    //tdRow8.HorizontalAlign = HorizontalAlign.Center;
+                    //tr.Cells.Add(tdRow8);
+
+                    tbl.Rows.Add(tr);
+                    i++;
+                }
             }
-            ;
+            else
+            {
+                foreach (CourseExamVafAcf app in application)
+                {
+                    TableRow tr = new TableRow();
+                    if (i % 2 == 0)
+                        tr.CssClass = "gdalternate1";
+                    else
+                        tr.CssClass = "gdrow1";
+
+                    TableCell tdRow = new TableCell();
+                    tdRow.Width = Unit.Percentage(1);
+                    tdRow.Text = i.ToString();
+                    tdRow.HorizontalAlign = HorizontalAlign.Right;
+                    tr.Cells.Add(tdRow);
+
+                    TableCell tdRow1 = new TableCell();
+                    tdRow1.Width = Unit.Percentage(8);
+                    tdRow1.Text = app.Course.Name.ToString();
+                    tdRow1.HorizontalAlign = HorizontalAlign.Left;
+                    tr.Cells.Add(tdRow1);
+                    //Shivam comment vaf acf----------------------------------------
+                    //HyperLink link = new HyperLink();
+                    //link.NavigateUrl = EConnect.Utils.Security.QuertStringModule.Encrypt("~/CAND/ExamFormPreview.aspx?ID=" + app.CourseID + "&Appid=" + app.ID + "&Dob=" + app.Candidate.DateOfBirth + "&candidateID=" + app.CandidateID + "&Type=Print");
+                    //link.Target = "_blank";
+                    //link.Style.Add("text-decoration", "none");
+                    //link.ForeColor = System.Drawing.Color.Black;
+                    TableCell tdRow2 = new TableCell();
+                    tdRow2.Width = Unit.Percentage(8);
+                    //link.Text = app.Number.ToString();
+                    //tdRow2.Controls.Add(link);
+                    tdRow2.Text = app.Number.ToString();
+                    tdRow2.HorizontalAlign = HorizontalAlign.Right;
+                    tr.Cells.Add(tdRow2);
+
+                    TableCell tdRow3 = new TableCell();
+                    tdRow3.Width = Unit.Percentage(8);
+                    if (app.ApplicationDate != null)
+                        tdRow3.Text = app.ApplicationDate.ToString();//.ToString("dd-MMM-yyyy");
+                    tdRow3.HorizontalAlign = HorizontalAlign.Center;
+                    tr.Cells.Add(tdRow3);
+
+                    //TableCell tdRow4 = new TableCell();
+                    //tdRow4.Width = Unit.Percentage(12);
+                    //if (app.RegistrationNumber != null)
+                    //    tdRow4.Text = app.RegistrationNumber.ToString();
+                    //tdRow4.HorizontalAlign = HorizontalAlign.Left;
+                    //tr.Cells.Add(tdRow4);
+
+                    //TableCell tdRow5 = new TableCell();
+                    //tdRow5.Width = Unit.Percentage(12);
+                    //if (app.Candidate.Name != null)
+                    //    tdRow5.Text = app.Candidate.Name.ToString();
+                    //tdRow5.HorizontalAlign = HorizontalAlign.Left;
+                    //tr.Cells.Add(tdRow5);
+                    //if (string.IsNullOrEmpty(app.Candidate.GuardianName) == true && string.IsNullOrWhiteSpace(app.Candidate.GuardianName) == true)
+                    //{
+                    //    TableCell tdRow6 = new TableCell();
+                    //    tdRow6.Width = Unit.Percentage(13);
+                    //    if (app.Candidate.FatherName != null)
+                    //        tdRow6.Text = app.Candidate.FatherName.ToString();
+                    //    tdRow6.HorizontalAlign = HorizontalAlign.Left;
+                    //    tr.Cells.Add(tdRow6);
+                    //}
+                    //else
+                    //{
+                    //    TableCell tdRow6 = new TableCell();
+                    //    tdRow6.Width = Unit.Percentage(13);
+                    //    if (app.Candidate.GuardianName != null)
+                    //        tdRow6.Text = app.Candidate.GuardianName.ToString();
+                    //    tdRow6.HorizontalAlign = HorizontalAlign.Left;
+                    //    tr.Cells.Add(tdRow6);
+                    //}
+
+                    HyperLink LinkToShowCand = new HyperLink();
+                    LinkToShowCand.NavigateUrl = EConnect.Utils.Security.QuertStringModule.Encrypt("../Rpt/CandidateDetailReport.aspx?DemandNoteId=" + DemandNoteID + "&CountOfCand=" + countOfCandidate);
+                    LinkToShowCand.Target = "_blank";
+                    LinkToShowCand.Text = countOfCandidate.ToString();
+
+                    TableCell tdRow5 = new TableCell();
+                    tdRow5.Width = Unit.Percentage(13);
+                    // tdRow5.Text = countOfCandidate.ToString();
+                    tdRow5.HorizontalAlign = HorizontalAlign.Center;
+                    tdRow5.Controls.Add(LinkToShowCand);
+                    tr.Cells.Add(tdRow5);
+
+
+
+                    TableCell tdRow7 = new TableCell();
+                    tdRow7.Width = Unit.Percentage(8);
+                    if (app.DemandNote.DemandNoteTypeID == Convert.ToInt32(enmDemandNoteType.Single))
+                    {
+                        if (app.DemandNote.Amount != null)
+                            tdRow7.Text = app.DemandNote.Amount.ToString("F");
+                    }
+                    else if (app.DemandNote.DemandNoteTypeID == Convert.ToInt32(enmDemandNoteType.Multiple))
+                    {
+                        if (app.FeeAmount != null)
+                            tdRow7.Text = app.FeeAmount.ToString("F");
+                    }
+
+                    tdRow7.HorizontalAlign = HorizontalAlign.Left;
+                    tr.Cells.Add(tdRow7);
+
+                    Int32 PaymentStatusPending = Convert.ToInt32(enmPaymentStatus.Pending);
+                    TableCell tdRow8 = new TableCell();
+                    tdRow8.Width = Unit.Percentage(15);
+                    if (app.DemandNote.PaymentStatusID == PaymentStatusPending)
+                        tdRow8.Text = "Not Paid";
+                    else
+                    {
+                        if (app.DemandNote.DDTransactionID != null)
+                            tdRow8.Text = app.DemandNote.PaymentMode.Name + "-" + app.DemandNote.DemandDraftTransaction.DemandDraftNumber.ToString();
+                        else if (app.DemandNote.CSCTransaction_ID != null)
+                            tdRow8.Text = app.DemandNote.PaymentMode.Name + "-" + app.DemandNote.CSCTransaction.ResponseTransactionNumber.ToString();
+                        else if (app.DemandNote.OnlineTransactionID != null)
+                            tdRow8.Text = app.DemandNote.PaymentMode.Name + "-" + app.DemandNote.OnlineTransaction.ReferenceNumber.ToString();
+                        else if (app.DemandNote.NEFTTransactionID != null)
+                            tdRow8.Text = app.DemandNote.PaymentMode.Name + "-" + app.DemandNote.NEFTTransaction.TransactionNumber.ToString();
+                    }
+                    tdRow8.HorizontalAlign = HorizontalAlign.Center;
+                    tr.Cells.Add(tdRow8);
+
+                    tbl.Rows.Add(tr);
+                    i++;
+                    break;
+                }
+            }
+            
         }
         catch (Exception ex)
         {
@@ -655,6 +996,72 @@ public partial class CandidateDetailReportPage : BasePage
                 #region--------Course-Exam-Application-----
                 else if (TypeId == Convert.ToInt32(enmApplicationType.CourseExamApplication))
                 {
+                	  if (demandNote.FeeTypeID == Convert.ToInt32(enmFeeType.ACF_VAF_fee))
+                    {
+                        var application = (from a in context.CourseExamVafAcfs
+                                           where a.DemandNoteID == demandNote.ID
+                                           select a).ToList();
+                        if (loginUserType == UserType.Institute)
+                        {
+                            application = application.Where(s => (s.InstituteID == entityID)).ToList();
+                        }
+                        if (loginUserType == UserType.HeadOffice)
+                        {
+                            if (applicantTypeID == 0)
+                                strHead += "</br> <b>Applicant Type :</b>Both";
+                            else
+                                strHead += "</br> <b>Applicant Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
+                            //if (applicantTypeID == 1)
+                            //{
+                            //    application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct)).ToList();
+                            //}
+                            //else if (applicantTypeID == 2)
+                            //{
+                            //    application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Institute)).ToList();
+                            //}
+                        }
+                        if (loginUserType == UserType.RegionalCenter)
+                        {
+                            if (applicantTypeID == 0)
+                                strHead += "</br> <b>Applicant Type :</b>Both";
+                            else
+                                strHead += "</br> <b>Applicant Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
+                            //    if (applicantTypeID == 1)
+                            //    {
+                            //        application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct)).ToList();
+                            //    }
+                            //    else if (applicantTypeID == 2)
+                            //    {
+                            //        application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Institute)).ToList();
+                            //    }
+                            //}
+                            if (loginUserType == UserType.Admin || loginUserType == UserType.ExternalAdmin)
+                            {
+                                if (applicantTypeID == 0)
+                                    strHead += "</br> <b>Applicant Type :</b>Both";
+                                else
+                                    strHead += "</br> <b>Applicant Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
+                                //    if (applicantTypeID == 1)
+                                //    {
+                                //        application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct)).ToList();
+                                //    }
+                                //    else if (applicantTypeID == 2)
+                                //    {
+                                //        application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Institute)).ToList();
+                            }
+                        }
+                            if (application.Count() > 0)
+                        {
+                            ShowCourseExamVafAcfData(application);
+                        }
+                        else
+                        {
+                            lblError.Visible = true;
+                            lblError.Text = "No Record Found";
+                        }
+                    }
+                    else
+                    {
                     var application = (from a in context.CourseExamApplications
                                        where a.DemandNoteID == demandNote.ID
                                        select a).ToList();
@@ -715,6 +1122,7 @@ public partial class CandidateDetailReportPage : BasePage
                         lblError.Text = "No Record Found";
                     }
                 }
+                }
                 #endregion----------------------
             }
             LblRptSubHeader.Text = strHead;
@@ -735,6 +1143,15 @@ public partial class CandidateDetailReportPage : BasePage
             divReportData.Visible = true;
             ShowData();
             divReportData.Controls.Add(tbl);
+		//Added for Audit
+
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=CandidateDetail.xls");
             Response.Charset = "";
@@ -814,14 +1231,57 @@ public partial class CandidateDetailReportPage : BasePage
                 string connect = "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=" + Access + ";Persist Security Info=False;";
                 connection.ConnectionString = connect;
                 connection.Open();
-                // command = new OleDbCommand("delete from  [MS Access;Database=" + Access + "].[Exam_Database]", connection);
-                command = new OleDbCommand("delete from  [MS Access;Database=@Access].[Exam_Database]", connection);
-                command.Parameters.AddWithValue("@Access", Access);
+               // command = new OleDbCommand("delete from  [MS Access;Database=" + Access + "].[Exam_Database]", connection);
+                command = new OleDbCommand("delete from [Exam_Database]", connection);
+               // command.Parameters.AddWithValue("@Access", Access);
                 command.ExecuteNonQuery();
                 foreach (var certificate in result)
                 {
-                    command = new OleDbCommand("insert into [MS Access;Database=@Access].[Exam_Database](Folder_no, batch_no,sr_no,exam_year,NAME,F_NAME,M_NAME,D_O_B,SEX,H_Qual,ADD1,ADD2,ADD3,CITY,STATE,PINCODE,PH_NO_C,EMAIL_C,CCC_NO,INST_NAME,INST_ADD,INST_STAT,TH_CENT_CH,SEC_TH_CEN,OCCUPATION,CATEGORY,PREV_APP,PREV_M,PREV_YEAR,PREV_ROLL,Rollno,cent_allot,cent_add,examDate,batch,rep_time)values('" + certificate.Folder_no + "','" + certificate.batch_no + "','" + certificate.sr_no + "','" + certificate.exam_year + "','" + certificate.NAME + "','" + certificate.F_NAME + "','" + certificate.M_NAME + "','" + certificate.D_O_B + "','" + certificate.SEX + "','" + certificate.H_Qual + "','" + certificate.ADD1 + "','" + certificate.ADD2 + "','" + certificate.ADD3 + "','" + certificate.CITY + "','" + certificate.STATE + "','" + certificate.PINCODE + "','" + certificate.PH_NO_C + "','" + certificate.EMAIL_C + "','" + certificate.CCC_NO + "','" + certificate.INST_NAME + "','" + certificate.INST_ADD + "','" + certificate.INST_STAT + "','" + certificate.TH_CENT_CH + "','" + certificate.SEC_TH_CEN + "','" + certificate.OCCUPATION + "','" + certificate.CATEGORY + "','" + certificate.PREV_APP + "','" + certificate.PREV_M + "','" + certificate.PREV_YEAR + "','" + certificate.PREV_ROLL + "','" + certificate.Rollno + "','" + certificate.cent_allot + "','" + certificate.cent_add + "','" + certificate.examDate + "','" + certificate.batch + "','" + certificate.rep_time + "')", connection);
-                    command.Parameters.AddWithValue("@Access", Access);
+                   /* command = new OleDbCommand("insert into [MS Access;Database=@Access].[Exam_Database](Folder_no, batch_no,sr_no,exam_year,NAME,F_NAME,M_NAME,D_O_B,SEX,H_Qual,ADD1,ADD2,ADD3,CITY,STATE,PINCODE,PH_NO_C,EMAIL_C,CCC_NO,INST_NAME,INST_ADD,INST_STAT,TH_CENT_CH,SEC_TH_CEN,OCCUPATION,CATEGORY,PREV_APP,PREV_M,PREV_YEAR,PREV_ROLL,Rollno,cent_allot,cent_add,examDate,batch,rep_time)values('" + certificate.Folder_no + "','" + certificate.batch_no + "','" + certificate.sr_no + "','" + certificate.exam_year + "','" + certificate.NAME + "','" + certificate.F_NAME + "','" + certificate.M_NAME + "','" + certificate.D_O_B + "','" + certificate.SEX + "','" + certificate.H_Qual + "','" + certificate.ADD1 + "','" + certificate.ADD2 + "','" + certificate.ADD3 + "','" + certificate.CITY + "','" + certificate.STATE + "','" + certificate.PINCODE + "','" + certificate.PH_NO_C + "','" + certificate.EMAIL_C + "','" + certificate.CCC_NO + "','" + certificate.INST_NAME + "','" + certificate.INST_ADD + "','" + certificate.INST_STAT + "','" + certificate.TH_CENT_CH + "','" + certificate.SEC_TH_CEN + "','" + certificate.OCCUPATION + "','" + certificate.CATEGORY + "','" + certificate.PREV_APP + "','" + certificate.PREV_M + "','" + certificate.PREV_YEAR + "','" + certificate.PREV_ROLL + "','" + certificate.Rollno + "','" + certificate.cent_allot + "','" + certificate.cent_add + "','" + certificate.examDate + "','" + certificate.batch + "','" + certificate.rep_time + "')", connection);
+                    command.Parameters.AddWithValue("@Access", Access);*/
+		
+		 command = new OleDbCommand("insert into [Exam_Database](Folder_no, batch_no,sr_no,exam_year,NAME,F_NAME,M_NAME,D_O_B,SEX,H_Qual,ADD1,ADD2,ADD3,CITY,STATE,PINCODE,PH_NO_C,EMAIL_C,CCC_NO,INST_NAME,INST_ADD,INST_STAT,TH_CENT_CH,SEC_TH_CEN,OCCUPATION,CATEGORY,PREV_APP,PREV_M,PREV_YEAR,PREV_ROLL,Rollno,cent_allot,cent_add,examDate,batch,rep_time)values(@FolderNo,@batchNo , @srNo , @examYear , @NAME ,@Fname ,@Mname , @DOB ,@SEX ,@HQual , @ADD1 ,@ADD2 ,@ADD3, @CITY ,@STATE , @PINCODE, @PH_NO_C , @MAIL_C ,@CCCNO , @INSTNAME, @INSTADD , @INSTSTAT , @TH_CENT_CH,@SEC_TH_CEN ,@OCCUPATION , @CATEGORY , @PREV_APP , @PREV_M , @PREV_YEAR , @PREV_ROLL , @Rollno , @cent_allot , @cent_add ,  @examDate , @batch , @rep_time )", connection);
+                    command.Parameters.Clear();
+                  //  command.Parameters.Add("@Access", OleDbType.VarChar, 300);
+                  //  command.Parameters["@Access"].Value = Access;
+                    command.Parameters.AddWithValue("@FolderNo", Convert.ToInt64((certificate.Folder_no)));
+                    command.Parameters.AddWithValue("@batchNo", certificate.batch_no);
+                    command.Parameters.AddWithValue("@srNo", certificate.sr_no);
+                    command.Parameters.AddWithValue("@examYear", certificate.exam_year);
+                    command.Parameters.AddWithValue("@Name", certificate.NAME);
+                    command.Parameters.AddWithValue("@ApplnStatusID", Convert.ToInt32(enmCertificateExamApplicationStatus.ExamCentreAndRollNumberAlloted));
+                    command.Parameters.AddWithValue("@Fname", certificate.F_NAME);
+                    command.Parameters.AddWithValue("@Mname", certificate.M_NAME);
+                    command.Parameters.AddWithValue("@DOB", Convert.ToDateTime(certificate.D_O_B));
+                    command.Parameters.AddWithValue("@SEX", certificate.SEX);
+                    command.Parameters.AddWithValue("@HQual", certificate.H_Qual);
+                    command.Parameters.AddWithValue("@Add1", certificate.ADD1);
+                    command.Parameters.AddWithValue("@Add2", certificate.ADD2);
+                    command.Parameters.AddWithValue("@Add3", certificate.ADD3);
+                    command.Parameters.AddWithValue("@City", certificate.CITY);
+                    command.Parameters.AddWithValue("@State", certificate.STATE);
+                    command.Parameters.AddWithValue("@PINCODE", certificate.PINCODE);
+                    command.Parameters.AddWithValue("@PH_NO_C", certificate.PH_NO_C);
+                    command.Parameters.AddWithValue("@EMAIL_C", certificate.EMAIL_C);
+                    command.Parameters.AddWithValue("@CCCNO", certificate.CCC_NO);
+                    command.Parameters.AddWithValue("@INSTNAME", certificate.INST_NAME);
+                    command.Parameters.AddWithValue("@INSTADD", certificate.INST_ADD);
+                    command.Parameters.AddWithValue("@INSTSTAT", certificate.INST_STAT);
+                    command.Parameters.AddWithValue("@TH_CENT_CH", certificate.TH_CENT_CH);
+                    command.Parameters.AddWithValue("@SEC_TH_CEN", certificate.SEC_TH_CEN);
+                    command.Parameters.AddWithValue("@OCCUPATION ", certificate.OCCUPATION);
+                    command.Parameters.AddWithValue("@CATEGORY", certificate.CATEGORY);
+                    command.Parameters.AddWithValue("@PREV_APP", certificate.PREV_APP);
+                    command.Parameters.AddWithValue("@PREV_M", certificate.PREV_M);
+                    command.Parameters.AddWithValue("@PREV_YEAR", certificate.PREV_YEAR);
+                    command.Parameters.AddWithValue("@PREV_ROLL", certificate.PREV_ROLL);
+                    command.Parameters.AddWithValue("@Rollno ", certificate.Rollno);
+                    command.Parameters.AddWithValue("@cent_allot", certificate.cent_allot);
+                    command.Parameters.AddWithValue("@cent_add", certificate.cent_add);
+                    command.Parameters.AddWithValue("@examDate", certificate.examDate);
+                    command.Parameters.AddWithValue("@batch", certificate.batch);
+                    command.Parameters.AddWithValue("@rep_time", certificate.rep_time);
+
                     command.ExecuteNonQuery();
                 }
                 Response.Clear();
@@ -903,7 +1363,7 @@ public partial class CandidateDetailReportPage : BasePage
                             else
                             {
                                 //String sql = "select Roll_Number from Certificate_Exam_Application where ID='" + dtrow["sr_no"].ToString() + "'";
-                                String sql = "select Roll_Number from Certificate_Exam_Application where ID='@ID'";
+                                String sql = "select Roll_Number from Certificate_Exam_Application where ID=@ID";
                                 SqlParameter[] p = {
                                                        new SqlParameter("@ID", dtrow["sr_no"].ToString())
                                                    };
@@ -924,26 +1384,26 @@ public partial class CandidateDetailReportPage : BasePage
                                                    };
                                     context.Database.ExecuteSqlCommand("update Certificate_Exam_Application set  " +
                                                                       "Roll_Number =@Rollno," +
-                                                                      "Exam_Centre_Name='@CentName'," +
-                                                                      "Exam_Centre_Address='@CentAddr'," +
-                                                                      "Exam_Batch_Number='@ExamBatch'," +
-                                                                      "Reporting_Time='@ReportTime'," +
+                                                                      "Exam_Centre_Name=@CentName," +
+                                                                      "Exam_Centre_Address=@CentAddr," +
+                                                                      "Exam_Batch_Number=@ExamBatch," +
+                                                                      "Reporting_Time=@ReportTime," +
                                                                       "Application_Status_ID= @ApplStatus," +
                                                                       "Updated_On=@UpdatedOn," +
                                                                       "Date_of_Exam=@Examdate," +
-                                                                      "Updated_By=@UpdatedBy where ID='@ID'");
+                                                                      "Updated_By=@UpdatedBy where ID=@ID");
 
-                                    /* context.Database.ExecuteSqlCommand("update Certificate_Exam_Application set  " +
-                                                                        "Roll_Number =" + Convert.ToInt64((dtrow["Rollno"].ToString().Trim())) + "," +
-                                                                        "Exam_Centre_Name='" + dtrow["cent_allot"].ToString().Trim() + "'," +
-                                                                        "Exam_Centre_Address='" + dtrow["cent_add"].ToString().Trim() + "'," +
-                                                                        "Exam_Batch_Number='" + dtrow["batch"].ToString().Trim() + "'," +
-                                                                        "Reporting_Time='" + dtrow["rep_time"].ToString().Trim() + "'," +
-                                                                        "Application_Status_ID= " + Convert.ToInt32(enmCertificateExamApplicationStatus.ExamCentreAndRollNumberAlloted) + "," +
-                                                                        "Updated_On='" + Convert.ToDateTime(DateTime.Now) + "'," +
-                                                                        "Date_of_Exam='" + Convert.ToDateTime(dtrow["examDate"].ToString()) + "'," +
-                                                                        "Updated_By=" + Convert.ToInt32(Session["UserID"]) + " where ID='" + dtrow["sr_no"].ToString() + "'");
-                                     */
+                                   /* context.Database.ExecuteSqlCommand("update Certificate_Exam_Application set  " +
+                                                                       "Roll_Number =" + Convert.ToInt64((dtrow["Rollno"].ToString().Trim())) + "," +
+                                                                       "Exam_Centre_Name='" + dtrow["cent_allot"].ToString().Trim() + "'," +
+                                                                       "Exam_Centre_Address='" + dtrow["cent_add"].ToString().Trim() + "'," +
+                                                                       "Exam_Batch_Number='" + dtrow["batch"].ToString().Trim() + "'," +
+                                                                       "Reporting_Time='" + dtrow["rep_time"].ToString().Trim() + "'," +
+                                                                       "Application_Status_ID= " + Convert.ToInt32(enmCertificateExamApplicationStatus.ExamCentreAndRollNumberAlloted) + "," +
+                                                                       "Updated_On='" + Convert.ToDateTime(DateTime.Now) + "'," +
+                                                                       "Date_of_Exam='" + Convert.ToDateTime(dtrow["examDate"].ToString()) + "'," +
+                                                                       "Updated_By=" + Convert.ToInt32(Session["UserID"]) + " where ID='" + dtrow["sr_no"].ToString() + "'");
+                                    */
                                     succeedCounter += 1;
                                 }
                             }
@@ -962,8 +1422,7 @@ public partial class CandidateDetailReportPage : BasePage
                                 msg += " , " + failedCounter.ToString() + " record could not be updated";
                         }
                         ShowAlert(msg, true);
-                    }
-                    ;
+                    };
                 }
             }
             else

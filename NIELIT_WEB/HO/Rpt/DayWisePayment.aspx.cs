@@ -28,16 +28,16 @@ public partial class HO_Rpt_DayWisePayment : BasePage
         lblError.Visible = false;
         try
         {
-            //if (!IsSessionAlive())
-            //{
-            //    Response.Redirect("~/index.aspx");
-            //}
+            if (!IsSessionAlive())
+            {
+                Response.Redirect("~/index.aspx");
+            }
             currentRoleId = Convert.ToInt32(Session["RoleID"]);
-            //if (!UserManager.HasRight(currentRoleId, enmRight.View, "Common/DayWisePaymentReport.aspx"))
-            //{
-            //    Response.Write("Sorry! You don't have rights  to view this page");
-            //    Response.End();
-            //}
+            if (!UserManager.HasRight(currentRoleId, enmRight.View, "Common/DayWisePaymentReport.aspx"))
+            {
+                Response.Write("Sorry! You don't have rights  to view this page");
+                Response.End();
+            }
             if (!Page.IsPostBack)
             {
                 newShowData();
@@ -231,7 +231,7 @@ public partial class HO_Rpt_DayWisePayment : BasePage
             int CourseCatId = Convert.ToInt32(Request.QueryString["CourseCatId"]);
             int CourseId = Convert.ToInt32(Request.QueryString["CourseId"]);
             int AppTypeId = Convert.ToInt32(Request.QueryString["AppTypeId"]);
-            String gateway = Convert.ToString(Request.QueryString["Gateway"]); // added by amit 
+            String gateway = Convert.ToString(Request.QueryString["Gateway"]);
             //Int64 transId = Convert.ToInt64(Request.QueryString["Transno"]);
             enmApplicationType applicationType = (enmApplicationType)AppTypeId;
             PayStatusId = Request.QueryString["PayStatusId"];
@@ -265,7 +265,6 @@ public partial class HO_Rpt_DayWisePayment : BasePage
 
             strHead += "<br/> <b>Payment Mode :  </b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.enmPaymentMode)(PayModeId)).ToString();
             strHead += "<br/> <b>Application Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicationType)(AppTypeId)).ToString();
-
             if (PayStatusId == "0")
                 strHead += "<br/> <b>Payment Status :</b> All";
             else if (PayStatusId.Trim().ToUpper() == "F".ToUpper().Trim())
@@ -309,6 +308,14 @@ public partial class HO_Rpt_DayWisePayment : BasePage
             else if (TransTypeId == 2)
                 strHead += "<br/><b>Transaction Type :</b> Multiple";
 
+            /* added by amit start */
+            if (gateway == "1")
+                strHead += "<br/><b>Gateway Used : </b>BillDesk ";
+            else if (gateway == "2")
+                strHead += "<br/><b>Gateway Used : </b>ICIC ";
+            else
+                strHead += "<br/><b>Gateway Used : </b>ALL";
+            /* added by amit end */
 
 
             if (paymentMode == enmPaymentMode.Online)
@@ -322,19 +329,9 @@ public partial class HO_Rpt_DayWisePayment : BasePage
                     strHead += "<br/><b> Date Type :</b> Settled Date";
                 }
 
-                /* added by amit start */
-                if (gateway == "1")
-                    strHead += "<br/><b>Gateway Used : </b>BillDesk ";
-                else if (gateway == "2")
-                    strHead += "<br/><b>Gateway Used : </b>ICIC ";
-                else
-                    strHead += "<br/><b>Gateway Used : </b>ALL";
-                /* added by amit end */
-
-
 
                 mySql.Append(" select  CAST(T.Request_Date as DATE) as TransactionDate," +
-                    " COUNT(*) as Count, C.Course_ID as coursecode, CAST( CASE WHEN T.PGCode = 2 THEN T.Request_Date ELSE T.Settled_On END AS DATE ) as SettledDate," +
+                    " COUNT(*) as Count, C.Course_ID as coursecode, CAST(T.Settled_On as DATE) as SettledDate," +
                     //"  CASE WHEN T.PGCode IS NULL THEN 'EFT' ELSE PG.Description END AS [PaymentGatewayUsed] "); // added by amit start
                     "isnull((select description from paymentgateways pg where id = T.PGCode), 'EFT') as [PaymentGatewayUsed]");
 
@@ -344,7 +341,7 @@ public partial class HO_Rpt_DayWisePayment : BasePage
                     mySql.Append(", sum(C.Total_Fee_Amt) as FeeAmount");
                 else if (applicationType == enmApplicationType.CourseRegistrationApplication)
                     mySql.Append(", sum(C.Fee_Amt) as FeeAmount ");
-                mySql.Append(" , T.Response_Status_Message as StatusMessage, T.Response_Status_Code as StatusCode  from Online_Transaction T,  Demand_Note d, Course R ");
+                mySql.Append(" , T.Response_Status_Message as StatusMessage,T.Response_Status_Code as StatusCode  from Online_Transaction T,  Demand_Note d, Course R ");
                 if (applicationType == enmApplicationType.CourseExamApplication)
                     mySql.Append(", Course_Exam_Application C ");
                 else if (applicationType == enmApplicationType.CertificateExamApplication)
@@ -389,7 +386,7 @@ public partial class HO_Rpt_DayWisePayment : BasePage
                     }
                 }
 
-                mySql.Append(" and C.Demand_Note_ID = D.ID and C.Course_ID = R.ID ");
+                mySql.Append(" and C.Demand_Note_ID = D.ID and C.Course_ID = R.ID");
 
 
                 /* added by amit start */
@@ -414,23 +411,23 @@ public partial class HO_Rpt_DayWisePayment : BasePage
                     if (PayStatusId == "S")
                         mySql.Append(" and (T.Response_Status_Code = '0300' or T.Response_Status_Code = 'E000') ");  // or T.Response_Status_Code = 'E000' added by amit
                     if (PayStatusId == "F")
-                        mySql.Append(" and (T.Response_Status_Code not in ('0300', 'E000') or T.Response_Status_Code is NULL) ");
+			mySql.Append(" and (T.Response_Status_Code not in ('0300', 'E000') or T.Response_Status_Message!='Success') "); 
+                       // mySql.Append(" and (T.Response_Status_Code <> '0300' or T.Response_Status_Code is NULL)");
                 }
                 if (applicationType == enmApplicationType.CourseExamApplication)
                 {
-                    mySql.Append(" group by CAST(T.Request_Date as DATE) , t.Response_Status_Message, T.Response_Status_Code, C.Course_ID, CAST( CASE WHEN T.PGCode = 2 THEN T.Request_Date ELSE T.Settled_On END AS DATE ), C.Is_Improvement, T.pgcode ");
+                    mySql.Append(" group by CAST(T.Request_Date as DATE) , t.Response_Status_Message,T.Response_Status_Code, C.Course_ID, CAST(T.Settled_On as DATE), C.Is_Improvement, T.pgcode ");
                 }
                 else if (applicationType == enmApplicationType.CertificateExamApplication)
                 {
-                    mySql.Append(" group by CAST(T.Request_Date as DATE) , t.Response_Status_Message,T.Response_Status_Code, C.Course_ID, CAST( CASE WHEN T.PGCode = 2 THEN T.Request_Date ELSE T.Settled_On END AS DATE ), T.pgcode ");
+                    mySql.Append(" group by CAST(T.Request_Date as DATE) , t.Response_Status_Message,T.Response_Status_Code, C.Course_ID, CAST(T.Settled_On as DATE), T.pgcode ");
                 }
                 else if (applicationType == enmApplicationType.CourseRegistrationApplication)
                 {
-                    mySql.Append(" group by CAST(T.Request_Date as DATE) , t.Response_Status_Message,T.Response_Status_Code, C.Course_ID, CAST( CASE WHEN T.PGCode = 2 THEN T.Request_Date ELSE T.Settled_On END AS DATE ), T.pgcode ");
+                    mySql.Append(" group by CAST(T.Request_Date as DATE) , t.Response_Status_Message, C.Course_ID,T.Response_Status_Code, CAST(T.Settled_On as DATE), T.pgcode ");
                 }
-                mySql.Append(" order by CAST( CASE WHEN T.PGCode = 2 THEN T.Request_Date ELSE T.Settled_On END AS DATE ) ");
+                mySql.Append(" order by  CAST(T.Request_Date as DATE) ");
                 dt = EConnect.Utils.Data.DbUtility.GetDataTable(mySql.ToString(), new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
-
                 if (dt.Rows.Count > 0)
                 {
                     ShowTableHeader();
@@ -625,7 +622,7 @@ public partial class HO_Rpt_DayWisePayment : BasePage
 
                         tr.Cells.Add(tdRow30);
                         tbl.Rows.Add(tr);
-                        
+
                         if (dtRow["StatusMessage"].ToString().ToUpper().Trim() == "Success".ToUpper().Trim() || dtRow["StatusCode"].ToString() == "E000")
                         {
                             totamt += Convert.ToDecimal(dtRow["FeeAmount"]);

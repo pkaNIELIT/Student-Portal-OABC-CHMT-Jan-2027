@@ -7,8 +7,8 @@ using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
 using System.Linq;
-using RestSharp;
 using System.Data.SqlClient;
+using System.Web;
 
 public partial class HO_Rpt_FeeReconciliationReport : BasePage
 {
@@ -142,6 +142,14 @@ public partial class HO_Rpt_FeeReconciliationReport : BasePage
             divReportData.Visible = true;
             newShowData();
             divReportData.Controls.Add(tbl);
+	//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=Day_Wise_Payment_Report.xls");
             Response.Charset = "";
@@ -181,6 +189,7 @@ public partial class HO_Rpt_FeeReconciliationReport : BasePage
             StringBuilder mySql1 = new StringBuilder();
             //December_2024
             SqlParameter[] param1 = new SqlParameter[3];
+
 
             if (AppTypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication))
             {
@@ -235,12 +244,11 @@ public partial class HO_Rpt_FeeReconciliationReport : BasePage
                 //             ",isnull(base5.Total_Count, 0) ForwardByRC ,isnull(base6.Total_Count, 0) ForwardByCandidate  " +
                 //             "from base left join base1 on base.Name = base1.Name left join base2 on base.Name = base2.Name left join base3 on base.Name = base3.Name left join base5 on base.Name = base5.Name  left join base6 on base.Name = base6.Name " +
                 //             "order by base.name ");
-
                 //December_2024
                 param1[0] = new SqlParameter("@AppStartDate", AppStartDate);
                 param1[1] = new SqlParameter("@ExamId", ExamId);
                 param1[2] = new SqlParameter("@feeAmount", feeAmount);
-                                                                       
+
                 mySql.Append("with base1 as (select 'Online' mode, d.Name, sum(c.Fee_Amt) as Total_amt, COUNT(distinct c.Number) Total_Cand " +
                              "from Online_Transaction  a, Demand_Note b,Certificate_Exam_Application c, Regional_Center d " +
                              "where  convert(date, a.[Request_Date]) >=convert(Date, @AppStartDate) and  a.Demand_Note_ID =b.ID  and a.Settled_On is not null " +
@@ -275,6 +283,8 @@ public partial class HO_Rpt_FeeReconciliationReport : BasePage
                              "from base left join base1 on base.Name = base1.Name left join base2 on base.Name = base2.Name left join base3 on base.Name = base3.Name left join base5 on base.Name = base5.Name  left join base6 on base.Name = base6.Name " +
                              "order by base.name ");
 
+
+
             }
             else if (AppTypeId == Convert.ToInt32(enmApplicationType.CourseRegistrationApplication))
             { ShowAlert("No service available for your query !!"); }
@@ -282,7 +292,7 @@ public partial class HO_Rpt_FeeReconciliationReport : BasePage
             { ShowAlert("No service available for your query !!"); }
             else { ShowAlert("Something went wrong !! Try Again Please."); }
 
-            //dt = EConnect.Utils.Data.DbUtility.GetDataTable(mySql.ToString(), new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
+           // dt = EConnect.Utils.Data.DbUtility.GetDataTable(mySql.ToString(), new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
             //December_2024
             dt = EConnect.Utils.Data.DbUtility.GetDataTable(mySql.ToString(), new EConnect.Connections.SqlCon(), param1, CommandType.Text, false);
             if (dt.Rows.Count > 0)

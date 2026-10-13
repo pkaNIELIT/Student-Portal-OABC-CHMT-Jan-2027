@@ -1,6 +1,6 @@
-﻿using AjaxControlToolkit;
+using AjaxControlToolkit;
+using DocumentFormat.OpenXml.Bibliography;
 using DocumentFormat.OpenXml.Office.Word;
-using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
@@ -8,11 +8,17 @@ using iTextSharp.text;
 using iTextSharp.text.html.simpleparser;
 using iTextSharp.text.pdf;
 using System;
+using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
+using System.Globalization;
+using System.IdentityModel.Metadata;
+using System.IO;
+using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+using System.Windows.Forms;
 using ListItem = System.Web.UI.WebControls.ListItem;
 
 
@@ -22,24 +28,15 @@ public partial class HO_Rpt_MPRreport : BasePage
     UserType loginUserType;
     Int32 currentRoleId = 0;
     Table tbl = new Table();
-    String currentRoleName = string.Empty;
     protected void Page_Load(object sender, EventArgs e)
     {
-        Response.CacheControl = "no-cache";
-        Response.AddHeader("Progra", "no-cache");
-        Response.Expires = -1500;
-
-
         try
         {
-            if (IsSessionAlive() == false)
-                Response.Redirect("~/Index.aspx");
-
+              if (!IsSessionAlive())
+            {
+                Response.Redirect("~/index.aspx");
+            }
             currentRoleId = Convert.ToInt32(Session["RoleID"]);
-            currentRoleName = (string)Session["RoleName"];
-            loginUserType = (UserType)Session["UserType"];
-            entityID = Convert.ToInt64(Session["EntityID"]);
-
             if (!UserManager.HasRight(currentRoleId, enmRight.View, "HO/Rpt/MPRreport.aspx"))
             {
                 Response.Write("Sorry! You don't have rights  to view this page");
@@ -48,11 +45,11 @@ public partial class HO_Rpt_MPRreport : BasePage
 
             if (!IsPostBack)
             {
-                entityID = Convert.ToInt64(Session["EntityID"]);
-
+              
                 FillProjects();
-                BindGender();
-                BindCastCategory();
+                LoadYears();
+                LoadMonths();
+                
             }
         }
         catch (Exception ex)
@@ -61,55 +58,29 @@ public partial class HO_Rpt_MPRreport : BasePage
         }
     }
 
-    //protected bool checkUser()
-    //{
-    //    bool isHO = false;
-    //    using (var connection = new SqlConnection(ConfigurationManager.ConnectionStrings["NIELITMISContext"].ConnectionString))
-    //    {
-    //        connection.Open();
-    //        using (var command = new SqlCommand("checkuserlogin", connection))
-    //        {
-    //            command.CommandType = CommandType.StoredProcedure;
-    //            command.Parameters.Clear();
-    //            command.Parameters.AddWithValue("@entity_id", entityID);
-
-    //            object result = command.ExecuteScalar();
-    //            if (result != null && result != DBNull.Value)
-    //            {
-    //                isHO = Convert.ToBoolean(result);
-    //            }
-
-    //        }
-    //        connection.Close();
-    //    }
-    //    return isHO;
-    //}
+    
     protected bool isValidForm()
     {
-        try
+        if (ddlproject.SelectedValue == "0")
         {
-            if (ddlproject.SelectedValue == "0") throw new Exception("Select project");
-
-            if (String.IsNullOrWhiteSpace(txtStartDate.Text) ||
-                String.IsNullOrWhiteSpace(txtEndDate.Text))
-            {
-                throw new Exception("Please select start date and end date.");
-            }
-
-            DateTime startDate = Convert.ToDateTime(txtStartDate.Text);
-            DateTime endDate = Convert.ToDateTime(txtEndDate.Text);
-
-            if (endDate < startDate)
-            {
-                throw new Exception("End date cannot be before start date.");
-            }
-
-            return true;
+            lblerror.Visible = true;
+            lblerror.Text = "Kindly choose a Project";
+            return false;
         }
-        catch (Exception)
+             
+        if (ddlyear.SelectedValue == "0")
         {
-            throw;
+            lblerror.Visible = true;
+            lblerror.Text = "Kindly choose a Year";
+            return false;
         }
+        if (ddlmonth.SelectedValue == "0")
+        {
+            lblerror.Visible = true;
+            lblerror.Text = "Kindly choose a Month";
+            return false;
+        }
+        return true;
     }
     protected void FillProjects()
     {
@@ -118,7 +89,7 @@ public partial class HO_Rpt_MPRreport : BasePage
 
             string connstr = ConfigurationManager.ConnectionStrings["NIELITMISContext"].ConnectionString;
             using (SqlConnection con = new SqlConnection(connstr))
-            using (SqlCommand cmd = new SqlCommand("getProjectforMPR", con))
+            using (SqlCommand cmd = new SqlCommand("[getProjectforMPR]", con))
             {
 
                 cmd.CommandType = CommandType.StoredProcedure;
@@ -128,7 +99,7 @@ public partial class HO_Rpt_MPRreport : BasePage
                 ddlproject.DataValueField = "ID";
                 ddlproject.DataBind();
             }
-            ddlproject.Items.Insert(0, new ListItem("-- Select One --", "0"));
+            ddlproject.Items.Insert(0, new ListItem("--Select Project--", "0"));
         }
 
         catch (Exception ex)
@@ -136,39 +107,34 @@ public partial class HO_Rpt_MPRreport : BasePage
             ShowAlert(ex.Message);
         }
     }
-    //protected void LoadYears()
-    //{
-    //    //ddlyear.Items.Insert(0, new ListItem("Select Year", "0"));
-    //    int currentYear = DateTime.Now.Year;
-    //    for (int year = currentYear; year >= 2000; year--)
-    //    {
-    //        ddlyear.Items.Add(year.ToString());
-    //    }
-    //}
+    protected void LoadYears()
+    {
+        int currentYear = DateTime.Now.Year;
+        for (int year = currentYear; year >= 2000; year--)
+        {
+            ddlyear.Items.Add(year.ToString());
+        }
+    }
 
-    //protected void LoadMonths()
-    //{
-    //   // ddlmonth.Items.Insert(0, new ListItem("Select Month", "0"));
-    //    for (int month = 1; month <= 12; month++)
-    //    {
-    //        string monthName = DateTimeFormatInfo.CurrentInfo.GetMonthName(month);
+    protected void LoadMonths()
+    {
+        for (int month = 1; month <= 12; month++)
+        {
+            string monthName = DateTimeFormatInfo.CurrentInfo.GetMonthName(month);
 
-    //        ddlmonth.Items.Add(new ListItem(monthName, month.ToString()));
-    //    }
-    //}
+            ddlmonth.Items.Add(new ListItem(monthName, month.ToString()));
+        }
+    }
     protected void BindGridView()
     {
         try
         {
             // put validation
             long projectID = Convert.ToInt64(ddlproject.SelectedValue);
-            //int month = Convert.ToInt32(ddlmonth.SelectedValue);
-            //int year = Convert.ToInt32(ddlyear.SelectedValue);
+            int month = Convert.ToInt32(ddlmonth.SelectedValue);
+            int year = Convert.ToInt32(ddlyear.SelectedValue);
 
-            DateTime startDate = Convert.ToDateTime(txtStartDate.Text);
-            DateTime endDate = Convert.ToDateTime(txtEndDate.Text);
-
-            //DateTime passedDate = new DateTime(year, month, 1);
+            DateTime passedDate = new DateTime(year, month, 1);
 
             using (var connection = new SqlConnection(ConfigurationManager.ConnectionStrings["NIELITMISContext"].ConnectionString))
             {
@@ -179,20 +145,7 @@ public partial class HO_Rpt_MPRreport : BasePage
                     command.CommandType = CommandType.StoredProcedure;
                     command.Parameters.Clear();
                     command.Parameters.AddWithValue("@projectid", projectID);
-                    //command.Parameters.AddWithValue("@passedDate", passedDate);
-                    command.Parameters.AddWithValue("@startDate", startDate);
-                    command.Parameters.AddWithValue("@endDate", endDate);
-                    command.Parameters.AddWithValue("@Gender",
-                        ddlgender.SelectedValue == "0"
-                            ? (object)DBNull.Value
-                            : ddlgender.SelectedValue);
-
-                    command.Parameters.AddWithValue("@Category",
-                        ddlCategory.SelectedValue == "0"
-                            ? (object)DBNull.Value
-                            : ddlCategory.SelectedValue);
-
-                    //command.Parameters.AddWithValue("@centre_ID", Convert.ToInt64(ddlinstitute.SelectedValue));
+                    command.Parameters.AddWithValue("@passedDate", passedDate);
 
 
                     DataTable dt = new DataTable();
@@ -200,8 +153,7 @@ public partial class HO_Rpt_MPRreport : BasePage
                     {
                         da.Fill(dt);
                     }
-                    // lblMessage.Visible = true; //change
-                    // lblMessage.Text = "Rows: " + dt.Rows.Count;   
+                      
 
                     uPnlGrid.Update();
                     uPnlNavigation.Update();
@@ -210,12 +162,8 @@ public partial class HO_Rpt_MPRreport : BasePage
                     {
                         gvMain.Visible = true;
                         PagingBar1.Visible = true;
-                        // gvMain.DataSource = dt;  //change
-                        // gvMain.DataBind();        //change
-
                         PagingBar1.Bind(dt, ref gvMain);
 
-                        // Apply alternating row styles
                         for (int i = 0; i < gvMain.Rows.Count; i++)
                         {
                             gvMain.Rows[i].CssClass = (i % 2 == 0) ? "gdalternate1" : "gdrow1";
@@ -223,80 +171,29 @@ public partial class HO_Rpt_MPRreport : BasePage
 
 
                         btnDownload.Visible = true;
-                        //btnDownloadpdf.Visible = true;
                         btnShowData.Visible = true;
-                        lblerror.Visible = false;
+                        lblerror.Visible = false;   
                         lblMessage.Visible = false;
+                        
                     }
                     else
                     {
-                        btnDownload.Visible = false;
-                        // btnDownloadpdf.Visible = false;
-                        lblMessage.Visible = true;
                         gvMain.DataSource = null;
                         gvMain.Visible = false;
                         uPnlGrid.Update();
                         PagingBar1.Visible = false;
-
+                        btnDownload.Visible = false;
+                        lblMessage.Visible = true;
                         lblMessage.Text = dt.Rows.Count == 0 ? "No record found." : "";
+                      
                     }
                 }
                 connection.Close();
             }
         }
-        catch (Exception)
-        {
-            lblMessage.Visible = true;
-            lblerror.Text = "Error Occurred in Fetching Data";
-        }
-    }
-
-    public void BindCastCategory()
-    {
-        try
-        {
-
-            String connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
-
-            using (SqlConnection conn = new SqlConnection(connStr))
-            using (SqlCommand cmd = new SqlCommand("[sp_GetCategory]", conn))
-            {
-                cmd.CommandType = CommandType.StoredProcedure;
-                conn.Open();
-                ddlCategory.DataSource = cmd.ExecuteReader();
-                ddlCategory.DataTextField = "name";
-                ddlCategory.DataValueField = "id";
-                ddlCategory.DataBind();
-            }
-            ddlCategory.Items.Insert(0, new ListItem("-- ALL --", "0"));
-
-        }
         catch (Exception ex)
         {
-            ShowAlert(ex.Message);
-        }
-    }
-    protected void BindGender()
-    {
-        try
-        {
-
-            string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
-            using (SqlConnection con = new SqlConnection(connStr))
-            using (SqlCommand cmd = new SqlCommand("[sp_GetGender]", con))
-            {
-                cmd.CommandType = CommandType.StoredProcedure;
-                con.Open();
-                ddlgender.DataSource = cmd.ExecuteReader();
-                ddlgender.DataTextField = "name";
-                ddlgender.DataValueField = "id";
-                ddlgender.DataBind();
-                ddlgender.Items.Insert(0, new ListItem("-- ALL --", "0"));
-            }
-        }
-        catch (Exception ex)
-        {
-            ShowAlert(ex.Message);
+            lblMessage.Text = "An error occurred: " + ex.Message;
         }
     }
     protected void PageIndexChanged(Int32 NewPageIndex)
@@ -313,26 +210,15 @@ public partial class HO_Rpt_MPRreport : BasePage
     }
     protected void btnShowData_Click(object sender, EventArgs e)
     {
-        try
-        {
 
-            if (!isValidForm())
-                return;
+        if (!isValidForm())
+            return;
 
-            BindGridView();
-        }
-        catch (Exception ex)
-        {
-            lblerror.Visible = true;
-            lblerror.Text = ex.Message;
-            ShowAlert(ex.Message);
-        }
+        BindGridView();
 
     }
     protected void btnDownload_Click(object sender, EventArgs e)
     {
-
-        //Query to fetch data
         System.IO.StringWriter StringWrite = new System.IO.StringWriter();
         Html32TextWriter htmlWrite;
 
@@ -340,7 +226,6 @@ public partial class HO_Rpt_MPRreport : BasePage
 
         Response.AddHeader("content-disposition", "attachment;filename=Monthly_progress_report.xls");
         Response.Charset = "";
-        //Response.ContentType = "application/vnd.xls";
         Response.ContentType = "application/vnd.ms-excel";
         htmlWrite = new Html32TextWriter(StringWrite);
         tbl.RenderControl(htmlWrite);
@@ -363,16 +248,17 @@ public partial class HO_Rpt_MPRreport : BasePage
         }
     }
     protected void ShowData()
+
     {
+
+
         try
         {
             long projectID = Convert.ToInt64(ddlproject.SelectedValue);
-            DateTime startDate = Convert.ToDateTime(txtStartDate.Text);
-            DateTime endDate = Convert.ToDateTime(txtEndDate.Text);
+            int month = Convert.ToInt32(ddlmonth.SelectedValue);
+            int year = Convert.ToInt32(ddlyear.SelectedValue);
 
-            //int month = Convert.ToInt32(ddlmonth.SelectedValue);
-            //int year = Convert.ToInt32(ddlyear.SelectedValue);
-            //DateTime passedDate = new DateTime(year, month, 1);
+            DateTime passedDate = new DateTime(year, month, 1);
 
             using (var connection = new SqlConnection(ConfigurationManager.ConnectionStrings["NIELITMISContext"].ConnectionString))
             {
@@ -382,23 +268,7 @@ public partial class HO_Rpt_MPRreport : BasePage
                     command.CommandType = CommandType.StoredProcedure;
                     command.Parameters.Clear();
                     command.Parameters.AddWithValue("@projectId", projectID);
-                    command.Parameters.AddWithValue("@startDate", startDate);
-                    command.Parameters.AddWithValue("@endDate", endDate);
-
-                    command.Parameters.AddWithValue("@Gender",
-                        ddlgender.SelectedValue == "0"
-                            ? (object)DBNull.Value
-                            : ddlgender.SelectedValue);
-
-                    command.Parameters.AddWithValue("@Category",
-                        ddlCategory.SelectedValue == "0"
-                            ? (object)DBNull.Value
-                            : ddlCategory.SelectedValue);
-                    //command.Parameters.AddWithValue("@year", Convert.ToDateTime(ddlyear.Text));
-                    //command.Parameters.AddWithValue("@month", Convert.ToDateTime(ddlmonth.Text));
-
-                    //command.Parameters.AddWithValue("@centre_ID", ddlinstitute.SelectedValue);
-
+                    command.Parameters.AddWithValue("@passedDate", passedDate);
                     DataSet ds = new DataSet();
                     using (SqlDataAdapter da = new SqlDataAdapter(command))
                     {
@@ -432,11 +302,11 @@ public partial class HO_Rpt_MPRreport : BasePage
                             tr.Cells.Add(tdCentreName);
 
                             // courseID
-                            TableCell tdCourseID = new TableCell();
-                            tdCourseID.Width = Unit.Percentage(10);
-                            tdCourseID.Text = string.IsNullOrEmpty(ds.Tables[0].Rows[i]["CourseID"].ToString()) ? "-" : ds.Tables[0].Rows[i]["CourseID"].ToString();
-                            tdCourseID.HorizontalAlign = HorizontalAlign.Left;
-                            tr.Cells.Add(tdCourseID);
+                            //TableCell tdCourseID = new TableCell();
+                          //  tdCourseID.Width = Unit.Percentage(10);
+                          //  tdCourseID.Text = string.IsNullOrEmpty(ds.Tables[0].Rows[i]["CourseID"].ToString()) ? "-" : ds.Tables[0].Rows[i]["CourseID"].ToString();
+                          //  tdCourseID.HorizontalAlign = HorizontalAlign.Left;
+                         //   tr.Cells.Add(tdCourseID);
 
 
                             // courseName
@@ -461,10 +331,10 @@ public partial class HO_Rpt_MPRreport : BasePage
                             tr.Cells.Add(tdcourseDurationInHrs);
 
                             // totalRegistered  
-                            TableCell tdtotalRegistered = new TableCell();
-                            tdtotalRegistered.Width = Unit.Percentage(5);
-                            tdtotalRegistered.Text = string.IsNullOrEmpty(ds.Tables[0].Rows[i]["totalRegistered"].ToString()) ? "-" : ds.Tables[0].Rows[i]["totalRegistered"].ToString();
-                            tdtotalRegistered.HorizontalAlign = HorizontalAlign.Left;
+                            TableCell tdtotalRegistered  = new TableCell();
+                            tdtotalRegistered .Width = Unit.Percentage(5);
+                            tdtotalRegistered .Text = string.IsNullOrEmpty(ds.Tables[0].Rows[i]["totalRegistered"].ToString()) ? "-" : ds.Tables[0].Rows[i]["totalRegistered"].ToString();
+                            tdtotalRegistered .HorizontalAlign = HorizontalAlign.Left;
                             tr.Cells.Add(tdtotalRegistered);
 
                             // totalUndergoing 
@@ -498,6 +368,14 @@ public partial class HO_Rpt_MPRreport : BasePage
                             tbl.Rows.Add(tr);
                         }
                     }
+                    else
+                        gvMain.DataSource = null;
+                    gvMain.Visible = false;
+                    uPnlGrid.Update();
+                    PagingBar1.Visible = false;
+                    btnDownload.Visible = false;
+                    lblMessage.Visible = true;
+                    lblMessage.Text = ds.Tables[0].Rows.Count == 0 ? "No record found." : "";
                 }
             }
         }
@@ -516,8 +394,12 @@ public partial class HO_Rpt_MPRreport : BasePage
             TableHeaderCell tc1 = new TableHeaderCell();
             tc1.Width = Unit.Percentage(100);
 
-            tc1.ColumnSpan = 22;
-            tc1.Text = "Monthly Progress Report of MIS";
+            tc1.ColumnSpan = 11;
+            string projectName = ddlproject.SelectedItem.Text;
+            string monthName = ddlmonth.SelectedItem.Text;
+            string year = ddlyear.SelectedItem.Text;
+
+            tc1.Text = "Monthly Progress Report of MIS for '" + projectName + "' for "+ monthName+","+year ;
 
             tc1.HorizontalAlign = HorizontalAlign.Center;
             th1.Cells.Add(tc1);
@@ -555,11 +437,11 @@ public partial class HO_Rpt_MPRreport : BasePage
             th.Cells.Add(thcentreName);
 
             // course ID
-            TableHeaderCell thcourseID = new TableHeaderCell();
-            thcourseID.Width = Unit.Percentage(5);
-            thcourseID.Text = "Course ID";
-            thcourseID.HorizontalAlign = HorizontalAlign.Center;
-            th.Cells.Add(thcourseID);
+          //  TableHeaderCell thcourseID = new TableHeaderCell();
+         //   thcourseID.Width = Unit.Percentage(5);
+         //   thcourseID.Text = "Course ID";
+        //    thcourseID.HorizontalAlign = HorizontalAlign.Center;
+        //    th.Cells.Add(thcourseID);
 
             // course Name
             TableHeaderCell thcourseName = new TableHeaderCell();
@@ -617,7 +499,7 @@ public partial class HO_Rpt_MPRreport : BasePage
             thtotalDropOut.HorizontalAlign = HorizontalAlign.Center;
             th.Cells.Add(thtotalDropOut);
 
-            tbl.Rows.Add(th);
+              tbl.Rows.Add(th);
         }
         catch (Exception ex)
         {
@@ -626,18 +508,15 @@ public partial class HO_Rpt_MPRreport : BasePage
     }
     protected void btnClear_Click(object sender, EventArgs e)
     {
-        //gvMain.DataSource = null;
-        //gvMain.DataBind();
+     
         gvMain.Visible = false;
         DataTable dt = new DataTable();
         lblMessage.Text = string.Empty;
         lblerror.Visible = false;
         ddlproject.SelectedIndex = 0;
 
-        //ddlyear.SelectedIndex = 0;
-        //ddlmonth.SelectedIndex = 0;
-        txtStartDate.Text = string.Empty;
-        txtEndDate.Text = string.Empty;
+        ddlyear.SelectedIndex = 0;
+        ddlmonth.SelectedIndex = 0;
 
         gvMain.DataSource = null;
         gvMain.Visible = false;
@@ -647,16 +526,35 @@ public partial class HO_Rpt_MPRreport : BasePage
 
 
         btnDownload.Visible = false;
-        //btnDownloadpdf.Visible = false;
-
         btnShowData.Visible = true;
         lblMessage.Visible = false;
-        //ddlinstitute.Items.Clear();
-        // clear in the case of  HO
-        //if (checkUser())
-        //{
-        //    ddlinstitute.Items.Clear();
-        //    ddlinstitute.Items.Insert(0, "--Select Institute--");
-        //}
+       
+    }
+
+
+    protected void ddlproject_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        btnDownload.Visible=false;
+        gvMain.Visible = false;
+        PagingBar1.Visible = false;
+        lblMessage.Visible = false;
+    }
+
+    protected void ddlyear_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        btnDownload.Visible = false;
+        gvMain.Visible = false;
+        PagingBar1.Visible = false;
+        lblMessage.Visible = false;
+
+    }
+
+    protected void ddlmonth_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        btnDownload.Visible = false;
+        gvMain.Visible = false;
+        PagingBar1.Visible = false;
+        lblMessage.Visible = false;
+
     }
 }

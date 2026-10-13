@@ -2,13 +2,13 @@
 using System.Data;
 using System.Data.Objects;
 using System.Data.OleDb;
-using System.Data.SqlClient;
 using System.IO;
 using System.Linq;
 using System.Web.UI;
 using EConnect;
 using EConnect.DAL;
 using EConnect.Utils.Data;
+using System.Data.SqlClient;
 
 public partial class DownloadSettlementFile : BasePage
 {
@@ -163,7 +163,7 @@ public partial class DownloadSettlementFile : BasePage
                 //             responseStatus + "' and  d.Status_ID = " + paymentStatusPaid +
                 //             " and ol.Response_Status_Message is not null  and  d.Online_Transaction_ID is not null " +
                 //             " and REPLACE(CONVERT(VARCHAR,ol.Response_Date,106),' ','-') = '" + txtDateFrom.Text.Trim() + "'";
-
+                //DataTable dtTbl = DbUtility.GetDataTable(sql, new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
                 //December_2024
                 SqlParameter[] param1 = { new SqlParameter("@responseStatus", responseStatus),
                                             new SqlParameter("@paymentStatusPaid", paymentStatusPaid),
@@ -173,10 +173,11 @@ public partial class DownloadSettlementFile : BasePage
                              " CAST(ol.Amount as decimal(10,2)) as txn_amount ,CONVERT(VARCHAR,ol.Response_Date, 112) AS txn_date " +
                              " from Online_Transaction ol , Demand_Note d " +
                              " where ol.Demand_Note_ID = d.ID and ol.Response_Status_Code = " +
-                             " @responseStatus and  d.Status_ID = @paymentStatusPaid " + 
+                             " @responseStatus and  d.Status_ID = @paymentStatusPaid " +
                              " and ol.Response_Status_Message is not null  and  d.Online_Transaction_ID is not null " +
                              " and REPLACE(CONVERT(VARCHAR,ol.Response_Date,106),' ','-') = @fromDate ";
                 DataTable dtTbl = DbUtility.GetDataTable(sql, new EConnect.Connections.SqlCon(), param1, CommandType.Text, false);
+
                 if (dtTbl.Rows.Count > 0)
                 {
                     foreach (DataRow dtrow in dtTbl.Rows)
@@ -261,7 +262,7 @@ public partial class DownloadSettlementFile : BasePage
                 //             responseStatus + "' and  d.Status_ID = " + paymentStatusPending +
                 //             " and ol.Response_Status_Message is not null  and  d.Online_Transaction_ID is  null " +
                 //             " and REPLACE(CONVERT(VARCHAR,ol.Response_Date,106),' ','-') = '" + txtDateFrom.Text.Trim() + "'";
-
+                //DataTable dtTbl = DbUtility.GetDataTable(sql, new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
                 //December_2024
                 SqlParameter[] param2 = { new SqlParameter("@responseStatus", responseStatus),
                                             new SqlParameter("@paymentStatusPending", paymentStatusPending),
@@ -275,6 +276,7 @@ public partial class DownloadSettlementFile : BasePage
                             " and ol.Response_Status_Message is not null  and  d.Online_Transaction_ID is  null " +
                             " and REPLACE(CONVERT(VARCHAR,ol.Response_Date,106),' ','-') = @fromDate ";
                 DataTable dtTbl = DbUtility.GetDataTable(sql, new EConnect.Connections.SqlCon(), param2, CommandType.Text, false);
+
                 if (dtTbl.Rows.Count > 0)
                 {
                     foreach (DataRow dtrow in dtTbl.Rows)

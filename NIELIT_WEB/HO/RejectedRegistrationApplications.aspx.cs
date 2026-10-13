@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SqlClient;                                                    //November_2024
+using System.Data.SqlClient;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -15,7 +15,7 @@ using EConnect.Utils.Common;
 
 public partial class RejectedRegistrationApplications : BasePage
 {
-    String strMessage = string.Empty;    
+    String strMessage = string.Empty;
     Table tbl = new Table();
     UserType loginUserType;
     Int64 entityID = 0;
@@ -28,7 +28,7 @@ public partial class RejectedRegistrationApplications : BasePage
         Response.AddHeader("Progra", "no-cache");
         Response.Expires = -1500;
         try
-        {           
+        {
             if (IsSessionAlive() == false)
                 Response.Redirect("../Index.aspx");
             currentRoleId = Convert.ToInt32(Session["RoleID"]);
@@ -85,7 +85,7 @@ public partial class RejectedRegistrationApplications : BasePage
     public void bindCourse()
     {
         try
-        {      
+        {
             using (var context = new EConnectContext())
             {
                 Int32 courseTypeID = Convert.ToInt32(enmCourseType.CertificationCourse);
@@ -93,7 +93,7 @@ public partial class RejectedRegistrationApplications : BasePage
                 ListItem lst = new ListItem("--Select One--", "0");
                 var courses = from s in context.Courses
                               where s.CourseTypeID == courseTypeID
-                              select new { ValueField = s.ID, TextField = s.Name +" ("+s.Code +")"};
+                              select new { ValueField = s.ID, TextField = s.Name + " (" + s.Code + ")" };
                 if (currentRoleId == Convert.ToInt32(enmRole.CourseWiseHeadOffice))
                 {
                     var roleCourses = context.CourseWiseUserMappings.Where(a => a.UserNo == loginUserNo).Select(k => k.CourseID).Distinct();
@@ -130,13 +130,13 @@ public partial class RejectedRegistrationApplications : BasePage
     public void bindCandidateType()
     {
         try
-        {          
+        {
             using (var context = new EConnectContext())
             {
                 EnumUtility.BindListObject(ref ddlCandidateType, typeof(EConnect.NIELIT.enmApplicantType), new ListItem("--Select One--", "0"));
             }
         }
-        catch (Exception ex){ ShowAlert(ex.Message);}
+        catch (Exception ex) { ShowAlert(ex.Message); }
     }
     public void bindBatchNumber(int CourseId, int CandidateTypeId)
     {
@@ -146,7 +146,7 @@ public partial class RejectedRegistrationApplications : BasePage
             {
                 ListItem lst = new ListItem("--Select One--", "0");
                 Int32 ApplicationStatus = 0;
-                
+
                 if (ddlApplStatus.SelectedValue == "K")
                 {
                     ApplicationStatus = Convert.ToInt32(enmCourseApplicationStatus.KeptInAbeyance);
@@ -176,10 +176,10 @@ public partial class RejectedRegistrationApplications : BasePage
                                           && bi.StatusID == ApplicationStatus && bi.IsKeptInAbeyance == true)
                                    select new { ValueField = b.ID, TextField = b.Number }).Distinct();
                     EConnect.Utils.Common.ControlUtility.BindListObject(ddlBatchNumber, courses, lst);
-                }               
+                }
             }
         }
-        catch (Exception ex) { ShowAlert(ex.Message);}
+        catch (Exception ex) { ShowAlert(ex.Message); }
     }
     protected void ShowEditMode()
     {
@@ -268,7 +268,7 @@ public partial class RejectedRegistrationApplications : BasePage
     {
         try
         {
-            lblError.Visible = false;           
+            lblError.Visible = false;
             //this is the sample code how to bind the grid control                                 
             int courseId = 0;
             int BatchId = 0;
@@ -679,14 +679,10 @@ public partial class RejectedRegistrationApplications : BasePage
                     else
                     {
                         batchItemID = Convert.ToInt32(Request.QueryString["batchItemID"]);
-
-                        //November_2024
                         SqlParameter[] param1 = { new SqlParameter("@batchItemID", batchItemID) };
 
                         //context.Database.ExecuteSqlCommand("delete from Batch_Item_Deficiency_Detail  where Batch_Item_ID='" + batchItemID + "'");
-                        //November_2024
-                        context.Database.ExecuteSqlCommand("delete from Batch_Item_Deficiency_Detail  where Batch_Item_ID=@batchItemID", param1);                    
-
+                        context.Database.ExecuteSqlCommand("delete from Batch_Item_Deficiency_Detail  where Batch_Item_ID=@batchItemID",param1);
 
                         BatchItem batchItem = context.BatchItems.Find(batchItemID);
                         batchItem.KeptInAbeyanceReason = txtDescription.Text;
@@ -747,7 +743,7 @@ public partial class RejectedRegistrationApplications : BasePage
                         allowSendingSms = true;
                     //mobile message
                     //mobileMsg = "Your application with application number:- " + cr.Number + " has been received by NIELIT,but your application has been kept in abeyance due to some deficiency found in your application.So please check your e-mail or check your application status to know the deficiency details.";
-					 mobileMsg = "Your application with application number:- " + cr.Number + " has been received by NIELIT,but your application has been kept in abeyance due to some deficiency found in your application.So please check your e-mail or check your application status to know the deficiency details.-NIELIT";
+                    mobileMsg = "Your application with application number:- " + cr.Number + " has been received by NIELIT,but your application has been kept in abeyance due to some deficiency found in your application.So please check your e-mail or check your application status to know the deficiency details.-NIELIT";
                     //email message
                     msg.Append("Dear " + GetInitCap(cr.Salutation + " " + cr.Name) + ",<br/><br/>" + " Your online application number:- " + cr.Number + " dated " + cr.ApplicationDate.ToString("dd-MMM-yyyy") + " for registration in " + "<b style='color:red'>'" + cr.Course.Code + "'</b>" + " level has been received by NIELIT and <b style='color:red'> under </b> Kept in Abeyance " +
                     " due to following deficiencies found in your application form :- " + "<br/><br/> " + defficiencydetails.ToString());
@@ -776,7 +772,7 @@ public partial class RejectedRegistrationApplications : BasePage
                                 mail.Send();
                             }
                         }
-                        catch (Exception) {  }
+                        catch (Exception) { }
                     }
                     //sending Mobile Message
                     if (allowSendingSms == true)
@@ -786,7 +782,7 @@ public partial class RejectedRegistrationApplications : BasePage
                             //Sending Mobile Message
                             if (mobileno != 0)
                             {
-                                EConnect.NIELIT.SMS message = new SMS(mobileMsg, mobileno.ToString(),"1307160931607212852", SmsServiceType.SignleSMS);
+                                EConnect.NIELIT.SMS message = new SMS(mobileMsg, mobileno.ToString(), "1307160931607212852", SmsServiceType.SignleSMS);
                                 int sentMessageCount;
                                 message.sendSingleSMS(out sentMessageCount);
                             }
@@ -905,8 +901,8 @@ public partial class RejectedRegistrationApplications : BasePage
                 if (evnt.SendSms == true)
                     allowSendingSms = true;
                 //mobile message
-               // mobileMsg = " Your application with  application number:- " + cr.Number + " has been received by NIELIT and has been successfully verified.";
-			    mobileMsg = "Your application with  application number:- " + cr.Number + "  has been received by NIELIT and has been successfully verified.-NIELIT";
+                // mobileMsg = " Your application with  application number:- " + cr.Number + " has been received by NIELIT and has been successfully verified.";
+                mobileMsg = "Your application with  application number:- " + cr.Number + "  has been received by NIELIT and has been successfully verified.-NIELIT";
                 //email message
                 msg = " Dear " + GetInitCap(cr.Salutation + " " + cr.Name) + ",<br/><br/>" + " Your online application number:-  " + cr.Number + " dated " + cr.ApplicationDate.ToString("dd-MMM-yyyy") + " for registration in " + "<b style='color:red'>'" + cr.Course.Code + "'</b>" + " level has been successfully received by NIELIT " +
                       " and your application has been successfully verified by NIELIT by resolving the deficiencies found in your application form.<br/><br/>" +
@@ -932,7 +928,7 @@ public partial class RejectedRegistrationApplications : BasePage
                         //Sending Mobile Message
                         if (mobileno != 0)
                         {
-                            EConnect.NIELIT.SMS message = new SMS(mobileMsg, mobileno.ToString(),"1307161053039898101", SmsServiceType.SignleSMS);
+                            EConnect.NIELIT.SMS message = new SMS(mobileMsg, mobileno.ToString(), "1307161053039898101", SmsServiceType.SignleSMS);
                             int sentMessageCount;
                             message.sendSingleSMS(out sentMessageCount);
                         }
@@ -1039,7 +1035,7 @@ public partial class RejectedRegistrationApplications : BasePage
                         allowSendingSms = true;
                     //mobile message
                     //mobileMsg = " Your application with application number:- " + cr.Number + " has been successfully received by NIELIT but your application has been rejected by NIELIT due to some reasons.So please check your e-mail regarding this.";
-					mobileMsg = " Your application with application number:- " + cr.Number + " has been successfully received by NIELIT but your application has been rejected by NIELIT due to some reasons.So please check your e-mail regarding this.-NIELIT";
+                    mobileMsg = " Your application with application number:- " + cr.Number + " has been successfully received by NIELIT but your application has been rejected by NIELIT due to some reasons.So please check your e-mail regarding this.-NIELIT";
                     //email message
                     msg = " Dear " + GetInitCap(cr.Salutation + " " + cr.Name) + ",<br/><br/>" + " Your online application number:- " + cr.Number + " dated " + cr.ApplicationDate.ToString("dd-MMM-yyyy") + " for registration in " + "<b style='color:red'>'" + cr.Course.Code + "'</b>" + " level has been received by NIELIT " +
                           ", but your application has been rejected by NIELIT because of the following reason:- " + GetInitCap(batch.RejectedReason.ToString()) + " Your deficiency details are as followed :- <br/> " + defficiencydetails.ToString() + "<br/> Please contact the Registration Wing, NIELIT for more details.<br/><br/>" +
@@ -1065,7 +1061,7 @@ public partial class RejectedRegistrationApplications : BasePage
                             //Sending Mobile Message
                             if (mobileno != 0)
                             {
-                                EConnect.NIELIT.SMS message = new SMS(mobileMsg, mobileno.ToString(),"1307160931607212852", SmsServiceType.SignleSMS);
+                                EConnect.NIELIT.SMS message = new SMS(mobileMsg, mobileno.ToString(), "1307160931607212852", SmsServiceType.SignleSMS);
                                 int sentMessageCount;
                                 message.sendSingleSMS(out sentMessageCount);
                             }

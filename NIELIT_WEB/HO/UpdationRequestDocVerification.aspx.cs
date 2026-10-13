@@ -3,15 +3,20 @@ using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
+using iTextSharp.text;
+using iTextSharp.text.pdf;
 using Org.BouncyCastle.Asn1.Ocsp;
 using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
+using System.IO;
 using System.Linq;
+using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+
 
 public partial class HO_UpdationRequestDocVerification : BasePage
 {
@@ -62,6 +67,11 @@ public partial class HO_UpdationRequestDocVerification : BasePage
                     LoadVerificationDetails();
                     LoadVerifiedDetails();
                     SetFinalSubmitVisibility();
+                    SetsentApprovalVisibility();
+                    SetDownloadDocumentsVisibility();
+                    SetHoldMailVisibility();
+
+
                 }
                 else if (Request.QueryString["Back"] == "1")
                 {
@@ -90,40 +100,13 @@ public partial class HO_UpdationRequestDocVerification : BasePage
 
     }
 
-    //private void BindCourse()
-    //{
-    //    try
-    //    {
-    //        using (EConnectContext context = new EConnectContext())
-    //        {
-    //            ListItem lst = new ListItem("--Select Course--", "0");
-
-    //            var course = context.Courses
-    //                                 .Where(c => c.CourseCategoryID == 1)
-    //                                 .OrderBy(c => c.ID)
-    //                                 .Select(c => new
-    //                                 {
-    //                                     ValueField = c.ID,
-    //                                     TextField = c.Name
-    //                                 });
-
-    //            EConnect.Utils.Common.ControlUtility.BindListObject(ddlCourse, course, lst);
-    //        }
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        ShowAlert("Error loading courses: " + ex.Message, true);
-    //    }
-    //}
-
 
     protected void BindGridView()
     {
         try
         {
             string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
-            // int courseID = Convert.ToInt32(ddlCourse.SelectedValue);
-            // int AnnexureNumber = Convert.ToInt32(ddlAnnexure.SelectedValue);
+            string searchString = ucSearchBar.SearchText.Trim().ToUpper();
             string sortOrder = ViewState["SortOrder"] != null ? ViewState["SortOrder"].ToString() : "ASC";
             string sortField = ViewState["SortField"] != null ? ViewState["SortField"].ToString() : "requestNo";
 
@@ -137,8 +120,8 @@ public partial class HO_UpdationRequestDocVerification : BasePage
             using (SqlCommand cmd = new SqlCommand("UpdationRequestDocument_display", con)) // Using stored procedure
             {
                 cmd.CommandType = CommandType.StoredProcedure;
-               // cmd.Parameters.AddWithValue("@CourseID", courseID);
-                // cmd.Parameters.AddWithValue("@Annx_nmber", AnnexureNumber);
+                //cmd.Parameters.AddWithValue("@CourseID", courseID);
+                //cmd.Parameters.AddWithValue("@Annx_nmber", AnnexureNumber);
                 cmd.Parameters.AddWithValue("@EntityID", Convert.ToInt64(Session["EntityID"]));
 
                 con.Open();
@@ -151,6 +134,20 @@ public partial class HO_UpdationRequestDocVerification : BasePage
             string sortExpression = sortField + " " + sortOrder;
             dt.DefaultView.Sort = sortExpression;
             dt = dt.DefaultView.ToTable();
+
+            // Apply search filter
+            if (!string.IsNullOrWhiteSpace(searchString))
+            {
+                var dv = dt.DefaultView;
+
+                string searchValue = searchString.Trim().Replace("'", "''");
+
+                dv.RowFilter =
+                    "Convert(AnnxNumb, 'System.String') LIKE '%" + searchValue + "%' " +
+                    "OR Status LIKE '%" + searchValue + "%'";
+
+                dt = dv.ToTable();
+            }
 
             // Add Serial Number Column if missing
             if (!dt.Columns.Contains("SNo"))
@@ -199,12 +196,39 @@ public partial class HO_UpdationRequestDocVerification : BasePage
         }
     }
 
+    protected void SearchBar_ApplySearch(object sender, EventArgs e)
+    {
+        try
+        {
+            PagingBar1.CurrentPageIndex = 0;
+            gvMain.PageIndex = PagingBar1.CurrentPageIndex;
+        }
+        catch (Exception ex)
+        {
+            ShowAlert(ex.Message, true);
+        }
+    }
+
+    protected void SearchBar_Reset(object sender, EventArgs e)
+    {
+        try
+        {
+            PagingBar1.CurrentPageIndex = 0;
+            gvMain.PageIndex = PagingBar1.CurrentPageIndex;
+        }
+        catch (Exception ex)
+        {
+            ShowAlert(ex.Message, true);
+        }
+    }
+
     private void LoadVerificationDetails()
     {
         try
         {
             btnMode.ViewMode = ToggleView.Mode.List;
             mltvTab.ActiveViewIndex = 1;
+            ucSearchBar.Visible = false;
             btnFinalSubmit.Text = "Final Submit";
             lblHeading.Text = "Document Verification for Candidate Updation Request";
             DataTable dt = new DataTable();
@@ -220,9 +244,10 @@ public partial class HO_UpdationRequestDocVerification : BasePage
 
             if (dt.Rows.Count > 0)
             {
-                lblCandidateID.Text = dt.Rows[0]["candID"].ToString();
+                lblregnNumber.Text = dt.Rows[0]["regnNo"].ToString();
                 lblRequestNo.Text = dt.Rows[0]["requestNo"].ToString();
                 lblAnnexureNumber.Text = dt.Rows[0]["annx_number"].ToString();
+                lblCourseLevel.Text = dt.Rows[0]["courseName"].ToString();
                 ViewState["CandidateID"] = dt.Rows[0]["candID"];
                 if (Convert.ToInt32(dt.Rows[0]["requestStatusID"]) == (int)enmCandidateUpdateRequestStatus.KeptinAbeyance)
                 {
@@ -284,7 +309,9 @@ public partial class HO_UpdationRequestDocVerification : BasePage
                                                          SET docsVerified = 1,
                                                              docsVerifiedOn = GETDATE(),
                                                              docsVerifiedBy = @EntityID,
+                                                             holdDate = null,
                                                              requestStatusID = @StatusID,
+                                                             UploadbyHO = 0,
                                                          remarks = @Remarks
                                                          WHERE ID = @ID", con))
                 {
@@ -297,6 +324,7 @@ public partial class HO_UpdationRequestDocVerification : BasePage
                 }
                 LoadVerifiedDetails();
                 LoadVerificationDetails();
+                
             }
 
             if (e.CommandName == "Reject")
@@ -334,19 +362,45 @@ public partial class HO_UpdationRequestDocVerification : BasePage
 
                     con.Open();
                     cmd.ExecuteNonQuery();
-                    long candidateID = Convert.ToInt64(lblCandidateID.Text);
+                    long RegistrtionNumber = Convert.ToInt64(lblregnNumber.Text);
                     long requestNumber = Convert.ToInt64(lblRequestNo.Text);
-                    SendRegistrationUpdationRejectionMail(candidateID, requestNumber);
+                    SendRegistrationUpdationRejectionMail(RegistrtionNumber, requestNumber);
                 }
 
                 LoadVerifiedDetails();
                 LoadVerificationDetails();
             }
 
-				if (e.CommandName == "Hold")
+            if (e.CommandName == "Hold")
             {
                 int id = Convert.ToInt32(e.CommandArgument);
                 long entityID = Convert.ToInt64(Session["EntityID"]);
+
+                // Check whether this particular field was re-uploaded by HO
+                string connStr1 = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
+
+                using (SqlConnection con = new SqlConnection(connStr1))
+                using (SqlCommand checkCmd = new SqlCommand(@"
+                                                              SELECT COUNT(1)
+                                                             FROM candUpdateRequest
+                                                             WHERE ID = @ID
+                                                               AND ISNULL(UploadbyHO, 0) = 1
+                                                               AND ISNULL(reUploadDocument, 0) = 3", con))
+                {
+                    checkCmd.Parameters.Add("@ID", SqlDbType.BigInt).Value = id;
+
+                    con.Open();
+
+                    int count = Convert.ToInt32(checkCmd.ExecuteScalar());
+
+                    if (count > 0)
+                    {                       
+                        ScriptManager.RegisterStartupScript(this, GetType(), "msg",
+                            "alert('This document has been re-uploaded by HO and cannot be put on hold again.');",
+                            true);
+                        return;
+                    }
+                }
 
                 GridViewRow row = ((Button)e.CommandSource).NamingContainer as GridViewRow;
                 TextBox txtRemark = (TextBox)row.FindControl("txtRemark");
@@ -368,6 +422,12 @@ public partial class HO_UpdationRequestDocVerification : BasePage
                                                          SET docsVerified = NULL,
                                                              docsVerifiedOn = NULL,
                                                              docsVerifiedBy = NULL,
+                                                              holdDate = getdate(),
+                                                              reUploadDocument = CASE
+                                WHEN ISNULL(reUploadDocument, 0) = 1 THEN 2
+                                ELSE 0
+                            END,
+                                                                UploadbyHO = 0,
                                                              requestStatusID = @StatusID,
                                                              remarks = @Remarks
                                                          WHERE ID = @ID", con))
@@ -378,16 +438,17 @@ public partial class HO_UpdationRequestDocVerification : BasePage
 
                     con.Open();
                     cmd.ExecuteNonQuery();
-                    long candidateID = Convert.ToInt64(lblCandidateID.Text);
-                    long requestNumber = Convert.ToInt64(lblRequestNo.Text);
-                    SendRegistrationUpdationRejectionMail(candidateID, requestNumber);
+                    //long RegistrtionNumber = Convert.ToInt64(lblregnNumber.Text);
+                    //long requestNumber = Convert.ToInt64(lblRequestNo.Text);
+                    //SendRegistrationUpdationHoldMail(RegistrtionNumber, requestNumber);
                 }
 
                 LoadVerifiedDetails();
                 LoadVerificationDetails();
-            }           
-            
-             SetFinalSubmitVisibility();
+            }
+            SetsentApprovalVisibility();
+            SetFinalSubmitVisibility();
+            SetHoldMailVisibility();
 
 
         }
@@ -457,45 +518,6 @@ public partial class HO_UpdationRequestDocVerification : BasePage
             Response.Redirect("UpdationRequestDocVerification.aspx", true);
         }
     }
-
-
-     //protected void btnView_Click(object sender, EventArgs e)
-    //{
-    //    try
-    //    {
-    //        Session["CourseID"] = ddlCourse.SelectedValue;
-    //        Session["Annexure"] = ddlAnnexure.SelectedValue;
-    //        BindGridView();
-    //        divGrid.Visible = true;
-    //        divNavigation.Visible = true;
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        ShowAlert(ex.Message, true);
-    //    }
-    //}
-
-    //protected void btnReset_Click(object sender, EventArgs e)
-    //{
-    //    try
-    //    {
-    //        ddlCourse.SelectedIndex = 0;
-    //        ddlAnnexure.SelectedIndex = 0;
-
-    //        gvMain.DataSource = null;
-    //        gvMain.DataBind();
-
-    //        divGrid.Visible = false;
-    //        divNavigation.Visible = false;
-
-
-
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        ShowAlert(ex.Message, true);
-    //    }
-    //}
 
     protected void gvMain_RowDataBound(object sender, GridViewRowEventArgs e)
     {
@@ -568,6 +590,44 @@ public partial class HO_UpdationRequestDocVerification : BasePage
     {
         try
         {
+            Int64 requestNo = Convert.ToInt32(Request.QueryString["Key"]);
+
+            // Check E-file Number
+            if (string.IsNullOrWhiteSpace(txtEfileNumber.Text))
+            {
+                ShowAlert("Please enter E-file Number.", true);
+                txtEfileNumber.Focus();
+                return;
+            }
+
+            // Validate E-file Number
+            string efileNumber = txtEfileNumber.Text.Trim();
+
+            // E-file Number: only letters, numbers, / and -
+            if (!System.Text.RegularExpressions.Regex.IsMatch(efileNumber, @"^[A-Za-z0-9/-]+$"))
+            { 
+                ShowAlert("Please enter a valid E-file Number.", true);
+                txtEfileNumber.Focus();
+                return;
+            }
+
+            // Check Approval Date
+            if (string.IsNullOrWhiteSpace(txtApprovalDate.Text))
+            {
+                ShowAlert("Please enter Approval Date.", true);
+                txtApprovalDate.Focus();
+                return;
+            }
+
+            // Validate Approval Date
+            DateTime approvalDate; 
+            if (!DateTime.TryParse(txtApprovalDate.Text.Trim(), out approvalDate))
+            { 
+                ShowAlert("Please enter a valid Approval Date.", true);
+                txtApprovalDate.Focus();
+                return; 
+            }
+
             int result = 0;
 
             using (SqlConnection con = new SqlConnection(ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString))
@@ -595,6 +655,23 @@ public partial class HO_UpdationRequestDocVerification : BasePage
                 return;
             }
 
+            using (SqlConnection con = new SqlConnection(ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString))
+            using (SqlCommand cmd = new SqlCommand(@"
+                    UPDATE candUpdateRequest
+                    SET 
+                        Efile_Number = @Efile_Number,
+                        approvalDate = @approvalDate
+                    WHERE requestNo = @RequestNo
+                                    ", con))
+                    {
+                        cmd.Parameters.AddWithValue("@Efile_Number", txtEfileNumber.Text.Trim());
+                        cmd.Parameters.AddWithValue("@approvalDate", approvalDate);
+                        cmd.Parameters.AddWithValue("@RequestNo", requestNo);
+                    
+                        con.Open();
+                        cmd.ExecuteNonQuery();
+                    }
+
             ScriptManager.RegisterStartupScript(
                 this,
                 this.GetType(),
@@ -610,60 +687,111 @@ public partial class HO_UpdationRequestDocVerification : BasePage
         }
     }
 
-   //protected void BtnKeepOnHold_Click(object sender, EventArgs e)
-    //{
-    //    try
-    //    {
-    //        Int32 App_Status_keptinHold = Convert.ToInt32(enmCandidateUpdateRequestStatus.KeptinAbeyance);
-    //        long requestNo = Convert.ToInt64(Request.QueryString["Key"]);
-    //        long entityID = Convert.ToInt64(Session["EntityID"]);
-
-    //        string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
-    //        using (SqlConnection con = new SqlConnection(connStr))
-    //        using (SqlCommand cmd = new SqlCommand(@"
-    //        UPDATE candUpdateRequest
-    //        SET requestStatusID = @StatusID,
-    //        remarks = 'Request kept on hold',
-    //        docsVerified = 0,
-    //        docsVerifiedOn = NULL,
-    //        docsVerifiedBy = NULL
-    //        WHERE requestNo = @RequestNo", con))
-    //        {
-    //            cmd.Parameters.Add("@StatusID", SqlDbType.Int).Value = App_Status_keptinHold;
-    //            cmd.Parameters.Add("@RequestNo", SqlDbType.BigInt).Value = requestNo;
-    //            //cmd.Parameters.Add("@EntityID", SqlDbType.BigInt).Value = entityID;
-    //            con.Open();
-    //            cmd.ExecuteNonQuery();
-    //        }
-
-    //        Session["FlashMessage"] = "Request has been kept on hold.";
-    //        Response.Redirect("UpdationRequestDocVerification.aspx");
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        ShowAlert(ex.Message, true);
-    //    }
-    //}
-    private void SetFinalSubmitVisibility()
+    private void SetsentApprovalVisibility()
     {
         string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
 
         using (SqlConnection con = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(@"
-        SELECT COUNT(*)
+        SELECT 
+            COUNT(*) AS TotalRecords,
+            SUM(CASE 
+                    WHEN ISNULL(docsVerified, 0) = 1 
+                         AND requestStatusID = @VerifiedStatus
+                    THEN 1 
+                    ELSE 0 
+                END) AS VerifiedRecords,
+            SUM(CASE 
+                    WHEN ISNULL(sentForApproval, 0) = 1 
+                    THEN 1 
+                    ELSE 0 
+                END) AS SentRecords
         FROM candUpdateRequest
-        WHERE RequestNo = @RequestNo and requestFinalised = 1
-          AND requestStatusID not in (13,14);", con))
+        WHERE RequestNo = @RequestNo
+          AND requestFinalised = 1
+          AND ISNULL(whetherDiscarded, 0) = 0", con))
         {
-            cmd.Parameters.AddWithValue("@RequestNo", Convert.ToInt64(Request.QueryString["Key"]));
+            cmd.Parameters.Add("@RequestNo", SqlDbType.BigInt).Value =
+                Convert.ToInt64(Request.QueryString["Key"]);
+
+            cmd.Parameters.Add("@VerifiedStatus", SqlDbType.Int).Value =
+                Convert.ToInt32(enmCandidateUpdateRequestStatus.ApplicationVerified);
 
             con.Open();
 
-            int pending = Convert.ToInt32(cmd.ExecuteScalar());
-            if (pending == 0)
-                btnFinalSubmit.Visible = true;
-            else
-                btnFinalSubmit.Visible = false;
+            using (SqlDataReader reader = cmd.ExecuteReader())
+            {
+                if (reader.Read())
+                {
+                    int totalRecords = Convert.ToInt32(reader["TotalRecords"]);
+                    int verifiedRecords = reader["VerifiedRecords"] == DBNull.Value
+                        ? 0
+                        : Convert.ToInt32(reader["VerifiedRecords"]);
+
+                    int sentRecords = reader["SentRecords"] == DBNull.Value
+                        ? 0
+                        : Convert.ToInt32(reader["SentRecords"]);
+
+                    if (totalRecords > 0 &&
+                        totalRecords == verifiedRecords &&
+                        sentRecords == 0)
+                    {
+                        btnSentApproval.Visible = true;
+                    }
+                    else
+                    {
+                        btnSentApproval.Visible = false;
+                    }
+                }
+                else
+                {
+                    btnSentApproval.Visible = false;
+                }
+            }
+        }
+    }
+
+    private void SetFinalSubmitVisibility()
+    {
+        string connStr = ConfigurationManager
+            .ConnectionStrings["EConnectContext"]
+            .ConnectionString;
+
+        using (SqlConnection con = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(@"
+        SELECT  
+            COUNT(*) AS TotalRecords, 
+            SUM(CASE 
+                    WHEN ISNULL(sentForApproval, 0) = 1 
+                    THEN 1 
+                    ELSE 0 
+                END) AS SentRecords 
+        FROM candUpdateRequest 
+        WHERE RequestNo = @RequestNo
+          AND requestFinalised = 1
+          AND ISNULL(whetherDiscarded, 0) = 0;", con))
+        {
+            cmd.Parameters.AddWithValue(
+                "@RequestNo",
+                Convert.ToInt64(Request.QueryString["Key"])
+            );
+
+            con.Open();
+
+            using (SqlDataReader reader = cmd.ExecuteReader())
+            {
+                if (reader.Read())
+                {
+                    int totalRecords = Convert.ToInt32(reader["TotalRecords"]);
+                    int sentRecords = Convert.ToInt32(reader["SentRecords"]);
+
+                    bool allSentForApproval =
+                        totalRecords > 0 &&
+                        totalRecords == sentRecords;
+                    btnFinalSubmit.Visible = allSentForApproval;                   
+                    pnlApprovalDetails.Visible = allSentForApproval;
+                }
+            }
         }
     }
 
@@ -675,10 +803,10 @@ public partial class HO_UpdationRequestDocVerification : BasePage
             {
                 bool allowSendingEmail = false;
 
-                var evnt = context.NotificationEvent.Find(
-                    Convert.ToInt32(enmNotificationEvents.AftersubmittingtheRegistrationUpdationCorrectionform));
+                //var evnt = context.NotificationEvent.Find(
+                   // Convert.ToInt32(enmNotificationEvents.AftersubmittingtheRegistrationUpdationCorrectionform));
 
-                if (evnt != null && evnt.SendEmail)
+                //if (evnt != null && evnt.SendEmail)
                     allowSendingEmail = true;
 
                 if (!allowSendingEmail)
@@ -728,6 +856,785 @@ public partial class HO_UpdationRequestDocVerification : BasePage
         catch
         {
             // Ignore email failures.
+        }
+    }
+
+    private bool SendRegistrationUpdationHoldMail(long candidateID, long requestNumber)
+    {
+        try
+        {
+            int App_Status_keptinHold = Convert.ToInt32(enmCandidateUpdateRequestStatus.KeptinAbeyance);
+
+            using (EConnectContext context = new EConnectContext())
+            {
+                bool allowSendingEmail = false;
+
+                var evnt = context.NotificationEvent.Find(Convert.ToInt32(enmNotificationEvents.AftersubmittingtheRegistrationUpdationCorrectionform));
+
+                if (evnt != null && evnt.SendEmail)
+                    allowSendingEmail = true;
+
+                if (!allowSendingEmail)
+                    return false;
+
+
+                // Get candidate details
+                var candidate = (from c in context.Candidates
+                                 join cd in context.CandidateContactDetails
+                                    on c.ID equals cd.CandidateID
+                                 where c.ID == candidateID
+                                 select new
+                                 {
+                                     Name = c.Salutation + " " + c.Name,
+                                     Email = cd.EmailAddress
+                                 }).FirstOrDefault();
+
+                if (candidate == null ||
+                    string.IsNullOrWhiteSpace(candidate.Email))
+                    return false;
+
+
+                // Get ALL held records which have NOT been mailed
+                var heldFields = (from r in context.candidateUpdateRequest
+                                  join u in context.UpdateRegnMasters
+                                    on r.updateFieldID equals u.ID
+                                  where r.candID == candidateID
+                                        && r.requestNo == requestNumber
+                                        && r.requestFinalised == true
+                                        && r.requestStatusID == App_Status_keptinHold                                        
+                                  select new
+                                  {
+                                      ID = r.ID,
+                                      FieldName = u.fieldName,
+                                      Remark = r.remarks
+                                  }).ToList();
+
+
+                // No pending hold records
+                if (heldFields.Count == 0)
+                    return false;
+
+
+                // Build email
+                string msg =
+                    "Dear " + GetInitCap(candidate.Name) + ",<br/><br/>" +
+
+                    "One or more documents submitted as part of your " +
+                    "Registration Updation Request have been kept on hold." +
+
+                    "<br/><br/>" +
+
+                    "<b>Request Number :</b> " +
+                    requestNumber +
+
+                    "<br/><br/>" +
+
+                    "<b>Hold Updation Details:</b>" +
+
+                    "<br/><br/>";
+
+
+                // Add all held fields
+                foreach (var field in heldFields)
+                {
+                    msg +=
+                        "<b>Updation Detail :</b> " +
+                        field.FieldName +
+
+                        "<br/>" +
+
+                        "<b>Remark :</b> " +
+                        field.Remark +
+
+                        "<br/><br/>";
+                }
+
+
+                msg +=
+                    "Kindly review the remarks, make the necessary corrections, " +
+                    "and submit the required documents again." +
+
+                    "<br/><br/>" +
+
+                    "Regards,<br/>NIELIT";
+
+                // Check candidate
+                if (candidate == null)
+                {
+                    throw new Exception("ERROR: candidate object is NULL.");
+                }
+
+                // Check candidate email
+                string recipientEmail = candidate.Email;
+
+                if (string.IsNullOrWhiteSpace(recipientEmail))
+                {
+                    throw new Exception("ERROR: candidate.Email is NULL or empty.");
+                }
+
+                // Check message
+                if (string.IsNullOrWhiteSpace(msg))
+                {
+                    throw new Exception("ERROR: msg is NULL or empty.");
+                }
+
+                // Remove accidental spaces
+                recipientEmail = recipientEmail.Trim();
+
+                // Send email
+                EConnect.NIELIT.Email mail =
+                    new EConnect.NIELIT.Email(
+                        "Registration Updation Request - Documents on Hold : NIELIT",
+                        msg,
+                        candidate.Email);
+
+                mail.Send();
+                context.SaveChanges();
+
+                return true;
+            }
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    //protected void btnSentApproval_Click(object sender, EventArgs e)
+    //{
+    //    try
+    //    {
+    //        long requestNo = Convert.ToInt64(Request.QueryString["Key"]);
+    //        Int32 App_Status_verified = Convert.ToInt32(enmCandidateUpdateRequestStatus.ApplicationVerified);
+    //        using (var db = new EConnectContext())
+    //        {
+    //            var records = db.candidateUpdateRequest
+    //                .Where(x =>
+    //                    x.requestNo == requestNo &&
+    //                    x.requestFinalised == true && x.requestStatusID == App_Status_verified && x.docsVerified == true &&
+    //                    x.whetherDiscarded == false)
+    //                .ToList();
+
+    //            if (records.Count == 0)
+    //            {
+    //                ShowAlert("No records found for this request.");
+    //                return;
+    //            }
+
+    //            foreach (var record in records)
+    //            {
+    //                record.sentForApproval = true;                    
+    //            }
+
+    //            db.SaveChanges();
+    //            SetFinalSubmitVisibility();
+    //            btnSentApproval.Visible = false;
+    //            pnlApprovalDetails.Visible = true;
+    //            ShowAlert("Request sent for approval successfully.");
+    //        }
+    //    }
+    //    catch (Exception ex)
+    //    {
+    //        ShowAlert(ex.Message);
+    //    }
+    //}
+
+    protected void btnSentApproval_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            long requestNo = Convert.ToInt64(Request.QueryString["Key"]);
+
+            int App_Status_verified = Convert.ToInt32(
+                enmCandidateUpdateRequestStatus.ApplicationVerified);
+
+            using (var db = new EConnectContext())
+            {
+                var records = db.candidateUpdateRequest
+                    .Where(x =>
+                        x.requestNo == requestNo &&
+                        x.requestFinalised == true &&
+                        x.whetherDiscarded == false)
+                    .ToList();
+
+                if (records.Count == 0)
+                {
+                    ShowAlert("No records found for this request.");
+                    return;
+                }
+
+                // Check whether ALL records are verified
+                bool allVerified = records.All(x =>
+                    x.requestStatusID == App_Status_verified &&
+                    x.docsVerified == true);
+
+                if (!allVerified)
+                {
+                    ShowAlert("All documents must be verified before sending the request for approval.");
+                    return;
+                }
+
+                // Check whether already sent
+                if (records.All(x => x.sentForApproval == true))
+                {
+                    ShowAlert("This request has already been sent for approval.");
+                    btnSentApproval.Visible = false;
+                    return;
+                }
+
+                foreach (var record in records)
+                {
+                    record.sentForApproval = true;
+                    record.requestStatusID = Convert.ToInt32(enmCandidateUpdateRequestStatus.ApplicationsentforApproval);
+                }
+
+                db.SaveChanges();                
+                SetFinalSubmitVisibility();
+                btnDownloadDocuments.Visible = true;
+                btnSentApproval.Visible = false;
+                pnlApprovalDetails.Visible = true;
+
+                ShowAlert("Request sent for approval successfully.");
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowAlert(ex.Message);
+        }
+    }
+
+    protected void btnDownloadDocuments_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            long requestNo = Convert.ToInt64(Request.QueryString["Key"]);
+
+            using (var db = new EConnectContext())
+            {
+                var records = db.candidateUpdateRequest
+                    .Where(x =>
+                        x.requestNo == requestNo &&
+                        x.requestFinalised == true &&
+                        x.whetherDiscarded == false)
+                    .OrderBy(x => x.ID)
+                    .ToList();
+
+                if (records.Count == 0)
+                {
+                    ShowAlert("No documents found for this request.");
+                    return;
+                }
+
+                // Create temporary PDF
+                string tempFile = Path.Combine(
+                    Server.MapPath("~/UploadedFiles/"),
+                    "Request_" + requestNo + "_Temp.pdf");
+
+                CreateRequestSummaryPdf(records, tempFile);
+
+                // Final PDF will be created in memory
+                using (MemoryStream outputStream = new MemoryStream())
+                {
+                    Document document = new Document();
+
+                    PdfCopy copy = new PdfCopy(
+                        document,
+                        outputStream);
+
+                    document.Open();
+
+
+                    AddPdfToCopy(copy, tempFile);
+
+                    foreach (var record in records)
+                    {
+                        if (string.IsNullOrWhiteSpace(record.FileUploadedPath))
+                            continue;
+
+                        string filePath = record.FileUploadedPath.Trim();
+                        string physicalPath;
+
+                        // If DB contains a physical path
+                        if (Path.IsPathRooted(filePath))
+                        {
+                            physicalPath = filePath;
+                        }
+                        else
+                        {
+                            // If DB contains a virtual path
+                            physicalPath = Server.MapPath(filePath);
+                        }
+
+                        if (!File.Exists(physicalPath))
+                            continue;
+
+                        AddPdfToCopy(copy, physicalPath);
+                    }
+
+                    document.Close();
+
+                    // Delete temporary summary PDF
+                    if (File.Exists(tempFile))
+                        File.Delete(tempFile);
+
+                    // ------------------------------------------------
+                    // Download final PDF
+                    // ------------------------------------------------
+
+                    byte[] pdfBytes = outputStream.ToArray();
+
+                    Response.Clear();
+                    Response.ContentType = "application/pdf";
+                    Response.AddHeader(
+                        "Content-Disposition",
+                        "attachment;filename=Candidate_Update_Request_"
+                        + requestNo + ".pdf");
+
+                    Response.OutputStream.Write(
+                        pdfBytes,
+                        0,
+                        pdfBytes.Length);
+
+                    Response.Flush();
+
+                    HttpContext.Current.ApplicationInstance.CompleteRequest();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowAlert("Error while generating PDF: " + ex.Message);
+        }
+    }
+
+    private void SetDownloadDocumentsVisibility()
+    {
+        try
+        {
+            long requestNo = Convert.ToInt64(Request.QueryString["Key"]);
+
+            int sentForApprovalStatus = Convert.ToInt32(
+                enmCandidateUpdateRequestStatus.ApplicationsentforApproval);
+
+            using (EConnectContext db = new EConnectContext())
+            {
+                bool isSentForApproval = db.candidateUpdateRequest
+                    .Any(x =>
+                        x.requestNo == requestNo &&
+                        x.requestFinalised == true &&
+                        x.whetherDiscarded == false &&
+                        x.sentForApproval == true &&
+                        x.requestStatusID == sentForApprovalStatus);
+
+                btnDownloadDocuments.Visible = isSentForApproval;
+            }
+        }
+        catch
+        {
+            btnDownloadDocuments.Visible = false;
+        }
+    }
+
+    private void AddPdfToCopy(
+     PdfCopy copy,
+     string filePath)
+    {
+        PdfReader reader = new PdfReader(filePath);
+
+        try
+        {
+            for (int page = 1; page <= reader.NumberOfPages; page++)
+            {
+                PdfImportedPage importedPage =
+                    copy.GetImportedPage(reader, page);
+
+                copy.AddPage(importedPage);
+            }
+        }
+        finally
+        {
+            reader.Close();
+        }
+    }
+
+    private void CreateRequestSummaryPdf(List<EConnect.NIELIT.candUpdateRequest> records, string outputPath)
+    {
+        using (EConnectContext db = new EConnectContext())
+        {
+            var courseID = records[0].courseID;
+
+            var courseName = db.Courses
+                .Where(x => x.ID == courseID)
+                .Select(x => x.Name)
+                .FirstOrDefault();
+
+            Document document = new Document(PageSize.A4, 40, 40, 40, 40);
+
+            //PdfWriter.GetInstance(
+            //    document,
+            //    new FileStream(outputPath, FileMode.Create));
+
+            using (FileStream fs = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                PdfWriter writer = PdfWriter.GetInstance(document, fs);
+
+                document.Open();
+
+                iTextSharp.text.Font titleFont =
+                    FontFactory.GetFont(
+                        FontFactory.HELVETICA_BOLD,
+                        16);
+
+                Paragraph title =
+                    new Paragraph(
+                        "CANDIDATE UPDATION REQUEST",
+                        titleFont);
+
+                title.Alignment = Element.ALIGN_CENTER;
+
+                document.Add(title);
+
+                document.Add(new Paragraph("\n"));
+
+                // ------------------------------------------------
+                // Request Details
+                // ------------------------------------------------
+
+                iTextSharp.text.Font headerFont =
+                    FontFactory.GetFont(
+                        FontFactory.HELVETICA_BOLD,
+                        11);
+
+                iTextSharp.text.Font normalFont =
+                    FontFactory.GetFont(
+                        FontFactory.HELVETICA,
+                        10);
+
+                PdfPTable requestTable =
+                    new PdfPTable(2);
+
+                requestTable.WidthPercentage = 100;
+
+                requestTable.SetWidths(
+                    new float[] { 35f, 65f });
+
+                AddCell(
+                    requestTable,
+                    "Request No",
+                    headerFont);
+
+                AddCell(
+                    requestTable,
+                    records[0].requestNo.ToString(),
+                    normalFont);
+
+                AddCell(
+                    requestTable,
+                    "Registration Number",
+                    headerFont);
+
+                AddCell(
+                    requestTable,
+                    records[0].regnNo,
+                    normalFont);
+
+                AddCell(
+                    requestTable,
+                    "Course",
+                    headerFont);
+
+                AddCell(
+                    requestTable,
+                    courseName ?? "",
+                    normalFont);
+
+                document.Add(requestTable);
+
+                document.Add(
+                    new Paragraph("\n"));
+
+                // ------------------------------------------------
+                // Updated Details
+                // ------------------------------------------------
+
+                Paragraph updatedHeading =
+                    new Paragraph(
+                        "Requested Updations",
+                        headerFont);
+
+                document.Add(updatedHeading);
+
+                document.Add(
+                    new Paragraph("\n"));
+
+                PdfPTable updateTable =
+                    new PdfPTable(2);
+
+                updateTable.WidthPercentage = 100;
+
+                updateTable.SetWidths(
+                    new float[] { 40f, 60f });
+
+                AddCell(
+                    updateTable,
+                    "Requested Details",
+                    headerFont);
+
+                AddCell(
+                    updateTable,
+                    "Requested Values",
+                    headerFont);
+
+                foreach (var record in records)
+                {
+                    string updateField = "";
+
+                    var field = db.UpdateRegnMasters
+                        .FirstOrDefault(
+                            x => x.ID == record.updateFieldID);
+
+                    if (field != null)
+                    {
+                        updateField = field.displayName;
+                    }
+
+                    AddCell(
+                        updateTable,
+                        updateField,
+                        normalFont);
+
+                    AddCell(
+                        updateTable,
+                        record.changedValue,
+                        normalFont);
+                }
+
+                document.Add(updateTable);
+
+                document.Add(
+                    new Paragraph("\n"));
+
+                Paragraph documentHeading =
+                    new Paragraph(
+                        "Supported Documents",
+                        headerFont);
+
+                document.Add(documentHeading);
+
+                document.Add(
+                    new Paragraph("\n"));
+
+                PdfPTable documentTable =
+                    new PdfPTable(3);
+
+                documentTable.WidthPercentage = 100;
+
+                documentTable.SetWidths(
+                    new float[] { 10f, 45f, 45f });
+
+                AddCell(
+                    documentTable,
+                    "S.No",
+                    headerFont);
+
+                AddCell(
+                    documentTable,
+                    "Request Details",
+                    headerFont);
+
+                AddCell(
+                    documentTable,
+                    "Document",
+                    headerFont);
+
+                int serialNo = 1;
+
+                foreach (var record in records)
+                {
+                    string updateField = "";
+
+                    var field = db.UpdateRegnMasters
+                        .FirstOrDefault(
+                            x => x.ID == record.updateFieldID);
+
+                    if (field != null)
+                    {
+                        updateField = field.displayName;
+                    }
+
+                    AddCell(
+                        documentTable,
+                        serialNo.ToString(),
+                        normalFont);
+
+                    AddCell(
+                        documentTable,
+                        updateField,
+                        normalFont);
+
+                    string fileName = "";
+
+                    if (!string.IsNullOrWhiteSpace(
+                        record.FileUploadedPath))
+                    {
+                        fileName = Path.GetFileName(
+                            record.FileUploadedPath);
+                    }
+
+                    AddCell(
+                        documentTable,
+                        fileName,
+                        normalFont);
+
+                    serialNo++;
+                }
+
+                document.Add(documentTable);
+
+                document.Close();
+            }
+        }
+    }
+
+    private void AddCell(
+    PdfPTable table,
+    string text,
+    iTextSharp.text.Font font)
+    {
+        PdfPCell cell = new PdfPCell(
+            new Phrase(
+                text ?? "",
+                font));
+
+        cell.Padding = 5;
+
+        table.AddCell(cell);
+    }
+
+    protected void btnSendHoldMail_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            long registrationNumber = Convert.ToInt64(lblregnNumber.Text);
+            long requestNumber = Convert.ToInt64(lblRequestNo.Text);
+
+            Int64 candID = 0;
+
+            using (EConnectContext context = new EConnectContext())
+            {
+                // Get candidate details
+                var candidate = (from c in context.Candidates
+                                 join cd in context.CandidateContactDetails
+                                    on c.ID equals cd.CandidateID
+                                 join rd in context.RegistrationDetails
+                                    on c.ID equals rd.CandidateID
+                                 where rd.RegistrationNo == registrationNumber
+                                 select new
+                                 {
+                                     candidateID = c.ID
+                                 }).FirstOrDefault();
+
+                if (candidate == null)
+                {
+                    ScriptManager.RegisterStartupScript(
+                        this,
+                        GetType(),
+                        "msg",
+                        "alert('Candidate not found.');",
+                        true);
+
+                    return;
+                }
+
+                candID = candidate.candidateID;
+            }
+
+            bool mailSent = SendRegistrationUpdationHoldMail(candID, requestNumber);
+
+            if (mailSent)
+            {
+                ScriptManager.RegisterStartupScript(
+                    this,
+                    GetType(),
+                    "msg",
+                    "alert('Hold mail sent successfully.');",
+                    true);
+            }
+            else
+            {
+                ScriptManager.RegisterStartupScript(
+                    this,
+                    GetType(),
+                    "msg",
+                    "alert('No pending held documents found, or hold mail has already been sent.');",
+                    true);
+            }
+        }
+        catch (Exception ex)
+        {
+            ScriptManager.RegisterStartupScript(
+                this,
+                GetType(),
+                "msg",
+                "alert('Unable to send hold mail.');",
+                true);
+        }
+    }
+    private void SetHoldMailVisibility()
+    {
+        string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
+
+        using (SqlConnection con = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(@"
+        SELECT
+            COUNT(*) AS TotalRecords,
+
+            SUM(
+                CASE
+                    WHEN requestStatusID IN (10, 13, 14)
+                    THEN 1
+                    ELSE 0
+                END
+            ) AS ActionTakenRecords,
+
+            SUM(
+                CASE
+                    WHEN requestStatusID = 10
+                    THEN 1
+                    ELSE 0
+                END
+            ) AS HoldRecords
+
+        FROM candUpdateRequest
+        WHERE RequestNo = @RequestNo
+          AND requestFinalised = 1
+          AND ISNULL(whetherDiscarded, 0) = 0;
+    ", con))
+        {
+            cmd.Parameters.AddWithValue("@RequestNo", Convert.ToInt64(Request.QueryString["Key"]));
+
+            con.Open();
+
+            using (SqlDataReader reader = cmd.ExecuteReader())
+            {
+                if (reader.Read())
+                {
+                    int totalRecords = Convert.ToInt32(reader["TotalRecords"]);
+
+                    int actionTakenRecords = reader["ActionTakenRecords"] == DBNull.Value ? 0 : Convert.ToInt32(reader["ActionTakenRecords"]);
+
+                    int holdRecords = reader["HoldRecords"] == DBNull.Value ? 0 : Convert.ToInt32(reader["HoldRecords"]);
+
+                    bool allActionsTaken = totalRecords > 0 && totalRecords == actionTakenRecords;
+
+                    bool hasHoldRecords = holdRecords > 0;
+
+                    // Show Send Hold Mail only when:
+                    // 1. Action has been taken on every field
+                    // 2. At least one field is on Hold
+                    btnSendHoldMail.Visible = allActionsTaken && hasHoldRecords;
+                }
+            }
         }
     }
 }

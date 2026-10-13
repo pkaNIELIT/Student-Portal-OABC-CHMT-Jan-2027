@@ -29,7 +29,9 @@ public partial class HO_PuraskarDocumentUpdation :  BasePage
             if (Request.UrlReferrer == null)
             
             {
-                Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Index.aspx")));
+//                Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Index.aspx")));
+		string urldecoded = HttpUtility.HtmlDecode(GeInvalidRequestMessage("Goto Home Page", ("Index.aspx")));
+	            Response.Write(urldecoded);
                 Response.End();
                 return;
             }

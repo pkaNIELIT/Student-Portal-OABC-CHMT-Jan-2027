@@ -104,7 +104,8 @@ public partial class ProtsahanPurskarReports : BasePage
         Response.AddHeader("content-disposition", "attachment;filename=PuruskarDBTBankReport.pdf");
         Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-        Response.Write(pdfDoc);
+       // Response.Write(pdfDoc);
+	Response.Write(HttpUtility.HtmlEncode (pdfDoc));
         Response.End();
     }
 
@@ -684,8 +685,8 @@ public partial class ProtsahanPurskarReports : BasePage
         Response.ContentType = "application/pdf";
         Response.AddHeader("content-disposition", "attachment;filename=PuruskarRecommendedReport.pdf");
         Response.Cache.SetCacheability(HttpCacheability.NoCache);
-
-        Response.Write(pdfDoc);
+		Response.Write(HttpUtility.HtmlEncode (pdfDoc));
+       // Response.Write(pdfDoc);
         Response.End();
     }
 
@@ -1009,7 +1010,8 @@ public partial class ProtsahanPurskarReports : BasePage
         Response.AddHeader("content-disposition", "attachment;filename=PuruskarWithHoldReport.pdf");
         Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-        Response.Write(pdfDoc);
+//        Response.Write(pdfDoc);
+		Response.Write(HttpUtility.HtmlEncode (pdfDoc));
         Response.End();
     }
 
@@ -1350,8 +1352,8 @@ public partial class ProtsahanPurskarReports : BasePage
         Response.ContentType = "application/pdf";
         Response.AddHeader("content-disposition", "attachment;filename=PuruskarRejectedReport.pdf");
         Response.Cache.SetCacheability(HttpCacheability.NoCache);
-
-        Response.Write(pdfDoc);
+		Response.Write(HttpUtility.HtmlEncode (pdfDoc));
+        //Response.Write(pdfDoc);
         Response.End();
     }
 
@@ -1689,7 +1691,8 @@ public partial class ProtsahanPurskarReports : BasePage
         Response.AddHeader("content-disposition", "attachment;filename=PuruskarMiscSummaryReport.pdf");
         Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-        Response.Write(pdfDoc);
+       // Response.Write(pdfDoc);
+	   Response.Write(HttpUtility.HtmlEncode (pdfDoc));
         Response.End();
     }
 
@@ -2005,7 +2008,8 @@ public partial class ProtsahanPurskarReports : BasePage
         Response.AddHeader("content-disposition", "attachment;filename=PuruskarFinanceRejectedReport.pdf");
         Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-        Response.Write(pdfDoc);
+       // Response.Write(pdfDoc);
+	   Response.Write(HttpUtility.HtmlEncode (pdfDoc));
         Response.End();
     }
 
@@ -2342,7 +2346,8 @@ public partial class ProtsahanPurskarReports : BasePage
         Response.AddHeader("content-disposition", "attachment;filename=PuruskarExamRejectedReport.pdf");
         Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-        Response.Write(pdfDoc);
+       // Response.Write(pdfDoc);
+	   Response.Write(HttpUtility.HtmlEncode (pdfDoc));
         Response.End();
     }
 

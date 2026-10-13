@@ -20,7 +20,7 @@ public partial class HO_CHMT_Project_Finalize : BasePage
     Int32 currentRoleId = 0;
     protected void Page_Load(object sender, EventArgs e)
     {
-       // lblError.Visible = false;
+        //lblError.Visible = false;
        // lblError.Text = "";
         if (IsSessionAlive() == false)
             Response.Redirect("../Index.aspx");
@@ -37,10 +37,10 @@ public partial class HO_CHMT_Project_Finalize : BasePage
             {
                 BindInstitute();
             }
-       }
+        }
 
-      //  Int64 instituteId = Convert.ToInt64(ddlInstitute.SelectedValue);
-       
+        //  Int64 instituteId = Convert.ToInt64(ddlInstitute.SelectedValue);
+
     }
 
     protected void BindInstitute()
@@ -63,10 +63,7 @@ public partial class HO_CHMT_Project_Finalize : BasePage
         {
             throw ex;
         }
-    }
-
-   
-  
+    }     
     protected void BindGridView()
     {
 
@@ -77,19 +74,13 @@ public partial class HO_CHMT_Project_Finalize : BasePage
             btnFinalize.Visible = true;
 
             Int32 statusID = 0;
-            Int32 statusID1 = 0;
-            Int32 statusID2 = 0;
-
-      
-            statusID = Convert.ToInt32(Request.QueryString["Status"]);
-
-            enmCourseExamApplicationStatus applStatus = (enmCourseExamApplicationStatus)statusID;
+            ;
             var fillCourseProjectData = (from p in context.CourseProjectApplications
                                          join d in context.CourseProjectApplicationDetails on p.ID equals d.CourseExamApplicationID
-                                         where p.InstituteID == instituteId && (p.ApplicationStatusID == 10) 
-                                         //&&
-                                         //context.CourseProjectApplicationDetails.Any(cpad =>
-                                         //    cpad.CourseExamApplicationID == p.ID && cpad.ModuleID == 1159 && cpad.ResultGradeID == null)
+                                         where p.InstituteID == instituteId && p.ApplicationStatusID == 10  && p.ProjectReceiptEnteredDate != null 
+                                         &&
+                                         context.CourseProjectApplicationDetails.Any(cpad =>
+                                             cpad.CourseExamApplicationID == p.ID && cpad.ModuleID == 1159 && cpad.ResultGradeID == null)
                                          select new
                                          {
                                              ID = p.ID,
@@ -114,10 +105,18 @@ public partial class HO_CHMT_Project_Finalize : BasePage
                                 // Project_Receipt_Date = p.Project_Receipt_Date.ToString("yyyy-MM-dd")
                                 //ProjectTitle = p.ProjectTitle 
                             });
-            PagingBar1.Bind(fillCourseProjectData, ref gvGrid);
+            if (fillCourseProjectData.Count() == 0)
+            {
+                lblErrorMsg.Text = "All Project Applications  for  this  Institute  are  finalized.";
+                lblErrorMsg.Visible = true;
+                btnFinalize.Visible = false;
+            }
+            else
+            {
+                lblErrorMsg.Visible = false;
+            }
 
-            //                          };
-           
+            PagingBar1.Bind(fillCourseProjectData, ref gvGrid);          
         }
     }
     protected void PageIndexChanged(Int32 NewPageIndex)
@@ -132,24 +131,21 @@ public partial class HO_CHMT_Project_Finalize : BasePage
             ShowAlert(ex.Message, true);
         }
     }
-
     protected void btnShow_Click(object sender, EventArgs e)
     {
         BindGridView();
     }
-
     protected void btnFinalize_Click(object sender, EventArgs e)
     {
-
         try
         {
             Int64 applID = 0;
             Int16 finalizedCount = 0;
-            Int32 ApplicationStatusId = Convert.ToInt32(enmCourseExamApplicationStatus.CHMTProjectfinalizedbyNIELIT);
+            SqlConnection sqlCon = new SqlConnection(conString);
+            //Int32 ApplicationStatusId = Convert.ToInt32(enmCourseProjectApplicationStatus.CHMTProjectfinalizedbyNIELIT);
             using (EConnectContext context = new EConnectContext())
             {
-                finalizedCount += 1;
-
+                sqlCon.Open();
                 Int32 instituteID = Convert.ToInt32(ddlInstitute.SelectedValue);
                 for (int i = 0; i < gvGrid.Rows.Count; i++)
                 {
@@ -160,76 +156,59 @@ public partial class HO_CHMT_Project_Finalize : BasePage
                     {
                         if (cbx.Checked)
                         {
-
+                            
                             applID = Convert.ToInt64(gvGrid.DataKeys[i].Values[0]);
-                            //Int64 registrationNumber =  Convert.ToInt64(gvGrid.DataKeys[i].Values["Registration_Number"]);
                             Int64 registrationNumber = Convert.ToInt64(gvGrid.Rows[i].Cells[1].Text);
 
-
-                            SqlConnection sqlCon = new SqlConnection(conString);
-                            SqlCommand cmd = new SqlCommand("CHMT_Project_Finalization", sqlCon);
-
-                            cmd.CommandType = CommandType.StoredProcedure;
-                            cmd.Parameters.AddWithValue("@InstituteId", instituteID);
-                            cmd.Parameters.AddWithValue("@regNo", registrationNumber);
-
-                            SqlParameter msgOut = new SqlParameter("@msgOut", SqlDbType.VarChar, 1000);
-                            msgOut.Direction = ParameterDirection.Output;
-                            cmd.Parameters.Add(msgOut);
-
-                            sqlCon.Open();
-                            cmd.ExecuteNonQuery();
-
-                            string msg = cmd.Parameters["@msgOut"].Value as string;
-
-                            if (!string.IsNullOrEmpty(msg))
+                            using (SqlCommand cmd = new SqlCommand("CHMT_Project_Finalization", sqlCon))
                             {
-                                lblErrorMsg.Visible = true;
-                                lblErrorMsg.Text = msg;
-                            }
+                                cmd.CommandType = CommandType.StoredProcedure;
+                                cmd.Parameters.AddWithValue("@InstituteId", instituteID);
+                                cmd.Parameters.AddWithValue("@regNo", registrationNumber);
+                                cmd.Parameters.AddWithValue("@ApplId", applID);
 
-                            else
-                            {
+                                SqlParameter msgOut = new SqlParameter("@msgOut", SqlDbType.VarChar, 1000);
+                                msgOut.Direction = ParameterDirection.Output;
+                                cmd.Parameters.Add(msgOut);
+                               
+                                cmd.ExecuteNonQuery();
 
-                                CourseProjectApplication appl = context.CourseProjectApplications.Find(applID);
-                                var moduleDetails = (from p in context.CourseProjectApplicationDetails
-                                                     where p.CourseExamApplicationID == applID
-                                                     select p).FirstOrDefault();
+                                string msg = cmd.Parameters["@msgOut"].Value as string;
 
-                                if (appl != null)
+                                if (!string.IsNullOrEmpty(msg))
                                 {
-
-                                    //appl.DateOfProjectSubmissionOfPreviousLevel = dtFrom;                               
-                                    // appl.IsVerifiedByInstitute = true;
-                                    //appl.DateOfVerificationByInstitute = DateTime.Now;
-                                    appl.ApplicationStatusID = ApplicationStatusId;
-                                    context.Entry(appl).State = System.Data.Entity.EntityState.Modified;
+                                    lblErrorMsg.Visible = true;
+                                    lblErrorMsg.Text = msg;
                                 }
-
-                                ShowAlert(finalizedCount.ToString() + " application(s)  finalized successfully.", true);
-                                sqlCon.Close();
-
-                            }
+                                else
+                                {
+                                    finalizedCount += 1;
+                                    // ShowAlert(finalizedCount + " application(s)  finalized successfully.", true);
+                                    // sqlCon.Close();
+                                }
+                            }                   
                         }
+                                                               
                     }
                 }
+
+                sqlCon.Close();
                 context.SaveChanges();
+
+                if (finalizedCount > 0)
+                {
+                    ShowAlert(finalizedCount + " application(s) finalized successfully.", true);
+                }
             };
 
-            BindGridView();
-
-
+            BindGridView();          
         }
 
         catch (Exception ex)
         {
             ShowAlert(ex.Message);
         }
-        finally
-        {
-            //sqlCon.Close();
-
-        }
+       
     }
 
    

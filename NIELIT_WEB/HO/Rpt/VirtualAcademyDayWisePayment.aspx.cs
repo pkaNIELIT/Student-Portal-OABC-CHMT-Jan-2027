@@ -190,6 +190,14 @@ public partial class HO_Rpt_VirtualAcademyDayWisePayment : BasePage
             divReportData.Visible = true;
             newShowData();
             divReportData.Controls.Add(tbl);
+			//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             Response.Clear();
             Response.AddHeader("content-disposition", "attachment;filename=VirtualAcademyDayWisePaymentReport.xls");
             Response.Charset = "";

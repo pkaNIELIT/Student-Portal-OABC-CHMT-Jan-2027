@@ -9,10 +9,11 @@ using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
 using System.Data.Objects;
+using System.Web;
 
 public partial class HO_Rpt_DayWisePaymentModuleCertificate : BasePage
 {
-    Table tbl = new Table();   
+    Table tbl = new Table();
     String PayStatusId = "0";
     String DateType = "0";
     Int32 currentRoleId = 0;
@@ -264,7 +265,7 @@ public partial class HO_Rpt_DayWisePaymentModuleCertificate : BasePage
                                       {
                                           TransactionDate = gp.Key.TransactionDate,
                                           CourseCode = gp.Key.Code,
-                                          SettledDate = gp.Key.SettledDate, 
+                                          SettledDate = gp.Key.SettledDate,
                                           PGCode = gp.Key.PGCode, //added by amit
                                           Paymentgateway = gp.Key.PaymentGateway, //added by amit
                                           FeeAmount = gp.Sum(m => m.d.Amount),
@@ -276,9 +277,9 @@ public partial class HO_Rpt_DayWisePaymentModuleCertificate : BasePage
                     // gateway based filtering
                     // amit start
                     if (gateway == "2")
-                        Transaction = Transaction.Where(s => s.Paymentgateway == "2");
+                        Transaction = Transaction.Where(s => s.PGCode == "2");
                     else if (gateway == "1")
-                        Transaction = Transaction.Where(s => s.Paymentgateway == "1" || s.Paymentgateway == null); // Billdesk 
+                        Transaction = Transaction.Where(s => s.PGCode == "1" || s.Paymentgateway == null); // Billdesk 
                     // amit end
 
 
@@ -302,7 +303,7 @@ public partial class HO_Rpt_DayWisePaymentModuleCertificate : BasePage
                             else if (gateway == "1")
                                 Transaction = Transaction.Where(o => o.SettledDate >= PayFromDate && o.SettledDate <= PayToDate);
                             else
-                                Transaction = Transaction.Where(o => (o.PGCode == "2" && o.TransactionDate >= PayFromDate && o.TransactionDate <= PayToDate) || ((o.PGCode == "1" || o.PGCode == null) && o.SettledDate >= PayFromDate && o.SettledDate <= PayToDate ));
+                                Transaction = Transaction.Where(o => (o.PGCode == "2" && o.TransactionDate >= PayFromDate && o.TransactionDate <= PayToDate) || ((o.PGCode == "1" || o.PGCode == null) && o.SettledDate >= PayFromDate && o.SettledDate <= PayToDate));
                         }
                     }
 
@@ -362,7 +363,7 @@ public partial class HO_Rpt_DayWisePaymentModuleCertificate : BasePage
                             // added by amit start
 
                             TableCell tdRow30 = new TableCell();
-                            tdRow30.Width = Unit.Percentage(4); 
+                            tdRow30.Width = Unit.Percentage(4);
                             if (!String.IsNullOrEmpty(item.Paymentgateway.ToString()))
                                 tdRow30.Text = item.Paymentgateway.ToString();
                             else
@@ -472,6 +473,7 @@ public partial class HO_Rpt_DayWisePaymentModuleCertificate : BasePage
                                           StatusMessage = gp.Key.PaymentStatusID,
                                           Count = gp.Count()
                                       };
+
                     if (PayStatusId != "0")
                     {
                         if (PayStatusId == "S")
@@ -479,6 +481,7 @@ public partial class HO_Rpt_DayWisePaymentModuleCertificate : BasePage
                         if (PayStatusId == "F")
                         { Transaction = Transaction.Where(s => s.StatusMessage == Convert.ToInt32(enmPaymentStatus.Failed)); }
                     }
+
                     if (DateType != "0")
                     {
                         if (DateType == "P")
@@ -645,7 +648,7 @@ public partial class HO_Rpt_DayWisePaymentModuleCertificate : BasePage
 
 
                 #region ONLINE
-                    
+
                 /* added by amit start */
                 if (gateway == "1")
                     strHead += "<br/><b>Gateway Used : </b>BillDesk ";
@@ -653,11 +656,12 @@ public partial class HO_Rpt_DayWisePaymentModuleCertificate : BasePage
                     strHead += "<br/><b>Gateway Used : </b>ICIC ";
                 else
                     strHead += "<br/><b>Gateway Used : </b>ALL";
-                /* added by amit end */	
+                /* added by amit end */
 
 
                 if (paymentMode == enmPaymentMode.Online)
                 {
+                    
                     var Transaction = from o in context.OnlineTransaction
                                       join d in context.DemandNotes on o.DemandNoteID equals d.ID
                                       join m in context.CourseProjectApplications on d.ID equals m.DemandNoteID
@@ -682,7 +686,8 @@ public partial class HO_Rpt_DayWisePaymentModuleCertificate : BasePage
                                           SettledDate = gp.Key.SettledDate,
                                           PGCode = gp.Key.PGCode, //added by amit
                                           Paymentgateway = gp.Key.PaymentGateway, //added by amit
-                                          FeeAmount = gp.Sum(m => m.d.Amount),
+                                        //  FeeAmount = gp.Sum(m => m.d.Amount),
+					   FeeAmount = gp.Sum(x => x.m.FeeAmount),
                                           StatusMessage = string.IsNullOrEmpty(gp.Key.ResponseStatusMessage) ? "Failed" : gp.Key.ResponseStatusMessage,
                                           StatusCode = gp.Key.ResponseStatusCode,
                                           Count = gp.Count()
@@ -691,16 +696,16 @@ public partial class HO_Rpt_DayWisePaymentModuleCertificate : BasePage
 
                     // amit start
                     if (gateway == "2")
-                        Transaction = Transaction.Where(s => s.Paymentgateway == "2");
+                        Transaction = Transaction.Where(s => s.PGCode == "2");
                     else if (gateway == "1")
-                        Transaction = Transaction.Where(s => s.Paymentgateway == "1" || s.Paymentgateway == null); // Billdesk 
+                        Transaction = Transaction.Where(s => s.PGCode == "1" || s.Paymentgateway == null); // Billdesk 
                     // amit end
 
 
                     if (PayStatusId != "0")
                     {
                         if (PayStatusId == "S")
-                        { Transaction = Transaction.Where(s => s.StatusCode == "0300" || s.StatusCode=="E000"); } // added by amit
+                        { Transaction = Transaction.Where(s => s.StatusCode == "0300" || s.StatusCode == "E000"); } // added by amit
                         if (PayStatusId == "F")
                         { Transaction = Transaction.Where(s => s.StatusCode != "0300" || s.StatusCode == null); }
                     }

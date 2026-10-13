@@ -499,7 +499,8 @@ public partial class HO_Rpt_PhysicalProgressReport : System.Web.UI.Page
             Response.AddHeader("content-disposition", "attachment;filename=PhysicalProgress.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-            Response.Write(pdfDoc);
+           // Response.Write(pdfDoc);
+	 Response.Write(HttpUtility.HtmlEncode (pdfDoc));
             Response.End();
         }
         catch (Exception ex)
@@ -524,7 +525,14 @@ public partial class HO_Rpt_PhysicalProgressReport : System.Web.UI.Page
 
         ShowData();
         divpdf.Controls.Add(tbl);
-
+	//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
         divpdf.RenderControl(hw);
         hw.RenderEndTag();
         Response.Clear();
@@ -553,7 +561,14 @@ public partial class HO_Rpt_PhysicalProgressReport : System.Web.UI.Page
 
         ShowData();
         divpdf.Controls.Add(tbl);
-
+	//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
         divpdf.RenderControl(hw);
         hw.RenderEndTag();
         Response.Clear();

@@ -47,7 +47,7 @@ public partial class HO_CHMT_Project_Report : BasePage
                 BindInstitute();
             }
         }
-    
+
     }
 
     protected void BindInstitute()
@@ -59,7 +59,9 @@ public partial class HO_CHMT_Project_Report : BasePage
                 System.Web.UI.WebControls.ListItem lst = new System.Web.UI.WebControls.ListItem("--Select One--", "0");
                 var instituteList = from p in context.CourseProjectApplications
                                     join i in context.Institutes on p.InstituteID equals i.ID
-                                    where p.ApplicationStatusID == 10  && p.CourseID ==  1213 
+                                    where
+                                    p.ApplicationStatusID == 10 
+                                    &&  p.CourseID ==  1213 
                                     orderby (i.Name)
                                     select new { ValueField = i.ID, TextField = i.Name };
                 instituteList = instituteList.Distinct();
@@ -76,17 +78,22 @@ public partial class HO_CHMT_Project_Report : BasePage
     {
         DataTable dt = new DataTable();
         Int64 instituteId = Convert.ToInt32(ddlInstitute.SelectedValue);
-        DateTime fromDate =   Convert.ToDateTime(txtFromDate.Text);
-        DateTime toDate =  Convert.ToDateTime( txtToDate.Text);
-               
+        DateTime? fromDate = string.IsNullOrWhiteSpace(txtFromDate.Text)
+                       ? (DateTime?)null
+                       : Convert.ToDateTime(txtFromDate.Text);
+
+        DateTime? toDate = string.IsNullOrWhiteSpace(txtToDate.Text)
+                           ? (DateTime?)null
+                           : Convert.ToDateTime(txtToDate.Text);
+
         using (SqlConnection con = new SqlConnection(constr))
         {
             using (SqlCommand cmd = new SqlCommand("CHMT_ProjectSubmission_Rep", con))
             {
                 cmd.CommandType = CommandType.StoredProcedure;
                 cmd.Parameters.AddWithValue("@instituteId", instituteId);
-                cmd.Parameters.AddWithValue("@fromDate", fromDate);
-                cmd.Parameters.AddWithValue("@toDate", toDate);
+                cmd.Parameters.AddWithValue("@fromDate", fromDate ?? (object)DBNull.Value);
+                cmd.Parameters.AddWithValue("@toDate", toDate ?? (object)DBNull.Value);
 
                 con.Open();
 
@@ -114,7 +121,7 @@ public partial class HO_CHMT_Project_Report : BasePage
                                                Registration_Number = a.Field<Int64?>("RegistrationNo") ?? 0,
                                                Candidate_Name = a.Field<string>("CandidateName") ?? "",
                                                Father_Name = a.Field<string>("FatherName") ?? "",
-                                               Project_Receipt_Date = a.Field<string>("ProjectReceiptDate"),
+                                               Project_Receipt_Date = a.Field<string>("ProjectReceiptDate") ?? "",
                                                Project_Title = a.Field<string>("ProjectTitle"), 
                                            }).ToList();
 
@@ -166,14 +173,12 @@ public partial class HO_CHMT_Project_Report : BasePage
                                 thc4.Text = app.Project_Receipt_Date.ToString();
                                 tr.Cells.Add(thc4);
 
-
                                 TableCell thc5 = new TableCell();
                                 thc5.Width = Unit.Percentage(3);
                                 thc5.HorizontalAlign = HorizontalAlign.Center;
                                 thc5.Text = app.Project_Title.ToString();
                                 tr.Cells.Add(thc5);
                              
-
                                 tbl.Rows.Add(tr);
                                 divReportData.Controls.Add(tbl);
                                // lblError.Visible = false;
@@ -289,6 +294,7 @@ public partial class HO_CHMT_Project_Report : BasePage
     {
         try
         {
+             //Changed Method  for Audit 
             Document doc = new Document(PageSize.A4, 5f, 5f, 5f, 0f);
 
             int instituteID = Convert.ToInt32(ddlInstitute.SelectedValue);
@@ -302,15 +308,13 @@ public partial class HO_CHMT_Project_Report : BasePage
                 {
                     using (EConnectContext context = new EConnectContext())
                     {
-                        //Paragraph p5 = new Paragraph("* This is electronically generated Marksheet, hence does not require signature. ", new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 7));
-                        //p5.Alignment = Element.ALIGN_CENTER;
-                        //doc.Add(p5);
-
+                     
                         Paragraph sp = new Paragraph("\n", new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 13));
                         sp.Alignment = Element.ALIGN_CENTER;
                         doc.Add(sp);
 
-                        string imageURL = Server.MapPath("~/images/NielitLogoforPdf.jpg");
+                        // string imageURL = Server.MapPath("~/images/NielitLogoforPdf.jpg");
+                        string imageURL = Server.MapPath("~/images/ProjectName.jpg");
                         iTextSharp.text.Image img = iTextSharp.text.Image.GetInstance(imageURL);
                         img.ScaleToFit(140f, 120f);
                         img.SpacingBefore = 100f;
@@ -329,8 +333,7 @@ public partial class HO_CHMT_Project_Report : BasePage
                         para2.Alignment = Element.ALIGN_CENTER;
                         doc.Add(para2);
 
-                        Paragraph p = new Paragraph("Institute: " + ddlInstitute.SelectedItem.Text + "                                                                                                  Report Date: " + DateTime.Now.ToString("dd-MM-yyyy"), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 11, iTextSharp.text.Font.BOLD));
-                      //  p.Alignment = Element.ALIGN_CENTER;                      
+                        Paragraph p = new Paragraph("Institute: " + HttpUtility.HtmlEncode(ddlInstitute.SelectedItem.Text) + "                                                                                                  Report Date: " + HttpUtility.HtmlEncode(DateTime.Now.ToString("dd-MM-yyyy")), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 11, iTextSharp.text.Font.BOLD));
                         doc.Add(p);
                  
                         doc.Add(Chunk.NEWLINE);
@@ -352,14 +355,14 @@ public partial class HO_CHMT_Project_Report : BasePage
                             int srNo = 1;
                             foreach (DataRow mod_row in dt2.Rows)
                             {
-                                table.AddCell(new Phrase(new Chunk(srNo.ToString(), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 9, iTextSharp.text.Font.NORMAL))));
+                                table.AddCell(new Phrase(new Chunk(HttpUtility.HtmlEncode(srNo.ToString()), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 9, iTextSharp.text.Font.NORMAL))));
                                 srNo++;
 
-                                table.AddCell(new Phrase(new Chunk(mod_row["RegistrationNo"].ToString().Trim(), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 9, iTextSharp.text.Font.NORMAL))));
-                                table.AddCell(new Phrase(new Chunk(mod_row["CandidateName"].ToString().Trim(), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 9, iTextSharp.text.Font.NORMAL))));
-                                table.AddCell(new Phrase(new Chunk(mod_row["FatherName"].ToString().Trim(), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 9, iTextSharp.text.Font.NORMAL))));
-                                table.AddCell(new Phrase(new Chunk(mod_row["ProjectReceiptDate"].ToString().Trim(), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 9, iTextSharp.text.Font.NORMAL))));
-                                table.AddCell(new Phrase(new Chunk(mod_row["ProjectTitle"].ToString().Trim(), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 9, iTextSharp.text.Font.NORMAL))));
+                                table.AddCell(new Phrase(new Chunk(HttpUtility.HtmlEncode(mod_row["RegistrationNo"].ToString().Trim()), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 9, iTextSharp.text.Font.NORMAL))));
+                                table.AddCell(new Phrase(new Chunk(HttpUtility.HtmlEncode(mod_row["CandidateName"].ToString().Trim()), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 9, iTextSharp.text.Font.NORMAL))));
+                                table.AddCell(new Phrase(new Chunk(HttpUtility.HtmlEncode(mod_row["FatherName"].ToString().Trim()), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 9, iTextSharp.text.Font.NORMAL))));
+                                table.AddCell(new Phrase(new Chunk(HttpUtility.HtmlEncode(mod_row["ProjectReceiptDate"].ToString().Trim()), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 9, iTextSharp.text.Font.NORMAL))));
+                                table.AddCell(new Phrase(new Chunk(HttpUtility.HtmlEncode(mod_row["ProjectTitle"].ToString().Trim()), new iTextSharp.text.Font(iTextSharp.text.Font.FontFamily.TIMES_ROMAN, 9, iTextSharp.text.Font.NORMAL))));
                             }
                         }
 

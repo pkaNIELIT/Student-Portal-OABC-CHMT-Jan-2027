@@ -36,6 +36,14 @@ public partial class HO_Rpt_PracticalMarksReportBatchWise : BasePage
                 tbl.CellSpacing = 1;
                 tbl.Width = Unit.Percentage(100);
                 divReportData.Controls.Add(tbl);
+		//Added for Audit
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
                 BindCentre();
                 imgPDF.Visible = false;
             }

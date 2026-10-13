@@ -1,23 +1,24 @@
 ﻿<%@ Page Title="NIELIT Center CourseWise Students Details Report" Language="C#" MasterPageFile="~/MasterPages/MyInfo.master" AutoEventWireup="true" CodeFile="NielitCentreCourseWiseStudentsFilter.aspx.cs"
-    Inherits="NielitCentreCourseWiseStudentsFilter" %>
+     Inherits="NielitCentreCourseWiseStudentsFilter" %>
 
 <%@ Register Src="../../UserControl/BreadCrumb.ascx" TagName="BreadCrumb" TagPrefix="uc1" %>
 <%@ Register Assembly="AjaxControlToolkit" Namespace="AjaxControlToolkit" TagPrefix="asp" %>
-<asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
+<asp:Content ID="Content1" ContentPlaceHolderID="head" Runat="Server">
 </asp:Content>
-<asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
+<asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" Runat="Server">
     NIELIT Center CourseWise Students Details Report
 </asp:Content>
-<asp:Content ID="Content3" ContentPlaceHolderID="cphAddNew" runat="Server">
+<asp:Content ID="Content3" ContentPlaceHolderID="cphAddNew" Runat="Server">
 </asp:Content>
-<asp:Content ID="Content4" ContentPlaceHolderID="cphBreadScrum" runat="Server">
+<asp:Content ID="Content4" ContentPlaceHolderID="cphBreadScrum" Runat="Server">
     <uc1:BreadCrumb ID="BreadCrumb1" runat="server" />
 </asp:Content>
-<asp:Content ID="Content5" ContentPlaceHolderID="cphContents" runat="Server">
+<asp:Content ID="Content5" ContentPlaceHolderID="cphContents" Runat="Server">
     <script src="../../Script/GlobalFunction.js" type="text/javascript"></script>
     <script type="text/javascript" language="javascript">
 
-        function OpenWindow() {
+        function OpenWindow()
+        {
             if (!isSelected("<%=ddlCentreName.ClientID %>", "Centre Name"))
                 return false;
             if (!isSelected("<%=ddlCourseCat.ClientID %>", "Course Category"))
@@ -31,15 +32,15 @@
 
             if (document.getElementById('<%=ddlCentreName.ClientID %>')) {
                 if (!isSelected("<%=ddlCentreName.ClientID %>", "Please Select Centre Name"))
-                    return false;
-            }
+                                return false;
+            } 
 
             var startDate;
             if (!isDate("<%=txttDateFrom.ClientID %>", "From Date", "dd-MMM-yyyy"))
                 return false;
             else
                 startDate = document.getElementById('<%=txttDateFrom.ClientID %>').value;
-
+            
             var endDate;
             if (!isDate("<%=txtDateto.ClientID %>", "To Date", "dd-MMM-yyyy"))
                 return false;
@@ -51,10 +52,10 @@
 
             var centreID;
 
-            if (!isSelected("<%=ddlCentreName.ClientID %>", "Centre Name"))
-                return false;
+                if (!isSelected("<%=ddlCentreName.ClientID %>", "Centre Name"))
+                    return false;
             else
-                centreID = document.getElementById('<%=ddlCentreName.ClientID %>').value;
+                    centreID = document.getElementById('<%=ddlCentreName.ClientID %>').value;
 
             var courseCat;
             if (!isSelected("<%=ddlCourseCat.ClientID %>", "Course Category"))
@@ -67,17 +68,17 @@
                 return false;
             else
                 courseID = document.getElementById('<%=ddlCourseName.ClientID %>').value;
-
+          
             var url = "NielitCentreCourseWiseStudentsRep.aspx?startDate=" + startDate + "&endDate=" + endDate + "&courseCat=" + courseCat + "&centreID=" + centreID + "&courseID=" + courseID;
             window.open(url);
 
             return false;
 
         }
-    </script>
-
-    <style type="text/css">
-        .PromptCSS {
+ </script>
+    
+        <style type="text/css">
+            .PromptCSS {
             color: Blue;
             font-size: small;
             font-style: italic;
@@ -87,10 +88,10 @@
             height: 20px;
             padding-left: 90px;
         }
-    </style>
+    </style> 
 
 
-    <table class="sample2" id="tbls2" runat="server" cellpadding="0" cellspacing="0"
+      <table class="sample2" id="tbls2" runat="server" cellpadding="0" cellspacing="0"
         width="100%">
         <tr>
             <td style="width: 34%;" valign="top">
@@ -109,39 +110,39 @@
             <td style="width: 34%;" valign="top">
 
                 <asp:UpdatePanel ID="UpdatePanel1" runat="server">
-                    <ContentTemplate>
-                        <asp:DropDownList ID="ddlCentreName" runat="server" Style="width: 270px;" AutoPostBack="True"
-                            OnSelectedIndexChanged="ddlCentreName_SelectedIndexChanged">
-                            <asp:ListItem Value="0">--Select One--"</asp:ListItem>
-                        </asp:DropDownList>
-                        <asp:ListSearchExtender ID="ListSearchExtender2" runat="server" TargetControlID="ddlCentreName"
-                            PromptText="  Select Centre Name"
-                            PromptPosition="Top" QueryPattern="Contains" IsSorted="true" PromptCssClass="PromptCSS">
-                        </asp:ListSearchExtender>
-                    </ContentTemplate>
-                </asp:UpdatePanel>
+                            <ContentTemplate>
+                <asp:DropDownList ID="ddlCentreName" runat="server" Style="width: 270px;" AutoPostBack="True"
+                    OnSelectedIndexChanged="ddlCentreName_SelectedIndexChanged">
+                    <asp:ListItem Value="0">--Select One--"</asp:ListItem>
+                </asp:DropDownList>
+                <asp:ListSearchExtender ID="ListSearchExtender2" runat="server" TargetControlID="ddlCentreName"
+                    PromptText="  Select Centre Name"
+                    PromptPosition="Top" QueryPattern="Contains" IsSorted="true" PromptCssClass="PromptCSS">
+                </asp:ListSearchExtender>
+                                </ContentTemplate>
+                        </asp:UpdatePanel>
 
 
             </td>
 
-            <td style="width: 33%;" valign="top">
+            <td style="width: 33%;" valign="top" >
 
                 <asp:UpdatePanel ID="UpdatePanel4" runat="server">
-                    <ContentTemplate>
-                        <asp:DropDownList ID="ddlCourseCat" runat="server" Style="width: 270px;" AutoPostBack="True"
-                            OnSelectedIndexChanged="ddlCourseCat_SelectedIndexChanged" EnableTheming="True">
-                            <asp:ListItem Value="0" Text="--Select One--"></asp:ListItem>
-                        </asp:DropDownList>
-                        &nbsp;&nbsp;&nbsp;&nbsp;
+                            <ContentTemplate>
+                <asp:DropDownList ID="ddlCourseCat" runat="server" Style="width: 270px;" AutoPostBack="True"  
+                    OnSelectedIndexChanged="ddlCourseCat_SelectedIndexChanged" EnableTheming="True">
+                    <asp:ListItem Value="0" Text="--Select One--"></asp:ListItem>
+                </asp:DropDownList>
+                                &nbsp;&nbsp;&nbsp;&nbsp;
                                  <asp:ListSearchExtender ID="ListSearchExtender1" runat="server" TargetControlID="ddlCourseCat"
                                      PromptText="  Select Course Category"
                                      PromptPosition="Top" QueryPattern="Contains" IsSorted="true" PromptCssClass="PromptCSS">
                                  </asp:ListSearchExtender>
-                    </ContentTemplate>
-                </asp:UpdatePanel>
+                                </ContentTemplate>
+                        </asp:UpdatePanel>
             </td>
 
-            <td style="width: 33%;" valign="top">
+            <td style="width: 33%;" valign="top" >
                 <asp:UpdatePanel ID="UpdatePanel5" runat="server">
                     <ContentTemplate>
                         <asp:DropDownList ID="ddlCourseName" runat="server" AutoPostBack="True" Height="22px" Style="width: 270px;">
@@ -164,7 +165,8 @@
             <td width="33%">
                 <asp:Label ID="Label9" runat="server" SkinID="CaptionLabel" Text="Date To &lt;b class='mandatory'&gt;*&lt;/b&gt;"></asp:Label>
             </td>
-            <td style="width: 33%;" valign="top"></td>
+            <td style="width: 33%;" valign="top">
+            </td>
 
         </tr>
         <tr>
@@ -195,18 +197,17 @@
         </tr>
     </table>
 
-    <div style="text-align: right; margin-top: 10px">
-        <asp:Button ID="btnView" runat="server" Text="View" OnClientClick="return OpenWindow();" />
-        <asp:Button ID="btnReset" runat="server" Text="Reset" OnClick="btnReset_Click" />
-    </div>
+<div style="text-align: right; margin-top: 10px">
+    <asp:Button ID="btnView" runat="server" Text="View" OnClientClick="return OpenWindow();" />
+<asp:Button ID="btnReset" runat="server" Text="Reset" OnClick="btnReset_Click" /></div>
 
-    <asp:Label ID="Lblerror" runat="server" EnableTheming="false" CssClass="error" Width="99%"
+ <asp:Label ID="Lblerror" runat="server" EnableTheming="false" CssClass="error" Width="99%"
         Visible="false"> </asp:Label>
 </asp:Content>
 
-<asp:Content ID="Content6" ContentPlaceHolderID="cphNavigation" runat="Server">
+<asp:Content ID="Content6" ContentPlaceHolderID="cphNavigation" Runat="Server">
 </asp:Content>
 
-<asp:Content ID="Content7" ContentPlaceHolderID="cthRightPannel" runat="Server">
+<asp:Content ID="Content7" ContentPlaceHolderID="cthRightPannel" Runat="Server">
 </asp:Content>
 

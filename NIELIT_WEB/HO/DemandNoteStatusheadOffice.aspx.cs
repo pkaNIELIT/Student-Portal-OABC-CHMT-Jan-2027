@@ -4,7 +4,6 @@ using System.Data.Entity.SqlServer;
 using System.Linq;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using DocumentFormat.OpenXml.Presentation;
 using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
@@ -172,6 +171,16 @@ public partial class DemandNoteStatusheadOffice : BasePage
 
 
                 var DemandNote = (from p in context.DemandNotes
+                                  // LEFT JOIN OnlineTransaction (only success)
+                                  join ot in context.OnlineTransaction
+                                      on p.ID equals ot.DemandNoteID into otGroup
+                                  from ot in otGroup.DefaultIfEmpty()
+
+                                  // LEFT JOIN PaymentGateway
+                                  join pg in context.Paymentgateways
+                                      on ot.PGCode equals pg.ID.ToString() into pgGroup
+                                  from pg in pgGroup.DefaultIfEmpty()
+
                                   where p.ID == DemandNoteID
                                   select new
                                   {
@@ -180,20 +189,31 @@ public partial class DemandNoteStatusheadOffice : BasePage
                                       DemandDate = p.ApplicationDate,
                                       PaymentMode = p.PaymentMode.Name,
                                       PaymentStatus = p.PaymentStatus.Name,
+                                      // added by amit start
+                                      PaymentGateway =
+                                     p.PaymentModeID == 2
+                                         ? (ot == null
+                                                ? "NA"
+                                                : (ot.PGCode == null ? "EFT" : pg.Description))
+                                         : "NA",
+                                      // added by amit end
                                       Amount = p.Amount,
                                       FeeType = p.FeeTypeID,
                                       ApplicationTypeID = p.ApplicationTypeID,
                                       DemandNoteTypeID = p.DemandNoteTypeID
                                   }).FirstOrDefault();
 
+
+
                 lblDemandNoteNo.Text = DemandNote.DemandNo.ToString();
                 lblDemandNoteDate.Text = DemandNote.DemandDate.ToString("dd-MMM-yyyy");
                 lblPaymentMode.Text = DemandNote.PaymentMode.ToString();
                 lblPaymentStatus.Text = DemandNote.PaymentStatus.ToString();
                 lblAmount.Text = DemandNote.Amount.ToString();
+                lblpaymentgateway.Text = DemandNote.PaymentGateway.ToString(); // added by amit
                 string PaymentStatus = Convert.ToString(enmPaymentStatus.Pending);
-
                 string DemandNoteType = Request.QueryString["Dtype"];
+
 
                 if (DemandNoteType == "Candidate")
                 {
@@ -277,9 +297,11 @@ public partial class DemandNoteStatusheadOffice : BasePage
                 }
                 else if (DemandNote.PaymentMode.ToUpper() == "Online".ToUpper() && DemandNote.PaymentStatus.ToUpper() != "Pending".ToUpper())
                 {
+
                     var DD = (from p in context.DemandNotes
                               join dt in context.OnlineTransaction on p.ID equals dt.DemandNoteID
-                              where p.ID == DemandNoteID && ((dt.ResponseStatusCode =="0300"  && dt.ResponseStatusMessage == "Success") || (dt.ResponseStatusCode == "E000" || dt.IsSettled == true))  
+                              where p.ID == DemandNoteID && ((dt.ResponseStatusCode == "0300" && dt.ResponseStatusMessage == "Success") ||
+				(dt.ResponseStatusCode == "E000" || dt.IsSettled == true))
                               select new { ID = dt.ID, Date = dt.RequestDate, Amount = dt.Amount, Tno = (!string.IsNullOrEmpty(dt.ReferenceNumber) ? dt.ReferenceNumber : "NA") }).FirstOrDefault();
 
                     lbltd.Visible = true;
@@ -384,7 +406,9 @@ public partial class DemandNoteStatusheadOffice : BasePage
                                     Amount = s.Amount,
                                     //PaymentGateway = s.PaymentStatusID == 2 ? (ot.PGCode == null &&  ? "EFT" : pg.Description) : null,
                                     PaymentGateway =
-                                      s.PaymentModeID == 2 ? (ot.PGCode == null ? "EFT" : pg.Description): null,
+                                      s.PaymentModeID == 2
+                                           ? (ot.PGCode == null ? "EFT" : pg.Description)
+                                           : null,
                                     instituteID = c.InstituteID,
                                     Coursecat = c.CourseCategoryID,
                                     courseIDs = c.CourseID,
@@ -493,9 +517,9 @@ public partial class DemandNoteStatusheadOffice : BasePage
                                      ApplicationTypeID = s.ApplicationTypeID,
                                      Amount = s.Amount,
                                      PaymentGateway =
-                                                          PStatus == 2
-                                                               ? (ot.PGCode == null ? "EFT" : pg.Description)
-                                                               : null,
+                                    s.PaymentModeID == 2
+                                        ? (ot.PGCode == null ? "EFT" : pg.Description)
+                                        : null,
                                      instituteID = c.InstituteID,
                                      Coursecat = c.CourseCategoryID,
                                      courseIDs = c.CourseID,
@@ -601,7 +625,7 @@ public partial class DemandNoteStatusheadOffice : BasePage
                                      ApplicationTypeID = s.ApplicationTypeID,
                                      Amount = s.Amount,
                                      PaymentGateway =
-                                       PStatus == 2
+                                       s.PaymentModeID == 2
                                            ? (ot.PGCode == null ? "EFT" : pg.Description)
                                            : null,
                                      instituteID = c.InstituteID,
@@ -682,6 +706,7 @@ public partial class DemandNoteStatusheadOffice : BasePage
                 uPnlNavigation.Update();
             }
             //----------------vaf acf----------------------------------------------------------------
+
             
             else if (ApplTypeID == Convert.ToInt32(enmApplicationType.CourseVafAcfApplication))
             {
@@ -708,7 +733,6 @@ public partial class DemandNoteStatusheadOffice : BasePage
                                      pName = (s.DemandNoteTypeID == 1 ? c.Candidate.Name : c.Institute.Name),
                                      AppId = s.DemandNoteTypeID == 1 ? c.ID : 0
                                  }).Distinct();
-
                 if (loginUserType == UserType.Institute)
                 {
                     DemadNote = DemadNote.Where(s => s.instituteID == entityID);
@@ -808,7 +832,7 @@ public partial class DemandNoteStatusheadOffice : BasePage
                                      PaymentStatus = s.PaymentStatus.Name,
                                      PaymentStatusID = s.PaymentStatusID,
                                      PaymentGateway =
-                                    PStatus == 2
+                                    s.PaymentModeID == 2
                                          ? (ot.PGCode == null ? "EFT" : pg.Description)
                                          : null,
                                      ApplicationTypeID = s.ApplicationTypeID,
@@ -934,7 +958,7 @@ public partial class DemandNoteStatusheadOffice : BasePage
         else
         {
             //Response.Redirect("DemandNoteStatusheadOffice.aspx?ApplTypeID=" + Request.QueryString["TypeID"] + "&PModeID=" + Request.QueryString["PModeID"] + "&PstsID=" + Request.QueryString["PstsID"], true);
-            Response.Redirect("DemandNoteStatusheadOffice.aspx?ApplTypeID=" + Request.QueryString["TypeID"] + "&CoursecatID=" + Request.QueryString["Coursecat"] + "&CourseID=" + Request.QueryString["courseIDs"] + "&ExamYears=" + Request.QueryString["ExamYears"] + "&ExamID=" + Request.QueryString["ExamNames"] + Request.QueryString["&Dtype"] + "&PaymentStatus=" + Request.QueryString["PaymentStatus"], true);
+            Response.Redirect("DemandNoteStatusheadOffice.aspx?ApplTypeID=" + Request.QueryString["TypeID"] + "&CoursecatID=" + Request.QueryString["Coursecat"] + "&CourseID=" + Request.QueryString["courseIDs"] + "&ExamYears=" + Request.QueryString["ExamYears"] + "&ExamID=" + Request.QueryString["ExamNames"] +"&Dtype="+ Request.QueryString["Dtype"] + "&PaymentStatus=" + Request.QueryString["PaymentStatus"], true);
         }
     }
     protected void SearchBar_ApplySearch(object sender, EventArgs e)
@@ -1676,7 +1700,6 @@ public partial class DemandNoteStatusheadOffice : BasePage
                                         select new { ValueField = c.ExamYear, TextField = c.ExamYear }).Distinct();
                         EConnect.Utils.Common.ControlUtility.BindListObject(ddlExamYear, ExamYear, new ListItem("--Select One--", "0"));
                     }
-
                     //------vaf acf end---------------------------
                     else if (Convert.ToInt32(ddlAppType.SelectedValue) == (Int32)enmApplicationType.CourseExamApplication)
                     {

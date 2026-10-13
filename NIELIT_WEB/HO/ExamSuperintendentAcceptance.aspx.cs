@@ -1,3 +1,5 @@
+AKASH
+
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -376,7 +378,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 // Section 1: NAME OF REGIONAL CENTER = "NIELIT " + Regional Center name from the venue's Rc_ID
                 txtRcName.Text = BuildRcNameDisplay(rcName);
 
-                // CHANGED: CITY NAME and CENTRE CODE are separate, both from the RC dashboard record.
+                // City Name & Centre Code comes from RC dashboard venue data.
                 // City: the city saved by the dashboard (Exam_Venues.City), else the exam-centre name.
                 string resolvedCity = !string.IsNullOrWhiteSpace(city) ? city : cityName;
                 txtCityName.Text = resolvedCity.Trim().ToUpperInvariant();
@@ -442,7 +444,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             if (dt.Rows.Count == 1)
                 ddlState.SelectedValue = dt.Rows[0]["ID"].ToString();
 
-            // Districts are loaded only for the selected state (USP_GetDistrictsByState filters by state).
             BindDistricts(DistrictFor(ddlState), ddlState.SelectedValue);
 
             // NEW: swap the dropdown for the fixed state box (dropdown is only hidden, it still carries the value).
@@ -553,7 +554,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         }
     }
 
-    // Copies ALL section 5 sub-sections (Organization, Address, Landmark, City, State, District, Pincode) into section 6.
+    // Copies ALL section 5 sub-sections (Organization, Address, City, State, District, Pincode) into section 6.
     private void CopyCommToVenue()
     {
         txtVenueOrgName.Text = txtCommOrgName.Text;
@@ -577,6 +578,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         txtVenuePincode.ReadOnly = locked;
         ddlVenueState.Enabled = !locked;
         ddlVenueDistrict.Enabled = !locked;
+        // txtVenueLandmark has no counterpart in section 5, so it stays editable.
     }
 
     #endregion
@@ -906,7 +908,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         if (!IsValidDigits(txtTopPincode.Text, 6))
             return "Section 10 Pincode must contain exactly 6 digits (numbers only).";
 
-        // 3. CHANGED: Telephone / contact numbers - up to 14 digits and ONE hyphen in between (hyphen optional)
+        // 3. Telephone / contact numbers - maximum 10 digits
         if (!IsValidPhone(txtTelOffice.Text))
             return "Office Telephone: maximum 14 digits, one hyphen (-) allowed in between.";
 
@@ -1021,8 +1023,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         return true;
     }
 
-    // CHANGED email rule: exactly ONE '@', at least ONE dot in the address, any number of dots before and after the '@',
-    // no spaces, and the address cannot start or end with a dot.
     private bool IsValidEmail(string value)
     {
         if (string.IsNullOrEmpty(value))
@@ -1034,7 +1034,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         int atPosition = value.IndexOf('@');
 
-        if (atPosition <= 0 || atPosition >= value.Length - 1)       // text needed on both sides of '@'
+        if (atPosition <= 0 || atPosition >= value.Length - 1)
             return false;
 
         if (value.IndexOf('@', atPosition + 1) != -1)                // only 1 '@'
@@ -1100,7 +1100,19 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     #region Helpers
 
-    // CHANGED: BuildCityCentreDisplay() removed - city name and centre code are now separate fields.
+    private string BuildCityCentreDisplay(string city, string cityName, string cityCode, string venueName, string venueCode)
+    {
+        string resolvedCity = !string.IsNullOrWhiteSpace(city) ? city : cityName;
+        string resolvedCode = !string.IsNullOrWhiteSpace(venueCode) ? venueCode : cityCode;
+
+        if (!string.IsNullOrWhiteSpace(resolvedCity) && !string.IsNullOrWhiteSpace(resolvedCode))
+            return resolvedCity.Trim().ToUpperInvariant() + " - " + resolvedCode.Trim().ToUpperInvariant();
+        if (!string.IsNullOrWhiteSpace(venueName) && !string.IsNullOrWhiteSpace(resolvedCode))
+            return venueName.Trim().ToUpperInvariant() + " - " + resolvedCode.Trim().ToUpperInvariant();
+        if (!string.IsNullOrWhiteSpace(resolvedCity))
+            return resolvedCity.Trim().ToUpperInvariant();
+        return resolvedCode.Trim().ToUpperInvariant();
+    }
 
     private string CombineIdCardDetails(string cardType, string cardNumber)
     {

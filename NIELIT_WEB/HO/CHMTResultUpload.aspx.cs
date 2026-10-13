@@ -199,7 +199,7 @@ public partial class HO_CHMTResultUpload : BasePage
 
                 String message = Convert.ToString(cmd.Parameters["@msg"].Value);
 
-                if (!string.IsNullOrEmpty(message))
+              /*  if (!string.IsNullOrEmpty(message))
                 {             
                     lblCompileCount.Visible = true;
                     lblCompileCount.Text = "Marks  already finalized cannot compile again.";
@@ -215,8 +215,14 @@ public partial class HO_CHMTResultUpload : BasePage
                    //btnDownloadPDF.Visible = true;
                     btnCompile.Enabled = false;
                     btnFinalize.Enabled = true;
-                }
-                
+                }*/
+                 if (!string.IsNullOrEmpty(message))
+                {
+                    lblCompileCount.Visible = true;                   
+                    lblCompileCount.Text = message;                 
+                    btnCompile.Enabled = false;
+                    btnFinalize.Enabled = true;
+                }     
             }
         }
     }
@@ -290,6 +296,7 @@ public partial class HO_CHMTResultUpload : BasePage
                             return false;
                         }
 
+/*
                         if (column.ColumnName.Equals("Examiner Marks(40)", StringComparison.OrdinalIgnoreCase))
                         {
                             if (tempValue < 1 || tempValue > 40)
@@ -313,6 +320,32 @@ public partial class HO_CHMTResultUpload : BasePage
                                 return false;
                             }
                         }
+*/
+// added on 31.10.2025 provided by Vinod
+if (column.ColumnName.Equals("Examiner Marks(40)", StringComparison.OrdinalIgnoreCase))
+{
+     if (tempValue < 0 || tempValue > 40)
+     {
+            // Set the error details and return false
+         errorRow = rowIndex + 1;
+         errorColumn = column.ColumnName;
+         errorMessages.Add("Error in Row "+ errorRow +", Column "+errorColumn+": Examiner Marks(40) should be between 0 and 40.");
+         return false;
+     }
+}
+
+  if (column.ColumnName.Equals("Observer Marks(40)", StringComparison.OrdinalIgnoreCase))
+     {
+         if (tempValue < 0 || tempValue > 40)
+         {
+             // Set the error details and return false
+             errorRow = rowIndex + 1;
+             errorColumn = column.ColumnName;
+             errorMessages.Add("Error in Row "+ errorRow +", Column "+errorColumn+": Observer Marks(40) should be between 0 and 40.");
+             return false;
+         }
+     }
+
 
                         if (column.ColumnName.Equals("Observer Marks (20)", StringComparison.OrdinalIgnoreCase))
                         {
@@ -548,8 +581,12 @@ public partial class HO_CHMTResultUpload : BasePage
                 }
                 Int64 examId =    Convert.ToInt64(ddlExam.SelectedValue);
 
-                 tempTableCount = Convert.ToInt64(EConnect.Utils.Data.DbUtility.ExecuteScaller("select  count(*) from  CHMT_OLevel_PracResult_from_Excel  ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
-
+//                 tempTableCount = Convert.ToInt64(EConnect.Utils.Data.DbUtility.ExecuteScaller("select  count(*) from  CHMT_OLevel_PracResult_from_Excel  ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
+ SqlParameter examParam = new SqlParameter("@ExamId", SqlDbType.Int);
+                examParam.Value = examId;
+                SqlParameter[] parameters = { examParam };
+               // tempTableCount = Convert.ToInt64(EConnect.Utils.Data.DbUtility.ExecuteScaller("select  count(*) from  CHMT_OLevel_ThResult_from_Excel  where exam_id= '" + examId + "' ", new EConnect.Connections.SqlCon(), null, CommandType.Text, false));
+                tempTableCount = Convert.ToInt64(EConnect.Utils.Data.DbUtility.ExecuteScaller("select  count(*) from  CHMT_OLevel_ThResult_from_Excel  where exam_id= @ExamId", new EConnect.Connections.SqlCon(), parameters , CommandType.Text, false));
                 if (tempTableCount != 0)
                 {
                     //ShowAlert("Data has been imported successfully.");

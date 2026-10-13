@@ -662,7 +662,10 @@ public partial class HO_NIELITProjectCourses : BasePage
             cbCourses.DataValueField = "ID";
 
 
+
             cbCourses.DataBind();
+
+
 
 
             uPnlGrid.Update();

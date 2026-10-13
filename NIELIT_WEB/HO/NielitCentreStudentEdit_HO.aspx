@@ -1,5 +1,5 @@
 ﻿<%@ Page Language="C#" AutoEventWireup="true" MaintainScrollPositionOnPostback="true" MasterPageFile="~/MasterPages/main.master" CodeFile="NielitCentreStudentEdit_HO.aspx.cs" Inherits="HO_NielitCentreStudentEdit_HO" 
-    Debug="True" %>
+    Debug="true" %>
 
 <%@ Register Assembly="AjaxControlToolkit" Namespace="AjaxControlToolkit" TagPrefix="asp" %>
 <%@ Register Src="../UserControl/SearchBar.ascx" TagName="SearchBar" TagPrefix="uc1" %>
@@ -872,7 +872,7 @@
                                 </asp:Label>
                             </td>
                             <td>
-                                <asp:DropDownList ID="ddlCategory" runat="server" Width="375px" TabIndex="17">
+                                <asp:DropDownList ID="ddlCategory" runat="server" Width="375px" TabIndex="17" AutoPostBack="true" OnSelectedIndexChanged="ddlCategory_SelectedIndexChanged">
                                 </asp:DropDownList>
                             </td>
                         </tr>
@@ -918,7 +918,7 @@
                             </td>
                             <td>
                                 <asp:RadioButtonList ID="RdisEWS" runat="server" RepeatDirection="Horizontal"
-                                    TabIndex="19">
+                                    TabIndex="19" AutoPostBack="true" OnSelectedIndexChanged="RdisEWS_SelectedIndexChanged">
                                     <asp:ListItem Value="N" Selected="True">No / नहीं </asp:ListItem>
                                     <asp:ListItem Value="Y">Yes / हाँ </asp:ListItem>
                                 </asp:RadioButtonList>
@@ -1270,6 +1270,41 @@
                                 </asp:TextBox>
                             </td>
                         </tr>
+                         <%--Added_10_10_2024--%>
+
+                        <tr>
+                            <td colspan="3">
+                                <asp:UpdatePanel ID="UpdatePanelCertificate" runat="server">
+                                    <ContentTemplate>
+                                <table width="100%">
+                         <tr class="head1" id="trCertificateHead" Visible="false" runat="server">
+                            <td colspan="3">
+                                <asp:Label ID="Label15" runat="server" Text="6a. Caste Certificate /जाति प्रमाण पत्र">
+                                </asp:Label>
+                            </td>
+                        </tr>
+
+                         <%--Added_05_09_2024--%>
+                        <tr class="gdrow1" id="trCertificate" runat="server" visible="false">
+                            <td>
+                                6a.1
+                            </td>
+                            <td>
+                                <asp:Label ID="lblCertificate" runat="server" Text="Upload Certificate / प्रमाणपत्र अपलोड करें (pdf upto 100KB)&lt;font color='RED'&gt;*&lt;/font&gt;"></asp:Label>
+                                
+                            </td>
+                            <td>
+                                 <asp:FileUpload ID="fileCertificate" runat="server" onkeypress="return false;" TabIndex="37" Width="220px" ToolTip="Select Only Pdf File" AutoPostBack="true"/>
+                                 <asp:RegularExpressionValidator ID="regCertificate" runat="server" ControlToValidate="fileCertificate" Display="Dynamic" ErrorMessage="Please select a valid PDF file." ForeColor="Red" ValidationExpression="([a-zA-Z0-9\s_\\.\-:])+(.PDF|.pdf)$" />
+                             
+                            </td>
+                        </tr>
+                                    </table>
+                                </ContentTemplate>
+                                    </asp:UpdatePanel>
+                                </td>
+                            </tr>
+                        <%--Added_10_10_2024--%>
                         <%--<tr class="gdrow1">
                             <td height="130">
                                 7.2

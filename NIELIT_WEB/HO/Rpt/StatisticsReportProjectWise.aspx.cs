@@ -885,8 +885,8 @@ public partial class HO_Rpt_StatisticsReportProjectWise : BasePage
             Response.ContentType = "application/pdf";
             Response.AddHeader("content-disposition", "attachment;filename=StatisticsReport.pdf");
             Response.Cache.SetCacheability(HttpCacheability.NoCache);
-
-            Response.Write(pdfDoc);
+		  Response.Write(HttpUtility.HtmlEncode (pdfDoc));
+            //Response.Write(pdfDoc);
             Response.End();
                       
         }

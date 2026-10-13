@@ -16,6 +16,8 @@ using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 
+
+
 public partial class HO_MISBulkUploadStudents : BasePage
 {
     Int32 loginUserNo = 0;
@@ -29,7 +31,6 @@ public partial class HO_MISBulkUploadStudents : BasePage
     Int64 NielitCentrelinkedToCentreId = 0;
     List<SqlParameter> paramList = new List<SqlParameter>();
     ArrayList TempDataTable = new ArrayList();
-    ArrayList CheckBoxArray = new ArrayList();
     protected void Page_Load(object sender, EventArgs e)
     {
         try
@@ -48,7 +49,9 @@ public partial class HO_MISBulkUploadStudents : BasePage
             entityID = Convert.ToInt32(Session["EntityID"]);
             UserTypeid = Convert.ToInt32(Session["UserType"]);
 
-           
+
+            ArrayList CheckBoxArray, TempDataTable;
+
             if (ViewState["CheckBoxArray"] != null)
             {
                 CheckBoxArray = (ArrayList)ViewState["CheckBoxArray"];
@@ -66,6 +69,7 @@ public partial class HO_MISBulkUploadStudents : BasePage
             {
                 TempDataTable = new ArrayList();
             }
+
 
             ViewState["CheckBoxArray"] = CheckBoxArray;
             ViewState["TempDataTable"] = TempDataTable;
@@ -118,11 +122,11 @@ public partial class HO_MISBulkUploadStudents : BasePage
                                 ddlCenter_SelectedIndexChanged(ddlCenter, EventArgs.Empty);
                             }
                         }
-
+                     
                     }
-
-                    BreadCrumb1.AddNewBreadCrumbItem(new BreadCrumbItem("MIS Bulk Data Upload", "Admin/MISBulkDataUpload.aspx?reset=1", ""));
-
+      
+                        BreadCrumb1.AddNewBreadCrumbItem(new BreadCrumbItem("MIS Bulk Data Upload", "Admin/MISBulkDataUpload.aspx?reset=1", ""));
+                    
                 }
             }
         }
@@ -218,6 +222,11 @@ public partial class HO_MISBulkUploadStudents : BasePage
             return false;
         }
 
+
+
+
+
+
         return true;
     }
     /* Backend Validations End */
@@ -225,78 +234,37 @@ public partial class HO_MISBulkUploadStudents : BasePage
     {
         try
         {
-            using (NIELITMISContext ctx = new NIELITMISContext())
-            {
-                var batch = ctx.NielitCentreBatchs.Find(Convert.ToInt64(ddlBatch.SelectedValue));
-
-                if (batch != null)
-                {
-                    lblBatchStart.Text = "Start Date : " + batch.startDate.ToString("dd/MMM/yyyy");
-                    lblBatchEnd.Text = "End Date : " + batch.endDate.ToString("dd/MMM/yyyy");
-
-
-                }
-
-            }
-
-            ddlCourse.Enabled = false;
-            ddlBatch.Enabled = false;
-            btnClick.Enabled = false;
-            btnClick.Visible = false;
 
             BindGridView();
         }
         catch (Exception ex)
         {
-            ShowAlert(ex.InnerException.ToString(), true);
-            lblerror.Visible = true;
-            lblerror.Text = ex.InnerException.ToString();
+            ShowAlert(ex.ToString());
         }
     }
     protected void btnReset_Click(object sender, EventArgs e)
     {
-        try
-        {
-            ddlCourse.SelectedIndex = 0;
-            ddlBatch.SelectedIndex = 0;
+
+        ddlCourse.SelectedIndex = 0;
+        ddlBatch.SelectedIndex = 0;
 
 
-            ddlCourse.Enabled = true;
-            ddlBatch.Enabled = true;
-            btnClick.Enabled = true;
-            btnClick.Visible = true;
+        gvMain.DataSource = null;
+        gvMain.DataBind();
+        PagingBar1.Visible = false;
+        gvMain.Visible = false;
 
-
-            gvMain.DataSource = null;
-            gvMain.DataBind();
-            PagingBar1.CurrentPageIndex = 0;
-            gvMain.PageIndex = PagingBar1.CurrentPageIndex;
-
-            PagingBar1.Visible = false;
-            gvMain.Visible = false;
-
-            ViewState["CheckBoxArray"] = null;
+        ViewState["CheckBoxArray"] = null;
             ViewState["TempDataTable"] = null;
 
-            lblMessage.Visible = false;
-            lblerror.Visible = false;
+        lblMessage.Visible = false;
+        lblerror.Visible = false;
 
-            lblBatchEnd.Text = "";
-            lblBatchStart.Text = "";
+        savebuttondiv.Visible = false;
 
-            savebuttondiv.Visible = false;
-
-            gvMain2.DataSource = null;
-            lblsuccesscnt.Text = "0"; lblfailurecnt.Text = "0";
-            Save_Record_section.Visible = false;
-        }
-        catch (Exception ex)
-        {
-            ShowAlert(ex.InnerException.ToString(), true);
-            lblerror.Visible = true;
-            lblerror.Text = ex.InnerException.ToString();
-
-        }
+        gvMain2.DataSource = null;
+        lblsuccesscnt.Text = "0"; lblfailurecnt.Text = "0";
+        Save_Record_section.Visible = false;
 
 
     }
@@ -343,7 +311,7 @@ public partial class HO_MISBulkUploadStudents : BasePage
                             failureReason += " Only Project for Aspirational District Cand";
                         }
 
-
+                       
                         if (failureReason != "")
                         {
                             string sql = @"INSERT INTO dbo.BulkUploadMIS_Log
@@ -377,7 +345,7 @@ public partial class HO_MISBulkUploadStudents : BasePage
                                 command.Parameters.AddWithValue("@courseID", ddlCourse.SelectedValue);
                                 command.Parameters.AddWithValue("@projectId", projectID);
                                 command.Parameters.AddWithValue("@reason", failureReason);
-                                command.Parameters.AddWithValue("@enterBy", loginUserNo);
+                                command.Parameters.AddWithValue("@enterBy", entityID);
                                 command.Parameters.AddWithValue("@enterDate", currentdate);
                                 command.Parameters.AddWithValue("@guid", guid);
                                 command.ExecuteNonQuery();
@@ -397,7 +365,7 @@ public partial class HO_MISBulkUploadStudents : BasePage
                             command.Parameters.AddWithValue("@projectId", projectID);
                             command.Parameters.AddWithValue("@courseID", ddlCourse.SelectedValue);
                             command.Parameters.AddWithValue("@batchID", ddlBatch.SelectedValue);
-                            command.Parameters.AddWithValue("@enterBy", loginUserNo);
+                            command.Parameters.AddWithValue("@enterBy", entityID);
                             command.Parameters.AddWithValue("@enterDate", currentdate);
                             command.Parameters.AddWithValue("@guid", guid);
                             // output parameters
@@ -422,12 +390,6 @@ public partial class HO_MISBulkUploadStudents : BasePage
                 lblsuccesscnt.Visible = true; lblfailurecnt.Visible = true;
                 lblsuccesscnt.Text = "Success Records : " + successCount.ToString() + " ";
                 lblfailurecnt.Text = "Failure Records : " + failureCount.ToString() + " ";
-
-                ViewState["CheckBoxArray"] = null;
-                ViewState["TempDataTable"] = null;
-                TempDataTable = null;
-                CheckBoxArray = null;
-
                 BindGridView2(TempDataTable1, guid);
                 Save_Record_section.Visible = true;
             }
@@ -439,15 +401,16 @@ public partial class HO_MISBulkUploadStudents : BasePage
         }
         catch (Exception ex)
         {
-            ShowAlert(ex.InnerException.ToString(), true);
-            lblerror.Visible = true;
-            lblerror.Text = ex.InnerException.ToString();
+            ShowAlert("Error Occurred. Please Try Again!");
         }
     }
     protected void BindGridView()
     {
         try
         {
+
+
+
             // Basic validation (don’t skip this — your current code assumes everything is valid)
             if (string.IsNullOrEmpty(ddlBatch.SelectedValue) ||
                 string.IsNullOrEmpty(ddlCenter.SelectedValue))
@@ -457,6 +420,7 @@ public partial class HO_MISBulkUploadStudents : BasePage
                 return;
             }
 
+            ArrayList CheckBoxArray, TempDataTable;
             if (ViewState["CheckBoxArray"] != null)
             {
                 CheckBoxArray = (ArrayList)ViewState["CheckBoxArray"];
@@ -488,8 +452,9 @@ public partial class HO_MISBulkUploadStudents : BasePage
 
                     command.Parameters.Add("@pBatchId", SqlDbType.BigInt).Value = Convert.ToInt64(ddlBatch.SelectedValue);
                     command.Parameters.Add("@pCentreID", SqlDbType.BigInt).Value = Convert.ToInt64(ddlCenter.SelectedValue);
-                    command.Parameters.Add("@pSubCentreId", SqlDbType.BigInt).Value = 0;
-                    command.Parameters.Add("@pEnterBy", SqlDbType.BigInt).Value = Convert.ToInt64(loginUserNo);
+                    command.Parameters.Add("@pSubCentreId", SqlDbType.BigInt).Value = 0; // adjust if needed
+                    command.Parameters.Add("@pEnterBy", SqlDbType.BigInt).Value = Convert.ToInt64(Session["UserID"]);
+             
 
                     SqlParameter outParam = new SqlParameter("@pResult", SqlDbType.VarChar, 100)
                     {
@@ -512,7 +477,7 @@ public partial class HO_MISBulkUploadStudents : BasePage
             // UI binding section
             if (dt.Rows.Count > 0)
             {
-
+          
                 gvMain.Visible = true;
                 PagingBar1.Visible = true;
                 uPnlGrid.Update();
@@ -608,7 +573,7 @@ public partial class HO_MISBulkUploadStudents : BasePage
             // Log ex somewhere (file/db)
         }
     }
-    protected void BindGridView2(ArrayList dt, string guid)
+   protected void BindGridView2(ArrayList dt, string guid)
     {
         try
         {
@@ -621,7 +586,7 @@ public partial class HO_MISBulkUploadStudents : BasePage
 
                 foreach (string cc in dt)
                 {
-                    reg_nos = reg_nos + " " + Convert.ToInt64(cc.Split('/')[1]).ToString();
+                    reg_nos= reg_nos +  " "+ Convert.ToInt64(cc.Split('/')[1]).ToString();
                 }
 
 
@@ -633,7 +598,8 @@ status,
 reason 
 from BulkUploadMIS_Log bu
 left join nielitmis.dbo.NielitProjects np on np.Id = projectID
-where bu.guid = @guid";
+where registration_no IN (" + @reg_nos + @")
+and bu.enterby =" + entityID + " and bu.guid = @guid";
 
 
                 using (SqlCommand command = new SqlCommand(sql, connection))
@@ -668,13 +634,13 @@ where bu.guid = @guid";
                         gvMain2.DataBind();
                     }
 
-
+        
                 }
             }
 
             // checkbox code end
 
-
+       
 
         }
         catch (Exception ex)
@@ -847,7 +813,7 @@ where bu.guid = @guid";
                 User loginUser = context.Users.Where(s => s.UserID == loginUserNo).FirstOrDefault();
                 using (NIELITMISContext context1 = new NIELITMISContext())
                 {
-                    DateTime checkDate = System.DateTime.Today.AddDays(-7);
+                     DateTime checkDate = System.DateTime.Today.AddDays(-7);
                     if (UserTypeid == 10)
                     {
                         var intituteslinkedToCentre = context1.NielitCentres.Find(loginUser.UserRefNumber);
@@ -863,7 +829,7 @@ where bu.guid = @guid";
                             ListItem lst = new ListItem("--Select One--", "0");
                             var BatchName = from p in context1.NielitCentreBatchs
                                             where p.IsVerified == true
-                                              && (p.startDate >= checkDate && p.endDate >= System.DateTime.Now)
+                                              && (p.startDate >= checkDate  && p.endDate >= System.DateTime.Now)
                                             && p.subCentreID == NelitCentreLinkId
                                             orderby (p.Name)
                                             select new { ValueField = p.ID, TextField = p.BatchCode + "(" + p.Name + ")" };
@@ -887,7 +853,7 @@ where bu.guid = @guid";
                             EConnect.Utils.Common.ControlUtility.BindListObject(ddlBatch, BatchName, lst);
                         }
                     }
-
+                    
                 }
             }
         }
@@ -1263,57 +1229,56 @@ where bu.guid = @guid";
     {
         try
         {
-
-            //getGridcheckedvalues();
-
-            gvMain.PageIndex = NewPageIndex;
-            //PagingBar1.CurrentPageIndex = NewPageIndex;
-
+            gvMain.PageIndex = PagingBar1.CurrentPageIndex;
+            int NewIndex = NewPageIndex;
             BindGridView();
 
 
-            ViewState["CheckBoxArray"] = null;
-            ViewState["TempDataTable"] = null;
+            if (ViewState["CheckBoxArray"] != null)
+            {
+                ArrayList CheckBoxArray = (ArrayList)ViewState["CheckBoxArray"];
+                string checkAllIndex = "chkAll-" + gvMain.PageIndex;
+		/*
+                if (CheckBoxArray.IndexOf(checkAllIndex) != -1)
+                {
+                    CheckBox chkAll = (CheckBox)gvMain.HeaderRow.Cells[0].FindControl("chkAll");
+                    chkAll.Checked = true;
+                }
+                for (int i = 0; i < gvMain.Rows.Count; i++)
+                {
 
+                    if (gvMain.Rows[i].RowType == DataControlRowType.DataRow)
+                    {
+                        if (CheckBoxArray.IndexOf(checkAllIndex) != -1)
+                        {
+                            CheckBox chk = (CheckBox)gvMain.Rows[i].Cells[0].FindControl("chkInstitutes");
+                            chk.Checked = true;
+                            //gvMain.Rows[i].Attributes.Add("style", "background-color:aqua");
+                        }
+                        else
+                        {
 
-            // irrelevant now, we are not maintaing view state across page sessions
-            //if (ViewState["CheckBoxArray"] != null)
-            //{
-            //    CheckBoxArray = (ArrayList)ViewState["CheckBoxArray"];
-            //    string checkAllIndex = "chkAll-" + gvMain.PageIndex;
+                            int CheckBoxIndex = gvMain.PageSize * (NewIndex) + (i + 1);
+                            Label lblID = (Label)gvMain.Rows[i].Cells[0].FindControl("lblID");
+                            Int64 ID = Convert.ToInt64(lblID.Text);
+                            //if (CheckBoxArray.IndexOf(CheckBoxIndex) != -1)
+                            if (CheckBoxArray.IndexOf(CheckBoxIndex) != -1)
+                            {
+                                CheckBox chk = (CheckBox)gvMain.Rows[i].Cells[0].FindControl("chkInstitutes");
+                                chk.Checked = true;
+                                //gvMain.Rows[i].Attributes.Add("style", "background-color:aqua");
+                            }
+                        }
+                    }
+                }*/
 
-            //    if (CheckBoxArray.IndexOf(checkAllIndex) != -1)
-            //    {
-            //        CheckBox chkAll = (CheckBox)gvMain.HeaderRow.Cells[0].FindControl("chkAll");
-            //        if (chkAll != null)
-            //            chkAll.Checked = true;
-            //    }
-
-            //    for (int i = 0; i < gvMain.Rows.Count; i++)
-            //    {
-            //        if (gvMain.Rows[i].RowType == DataControlRowType.DataRow)
-            //        {
-            //            Label lblID = (Label)gvMain.Rows[i].Cells[0].FindControl("lblID");
-            //            if (lblID == null) continue;
-
-            //            Int64 CurrentID = Convert.ToInt64(lblID.Text);
-
-            //            if (CheckBoxArray.Contains(CurrentID))          // ← Changed to use ID
-            //            {
-            //                CheckBox chk = (CheckBox)gvMain.Rows[i].Cells[0].FindControl("chkInstitutes");
-            //                if (chk != null)
-            //                    chk.Checked = true;
-            //            }
-            //        }
-            //    }
-            //}
+            }
         }
         catch (Exception ex)
         {
             ShowAlert(ex.Message, true);
         }
     }
-
     protected DataTable GetBatchCourseRecord(Int32 CentreId, int CentreType)
     {
         string constr = ConfigurationManager.ConnectionStrings["NIELITMISContext"].ConnectionString;
@@ -1344,103 +1309,9 @@ where bu.guid = @guid";
         }
         return myDt;
     }
-    //protected void getGridcheckedvalues()
-    //{
-    //   // ArrayList CheckBoxArray, TempDataTable;
-
-    //    if (ViewState["CheckBoxArray"] != null)
-    //    {
-    //        CheckBoxArray = (ArrayList)ViewState["CheckBoxArray"];
-    //    }
-    //    else
-    //    {
-    //        CheckBoxArray = new ArrayList();
-    //    }
-
-    //    if (ViewState["TempDataTable"] != null)
-    //    {
-    //        TempDataTable = (ArrayList)ViewState["TempDataTable"];
-    //    }
-    //    else
-    //    {
-    //        TempDataTable = new ArrayList();
-    //    }
-
-
-    //    int CheckBoxIndex;
-    //    bool CheckAllWasChecked = false;
-
-
-    //    CheckBox chkAll = (CheckBox)gvMain.HeaderRow.Cells[0].FindControl("chkAll");
-
-
-    //    string checkAllIndex = "chkAll-" + gvMain.PageIndex;
-
-
-    //    if (chkAll.Checked)
-    //    {
-    //        if (CheckBoxArray.IndexOf(checkAllIndex) == -1)
-    //        {
-    //            CheckBoxArray.Add(checkAllIndex);
-    //        }
-    //    }
-    //    else
-    //    {
-    //        if (CheckBoxArray.IndexOf(checkAllIndex) != -1)
-    //        {
-    //            CheckBoxArray.Remove(checkAllIndex);
-    //            CheckAllWasChecked = true;
-    //        }
-    //    }
-    //    for (int i = 0; i < gvMain.Rows.Count; i++)
-    //    {
-
-
-
-    //        if (gvMain.Rows[i].RowType == DataControlRowType.DataRow)
-    //        {
-    //            CheckBox chk = (CheckBox)gvMain.Rows[i].Cells[0].FindControl("chkInstitutes");
-    //            DropDownList ddlProjectId = (DropDownList)gvMain.Rows[i].Cells[0].FindControl("ddlProjectId");
-    //            Label lblregnno = (Label)gvMain.Rows[i].Cells[0].FindControl("lblregnno");
-    //            string casteCategory = Convert.ToString(gvMain.DataKeys[i]["Cast_Category_ID"]);
-
-    //            string cor_districtID = Convert.ToString(gvMain.DataKeys[i]["Cor_District_ID"]);
-
-    //            // CheckBoxIndex = Convert.ToInt32(lblID.Text); 
-    //            CheckBoxIndex = gvMain.PageSize * PagingBar1.CurrentPageIndex + (i + 1);
-    //            if (chk.Checked)
-    //            {
-    //                if (CheckBoxArray.IndexOf(CheckBoxIndex) == -1 && !CheckAllWasChecked)
-    //                {
-    //                    CheckBoxArray.Add(CheckBoxIndex);
-    //                    //TempDataTable.Add(Convert.ToInt64(lblID.Text));                               
-    //                    TempDataTable.Add(Convert.ToString(ddlProjectId.Text) + "/" + Convert.ToString(lblregnno.Text) + "/" + casteCategory + "/" + cor_districtID);
-
-    //                }
-    //            }
-    //            else
-    //            {
-    //                //if (TempDataTable.Contains(Convert.ToInt64(lblID.Text)))
-    //                if (TempDataTable.Contains(Convert.ToString(ddlProjectId.Text) + "/" + Convert.ToString(lblregnno.Text) + "/" + casteCategory + "/" + cor_districtID))
-    //                {
-    //                    //TempDataTable.Remove(Convert.ToInt64(lblID.Text));                               
-    //                    TempDataTable.Remove(Convert.ToString(ddlProjectId.Text) + "/" + Convert.ToString(lblregnno.Text) + "/" + casteCategory + "/" + cor_districtID);
-    //                }
-    //                if (CheckBoxArray.IndexOf(CheckBoxIndex) != -1 || CheckAllWasChecked)
-    //                {
-    //                    CheckBoxArray.Remove(CheckBoxIndex);
-    //                }
-    //            }
-    //        }
-    //    }
-    //}
-
     protected void getGridcheckedvalues()
     {
-
-        if (gvMain.Rows.Count == 0)
-            return;
-
+        ArrayList CheckBoxArray, TempDataTable;
         if (ViewState["CheckBoxArray"] != null)
         {
             CheckBoxArray = (ArrayList)ViewState["CheckBoxArray"];
@@ -1459,10 +1330,11 @@ where bu.guid = @guid";
             TempDataTable = new ArrayList();
         }
 
+
+        int CheckBoxIndex;
         bool CheckAllWasChecked = false;
         CheckBox chkAll = (CheckBox)gvMain.HeaderRow.Cells[0].FindControl("chkAll");
         string checkAllIndex = "chkAll-" + gvMain.PageIndex;
-
         if (chkAll.Checked)
         {
             if (CheckBoxArray.IndexOf(checkAllIndex) == -1)
@@ -1478,88 +1350,92 @@ where bu.guid = @guid";
                 CheckAllWasChecked = true;
             }
         }
-
         for (int i = 0; i < gvMain.Rows.Count; i++)
         {
+
+
+
             if (gvMain.Rows[i].RowType == DataControlRowType.DataRow)
             {
                 CheckBox chk = (CheckBox)gvMain.Rows[i].Cells[0].FindControl("chkInstitutes");
                 DropDownList ddlProjectId = (DropDownList)gvMain.Rows[i].Cells[0].FindControl("ddlProjectId");
                 Label lblregnno = (Label)gvMain.Rows[i].Cells[0].FindControl("lblregnno");
-                Label lblID = (Label)gvMain.Rows[i].Cells[0].FindControl("lblID");   // ← Added
-
                 string casteCategory = Convert.ToString(gvMain.DataKeys[i]["Cast_Category_ID"]);
+
                 string cor_districtID = Convert.ToString(gvMain.DataKeys[i]["Cor_District_ID"]);
 
-                Int64 CurrentID = Convert.ToInt64(lblID.Text);   // ← Use ID instead of page index
-
+                // CheckBoxIndex = Convert.ToInt32(lblID.Text); 
+                CheckBoxIndex = gvMain.PageSize * PagingBar1.CurrentPageIndex + (i + 1);
                 if (chk.Checked)
                 {
-                    if (CheckBoxArray.IndexOf(CurrentID) == -1 && !CheckAllWasChecked)
+                    if (CheckBoxArray.IndexOf(CheckBoxIndex) == -1 && !CheckAllWasChecked)
                     {
-                        CheckBoxArray.Add(CurrentID);                    // ← Changed: Store ID
-                        TempDataTable.Add(Convert.ToString(ddlProjectId.Text) + "/" +
-                                          Convert.ToString(lblregnno.Text) + "/" +
-                                          casteCategory + "/" + cor_districtID);
+                        CheckBoxArray.Add(CheckBoxIndex);
+                        //TempDataTable.Add(Convert.ToInt64(lblID.Text));                               
+                        TempDataTable.Add(Convert.ToString(ddlProjectId.Text) + "/" + Convert.ToString(lblregnno.Text) + "/" + casteCategory + "/" + cor_districtID);
+                       
                     }
                 }
                 else
                 {
-                    if (TempDataTable.Contains(Convert.ToString(ddlProjectId.Text) + "/" +
-                                               Convert.ToString(lblregnno.Text) + "/" +
-                                               casteCategory + "/" + cor_districtID))
+                    //if (TempDataTable.Contains(Convert.ToInt64(lblID.Text)))
+                    if (TempDataTable.Contains(Convert.ToString(ddlProjectId.Text) + "/" + Convert.ToString(lblregnno.Text) + "/" + casteCategory + "/" + cor_districtID))
                     {
-                        TempDataTable.Remove(Convert.ToString(ddlProjectId.Text) + "/" +
-                                             Convert.ToString(lblregnno.Text) + "/" +
-                                             casteCategory + "/" + cor_districtID);
+                        //TempDataTable.Remove(Convert.ToInt64(lblID.Text));                               
+                        TempDataTable.Remove(Convert.ToString(ddlProjectId.Text) + "/" + Convert.ToString(lblregnno.Text) + "/" + casteCategory + "/" + cor_districtID);
                     }
-
-                    if (CheckBoxArray.IndexOf(CurrentID) != -1 || CheckAllWasChecked)   // ← Changed
+                    if (CheckBoxArray.IndexOf(CheckBoxIndex) != -1 || CheckAllWasChecked)
                     {
-                        CheckBoxArray.Remove(CurrentID);                                 // ← Changed
+                        CheckBoxArray.Remove(CheckBoxIndex);
                     }
                 }
             }
         }
-
-        ViewState["CheckBoxArray"] = CheckBoxArray;
-        ViewState["TempDataTable"] = TempDataTable;
     }
     int checkAspirationalDistrict(Int32 pDistrictID)
     {
-
-        SqlConnection conn = new SqlConnection(ConfigurationManager.ConnectionStrings["NIELITMISContext"].ConnectionString);
-        try
-        {
-            EConnect.Connections.SqlCon con = new EConnect.Connections.SqlCon();
-            SqlCommand cmd = new SqlCommand();
-            cmd.CommandText = "GetAspirationalDistrict";
-            cmd.CommandType = CommandType.StoredProcedure;
-            cmd.Connection = conn;
-            conn.Open();
-            cmd.Parameters.Add("@DistrictId", SqlDbType.Int);
-            cmd.Parameters["@DistrictId"].Value = pDistrictID;
-            SqlDataReader dr;
-            dr = cmd.ExecuteReader();
-            if (dr.Read())
+      
+            SqlConnection conn = new SqlConnection(ConfigurationManager.ConnectionStrings["NIELITMISContext"].ConnectionString);
+            try
             {
-                string districtID = dr["DistrictsExists"].ToString();
-                if (districtID != null)
+                EConnect.Connections.SqlCon con = new EConnect.Connections.SqlCon();
+                SqlCommand cmd = new SqlCommand();
+                cmd.CommandText = "GetAspirationalDistrict";
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Connection = conn;
+                conn.Open();
+                cmd.Parameters.Add("@DistrictId", SqlDbType.Int);
+            cmd.Parameters["@DistrictId"].Value = pDistrictID;
+                SqlDataReader dr;
+                dr = cmd.ExecuteReader();
+                if (dr.Read())
                 {
-                    if (pDistrictID.ToString() != districtID.ToString())
+                    string districtID = dr["DistrictsExists"].ToString();
+                    if (districtID != null)
+                    {
+                        if (pDistrictID.ToString() != districtID.ToString())
+                        {
+
+                            conn.Close();
+                            dr.Dispose();
+                            cmd.Dispose();
+                            return 0;
+                        }
+                        else
+                        {
+                            conn.Close();
+                            dr.Dispose();
+                            cmd.Dispose();
+                            return 1;
+                        }
+                    }
+                    else
                     {
 
                         conn.Close();
                         dr.Dispose();
                         cmd.Dispose();
                         return 0;
-                    }
-                    else
-                    {
-                        conn.Close();
-                        dr.Dispose();
-                        cmd.Dispose();
-                        return 1;
                     }
                 }
                 else
@@ -1570,23 +1446,14 @@ where bu.guid = @guid";
                     cmd.Dispose();
                     return 0;
                 }
-            }
-            else
-            {
 
+            }
+            catch (Exception ex)
+            {
+                ShowAlert("Error, Contact Administrator");
                 conn.Close();
-                dr.Dispose();
-                cmd.Dispose();
                 return 0;
             }
-
-        }
-        catch (Exception ex)
-        {
-            ShowAlert("Error, Contact Administrator");
-            conn.Close();
-            return 0;
-        }
     }
 
 }

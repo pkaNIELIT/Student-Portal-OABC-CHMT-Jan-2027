@@ -163,30 +163,17 @@ public partial class ReportPage : BasePage
             tcCol8.HorizontalAlign = HorizontalAlign.Center;
             th.Cells.Add(tcCol8);
 
-    
-            TableHeaderCell tcCol9 = new TableHeaderCell();
+                TableHeaderCell tcCol9 = new TableHeaderCell();
                 tcCol9.Width = Unit.Percentage(16);
                 tcCol9.Text = "Applicant Type";
                 tcCol9.HorizontalAlign = HorizontalAlign.Center;
                 th.Cells.Add(tcCol9);
            
             TableHeaderCell tcCol17 = new TableHeaderCell();
-            tcCol17.Width = Unit.Percentage(4);
+            tcCol17.Width = Unit.Percentage(8);
             tcCol17.Text = "Fee Amount";
             tcCol17.HorizontalAlign = HorizontalAlign.Center;
             th.Cells.Add(tcCol17);
-
-
-            // added by amit start
-
-            TableHeaderCell tcCol12 = new TableHeaderCell();
-            tcCol12.Width = Unit.Percentage(4);
-            tcCol12.Text = "Payment Gateway Used";
-            tcCol12.HorizontalAlign = HorizontalAlign.Center;
-            th.Cells.Add(tcCol12);
-
-            // added by amit end
-
 
             tbl.Rows.Add(th);
         }
@@ -196,7 +183,7 @@ public partial class ReportPage : BasePage
         }
 
     }
-    protected void  ShowDataReport()
+    protected void ShowDataReport()
     {
         try
         {            
@@ -236,10 +223,7 @@ public partial class ReportPage : BasePage
                                  where s.Name == ExamName 
                                  select s.ID;
                     var application = (from a in context.CertificateExamApplications.AsNoTracking()
-                                       join w in context.Courses on a.CourseID equals w.ID
-                                       join ot in context.OnlineTransaction on a.DemandNoteID equals ot.DemandNoteID
-                                       join pg in context.Paymentgateways on ot.PGCode equals pg.ID.ToString()
-
+                                       join w in context.Courses on a.CourseID equals w.ID                                       
                                        where examid.Contains(a.ExamID) && a.CourseCategoryID == CourseCatId && a.FinalSubmitted == true
                                        select new
                                        {
@@ -274,8 +258,7 @@ public partial class ReportPage : BasePage
                                            ExamCenter1Name = a.ExamCenter1.Name + " (" + a.ExamCenter1.State.Name + ") ",
                                            ExamCenter2Name = a.ExamCenter2.Name + " (" + a.ExamCenter2.State.Name + ") ",
                                            OccupationName = a.Occupation.Name,
-                                           CastCategoryName = a.CastCategory.Name,
-                                           PaymentGatewayname = pg.Description
+                                           CastCategoryName = a.CastCategory.Name
                                        }).ToList();                            
           
                         if (applicantTypeID == 0)
@@ -478,21 +461,7 @@ public partial class ReportPage : BasePage
                                 tdRow17.Text = "NA";
                             tr.Cells.Add(tdRow17);
 
-                            // AddedControl 
-
-                            TableCell tdRow30 = new TableCell();
-                            tdRow30.Width = Unit.Percentage(5);
-                            if (!String.IsNullOrEmpty(application[i].PaymentGatewayname))
-                                tdRow30.Text = application[i].PaymentGatewayname;
-                            else
-                                tdRow30.Text = "NA";
-                            tr.Cells.Add(tdRow30);
-
-
                             tbl.Rows.Add(tr);
-
-
-
                         }
                     }
                     else
@@ -512,8 +481,6 @@ public partial class ReportPage : BasePage
                                  select s.ID.ToString();
                     var application = (from a in context.CourseRegistrationApplications.AsNoTracking()
                                        join w in context.Courses on a.CourseID equals w.ID
-                                       join ot in context.OnlineTransaction on a.DemandNoteID equals ot.DemandNoteID
-                                       join pg in context.Paymentgateways on ot.PGCode equals pg.ID.ToString()
                                        where examid.Contains(a.ApplicableExamID.ToString()) && a.CourseCategoryID == CourseCatId && a.FinalSubmitted == true
                                        select new
                                        {
@@ -541,10 +508,8 @@ public partial class ReportPage : BasePage
                                            FeeAmount = a.FeeAmount,
                                            CorStateName = a.CorState.Name,
                                            InstituteName = a.Institute.Name,
-                                           CastCategoryName = a.CastCategory.Name,
-                                           PaymentGatewayname = pg.Description
+                                           CastCategoryName = a.CastCategory.Name
                                        }).ToList();
-
                     if (StatusId != 0)
                     {
                         if (StatusId == Convert.ToInt32(enmCourseApplicationStatus.FeePaidByInstituteButApplicationPendingToDispatchToNIELIT))
@@ -568,7 +533,7 @@ public partial class ReportPage : BasePage
                     if (applicantTypeID == 0)
                         strHead += "</br> <b>Applicant Type :</b>Both";
                     else
-                        strHead += "</br> <b>Applicant Type :</br> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
+                        strHead += "</br> <b>Applicant Type :</b> " + EConnect.Utils.Common.EnumUtility.GetDescription((EConnect.NIELIT.enmApplicantType)(applicantTypeID)).ToString();
                     if (applicantTypeID == 1)
                     {
                         application = application.Where(s => s.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct)).ToList();
@@ -683,6 +648,7 @@ public partial class ReportPage : BasePage
                                 tdRow13.HorizontalAlign = HorizontalAlign.Center;
                                 tr.Cells.Add(tdRow13);
                             }
+
                             if (TypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication) || TypeId == Convert.ToInt32(enmApplicationType.CourseExamApplication))
                             {
                                 TableCell tdRow15 = new TableCell();
@@ -736,22 +702,12 @@ public partial class ReportPage : BasePage
                                 }
                             }
                             TableCell tdRow17 = new TableCell();
-                            tdRow17.Width = Unit.Percentage(5);
+                            tdRow17.Width = Unit.Percentage(10);
                             if (application[i].FeeAmount.HasValue)
                                 tdRow17.Text = application[i].FeeAmount.Value.ToString("F");
                             else
                                 tdRow17.Text = "NA";
                             tr.Cells.Add(tdRow17);
-
-                            TableCell tdRow30 = new TableCell();
-                            tdRow30.Width = Unit.Percentage(5);
-                            if (!String.IsNullOrEmpty(application[i].PaymentGatewayname))
-                                tdRow30.Text = application[i].PaymentGatewayname;
-                            else
-                                tdRow30.Text = "NA";
-                            tr.Cells.Add(tdRow30);
-
-
                             tbl.Rows.Add(tr);
                         }
                     }
@@ -770,10 +726,7 @@ public partial class ReportPage : BasePage
                                  where s.Name == ExamName
                                  select s.ID;
                     var application = (from a in context.CourseExamApplications.Include("Candidates").AsNoTracking()
-                                       join w in context.Courses on a.CourseID equals w.ID
-                                       join ot in context.OnlineTransaction on a.DemandNoteID equals ot.DemandNoteID
-                                       join pg in context.Paymentgateways on ot.PGCode equals pg.ID.ToString()
-
+                                       join w in context.Courses on a.CourseID equals w.ID  
                                        where examid.Contains(a.ExamID) && a.CourseCategoryID == CourseCatId && a.FinalSubmitted == true
                                        select new
                                        {
@@ -804,8 +757,7 @@ public partial class ReportPage : BasePage
                                            EmailAddress = a.Candidate.ContactDetails.FirstOrDefault().EmailAddress,
                                            ExamCenter1Name = a.ExamCenter1.Name + " (" + a.ExamCenter1.State.Name + ") ",
                                            ExamCenter2Name = a.ExamCenter2.Name + " (" + a.ExamCenter2.State.Name + ") ",
-                                           FormForwardedByInstituteOn = a.FormForwardedByInstituteOn,
-                                           PaymentGatewayname = pg.Description
+                                           FormForwardedByInstituteOn = a.FormForwardedByInstituteOn
                                        }).ToList();
                     if (StatusId != 0)
                     {
@@ -1053,17 +1005,6 @@ public partial class ReportPage : BasePage
                             else
                                 tdRow17.Text = "NA";
                             tr.Cells.Add(tdRow17);
-
-
-                            TableCell tdRow30 = new TableCell();
-                            tdRow30.Width = Unit.Percentage(5);
-                            if (!String.IsNullOrEmpty(application[i].PaymentGatewayname))
-                                tdRow30.Text = application[i].PaymentGatewayname;
-                            else
-                                tdRow30.Text = "NA";
-                            tr.Cells.Add(tdRow30);
-
-
                             tbl.Rows.Add(tr);
                         }
                     }
@@ -1186,7 +1127,6 @@ public partial class ReportPage : BasePage
                                            ExamCenter2Name = a.ExamCenter2.Name,
                                            OccupationName = a.Occupation.Name,
                                            CastCategoryName = a.CastCategory.Name
-
                                        }).ToList();
                     if (StatusId != 0)
                     {
@@ -2800,6 +2740,15 @@ public partial class ReportPage : BasePage
             StringWriter tw = new StringWriter();
             HtmlTextWriter hw = new HtmlTextWriter(tw);
             ShowDataReport();
+		//Added for Audit
+
+            foreach (TableRow row in tbl.Rows)
+            {
+                foreach (TableCell cell in row.Cells)
+                {
+                    cell.Text = HttpUtility.HtmlEncode(cell.Text); // Sanitize cell content
+                }
+            }
             tbl.RenderControl(hw);
             Response.Write(tw.ToString());
             Response.End();
@@ -2873,11 +2822,55 @@ public partial class ReportPage : BasePage
                 string connect = "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=" + Access + ";Persist Security Info=False;";
                 connection.ConnectionString = connect;
                 connection.Open();
-                command = new OleDbCommand("delete from  [MS Access;Database=" + Access + "].[Exam_Database]", connection);
+		 command = new OleDbCommand("delete from  [Exam_Database]", connection);
+                //command.Parameters.AddWithValue("@Access", Access);
+               // command = new OleDbCommand("delete from  [MS Access;Database=" + Access + "].[Exam_Database]", connection);
                 command.ExecuteNonQuery();
                 foreach (var certificate in result)
                 {
-                    command = new OleDbCommand("insert into [MS Access;Database=" + Access + "].[Exam_Database](Folder_no, batch_no,sr_no,exam_year,NAME,F_NAME,M_NAME,D_O_B,SEX,H_Qual,ADD1,ADD2,ADD3,CITY,STATE,PINCODE,PH_NO_C,EMAIL_C,CCC_NO,INST_NAME,INST_ADD,INST_STAT,TH_CENT_CH,SEC_TH_CEN,OCCUPATION,CATEGORY,PREV_APP,PREV_M,PREV_YEAR,PREV_ROLL,Rollno,cent_allot,cent_add,examDate,batch,rep_time)values('" + certificate.Folder_no + "','" + certificate.batch_no + "','" + certificate.sr_no + "','" + certificate.exam_year + "','" + certificate.NAME + "','" + certificate.F_NAME + "','" + certificate.M_NAME + "','" + certificate.D_O_B + "','" + certificate.SEX + "','" + certificate.H_Qual + "','" + certificate.ADD1 + "','" + certificate.ADD2 + "','" + certificate.ADD3 + "','" + certificate.CITY + "','" + certificate.STATE + "','" + certificate.PINCODE + "','" + certificate.PH_NO_C + "','" + certificate.EMAIL_C + "','" + certificate.CCC_NO + "','" + certificate.INST_NAME + "','" + certificate.INST_ADD + "','" + certificate.INST_STAT + "','" + certificate.TH_CENT_CH + "','" + certificate.SEC_TH_CEN + "','" + certificate.OCCUPATION + "','" + certificate.CATEGORY + "','" + certificate.PREV_APP + "','" + certificate.PREV_M + "','" + certificate.PREV_YEAR + "','" + certificate.PREV_ROLL + "','" + certificate.Rollno + "','" + certificate.cent_allot + "','" + certificate.cent_add + "','" + certificate.examDate + "','" + certificate.batch + "','" + certificate.rep_time + "')", connection);
+                    /*command = new OleDbCommand("insert into [MS Access;Database=" + Access + "].[Exam_Database](Folder_no, batch_no,sr_no,exam_year,NAME,F_NAME,M_NAME,D_O_B,SEX,H_Qual,ADD1,ADD2,ADD3,CITY,STATE,PINCODE,PH_NO_C,EMAIL_C,CCC_NO,INST_NAME,INST_ADD,INST_STAT,TH_CENT_CH,SEC_TH_CEN,OCCUPATION,CATEGORY,PREV_APP,PREV_M,PREV_YEAR,PREV_ROLL,Rollno,cent_allot,cent_add,examDate,batch,rep_time)values('" + certificate.Folder_no + "','" + certificate.batch_no + "','" + certificate.sr_no + "','" + certificate.exam_year + "','" + certificate.NAME + "','" + certificate.F_NAME + "','" + certificate.M_NAME + "','" + certificate.D_O_B + "','" + certificate.SEX + "','" + certificate.H_Qual + "','" + certificate.ADD1 + "','" + certificate.ADD2 + "','" + certificate.ADD3 + "','" + certificate.CITY + "','" + certificate.STATE + "','" + certificate.PINCODE + "','" + certificate.PH_NO_C + "','" + certificate.EMAIL_C + "','" + certificate.CCC_NO + "','" + certificate.INST_NAME + "','" + certificate.INST_ADD + "','" + certificate.INST_STAT + "','" + certificate.TH_CENT_CH + "','" + certificate.SEC_TH_CEN + "','" + certificate.OCCUPATION + "','" + certificate.CATEGORY + "','" + certificate.PREV_APP + "','" + certificate.PREV_M + "','" + certificate.PREV_YEAR + "','" + certificate.PREV_ROLL + "','" + certificate.Rollno + "','" + certificate.cent_allot + "','" + certificate.cent_add + "','" + certificate.examDate + "','" + certificate.batch + "','" + certificate.rep_time + "')", connection);*/
+		command = new OleDbCommand("insert into [Exam_Database](Folder_no, batch_no,sr_no,exam_year,NAME,F_NAME,M_NAME,D_O_B,SEX,H_Qual,ADD1,ADD2,ADD3,CITY,STATE,PINCODE,PH_NO_C,EMAIL_C,CCC_NO,INST_NAME,INST_ADD,INST_STAT,TH_CENT_CH,SEC_TH_CEN,OCCUPATION,CATEGORY,PREV_APP,PREV_M,PREV_YEAR,PREV_ROLL,Rollno,cent_allot,cent_add,examDate,batch,rep_time)values(@FolderNo,@batchNo,@srNo,@examYear,@Name ,@Fname,@Mname,@DOB,@SEX ,@H_Qual ,@ADD1 ,@ADD2,@ADD3 ,@CITY ,@STATE ,@PINCODE,@PH_NO_C ,@EMAIL_C ,@CCC_NO ,@INSTNAME ,@INSTADD ,@INSTSTAT,@TH_CENT_CH,@SEC_TH_CEN ,@OCCUPATION ,@CATEGORY ,@PREV_APP ,@PREV_M ,@PREV_YEAR ,@PREV_ROLL ,@Rollno ,@cent_allot ,@cent_add ,@examDate  ,@batch ,@rep_time )", connection);
+                    command.Parameters.Clear();
+                    //command.Parameters.Clear();
+                   // command.Parameters.Add("@Access", OleDbType.VarChar, 300);
+                   // command.Parameters["@Access"].Value = Access;
+                    command.Parameters.AddWithValue("@FolderNo", Convert.ToInt64((certificate.Folder_no)));
+                    command.Parameters.AddWithValue("@batchNo", certificate.batch_no);
+                    command.Parameters.AddWithValue("@srNo", certificate.sr_no);
+                    command.Parameters.AddWithValue("@examYear", certificate.exam_year);
+                    command.Parameters.AddWithValue("@Name", certificate.NAME);
+                    //command.Parameters.AddWithValue("@ApplnStatusID", Convert.ToInt32(enmCertificateExamApplicationStatus.ExamCentreAndRollNumberAlloted));
+                    command.Parameters.AddWithValue("@Fname", certificate.F_NAME);
+                    command.Parameters.AddWithValue("@Mname", certificate.M_NAME);
+                    command.Parameters.AddWithValue("@DOB", Convert.ToDateTime(certificate.D_O_B));
+                    command.Parameters.AddWithValue("@SEX", certificate.SEX);
+                    command.Parameters.AddWithValue("@HQual", certificate.H_Qual);
+                    command.Parameters.AddWithValue("@Add1", certificate.ADD1);
+                    command.Parameters.AddWithValue("@Add2", certificate.ADD2);
+                    command.Parameters.AddWithValue("@Add3", certificate.ADD3);
+                    command.Parameters.AddWithValue("@City", certificate.CITY);
+                    command.Parameters.AddWithValue("@State", certificate.STATE);
+                    command.Parameters.AddWithValue("@PINCODE", certificate.PINCODE);
+                    command.Parameters.AddWithValue("@PH_NO_C", certificate.PH_NO_C);
+                    command.Parameters.AddWithValue("@EMAIL_C", certificate.EMAIL_C);
+                    command.Parameters.AddWithValue("@CCCNO", certificate.CCC_NO);
+                    command.Parameters.AddWithValue("@INSTNAME", certificate.INST_NAME);
+                    command.Parameters.AddWithValue("@INSTADD", certificate.INST_ADD);
+                    command.Parameters.AddWithValue("@INSTSTAT", certificate.INST_STAT);
+                    command.Parameters.AddWithValue("@TH_CENT_CH", certificate.TH_CENT_CH);
+                    command.Parameters.AddWithValue("@SEC_TH_CEN", certificate.SEC_TH_CEN);
+                    command.Parameters.AddWithValue("@OCCUPATION ", certificate.OCCUPATION);
+                    command.Parameters.AddWithValue("@CATEGORY", certificate.CATEGORY);
+                    command.Parameters.AddWithValue("@PREV_APP", certificate.PREV_APP);
+                    command.Parameters.AddWithValue("@PREV_M", certificate.PREV_M);
+                    command.Parameters.AddWithValue("@PREV_YEAR", certificate.PREV_YEAR);
+                    command.Parameters.AddWithValue("@PREV_ROLL", certificate.PREV_ROLL);
+                    command.Parameters.AddWithValue("@Rollno ", certificate.Rollno);
+                    command.Parameters.AddWithValue("@cent_allot", certificate.cent_allot);
+                    command.Parameters.AddWithValue("@cent_add", certificate.cent_add);
+                    command.Parameters.AddWithValue("@examDate", certificate.examDate);
+                    command.Parameters.AddWithValue("@batch", certificate.batch);
+                    command.Parameters.AddWithValue("@rep_time", certificate.rep_time);
                     command.ExecuteNonQuery();
                 }
                 Response.Clear();
@@ -2932,7 +2925,9 @@ public partial class ReportPage : BasePage
                 DataTable dt = new DataTable();
                 dtAccess = conAccess.GetOleDbSchemaTable(OleDbSchemaGuid.Tables, null);
                 String SheetName = dtAccess.Rows[0]["TABLE_NAME"].ToString();
-                cmdAccess.CommandText = "select sr_no,Rollno,cent_allot,cent_add,batch,rep_time,examDate from [" + SheetName + "]";
+                //cmdAccess.CommandText = "select sr_no,Rollno,cent_allot,cent_add,batch,rep_time,examDate from [" + SheetName + "]";
+		 cmdAccess.CommandText = "select sr_no,Rollno,cent_allot,cent_add,batch,rep_time,examDate from @SheetName]";
+                cmdAccess.Parameters.AddWithValue("@SheetName", SheetName);
                 oda.SelectCommand = cmdAccess;
                 oda.Fill(dt);
                 int succeedCounter = 0;
@@ -2949,12 +2944,19 @@ public partial class ReportPage : BasePage
                             }
                             else
                             {
-                                String sql = "select Roll_Number from Certificate_Exam_Application where ID='" + dtrow["sr_no"].ToString() + "'";
-                                DataTable dtTbl = DbUtility.GetDataTable(sql, new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
+                                //String sql = "select Roll_Number from Certificate_Exam_Application where ID='" + dtrow["sr_no"].ToString() + "'";
+                               // DataTable dtTbl = DbUtility.GetDataTable(sql, new EConnect.Connections.SqlCon(), null, CommandType.Text, false);
+
+                                String sql = "select Roll_Number from Certificate_Exam_Application where ID=@SrNo";
+                                SqlParameter[] para1 ={
+				                                                            new SqlParameter("@SrNo",dtrow["sr_no"].ToString())
+                                                                            
+                                                                            };
+				DataTable dtTbl = DbUtility.GetDataTable(sql, new EConnect.Connections.SqlCon(), para1,CommandType.Text, false);
                                 if (dtTbl.Rows[0][0] is DBNull)
                                 {
 
-                                    context.Database.ExecuteSqlCommand("update Certificate_Exam_Application set  " +
+                                   /* context.Database.ExecuteSqlCommand("update Certificate_Exam_Application set  " +
                                                                        "Roll_Number =" + Convert.ToInt64((dtrow["Rollno"].ToString().Trim())) + "," +
                                                                        "Exam_Centre_Name='" + dtrow["cent_allot"].ToString().Trim() + "'," +
                                                                        "Exam_Centre_Address='" + dtrow["cent_add"].ToString().Trim() + "'," +
@@ -2963,7 +2965,30 @@ public partial class ReportPage : BasePage
                                                                        "Application_Status_ID= " + Convert.ToInt32(enmCertificateExamApplicationStatus.ExamCentreAndRollNumberAlloted) + "," +
                                                                        "Updated_On='" + Convert.ToDateTime(DateTime.Now) + "'," +
                                                                        "Date_of_Exam='" + Convert.ToDateTime(dtrow["examDate"].ToString()) + "'," +
-                                                                       "Updated_By=" + Convert.ToInt32(Session["UserID"]) + " where ID='" + dtrow["sr_no"].ToString() + "'");
+                                                                       "Updated_By=" + Convert.ToInt32(Session["UserID"]) + " where ID='" + dtrow["sr_no"].ToString() + "'");*/
+ SqlParameter[] para2 ={
+				                                          new SqlParameter("@Rollno",Convert.ToInt64(dtrow["Rollno"].ToString().Trim())),
+                                                          new SqlParameter("@cent_allot",dtrow["cent_allot"].ToString().Trim()),
+                                                          new SqlParameter("@cent_add",dtrow["cent_add"].ToString().Trim()),
+                                                          new SqlParameter("@batch",dtrow["batch"].ToString().Trim() ),
+                                                          new SqlParameter("@rep_time",dtrow["rep_time"].ToString().Trim()),
+                                                          new SqlParameter("@Status",Convert.ToInt32(enmCertificateExamApplicationStatus.ExamCentreAndRollNumberAlloted) ),
+                                                          new SqlParameter("@Updated_On",Convert.ToDateTime(DateTime.Now)),
+                                                          new SqlParameter("@examDate",Convert.ToDateTime(dtrow["examDate"].ToString())),
+                                                          new SqlParameter("@Updated_By",Convert.ToInt32(Session["UserID"])),
+                                                          new SqlParameter("@ID",dtrow["sr_no"].ToString())
+                                                                            
+                                                           };
+                                    context.Database.ExecuteSqlCommand("update Certificate_Exam_Application set  " +
+                                                                       "Roll_Number =@Rollno," +
+                                                                       "Exam_Centre_Name=@cent_allot," +
+                                                                       "Exam_Centre_Address=@cent_add," +
+                                                                       "Exam_Batch_Number=@batch," +
+                                                                       "Reporting_Time=@rep_time," +
+                                                                       "Application_Status_ID= @Status," +
+                                                                       "Updated_On=@Updated_On," +
+                                                                       "Date_of_Exam=@examDate," +
+                                                                       "Updated_By=@Updated_By where ID=@ID",para2);
 
                                     succeedCounter += 1;
                                 }

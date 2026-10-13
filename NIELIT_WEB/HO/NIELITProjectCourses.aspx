@@ -101,7 +101,8 @@
                     }
                     else { $(this).hide(); }
                 });
-                $('#spnCount').html((count) + ' match');
+                //$('#spnCount').html((count) + ' match');
+				$('#spnCount').text((count) + ' match');
             }
             else {
                 $(cbCourses).children('tbody').children('tr').each(function () {

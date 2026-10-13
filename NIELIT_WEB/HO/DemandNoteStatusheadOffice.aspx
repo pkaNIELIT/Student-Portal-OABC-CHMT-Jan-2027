@@ -1,5 +1,5 @@
 ﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/main.master" AutoEventWireup="true"
-    CodeFile="DemandNoteStatusheadOffice.aspx.cs" Inherits="DemandNoteStatusheadOffice" Debug="True"
+    CodeFile="DemandNoteStatusheadOffice.aspx.cs" Inherits="DemandNoteStatusheadOffice"  Debug="false"
     EnableEventValidation="false" %>
 
 <%@ Register Assembly="AjaxControlToolkit" Namespace="AjaxControlToolkit" TagPrefix="asp" %>
@@ -7,8 +7,6 @@
 <%@ Register Src="../UserControl/ToggleView.ascx" TagName="ToggleView" TagPrefix="uc2" %>
 <%@ Register Src="../UserControl/PagingBar.ascx" TagName="PagingBar" TagPrefix="uc3" %>
 <%@ Register Src="../UserControl/BreadCrumb.ascx" TagName="BreadCrumb" TagPrefix="uc4" %>
-
-
 <asp:content id="Content1" contentplaceholderid="head" runat="Server">
 </asp:content>
 <asp:content id="Content2" contentplaceholderid="chpHeading" runat="Server">
@@ -238,18 +236,14 @@
                                     DataTextField="Amount" HeaderText="Amount" SortExpression="Amount" Target="_self">
                                     <ItemStyle HorizontalAlign="Right" />
                                 </asp:HyperLinkField>
-
-
-                                <asp:HyperLinkField
-                                    DataTextField ="PaymentGateway"
-                                    DataNavigateUrlFields="ID,ApplicationTypeID,Coursecat,courseIDs,ExamYears,ExamNames,Dtype,PaymentStatusID,AppId"
-                                    DataNavigateUrlFormatString="?Key={0}&TypeID={1}&Coursecat={2}&courseIDs={3}&ExamYears={4}&ExamNames={5}&Dtype={6}&PaymentStatus={7}&AppId={8}"
+                                <asp:BoundField
+                                    DataField ="PaymentGateway"
                                     HeaderText="Payment Gateway"
                                     SortExpression="PaymentGateway"
-                                    Target="_self"
+                                    NullDisplayText="-"
                                     >
                                     <ItemStyle HorizontalAlign="Center" />
-                                </asp:HyperLinkField>
+                                </asp:BoundField>
 
                            <%--     <asp:HyperLinkField DataNavigateUrlFields="ID,ApplicationTypeID,Coursecat,courseIDs,ExamYears,ExamNames,Dtype,PaymentStatusID,AppId"
                                     DataNavigateUrlFormatString="?Key={0}&TypeID={1}&Coursecat={2}&courseIDs={3}&ExamYears={4}&ExamNames={5}&Dtype={6}&PaymentStatus={7}&AppId={8}"
@@ -349,6 +343,14 @@
                     </td>
                     <td>
                         <asp:label id="lblPaymentStatus" runat="server"></asp:label>
+                    </td>
+                </tr>
+                 <tr class="gdrow1">
+                    <td width="40%">
+                        Payment Gateway
+                    </td>
+                    <td>
+                        <asp:label id="lblpaymentgateway" runat="server"></asp:label>
                     </td>
                 </tr>
                 <tr class="head1" runat="server" id="lbltd" visible="false">

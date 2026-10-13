@@ -1,5 +1,5 @@
 ﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/main.master" AutoEventWireup="true"
-    CodeFile="StateWisePaymentReportForGST.aspx.cs" Inherits="HO_StateWisePaymentReportForGST" Debug ="True" %>
+    CodeFile="StateWisePaymentReportForGST.aspx.cs" Inherits="HO_StateWisePaymentReportForGST" Debug ="false" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
 </asp:Content>

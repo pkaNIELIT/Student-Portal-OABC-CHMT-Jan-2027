@@ -76,6 +76,7 @@ public partial class rptStateSkillDevStat : BasePage
                  cmd.Parameters["@pDateFrom"].Value = Convert.ToDateTime(txtDateFrom.Text );
                  cmd.Parameters.Add("@pDateTo", SqlDbType.Date);
                  cmd.Parameters["@pDateTo"].Value = Convert.ToDateTime(txtDateto.Text);
+		  cmd.CommandTimeout=300;
 
                  SqlDataAdapter da = new SqlDataAdapter();
                  da.SelectCommand = cmd;

@@ -4,6 +4,7 @@ using System.Text;
 using EConnect;
 using EConnect.NIELIT;
 using EConnect.Utils.Data;
+using System.Web;
 
 public partial class HO_TransactionDetails : BasePage
 {
@@ -23,7 +24,9 @@ public partial class HO_TransactionDetails : BasePage
                 }
                 else
                 {
-                    Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                   // Response.Write(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+				   string urldecoded = HttpUtility.HtmlDecode(GeInvalidRequestMessage("Goto Home Page", ("../Home.aspx")));
+                Response.Write(urldecoded);
                     Response.End();
                     return;
                 }

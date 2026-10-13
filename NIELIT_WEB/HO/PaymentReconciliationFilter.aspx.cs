@@ -121,31 +121,43 @@ public partial class HO_PaymentReconciliation : BasePage
                     {
                         mySql.Append(" right outer join Course_Exam_Application cr" +
                                      " on d.ID = cr.Demand_Note_ID");
-                         if (TransactionStatus == "SUNV")
-                        mySql.Append(" where cr.Application_Status_ID in (" + Convert.ToInt32(enmCourseExamApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT) +","+                            
-                              Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationDispatchedByTheInstituteToNIELIT) + " ," + Convert.ToInt32(enmCourseExamApplicationStatus.AppliedButPendingForInstituteVerification)+ ") and ");
-                         else
-                              mySql.Append(" where " );
+                        if (TransactionStatus == "SUNV")
+                            mySql.Append(" where cr.Application_Status_ID in (" + Convert.ToInt32(enmCourseExamApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT) + "," +
+                                  Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationDispatchedByTheInstituteToNIELIT) + " ," + Convert.ToInt32(enmCourseExamApplicationStatus.AppliedButPendingForInstituteVerification) + ") and ");
+                        else
+                            mySql.Append(" where ");
                     }
+                    //--------------vaf acf----------------------------------
+                    if (AppTypeId == Convert.ToInt32(enmApplicationType.CourseVafAcfApplication))
+                    {
+                        mySql.Append(" right outer join Course_Exam_VAF_ACF cr" +
+                                     " on d.ID = cr.Demand_Note_ID");
+                        if (TransactionStatus == "SUNV")
+                            mySql.Append(" where cr.Application_Status_ID =" + Convert.ToInt32(enmVaf_AcfApplicationStatus.VerifiedButVafAcfNotPaidByInstitute) + " and ");
+                        else
+                            mySql.Append(" where ");
+                    }
+                    //--------------------------vaf acf end-----------------------
                     else if (AppTypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication))
-                    {  mySql.Append("right outer join Certificate_Exam_Application cr" +
-                                  " on d.ID = cr.Demand_Note_ID ");
-                         if (TransactionStatus == "SUNV")
-                         mySql.Append(" where cr.Application_Status_ID in (" + Convert.ToInt32(enmCertificateExamApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByRegionalCentre) +","+
-                              Convert.ToInt32(enmCertificateExamApplicationStatus.ApplicationDispatchedByTheInstituteToRegionalCentre) + "," + Convert.ToInt32(enmCertificateExamApplicationStatus.AppliedButPendingForInstituteVerification) + "," + Convert.ToInt32(enmCertificateExamApplicationStatus.ApplicationVerifiedByRegionalCentreAndForwardedToExaminationWing) + ") and ");
-                         else
-                              mySql.Append(" where " );
+                    {
+                        mySql.Append("right outer join Certificate_Exam_Application cr" +
+                                   " on d.ID = cr.Demand_Note_ID ");
+                        if (TransactionStatus == "SUNV")
+                            mySql.Append(" where cr.Application_Status_ID in (" + Convert.ToInt32(enmCertificateExamApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByRegionalCentre) + "," +
+                                 Convert.ToInt32(enmCertificateExamApplicationStatus.ApplicationDispatchedByTheInstituteToRegionalCentre) + "," + Convert.ToInt32(enmCertificateExamApplicationStatus.AppliedButPendingForInstituteVerification) + "," + Convert.ToInt32(enmCertificateExamApplicationStatus.ApplicationVerifiedByRegionalCentreAndForwardedToExaminationWing) + ") and ");
+                        else
+                            mySql.Append(" where ");
                     }
                     else if (AppTypeId == Convert.ToInt32(enmApplicationType.CourseRegistrationApplication))
                     {
                         mySql.Append("right outer join Course_Registration_Application cr" +
                                  " on d.ID = cr.Demand_Note_ID ");
-                         if (TransactionStatus == "SUNV")
-                         mySql.Append(" where cr.Application_Status_ID in (" + Convert.ToInt32(enmCourseApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT) +","+                            
-                              Convert.ToInt32(enmCourseApplicationStatus.ApplicationDispatchedByTheInstituteToNIELIT) + "," + Convert.ToInt32(enmCourseApplicationStatus.AppliedButPendingForInstituteVerification) +
-                               "," + Convert.ToInt32(enmCourseApplicationStatus.KeptInAbeyance) + ") and ");
+                        if (TransactionStatus == "SUNV")
+                            mySql.Append(" where cr.Application_Status_ID in (" + Convert.ToInt32(enmCourseApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT) + "," +
+                                 Convert.ToInt32(enmCourseApplicationStatus.ApplicationDispatchedByTheInstituteToNIELIT) + "," + Convert.ToInt32(enmCourseApplicationStatus.AppliedButPendingForInstituteVerification) +
+                                  "," + Convert.ToInt32(enmCourseApplicationStatus.KeptInAbeyance) + ") and ");
                         else
-                              mySql.Append(" where " );
+                            mySql.Append(" where ");
                     }
 
                 }
@@ -191,6 +203,18 @@ public partial class HO_PaymentReconciliation : BasePage
                         else
                             mySql.Append(" where ");
                     }
+                    //------------vaf acf-----------------------------
+                    else if (AppTypeId == Convert.ToInt32(enmApplicationType.CourseVafAcfApplication))
+                    {
+
+                        mySql.Append(" right outer join Course_Exam_VAF_ACF cr" +
+                                    " on d.ID = cr.Demand_Note_ID");
+                        if (TransactionStatus == "SUNV")
+                            mySql.Append(" where cr.Application_Status_ID =" + Convert.ToInt32(enmVaf_AcfApplicationStatus.VerifiedButVafAcfNotPaidByInstitute) + " and ");
+                        else
+                            mySql.Append(" where ");
+                    }
+                    //----------end vaf acf----------------------------
                     else if (AppTypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication))
                     {
                         mySql.Append("right outer join Certificate_Exam_Application cr" +
@@ -254,6 +278,18 @@ public partial class HO_PaymentReconciliation : BasePage
                         else
                             mySql.Append(" where ");
                     }
+                    //------------vaf acf-----------------------------
+                    else if (AppTypeId == Convert.ToInt32(enmApplicationType.CourseVafAcfApplication))
+                    {
+
+                        mySql.Append(" right outer join Course_Exam_VAF_ACF cr" +
+                                    " on d.ID = cr.Demand_Note_ID");
+                        if (TransactionStatus == "SUNV")
+                            mySql.Append(" where cr.Application_Status_ID =" + Convert.ToInt32(enmVaf_AcfApplicationStatus.VerifiedButVafAcfNotPaidByInstitute) + " and ");
+                        else
+                            mySql.Append(" where ");
+                    }
+                    //----------end vaf acf----------------------------
                     else if (AppTypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication))
                     {
                         mySql.Append("right outer join Certificate_Exam_Application cr" +
@@ -289,8 +325,8 @@ public partial class HO_PaymentReconciliation : BasePage
                 if (TransactionStatus == "SUNV")//Success and not Updated and Not Verified
                     mySql.Append("" +
                         " and d.DD_Transaction_ID is not null and d.Status_ID = " + Convert.ToInt32(enmPaymentStatus.PaidButNotVerified));
-               
-                   
+
+
 
             }
             if (PayModeId == NEFTRTGS)
@@ -320,6 +356,18 @@ public partial class HO_PaymentReconciliation : BasePage
                         else
                             mySql.Append(" where ");
                     }
+                    //------------vaf acf-----------------------------
+                    else if (AppTypeId == Convert.ToInt32(enmApplicationType.CourseVafAcfApplication))
+                    {
+
+                        mySql.Append(" right outer join Course_Exam_VAF_ACF cr" +
+                                    " on d.ID = cr.Demand_Note_ID");
+                        if (TransactionStatus == "SUNV")
+                            mySql.Append(" where cr.Application_Status_ID = " + Convert.ToInt32(enmVaf_AcfApplicationStatus.VerifiedButVafAcfNotPaidByInstitute) + " and ");
+                        else
+                            mySql.Append(" where ");
+                    }
+                    //----------end vaf acf----------------------------
                     else if (AppTypeId == Convert.ToInt32(enmApplicationType.CertificateExamApplication))
                     {
                         mySql.Append("right outer join Certificate_Exam_Application cr" +
@@ -493,15 +541,15 @@ public partial class HO_PaymentReconciliation : BasePage
     {
         try
         {
-          
+
             if (e.Row.RowType == DataControlRowType.DataRow)
             {
-              
+
                 //Encryption url of hypelink field
                 HyperLink hl0 = (HyperLink)e.Row.Cells[1].Controls[0];
                 hl0.NavigateUrl = EConnect.Utils.Security.QuertStringModule.Encrypt(hl0.NavigateUrl);
                 e.Row.Cells[0].Text = ((e.Row.RowIndex + 1) + (PagingBar1.CurrentPageSize * PagingBar1.CurrentPageIndex)).ToString();
-               
+
             }
         }
         catch (Exception ex)
@@ -511,7 +559,7 @@ public partial class HO_PaymentReconciliation : BasePage
     }
     protected void enableDisableControls(bool flag)
     {
-        try 
+        try
         {
             ddlApplicationType.Enabled = flag;
             txtDateFrom.Enabled = flag;
@@ -553,7 +601,7 @@ public partial class HO_PaymentReconciliation : BasePage
             BreadCrumb1.Render();
             enableDisableControls(true);
             ResetAll();
-           
+
         }
         catch (Exception ex)
         {
@@ -622,6 +670,30 @@ public partial class HO_PaymentReconciliation : BasePage
                                                 context.SaveChanges();
                                             }
                                         }
+                                        //--------------vaf acf start-------------------------
+                                        else if (applicationType == Convert.ToInt32(enmApplicationType.CourseVafAcfApplication))
+                                        {
+
+                                            var application = context.CourseExamVafAcfs.Where(s => s.DemandNoteID == demandNoteID);
+                                            if (application != null)
+                                            {
+                                                var VerifiedAndVafAcfPaidByInstitute = Convert.ToInt32(enmVaf_AcfApplicationStatus.VerifiedAndVafAcfPaidByInstitute);
+                                                var Paid = Convert.ToInt32(enmPaymentStatus.Paid);
+                                                context.Database.ExecuteSqlCommand("Update Course_Exam_Vaf_ACF set Application_Status_ID = " + VerifiedAndVafAcfPaidByInstitute
+                                                 + ", Payment_Status_ID = " + Paid + " where Demand_Note_ID = " + demandNote.ID);
+
+                                                IQueryable<CourseExamVafAcf> tempAppl = context.CourseExamVafAcfs.Where(s => s.DemandNoteID == demandNote.ID);
+
+                                                foreach (CourseExamVafAcf appl in tempAppl)
+                                                {
+                                                    //same query as conciliation
+                                                    context.Database.ExecuteSqlCommand("Update Course_Exam_Application set Application_Status_ID = " + Convert.ToInt32(enmCourseExamApplicationStatus.ApplicationVerifiedByInstitute)
+                                                      + ",Is_Verified_By_Institute = 1 ,Verified_On_By_Institute='" + DateTime.Now + "' where Candidate_ID = " + appl.CandidateID + " and Course_Category_ID = " + appl.CourseCategoryID + " and Course_ID =" + appl.CourseID + " and Exam_ID=" + appl.ExamID + " and Institute_ID=" + appl.InstituteID);
+                                                }
+                                                context.SaveChanges();
+                                            }
+                                        }
+                                        //-------------end vaf acf------------------------
                                         else if (applicationType == Convert.ToInt32(enmApplicationType.CourseExamApplication))
                                         {
 
