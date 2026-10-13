@@ -32,6 +32,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     // TODO (CASE 2): name of the exam-date column in E_Date_Sheet. Edit this after checking the table.
     private const string DateSheetDateColumn = "exam_date";
 
+    // CHANGED: telephone rule used everywhere = up to 14 digits and ONE optional hyphen in between (not first / last).
+    private const int PhoneMaxDigits = 14;
+    private static readonly Regex PhoneRegex = new Regex(@"^[0-9]+(-[0-9]+)?$", RegexOptions.Compiled);
+
     // One row of section 14
     public class DayRow
     {
@@ -59,6 +63,13 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         get { object o = ViewState["EsNameFromVenue"]; return o == null ? "" : (string)o; }
         set { ViewState["EsNameFromVenue"] = value; }
+    }
+
+    // NEW: true when the RC has exactly ONE state (state is prefilled and the dropdown is not shown)
+    private bool SingleState
+    {
+        get { object o = ViewState["SingleState"]; return o != null && (bool)o; }
+        set { ViewState["SingleState"] = value; }
     }
 
     protected void Page_Load(object sender, EventArgs e)
@@ -151,7 +162,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             NormalizeFormValues();
 
             // City & ES details
-            cmd.Parameters.AddWithValue("@city_name_centre_code", txtCityNameCentreCode.Text.Trim());
+            // CHANGED: CITY NAME and CENTRE CODE are 2 boxes now; the existing column/parameter still stores both as "CITY - CODE".
+            cmd.Parameters.AddWithValue("@city_name_centre_code", (txtCityName.Text.Trim() + " - " + txtCentreCode.Text.Trim()).ToUpperInvariant());
             // Section 1 is now the NAME OF REGIONAL CENTER ("NIELIT " + RC name) -> NEW parameter @rc_name.
             cmd.Parameters.AddWithValue("@rc_name", txtRcName.Text.Trim());
             // The ES name is no longer typed on this form; the name saved with the venue record is still sent.
@@ -166,6 +178,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             // Point 5 Communication Address (Organization name + ONE address + City | State | District | Pincode)
             cmd.Parameters.AddWithValue("@comm_org_name", EmptyToDbNull(txtCommOrgName.Text));        // NEW
             cmd.Parameters.AddWithValue("@comm_address1", EmptyToDbNull(txtCommAddress.Text));        // the single "Address"
+            cmd.Parameters.AddWithValue("@comm_landmark", EmptyToDbNull(txtCommLandmark.Text));       // NEW: section 5 PERMANENT LAND MARK (needs new column + SP parameter, see SQL)
             cmd.Parameters.AddWithValue("@venue_status", EmptyToDbNull(ddlVenueStatus.SelectedValue));
             cmd.Parameters.AddWithValue("@comm_city", EmptyToDbNull(txtCommCity.Text));
             cmd.Parameters.AddWithValue("@comm_state", EmptyToDbNull(SelText(ddlCommState)));
@@ -327,7 +340,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(
             @"SELECT v.es_name, v.es_mail, v.es_phone, v.venue_name, v.venue_code, v.City, v.Rc_ID,
-                     ec.Code AS city_code, ec.Name AS city_name, rc.Name AS rc_name
+                     ec.Code AS city_code, ec.Name AS city_name, rc.Name AS rc_name   -- ec.Code / ec.Name = centre code & city of the RC dashboard
               FROM Exam_Venues v
               LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID
               LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID
@@ -363,8 +376,13 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 // Section 1: NAME OF REGIONAL CENTER = "NIELIT " + Regional Center name from the venue's Rc_ID
                 txtRcName.Text = BuildRcNameDisplay(rcName);
 
-                // City Name & Centre Code comes from RC dashboard venue data.
-                txtCityNameCentreCode.Text = BuildCityCentreDisplay(city, cityName, cityCode, venueName, venueCode);
+                // CHANGED: CITY NAME and CENTRE CODE are separate, both from the RC dashboard record.
+                // City: the city saved by the dashboard (Exam_Venues.City), else the exam-centre name.
+                string resolvedCity = !string.IsNullOrWhiteSpace(city) ? city : cityName;
+                txtCityName.Text = resolvedCity.Trim().ToUpperInvariant();
+                // Centre code: Exam_Center.Code (5 characters) - NOT the long generated venue_code.
+                string code = cityCode.Trim().ToUpperInvariant();
+                txtCentreCode.Text = code.Length > 5 ? code.Substring(0, 5) : code;
             }
         }
     }
@@ -410,6 +428,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             lblMessage.Text = "No states are configured for this Regional Center. Please contact the Regional Center / administrator.";
         }
 
+        // NEW: only ONE state for this RC -> prefill it and show a read-only box instead of the dropdown.
+        SingleState = dt.Rows.Count == 1;
+
         foreach (DropDownList ddlState in AllStateDropDowns())
         {
             ddlState.Items.Clear();
@@ -421,8 +442,28 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             if (dt.Rows.Count == 1)
                 ddlState.SelectedValue = dt.Rows[0]["ID"].ToString();
 
+            // Districts are loaded only for the selected state (USP_GetDistrictsByState filters by state).
             BindDistricts(DistrictFor(ddlState), ddlState.SelectedValue);
+
+            // NEW: swap the dropdown for the fixed state box (dropdown is only hidden, it still carries the value).
+            TextBox fixedBox = FixedStateBox(ddlState);
+            if (SingleState)
+            {
+                ddlState.Style["display"] = "none";
+                fixedBox.Visible = true;
+                fixedBox.Text = dt.Rows[0]["Name"].ToString();
+            }
         }
+    }
+
+    // NEW: read-only box that replaces a STATE dropdown when the RC has a single state
+    private TextBox FixedStateBox(DropDownList state)
+    {
+        if (state == ddlCommState) return txtCommStateFixed;
+        if (state == ddlVenueState) return txtVenueStateFixed;
+        if (state == ddlDmState) return txtDmStateFixed;
+        if (state == ddlPoliceState) return txtPoliceStateFixed;
+        return txtTopStateFixed;
     }
 
     private DataTable GetStates()
@@ -512,11 +553,12 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         }
     }
 
-    // Copies ALL section 5 sub-sections (Organization, Address, City, State, District, Pincode) into section 6.
+    // Copies ALL section 5 sub-sections (Organization, Address, Landmark, City, State, District, Pincode) into section 6.
     private void CopyCommToVenue()
     {
         txtVenueOrgName.Text = txtCommOrgName.Text;
         txtVenueAddress.Text = txtCommAddress.Text;
+        txtVenueLandmark.Text = txtCommLandmark.Text;   // CHANGED: landmark is copied too
         txtVenueCity.Text = txtCommCity.Text;
         txtVenuePincode.Text = txtCommPincode.Text;
 
@@ -530,11 +572,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         txtVenueOrgName.ReadOnly = locked;
         txtVenueAddress.ReadOnly = locked;
+        txtVenueLandmark.ReadOnly = locked;   // CHANGED: landmark is locked with the rest (section 5 now has it as well)
         txtVenueCity.ReadOnly = locked;
         txtVenuePincode.ReadOnly = locked;
         ddlVenueState.Enabled = !locked;
         ddlVenueDistrict.Enabled = !locked;
-        // txtVenueLandmark has no counterpart in section 5, so it stays editable.
     }
 
     #endregion
@@ -715,7 +757,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         // ---------------------------------------------------------------------------------------
         List<ReqField> req = new List<ReqField>();
 
-        Req(req, txtCityNameCentreCode, "City Name & Centre Code", 50);
+        // CHANGED: City Name and Centre Code are validated separately (centre code = 5 characters).
+        Req(req, txtCityName, "City Name", 100);
+        Req(req, txtCentreCode, "Centre Code", 5);
 
         // Section 1 to 3
         Req(req, txtRcName, "Name of Regional Center", 150);
@@ -729,7 +773,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         // Section 5
         Req(req, txtCommOrgName, "Section 5 Organization Name", 100);
-        Req(req, txtCommAddress, "Section 5 Address", 300);
+        Req(req, txtCommAddress, "Section 5 Permanent Address", 300);
+        Req(req, txtCommLandmark, "Section 5 Permanent Land Mark", 200);   // NEW
         Req(req, ddlVenueStatus, "Status of Venue", 0);
         Req(req, txtCommCity, "Section 5 City", 100);                          // City: enter anything, max length 100
         Req(req, ddlCommState, "Section 5 State", 0);
@@ -738,7 +783,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         // Section 6
         Req(req, txtVenueOrgName, "Section 6 Organization Name", 100);
-        Req(req, txtVenueAddress, "Section 6 Address", 300);
+        Req(req, txtVenueAddress, "Section 6 Permanent Address", 300);
         Req(req, txtVenueLandmark, "Section 6 Permanent Land Mark", 200);
         Req(req, txtVenueCity, "Section 6 City", 100);                         // City: enter anything, max length 100
         Req(req, ddlVenueState, "Section 6 State", 0);
@@ -746,7 +791,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtVenuePincode, "Section 6 Pincode", 6);
 
         // Section 7
-        Req(req, txtTelOffice, "Office (Telephone Number)", 10);
+        Req(req, txtTelOffice, "Office (Telephone Number)", 15);
         Req(req, txtTelMobile, "Mobile", 10);
         Req(req, txtTelAltMobile, "Alternate Mobile", 10);
         Req(req, txtTelEmail, "Email", 150);
@@ -758,7 +803,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, ddlDmState, "Section 8 State", 0);
         Req(req, ddlDmDistrict, "Section 8 District", 0);
         Req(req, txtDmPincode, "Section 8 Pincode", 6);
-        Req(req, txtDmContact, "Section 8 Contact Number", 10);
+        Req(req, txtDmContact, "Section 8 Contact Number", 15);
         Req(req, txtDmEmail, "Section 8 Email ID", 150);
 
         // Section 9
@@ -767,18 +812,18 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, ddlPoliceState, "Section 9 State", 0);
         Req(req, ddlPoliceDistrict, "Section 9 District", 0);
         Req(req, txtPolicePincode, "Section 9 Pincode", 6);
-        Req(req, txtPoliceContact, "Section 9 Contact Number", 10);
+        Req(req, txtPoliceContact, "Section 9 Contact Number", 15);
         Req(req, txtPoliceEmail, "Section 9 Email ID", 150);
 
         // Section 10
         Req(req, txtPostOfficeBooking, "Booking Office", 300);
-        Req(req, txtLandlineNo, "Telephone No. (Landline)", 10);
+        Req(req, txtLandlineNo, "Telephone No. (Landline)", 15);
         Req(req, txtTopAddress, "Section 10 Address", 400);
         Req(req, txtTopCity, "Section 10 City", 100);                          // City: enter anything, max length 100
         Req(req, ddlTopState, "Section 10 State", 0);
         Req(req, ddlTopDistrict, "Section 10 District", 0);
         Req(req, txtTopPincode, "Section 10 Pincode", 6);
-        Req(req, txtTopMobile, "Section 10 Mobile / Contact Number", 10);
+        Req(req, txtTopMobile, "Section 10 Mobile / Contact Number", 15);
         Req(req, txtTopEmail, "Section 10 Email ID", 150);
 
         // Section 12
@@ -861,21 +906,21 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         if (!IsValidDigits(txtTopPincode.Text, 6))
             return "Section 10 Pincode must contain exactly 6 digits (numbers only).";
 
-        // 3. Telephone / contact numbers - maximum 10 digits
-        if (!IsValidDigitsMax(txtTelOffice.Text, 10))
-            return "Office Telephone cannot exceed 10 digits.";
+        // 3. CHANGED: Telephone / contact numbers - up to 14 digits and ONE hyphen in between (hyphen optional)
+        if (!IsValidPhone(txtTelOffice.Text))
+            return "Office Telephone: maximum 14 digits, one hyphen (-) allowed in between.";
 
-        if (!IsValidDigitsMax(txtLandlineNo.Text, 10))
-            return "Landline Number cannot exceed 10 digits.";
+        if (!IsValidPhone(txtLandlineNo.Text))
+            return "Landline Number: maximum 14 digits, one hyphen (-) allowed in between.";
 
-        if (!IsValidDigitsMax(txtDmContact.Text, 10))
-            return "District Magistrate Contact Number cannot exceed 10 digits.";
+        if (!IsValidPhone(txtDmContact.Text))
+            return "District Magistrate Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
 
-        if (!IsValidDigitsMax(txtPoliceContact.Text, 10))
-            return "Police Contact Number cannot exceed 10 digits.";
+        if (!IsValidPhone(txtPoliceContact.Text))
+            return "Police Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
 
-        if (!IsValidDigitsMax(txtTopMobile.Text, 10))
-            return "Post Office Contact Number cannot exceed 10 digits.";
+        if (!IsValidPhone(txtTopMobile.Text))
+            return "Post Office Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
 
         // 4. PAN Card - 10 characters in the format AAAAA9999A
         if (!Regex.IsMatch(txtBankPanNumber.Text.Trim(), "^[A-Z]{5}[0-9]{4}[A-Z]{1}$"))
@@ -976,6 +1021,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         return true;
     }
 
+    // CHANGED email rule: exactly ONE '@', at least ONE dot in the address, any number of dots before and after the '@',
+    // no spaces, and the address cannot start or end with a dot.
     private bool IsValidEmail(string value)
     {
         if (string.IsNullOrEmpty(value))
@@ -983,15 +1030,47 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         value = value.Trim();
 
+        if (value.IndexOf(' ') != -1) return false;                  // no spaces
+
         int atPosition = value.IndexOf('@');
 
-        if (atPosition <= 0 || atPosition >= value.Length - 1)
+        if (atPosition <= 0 || atPosition >= value.Length - 1)       // text needed on both sides of '@'
             return false;
 
-        if (value.IndexOf('@', atPosition + 1) != -1)
+        if (value.IndexOf('@', atPosition + 1) != -1)                // only 1 '@'
+            return false;
+
+        if (value.IndexOf('.') == -1)                                // minimum 1 dot (before or after '@')
+            return false;
+
+        if (value[0] == '.' || value[value.Length - 1] == '.')       // cannot start / end with a dot
             return false;
 
         return true;
+    }
+
+    // NEW: telephone check - empty is allowed here (the required check is done separately),
+    // otherwise digits with ONE hyphen strictly in between, maximum 14 digits.
+    private bool IsValidPhone(string value)
+    {
+        if (string.IsNullOrEmpty(value)) return true;
+        value = value.Trim();
+        if (!PhoneRegex.IsMatch(value)) return false;                // digits, at most one hyphen, not first / last
+        return value.Replace("-", "").Length <= PhoneMaxDigits;
+    }
+
+    // NEW: server-side cleanup for telephone fields (keeps digits and only the FIRST hyphen, max 14 digits)
+    private string PhoneClean(string value)
+    {
+        string result = "";
+        bool hyphenUsed = false;
+        int digits = 0;
+        foreach (char ch in (value ?? ""))
+        {
+            if (char.IsDigit(ch) && digits < PhoneMaxDigits) { result += ch; digits++; }
+            else if (ch == '-' && !hyphenUsed && result.Length > 0) { result += ch; hyphenUsed = true; }
+        }
+        return result.TrimEnd('-');
     }
 
     private void NormalizeFormValues()
@@ -1006,11 +1085,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         txtDmPincode.Text = DigitsOnly(txtDmPincode.Text, 6);
         txtPolicePincode.Text = DigitsOnly(txtPolicePincode.Text, 6);
         txtTopPincode.Text = DigitsOnly(txtTopPincode.Text, 6);
-        txtTelOffice.Text = DigitsOnly(txtTelOffice.Text, 10);
-        txtLandlineNo.Text = DigitsOnly(txtLandlineNo.Text, 10);
-        txtDmContact.Text = DigitsOnly(txtDmContact.Text, 10);
-        txtPoliceContact.Text = DigitsOnly(txtPoliceContact.Text, 10);
-        txtTopMobile.Text = DigitsOnly(txtTopMobile.Text, 10);
+        txtTelOffice.Text = PhoneClean(txtTelOffice.Text);   // CHANGED: 14 digits + one hyphen
+        txtLandlineNo.Text = PhoneClean(txtLandlineNo.Text);   // CHANGED: 14 digits + one hyphen
+        txtDmContact.Text = PhoneClean(txtDmContact.Text);   // CHANGED: 14 digits + one hyphen
+        txtPoliceContact.Text = PhoneClean(txtPoliceContact.Text);   // CHANGED: 14 digits + one hyphen
+        txtTopMobile.Text = PhoneClean(txtTopMobile.Text);   // CHANGED: 14 digits + one hyphen
         txtBankPanNumber.Text = AlphaNumericOnly(txtBankPanNumber.Text, 10);
         txtBankIfscCode.Text = AlphaNumericOnly(txtBankIfscCode.Text, 11);
         txtEsIdCardNumber.Text = AlphaNumericOnly(txtEsIdCardNumber.Text, 30);
@@ -1021,19 +1100,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     #region Helpers
 
-    private string BuildCityCentreDisplay(string city, string cityName, string cityCode, string venueName, string venueCode)
-    {
-        string resolvedCity = !string.IsNullOrWhiteSpace(city) ? city : cityName;
-        string resolvedCode = !string.IsNullOrWhiteSpace(venueCode) ? venueCode : cityCode;
-
-        if (!string.IsNullOrWhiteSpace(resolvedCity) && !string.IsNullOrWhiteSpace(resolvedCode))
-            return resolvedCity.Trim().ToUpperInvariant() + " - " + resolvedCode.Trim().ToUpperInvariant();
-        if (!string.IsNullOrWhiteSpace(venueName) && !string.IsNullOrWhiteSpace(resolvedCode))
-            return venueName.Trim().ToUpperInvariant() + " - " + resolvedCode.Trim().ToUpperInvariant();
-        if (!string.IsNullOrWhiteSpace(resolvedCity))
-            return resolvedCity.Trim().ToUpperInvariant();
-        return resolvedCode.Trim().ToUpperInvariant();
-    }
+    // CHANGED: BuildCityCentreDisplay() removed - city name and centre code are now separate fields.
 
     private string CombineIdCardDetails(string cardType, string cardNumber)
     {
