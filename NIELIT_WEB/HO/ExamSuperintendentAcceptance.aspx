@@ -126,7 +126,7 @@ akash
         .form-table input.icon-state:not(.has-value)    { background-image: url("../images/state.png") !important; }
         .form-table input.icon-pincode:not(.has-value)  { background-image: url("../images/pincode.png") !important; }
         .form-table input.icon-email:not(.has-value)    { background-image: url("../images/email.png") !important; }
-            /* ---- New: 4-column CITY | STATE | DISTRICT | PINCODE row, locked fields, day buttons ---- */
+        /* ---- New: 4-column CITY | STATE | DISTRICT | PINCODE row, locked fields, day buttons ---- */
         .form-table .geo4 {
             width: 23% !important;
             display: inline-block !important;
@@ -140,6 +140,13 @@ akash
             background-color: #eeeeee;
             color: #333;
         }
+
+        /* NEW: RC with ONE state -> the dropdown is hidden (the read-only state box is shown), so only ONE state column is visible.
+           (!important is needed because .geo4 above forces display:inline-block !important) */
+        .form-table select.state-hidden { display: none !important; }
+
+        .autosave-status { font-size: 12px; color: #555; float: right; }
+
         .same-as-row {
             background-color: #fffde7;
             font-weight: bold;
@@ -178,6 +185,11 @@ akash
         .auto-style7 {
             font-weight: bold;
             width: 29%;
+            background-color: #f2f2f2;
+        }
+        .auto-style8 {
+            font-weight: bold;
+            width: 17%;
             background-color: #f2f2f2;
         }
     </style>
@@ -241,6 +253,7 @@ akash
     <%-- Signed consent form: hidden until "Submit and Generate PDF" was clicked once; then Upload, or Replace + Download --%>
     <uc:ConsentUploadPanel ID="ucConsentUpload" runat="server" />
 
+    <span id="autosaveStatus" class="autosave-status">Draft is saved automatically every 15 seconds.</span>
     <asp:Label ID="lblMessage" runat="server" Font-Bold="true" ForeColor="Green"></asp:Label>
     <asp:HiddenField ID="hdnVenueId" runat="server" />
     <%-- NOTE POINT 1: Every field of this form is MANDATORY, except SIGNATURE, NAME, PLACE and DATE of section 15. --%>
@@ -315,7 +328,7 @@ akash
     <div class="form-section-header">5. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)</div>
     <table class="form-table">
         <tr>
-            <td class="auto-style3">ORGANIZATION NAME <span class="required">*</span></td>   
+            <td class="auto-style3">EXAM CENTER NAME <span class="required">*</span></td>   
             <td class="auto-style4">
                 <%-- NEW: Organization name, maximum 100 characters. --%>
                 <asp:TextBox ID="txtCommOrgName" runat="server" MaxLength="100" Height="49px" Width="513px"></asp:TextBox>
@@ -395,7 +408,7 @@ akash
             </td>
         </tr>
         <tr>
-            <td class="field-label">ORGANIZATION NAME <span class="required">*</span></td>   
+            <td class="field-label">EXAM CENTER NAME <span class="required">*</span></td>   
             <td>
                 <%-- NEW: Organization name, maximum 100 characters. --%>
                 <asp:TextBox ID="txtVenueOrgName" runat="server" MaxLength="100" Width="507px" Height="65px"></asp:TextBox>
@@ -676,9 +689,10 @@ akash
 
 <div class="form-section-header">11. NOTE</div>
 <table class="form-table">
-    <tr>
-            <td style="padding: 12px; line-height: 1.7; background-color: #fffde7; text-transform: uppercase;">IN CASE WHERE THE EXAMINATION SUPERINTENDENT <b>DOES NOT BELONG TO THE SAME ORGANIZATION / INSTITUTE,</b>
-            WHERE EXAMINATION ARE TO BE CONDUCTED, THEN A PERMISSION LETTER OR A NO OBJECTION CERTIFICATE (NOC) 
+        <tr>
+        <td style="padding: 12px; line-height: 1.7; background-color: #fffde7; text-transform: uppercase;">
+            IN CASE WHERE THE EXAMINATION SUPERINTENDENT <b>DOES NOT BELONG TO THE SAME ORGANIZATION / INSTITUTE,</b> 
+                WHERE EXAMINATION ARE TO BE CONDUCTED, THEN A PERMISSION LETTER OR A NO OBJECTION CERTIFICATE (NOC) 
             MUST BE OBTAINED FROM THE COMPETENT AUTHORITY OF THE ORGANIZATION / INSTITUTE WHERE EXAMINATION 
             WILL BE SCHEDULED.<br /><br />
             IN THAT CASE, ADVANCE AMOUNT AND FINAL SETTLEMENT SHALL BE DONE WITH BANK DETAILS OF EXAM. <br /><br />
@@ -869,7 +883,7 @@ akash
 
         <!-- Signature Box (for print / physical sign) -->
         <tr>
-            <td class="field-label">SIGNATURE</td>
+            <td class="auto-style8">SIGNATURE</td>
             <td>
                 <!--
                 <div style="border: 2px solid #333; width: 320px; height: 100px; background-color: #fff; margin-bottom: 8px; margin-left: 0px;">
@@ -882,7 +896,7 @@ akash
 
         <!-- Name (non-mandatory) -->
         <tr>
-            <td class="field-label">NAME</td>
+            <td class="auto-style8">NAME</td>
             <td>
                 <asp:TextBox ID="txtUndertakingName" runat="server" MaxLength="200" Width="507px" Height="65px"></asp:TextBox>
             </td>
@@ -890,7 +904,7 @@ akash
 
         <!-- Place (non-mandatory) -->
         <tr>
-            <td class="field-label">PLACE</td>
+            <td class="auto-style8">PLACE</td>
             <td>
                 <asp:TextBox ID="txtUndertakingPlace" runat="server" MaxLength="100" Width="507px" Height="65px"    ></asp:TextBox>
             </td>
@@ -898,7 +912,7 @@ akash
 
         <!-- Date (non-mandatory) -->
         <tr>
-            <td class="field-label">DATE</td>
+            <td class="auto-style8">DATE</td>
             <td>
                 <asp:TextBox ID="txtUndertakingDate" runat="server" MaxLength="100" Width="507px" Height="65px" placeholder="dd/mm/yyyy" OnTextChanged="txtUndertakingDate_TextChanged"></asp:TextBox>
             </td>
@@ -940,6 +954,54 @@ akash
                 src.addEventListener('change', copy);
             }
             for (var i = 0; i < pairs.length; i++) hook(pairs[i][0], pairs[i][1]);
+        })();
+    </script>
+
+    <script type="text/javascript">
+        // AUTO SAVE: every ASF.sec seconds the whole form (all 15 sections) is sent to the server as a draft, but only when
+        // something changed since the last save. The list of fields (ASF) is written by the code-behind (Page_PreRender).
+        // The draft is restored when the page is opened again; "Submit & Generate PDF" removes it.
+        (function () {
+            var last = null, busy = false;
+
+            function collect() {
+                var o = { f: {}, d: [] }, k, el;
+                for (k in ASF.v) { el = document.getElementById(ASF.v[k]); if (el) o.f[k] = el.value; }
+                for (k in ASF.c) { el = document.getElementById(ASF.c[k]); if (el) o.f[k] = el.checked ? '1' : '0'; }
+                var fn = document.querySelectorAll('input[id$="_txtFn"]');
+                var an = document.querySelectorAll('input[id$="_txtAn"]');
+                for (var i = 0; i < fn.length; i++) o.d.push([fn[i].value, an[i] ? an[i].value : '']);
+                return JSON.stringify(o);
+            }
+
+            function say(t) { var s = document.getElementById('autosaveStatus'); if (s) s.innerHTML = t; }
+
+            function tick() {
+                if (busy || typeof ASF === 'undefined') return;
+                var body = collect();
+                if (body === last) return;                      // nothing changed
+                busy = true;
+                var x = new XMLHttpRequest();
+                x.open('POST', window.location.href.split('#')[0], true);
+                x.setRequestHeader('Content-Type', 'application/json; charset=utf-8');
+                x.setRequestHeader('X-Autosave', '1');
+                x.onreadystatechange = function () {
+                    if (x.readyState !== 4) return;
+                    busy = false;
+                    try {
+                        var r = JSON.parse(x.responseText);
+                        if (x.status === 200 && r.ok) { last = body; say('Draft auto-saved at ' + r.t); }
+                        else if (x.status === 401) say('<span style="color:red">Session expired - please open your link again and verify the OTP.</span>');
+                    } catch (e) { }
+                };
+                x.send(body);
+            }
+
+            window.addEventListener('load', function () {
+                if (typeof ASF === 'undefined') return;
+                last = collect();                               // the state on opening is not a change
+                setInterval(tick, ASF.sec * 1000);
+            });
         })();
     </script>
 

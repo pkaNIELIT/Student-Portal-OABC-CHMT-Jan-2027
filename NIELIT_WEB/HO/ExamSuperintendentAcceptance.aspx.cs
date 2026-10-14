@@ -6,8 +6,10 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Configuration;
 using System.Drawing;
+using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 using System.Web;
@@ -21,20 +23,23 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     private const int CourseIdForStates = 7;
 
     // ---------------------------------------------------------------------------------------------
+    // NEW: AUTO SAVE + PREFILL SETTINGS
+    // ---------------------------------------------------------------------------------------------
+    private const int AutoSaveSeconds = 15;                       // draft is saved every 15 seconds (allowed range 10-20)
+    private const string AcceptancePkColumn = "acceptance_id";    // EDIT: primary key column of dbo.Venue_ES_Acceptance (used only to find the id of the last saved row)
+
+    // ---------------------------------------------------------------------------------------------
     // SECTION 14 (days) SETTINGS
-    // DayCaseMode works like a switch case:
     //   1 = CASE 1 (DEFAULT) : user adds / removes days with buttons, minimum 1 day.
     //   2 = CASE 2           : days are fetched from table E_Date_Sheet using stored procedure USP_GetExamDateSheet.
-    // FOR NOW BY DEFAULT WE USE CASE 1.
     // ---------------------------------------------------------------------------------------------
     private static readonly int DayCaseMode = 1;
-    private const int DefaultDayCount = 5;   // days shown when the page opens (CASE 1)
+    private const int DefaultDayCount = 5;   // days shown when a NEW form opens (CASE 1)
     private const int MinDays = 1;           // minimum 1 day must always remain
     private const int MaxDays = 15;          // upper safety limit for the Add Day button
-    // TODO (CASE 2): name of the exam-date column in E_Date_Sheet. Edit this after checking the table.
     private const string DateSheetDateColumn = "exam_date";
 
-    // CHANGED: telephone rule used everywhere = up to 14 digits and ONE optional hyphen in between (not first / last).
+    // telephone rule = up to 14 digits and ONE optional hyphen in between (not first / last).
     private const int PhoneMaxDigits = 14;
     private static readonly Regex PhoneRegex = new Regex(@"^[0-9]+(-[0-9]+)?$", RegexOptions.Compiled);
 
@@ -47,7 +52,13 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         public string An { get; set; }
     }
 
-    // Used by ValidateForm to check mandatory fields in one place
+    // NEW: shape of the auto-saved draft (f = field values by control ID, d = day rows [FN, AN])
+    public class DraftPayload
+    {
+        public Dictionary<string, string> f;
+        public List<List<string>> d;
+    }
+
     private class ReqField
     {
         public WebControl Control;
@@ -55,7 +66,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         public int MaxLength;   // 0 = no length check
     }
 
-    // Values read from the saved venue record (kept in ViewState, so they cannot be edited from the browser)
     private int RcId
     {
         get { object o = ViewState["RcId"]; return o == null ? 0 : (int)o; }
@@ -67,37 +77,211 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         set { ViewState["EsNameFromVenue"] = value; }
     }
 
-    // NEW: true when the RC has exactly ONE state (state is prefilled and the dropdown is not shown)
+    // true when the RC has exactly ONE state (state is prefilled, shown in ONE read-only box, no dropdown)
     private bool SingleState
     {
         get { object o = ViewState["SingleState"]; return o != null && (bool)o; }
         set { ViewState["SingleState"] = value; }
     }
 
+    #region Auto save (draft) - runs BEFORE the page is built
+
+    // The browser posts the draft as raw JSON to this same page with the header X-Autosave: 1.
+    // It is answered here and the normal page is never built.
+    protected void Page_PreInit(object sender, EventArgs e)
+    {
+        if (Request.HttpMethod == "POST" && Request.Headers["X-Autosave"] == "1")
+            HandleAutoSave();
+    }
+
+    private void HandleAutoSave()
+    {
+        int status = 200;
+        string json;
+        try
+        {
+            int venueId = ResolveVenueId();
+            object verified = Session["VerifiedVenueId"];
+            if (venueId <= 0 || verified == null || verified.ToString() != venueId.ToString())
+            {
+                status = 401;
+                json = "{\"ok\":false,\"msg\":\"expired\"}";
+            }
+            else
+            {
+                string body;
+                using (StreamReader sr = new StreamReader(Request.InputStream, Encoding.UTF8))
+                    body = sr.ReadToEnd();
+
+                if (string.IsNullOrWhiteSpace(body) || body.Length > 200000)
+                {
+                    status = 400;
+                    json = "{\"ok\":false,\"msg\":\"bad request\"}";
+                }
+                else
+                {
+                    JavaScriptSerializer js = new JavaScriptSerializer();
+                    js.MaxJsonLength = 400000;
+                    DraftPayload p = js.Deserialize<DraftPayload>(body);
+
+                    // keep only well-formed keys / short values, at most MaxDays day rows
+                    DraftPayload clean = new DraftPayload { f = new Dictionary<string, string>(), d = new List<List<string>>() };
+                    if (p != null && p.f != null)
+                    {
+                        foreach (KeyValuePair<string, string> kv in p.f)
+                        {
+                            if (clean.f.Count >= 150) break;
+                            if (kv.Key == null || !Regex.IsMatch(kv.Key, "^[A-Za-z0-9_]{1,40}$")) continue;
+                            string v = kv.Value ?? "";
+                            if (v.Length > 1000) v = v.Substring(0, 1000);
+                            clean.f[kv.Key] = v;
+                        }
+                    }
+                    if (p != null && p.d != null)
+                    {
+                        foreach (List<string> row in p.d)
+                        {
+                            if (clean.d.Count >= MaxDays) break;
+                            string fn = row != null && row.Count > 0 ? DigitsOnly(row[0], 4) : "";
+                            string an = row != null && row.Count > 1 ? DigitsOnly(row[1], 4) : "";
+                            clean.d.Add(new List<string> { fn, an });
+                        }
+                    }
+
+                    SaveDraft(venueId, js.Serialize(clean));
+                    json = "{\"ok\":true,\"t\":\"" + DateTime.Now.ToString("hh:mm:ss tt") + "\"}";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance autosave: " + ex);
+            status = 500;
+            json = "{\"ok\":false,\"msg\":\"error\"}";
+        }
+
+        Response.Clear();
+        Response.TrySkipIisCustomErrors = true;
+        Response.StatusCode = status;
+        Response.ContentType = "application/json";
+        Response.Write(json);
+        Response.End();   // the normal page is not built for an auto-save request
+    }
+
+    private void SaveDraft(int venueId, string json)
+    {
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            @"IF EXISTS (SELECT 1 FROM dbo.Venue_ES_Acceptance_Draft WHERE venue_id = @v)
+                  UPDATE dbo.Venue_ES_Acceptance_Draft SET draft_json = @j, updated_on = GETDATE() WHERE venue_id = @v;
+              ELSE
+                  INSERT INTO dbo.Venue_ES_Acceptance_Draft (venue_id, draft_json, updated_on) VALUES (@v, @j, GETDATE());", conn))
+        {
+            cmd.Parameters.AddWithValue("@v", venueId);
+            cmd.Parameters.Add("@j", SqlDbType.NVarChar, -1).Value = json;
+            conn.Open();
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    private void DeleteDraft(int venueId)
+    {
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand("DELETE FROM dbo.Venue_ES_Acceptance_Draft WHERE venue_id = @v", conn))
+            {
+                cmd.Parameters.AddWithValue("@v", venueId);
+                conn.Open();
+                cmd.ExecuteNonQuery();
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance DeleteDraft: " + ex.Message);
+        }
+    }
+
+    private bool TryGetDraft(int venueId, out string json)
+    {
+        json = null;
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand("SELECT TOP 1 draft_json FROM dbo.Venue_ES_Acceptance_Draft WHERE venue_id = @v", conn))
+        {
+            cmd.Parameters.AddWithValue("@v", venueId);
+            conn.Open();
+            object o = cmd.ExecuteScalar();
+            if (o == null || o == DBNull.Value) return false;
+            json = o.ToString();
+            return !string.IsNullOrWhiteSpace(json);
+        }
+    }
+
+    // All fields the user can edit (control ID -> control). Used for auto save AND for prefill.
+    // (Read-only boxes that come from the venue record are NOT here: they are always prefilled from the venue.)
+    private Dictionary<string, Control> DraftControls()
+    {
+        Control[] all = new Control[]
+        {
+            txtEsDesignation, txtEsIdCardName, txtEsIdCardNumber, txtNielitRcNameComm,
+            txtCommOrgName, txtCommAddress, txtCommLandmark, txtCommCity, txtCommPincode, ddlVenueStatus, ddlCommState, ddlCommDistrict,
+            chkSameAsComm,
+            txtVenueOrgName, txtVenueAddress, txtVenueLandmark, txtVenueCity, txtVenuePincode, ddlVenueState, ddlVenueDistrict,
+            txtTelOffice, txtTelAltMobile, txtTelAltEmail,
+            txtDmOfficeAddress, txtDmCity, txtDmPincode, txtDmContact, txtDmEmail, ddlDmState, ddlDmDistrict,
+            txtPoliceAddress, txtPoliceCity, txtPolicePincode, txtPoliceContact, txtPoliceEmail, ddlPoliceState, ddlPoliceDistrict,
+            txtPostOfficeBooking, txtLandlineNo, txtTopAddress, txtTopCity, txtTopPincode, txtTopMobile, txtTopEmail, ddlTopState, ddlTopDistrict,
+            txtBankAcHolderName, txtBankPanNumber, ddlAccountType, txtBankAccountNumber, txtBankName, txtBankBranchName, txtBankIfscCode,
+            txtAesName, txtAesDesignation, txtAesMobile, txtAesEmail, txtAesIdCardName, txtAesIdCardNumber,
+            chkUndertaking1, chkUndertaking2, txtUndertakingName, txtUndertakingPlace, txtUndertakingDate
+        };
+        Dictionary<string, Control> d = new Dictionary<string, Control>();
+        foreach (Control c in all) d[c.ID] = c;
+        return d;
+    }
+
+    // Gives the browser the list of fields to auto save (control ID -> client ID) and the interval.
+    protected void Page_PreRender(object sender, EventArgs e)
+    {
+        Dictionary<string, string> v = new Dictionary<string, string>();
+        Dictionary<string, string> c = new Dictionary<string, string>();
+        foreach (KeyValuePair<string, Control> kv in DraftControls())
+        {
+            if (kv.Value is CheckBox) c[kv.Key] = kv.Value.ClientID;
+            else v[kv.Key] = kv.Value.ClientID;
+        }
+        Dictionary<string, object> cfg = new Dictionary<string, object>();
+        cfg["v"] = v; cfg["c"] = c; cfg["sec"] = AutoSaveSeconds;
+        ClientScript.RegisterStartupScript(GetType(), "autosaveCfg",
+            "var ASF=" + new JavaScriptSerializer().Serialize(cfg) + ";", true);
+    }
+
+    #endregion
+
+    private int ResolveVenueId()
+    {
+        int venueId = 0;
+        string token = Request.QueryString["v"];
+        if (!string.IsNullOrEmpty(token))
+        {
+            if (!int.TryParse(token, out venueId))
+            {
+                string plain = EncryptDecrypt.DecryptString(token);
+                int.TryParse(plain, out venueId);
+            }
+        }
+        return venueId;
+    }
+
     protected void Page_Load(object sender, EventArgs e)
     {
-        //if (Session["kxyz"] == null || Request.Cookies["kxyz"] == null ||
-        //    Session["kxyz"].ToString() != Request.Cookies["kxyz"].Value)
-        //{
-        //    Response.Redirect("~/e_loginform.aspx", false);
-        //    return;
-        //}
         loginUserNo = Convert.ToInt32(Session["UserID"]);
         if (!IsPostBack)
         {
-            int venueId = 0;
             string token = Request.QueryString["v"];
-            if (!string.IsNullOrEmpty(token))
-            {
-                if (!int.TryParse(token, out venueId))
-                {
-                    string plain = EncryptDecrypt.DecryptString(token);
-                    int.TryParse(plain, out venueId);
-                }
-            }
+            int venueId = ResolveVenueId();
 
             // The form opens only after the OTP check of ExamCentreConsent.aspx (email + SMS) for THIS venue.
-            // (To open the form directly while testing, comment out the "verified" part of this condition.)
             object verifiedVenue = Session["VerifiedVenueId"];
             bool verified = venueId > 0 && verifiedVenue != null && verifiedVenue.ToString() == venueId.ToString();
 
@@ -112,9 +296,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
             hdnVenueId.Value = venueId.ToString();
 
-            // City/centre, Regional Center name, ES mobile and ES email are fetched directly from the saved venue record.
-            // Query-string values remain only as a fallback for old links.
-            // (The prefilled boxes are ReadOnly="true" in the .aspx.)
+            // City/centre, Regional Center name, ES mobile and ES email come from the saved venue record.
             LoadVenuePrefillData(venueId);
 
             // STATE / DISTRICT drop downs (stored procedures)
@@ -122,6 +304,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
             // SECTION 14 - days (switch case)
             InitDaySection();
+
+            // NEW: if this venue already has an auto-saved draft or a submitted form, the form opens prefilled.
+            LoadPreviousData(venueId);
         }
 
         // The consent-PDF box needs the venue on EVERY request (it hides itself until the first submit).
@@ -134,8 +319,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     protected void btnSubmit_Click(object sender, EventArgs e)
     {
-        //if (!Page.IsValid) return;
-
         // Section 6 "Same as section 5": make sure section 6 holds the latest section 5 values before validating / saving.
         if (chkSameAsComm.Checked)
         {
@@ -151,164 +334,195 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             return;
         }
 
-        int newId = 0;
-        List<DayRow> days = ReadDaysFromGrid();
+        int venueId = Convert.ToInt32(hdnVenueId.Value);
 
+        // Section 14: validation already guarantees that EVERY displayed day has FN and AN,
+        // so only the days the user really filled are stored (day_count + day_wise_capacity).
+        List<DayRow> days = ReadDaysFromGrid();
+        List<KeyValuePair<string, object>> values = BuildSaveValues(venueId, days);
+
+        // NEW: user already has a saved form and changed NOTHING -> no new row, just generate the PDF again.
+        int savedId;
+        Dictionary<string, string> saved = null;
+        try { saved = GetLatestSaved(venueId, out savedId); }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance GetLatestSaved: " + ex.Message);
+            saved = null; savedId = 0;
+        }
+
+        if (saved != null && savedId > 0 && IsSameAsSaved(values, saved))
+        {
+            FinishAndRedirect(venueId, savedId, true);
+            return;
+        }
+
+        // Something is new / edited (or first submit) -> a NEW row is inserted.
+        int newId = InsertAcceptance(values);
+
+        if (newId > 0)
+            FinishAndRedirect(venueId, newId, false);
+        else
+            ShowError("Something went wrong while saving. Please try again.");
+    }
+
+    private void FinishAndRedirect(int venueId, int acceptanceId, bool unchanged)
+    {
+        // Remember that Submit was clicked: from now on the upload box is shown for this venue.
+        ConsentUploadPanel.RecordSubmit(venueId, acceptanceId);
+
+        // The submitted data is now the saved version, the auto-saved draft is no longer needed.
+        DeleteDraft(venueId);
+
+        // The next page starts the PDF download (mode=download, as before) and shows the upload box.
+        string venueToken = EncryptDecrypt.EncryptString(venueId.ToString());
+        Response.Redirect("~/HO/ConsentUpload.aspx?v=" + HttpUtility.UrlEncode(venueToken) +
+                          "&id=" + acceptanceId + "&dl=1" + (unchanged ? "&same=1" : ""), false);
+        Context.ApplicationInstance.CompleteRequest();
+    }
+
+    // Every value sent to USP_InsertExamSuperintendentAcceptance (parameter name WITHOUT '@' -> value).
+    // The same list is compared with the last saved row to find out whether anything was edited.
+    private List<KeyValuePair<string, object>> BuildSaveValues(int venueId, List<DayRow> days)
+    {
+        NormalizeFormValues();
+
+        List<KeyValuePair<string, object>> p = new List<KeyValuePair<string, object>>();
+        Action<string, object> add = delegate(string k, object v) { p.Add(new KeyValuePair<string, object>(k, v)); };
+
+        add("venue_id", venueId);
+
+        // City & ES details (CITY NAME and CENTRE CODE are 2 boxes; the column stores "CITY - CODE")
+        add("city_name_centre_code", (txtCityName.Text.Trim() + " - " + txtCentreCode.Text.Trim()).ToUpperInvariant());
+        add("rc_name", txtRcName.Text.Trim());
+        add("es_name", EmptyToDbNull(EsNameFromVenue));
+        add("es_designation", txtEsDesignation.Text.Trim());
+        add("es_id_card_name", EmptyToDbNull(CombineIdCardDetails(txtEsIdCardName.Text, txtEsIdCardNumber.Text)));
+        add("es_mobile", EmptyToDbNull(txtEsMobile.Text));
+
+        // Point 4
+        add("nielit_rc_name_comm", EmptyToDbNull(txtNielitRcNameComm.Text));
+
+
+        // Point 5
+        add("comm_org_name", EmptyToDbNull(txtCommOrgName.Text));
+        add("comm_address1", EmptyToDbNull(txtCommAddress.Text));
+        add("comm_landmark", EmptyToDbNull(txtCommLandmark.Text));
+        add("venue_status", EmptyToDbNull(ddlVenueStatus.SelectedValue));
+        add("comm_city", EmptyToDbNull(txtCommCity.Text));
+        add("comm_state", EmptyToDbNull(SelText(ddlCommState)));
+        add("comm_district", EmptyToDbNull(SelText(ddlCommDistrict)));
+        add("comm_pincode", EmptyToDbNull(txtCommPincode.Text));
+
+        // Point 6
+        add("venue_org_name", EmptyToDbNull(txtVenueOrgName.Text));
+        add("venue_address1", EmptyToDbNull(txtVenueAddress.Text));
+        add("venue_landmark", EmptyToDbNull(txtVenueLandmark.Text));
+        add("venue_city", EmptyToDbNull(txtVenueCity.Text));
+        add("venue_state", EmptyToDbNull(SelText(ddlVenueState)));
+        add("venue_district", EmptyToDbNull(SelText(ddlVenueDistrict)));
+        add("venue_pincode", EmptyToDbNull(txtVenuePincode.Text));
+
+        // Point 7
+        add("tel_office", EmptyToDbNull(txtTelOffice.Text));
+        add("tel_mobile", EmptyToDbNull(txtTelMobile.Text));
+        add("tel_alt_mobile", EmptyToDbNull(txtTelAltMobile.Text));
+        add("tel_email", EmptyToDbNull(txtTelEmail.Text));
+        add("tel_alt_email", EmptyToDbNull(txtTelAltEmail.Text));
+
+        // Point 8
+        add("dm_office_address", EmptyToDbNull(txtDmOfficeAddress.Text));
+        add("dm_city", EmptyToDbNull(txtDmCity.Text));
+        add("dm_state", EmptyToDbNull(SelText(ddlDmState)));
+        add("dm_district", EmptyToDbNull(SelText(ddlDmDistrict)));
+        add("dm_pincode", EmptyToDbNull(txtDmPincode.Text));
+        add("dm_contact", EmptyToDbNull(txtDmContact.Text));
+        add("dm_email", EmptyToDbNull(txtDmEmail.Text));
+
+        // Point 9
+        add("police_address", EmptyToDbNull(txtPoliceAddress.Text));
+        add("police_city", EmptyToDbNull(txtPoliceCity.Text));
+        add("police_state", EmptyToDbNull(SelText(ddlPoliceState)));
+        add("police_district", EmptyToDbNull(SelText(ddlPoliceDistrict)));
+        add("police_pincode", EmptyToDbNull(txtPolicePincode.Text));
+        add("police_contact", EmptyToDbNull(txtPoliceContact.Text));
+        add("police_email", EmptyToDbNull(txtPoliceEmail.Text));
+
+        // Point 10
+        add("post_office_booking", EmptyToDbNull(txtPostOfficeBooking.Text));
+        add("landline_no", EmptyToDbNull(txtLandlineNo.Text));
+        add("top_address", EmptyToDbNull(txtTopAddress.Text));
+        add("top_city", EmptyToDbNull(txtTopCity.Text));
+        add("top_state", EmptyToDbNull(SelText(ddlTopState)));
+        add("top_district", EmptyToDbNull(SelText(ddlTopDistrict)));
+        add("top_pincode", EmptyToDbNull(txtTopPincode.Text));
+        add("top_mobile", EmptyToDbNull(txtTopMobile.Text));
+        add("top_email", EmptyToDbNull(txtTopEmail.Text));
+
+        // Point 12
+        add("bank_ac_holder_name", txtBankAcHolderName.Text.Trim());
+        add("bank_pan_number", EmptyToDbNull(txtBankPanNumber.Text.ToUpper()));
+        add("bank_account_type", EmptyToDbNull(ddlAccountType.SelectedValue));
+        add("bank_account_number", txtBankAccountNumber.Text.Trim());
+        add("bank_name", EmptyToDbNull(txtBankName.Text));
+        add("bank_branch_name", EmptyToDbNull(txtBankBranchName.Text));
+        add("bank_ifsc_code", txtBankIfscCode.Text.Trim().ToUpper());
+
+        // Point 13
+        add("aes_name", EmptyToDbNull(txtAesName.Text));
+        add("aes_designation", EmptyToDbNull(txtAesDesignation.Text));
+        add("aes_mobile", EmptyToDbNull(txtAesMobile.Text));
+        add("aes_email", EmptyToDbNull(txtAesEmail.Text));
+        add("aes_id_card_name_number", EmptyToDbNull(CombineIdCardDetails(txtAesIdCardName.Text, txtAesIdCardNumber.Text)));
+
+        // Point 14: days 1 to 5 still go to dayN_fn / dayN_an; ONLY the days really shown / filled are sent (others are NULL).
+        for (int i = 1; i <= 5; i++)
+        {
+            bool hasDay = i <= days.Count;
+            add("day" + i + "_fn", hasDay ? IntOrDbNull(days[i - 1].Fn) : DBNull.Value);
+            add("day" + i + "_an", hasDay ? IntOrDbNull(days[i - 1].An) : DBNull.Value);
+        }
+        add("day_count", days.Count);                                   // the PDF must print exactly this many days
+        add("day_wise_capacity", BuildDayWiseCapacity(days));           // "DAY 1:FN=..,AN=..;DAY 2:..." (any number of days)
+
+        // Point 15: both boxes are mandatory, so a saved form always has undertaking_accepted = 1 (the PDF prints both boxes ticked)
+        add("undertaking_accepted", chkUndertaking1.Checked && chkUndertaking2.Checked);
+        add("undertaking_name", EmptyToDbNull(txtUndertakingName.Text));
+        add("undertaking_place", EmptyToDbNull(txtUndertakingPlace.Text));
+        add("undertaking_date", EmptyToDbNull(txtUndertakingDate.Text));
+
+        return p;
+    }
+
+    private int InsertAcceptance(List<KeyValuePair<string, object>> values)
+    {
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand("USP_InsertExamSuperintendentAcceptance", conn))
         {
             cmd.CommandType = CommandType.StoredProcedure;
 
-            cmd.Parameters.AddWithValue("@venue_id", Convert.ToInt32(hdnVenueId.Value));
+            foreach (KeyValuePair<string, object> kv in values)
+                cmd.Parameters.AddWithValue("@" + kv.Key, kv.Value);
 
-            NormalizeFormValues();
-
-            // City & ES details
-            // CHANGED: CITY NAME and CENTRE CODE are 2 boxes now; the existing column/parameter still stores both as "CITY - CODE".
-            cmd.Parameters.AddWithValue("@city_name_centre_code", (txtCityName.Text.Trim() + " - " + txtCentreCode.Text.Trim()).ToUpperInvariant());
-            // Section 1 is now the NAME OF REGIONAL CENTER ("NIELIT " + RC name) -> NEW parameter @rc_name.
-            cmd.Parameters.AddWithValue("@rc_name", txtRcName.Text.Trim());
-            // The ES name is no longer typed on this form; the name saved with the venue record is still sent.
-            cmd.Parameters.AddWithValue("@es_name", EmptyToDbNull(EsNameFromVenue));
-            cmd.Parameters.AddWithValue("@es_designation", txtEsDesignation.Text.Trim());
-            cmd.Parameters.AddWithValue("@es_id_card_name", EmptyToDbNull(CombineIdCardDetails(txtEsIdCardName.Text, txtEsIdCardNumber.Text)));
-            cmd.Parameters.AddWithValue("@es_mobile", EmptyToDbNull(txtEsMobile.Text));
-
-            // Point 4 NIELIT Regional Centre / School / College / Institute name
-            cmd.Parameters.AddWithValue("@nielit_rc_name_comm", EmptyToDbNull(txtNielitRcNameComm.Text));
-
-            // Point 5 Communication Address (Organization name + ONE address + City | State | District | Pincode)
-            cmd.Parameters.AddWithValue("@comm_org_name", EmptyToDbNull(txtCommOrgName.Text));        // NEW
-            cmd.Parameters.AddWithValue("@comm_address1", EmptyToDbNull(txtCommAddress.Text));        // the single "Address"
-            cmd.Parameters.AddWithValue("@comm_landmark", EmptyToDbNull(txtCommLandmark.Text));       // NEW: section 5 PERMANENT LAND MARK (needs new column + SP parameter, see SQL)
-            cmd.Parameters.AddWithValue("@venue_status", EmptyToDbNull(ddlVenueStatus.SelectedValue));
-            cmd.Parameters.AddWithValue("@comm_city", EmptyToDbNull(txtCommCity.Text));
-            cmd.Parameters.AddWithValue("@comm_state", EmptyToDbNull(SelText(ddlCommState)));
-            cmd.Parameters.AddWithValue("@comm_district", EmptyToDbNull(SelText(ddlCommDistrict)));   // NEW
-            cmd.Parameters.AddWithValue("@comm_pincode", EmptyToDbNull(txtCommPincode.Text));
-
-            // Point 6 Venue Address
-            cmd.Parameters.AddWithValue("@venue_org_name", EmptyToDbNull(txtVenueOrgName.Text));
-            cmd.Parameters.AddWithValue("@venue_address1", EmptyToDbNull(txtVenueAddress.Text));      // the single "Address"
-            cmd.Parameters.AddWithValue("@venue_landmark", EmptyToDbNull(txtVenueLandmark.Text));
-            cmd.Parameters.AddWithValue("@venue_city", EmptyToDbNull(txtVenueCity.Text));
-            cmd.Parameters.AddWithValue("@venue_state", EmptyToDbNull(SelText(ddlVenueState)));
-            cmd.Parameters.AddWithValue("@venue_district", EmptyToDbNull(SelText(ddlVenueDistrict))); // NEW
-            cmd.Parameters.AddWithValue("@venue_pincode", EmptyToDbNull(txtVenuePincode.Text));
-
-            // Point 7 Telephone
-            cmd.Parameters.AddWithValue("@tel_office", EmptyToDbNull(txtTelOffice.Text));
-            cmd.Parameters.AddWithValue("@tel_mobile", EmptyToDbNull(txtTelMobile.Text));
-            cmd.Parameters.AddWithValue("@tel_alt_mobile", EmptyToDbNull(txtTelAltMobile.Text));
-            cmd.Parameters.AddWithValue("@tel_email", EmptyToDbNull(txtTelEmail.Text));
-            cmd.Parameters.AddWithValue("@tel_alt_email", EmptyToDbNull(txtTelAltEmail.Text));
-
-            // Point 8 District Magistrate
-            cmd.Parameters.AddWithValue("@dm_office_address", EmptyToDbNull(txtDmOfficeAddress.Text));
-            cmd.Parameters.AddWithValue("@dm_city", EmptyToDbNull(txtDmCity.Text));
-            cmd.Parameters.AddWithValue("@dm_state", EmptyToDbNull(SelText(ddlDmState)));
-            cmd.Parameters.AddWithValue("@dm_district", EmptyToDbNull(SelText(ddlDmDistrict)));       // NEW
-            cmd.Parameters.AddWithValue("@dm_pincode", EmptyToDbNull(txtDmPincode.Text));
-            cmd.Parameters.AddWithValue("@dm_contact", EmptyToDbNull(txtDmContact.Text));             // NEW (was collected but never sent)
-            cmd.Parameters.AddWithValue("@dm_email", EmptyToDbNull(txtDmEmail.Text));                 // NEW (was collected but never sent)
-
-            // Point 9 Police Station
-            cmd.Parameters.AddWithValue("@police_address", EmptyToDbNull(txtPoliceAddress.Text));
-            cmd.Parameters.AddWithValue("@police_city", EmptyToDbNull(txtPoliceCity.Text));
-            cmd.Parameters.AddWithValue("@police_state", EmptyToDbNull(SelText(ddlPoliceState)));
-            cmd.Parameters.AddWithValue("@police_district", EmptyToDbNull(SelText(ddlPoliceDistrict))); // NEW
-            cmd.Parameters.AddWithValue("@police_pincode", EmptyToDbNull(txtPolicePincode.Text));
-            cmd.Parameters.AddWithValue("@police_contact", EmptyToDbNull(txtPoliceContact.Text));
-            cmd.Parameters.AddWithValue("@police_email", EmptyToDbNull(txtPoliceEmail.Text));
-
-            // Point 10 Post Office
-            cmd.Parameters.AddWithValue("@post_office_booking", EmptyToDbNull(txtPostOfficeBooking.Text));
-            cmd.Parameters.AddWithValue("@landline_no", EmptyToDbNull(txtLandlineNo.Text));
-            cmd.Parameters.AddWithValue("@top_address", EmptyToDbNull(txtTopAddress.Text));
-            cmd.Parameters.AddWithValue("@top_city", EmptyToDbNull(txtTopCity.Text));
-            cmd.Parameters.AddWithValue("@top_state", EmptyToDbNull(SelText(ddlTopState)));
-            cmd.Parameters.AddWithValue("@top_district", EmptyToDbNull(SelText(ddlTopDistrict)));     // NEW
-            cmd.Parameters.AddWithValue("@top_pincode", EmptyToDbNull(txtTopPincode.Text));
-            cmd.Parameters.AddWithValue("@top_mobile", EmptyToDbNull(txtTopMobile.Text));             // NEW (was collected but never sent)
-            cmd.Parameters.AddWithValue("@top_email", EmptyToDbNull(txtTopEmail.Text));               // NEW (was collected but never sent)
-
-            // Point 12 Bank Details
-            cmd.Parameters.AddWithValue("@bank_ac_holder_name", txtBankAcHolderName.Text.Trim());
-            cmd.Parameters.AddWithValue("@bank_pan_number", EmptyToDbNull(txtBankPanNumber.Text.ToUpper()));
-            cmd.Parameters.AddWithValue("@bank_account_type", EmptyToDbNull(ddlAccountType.SelectedValue));
-            cmd.Parameters.AddWithValue("@bank_account_number", txtBankAccountNumber.Text.Trim());
-            cmd.Parameters.AddWithValue("@bank_name", EmptyToDbNull(txtBankName.Text));
-            cmd.Parameters.AddWithValue("@bank_branch_name", EmptyToDbNull(txtBankBranchName.Text));
-            cmd.Parameters.AddWithValue("@bank_ifsc_code", txtBankIfscCode.Text.Trim().ToUpper());
-
-            // Point 13 AES (ID card name and number are 2 separate boxes, saved in the same existing column)
-            cmd.Parameters.AddWithValue("@aes_name", EmptyToDbNull(txtAesName.Text));
-            cmd.Parameters.AddWithValue("@aes_designation", EmptyToDbNull(txtAesDesignation.Text));
-            cmd.Parameters.AddWithValue("@aes_mobile", EmptyToDbNull(txtAesMobile.Text));
-            cmd.Parameters.AddWithValue("@aes_email", EmptyToDbNull(txtAesEmail.Text));
-            cmd.Parameters.AddWithValue("@aes_id_card_name_number", EmptyToDbNull(CombineIdCardDetails(txtAesIdCardName.Text, txtAesIdCardNumber.Text)));
-
-            // Point 14 Day-wise capacity
-            // Days 1 to 5 still go to the existing @dayN_fn / @dayN_an parameters (so the existing table / PDF keep working).
-            for (int i = 1; i <= 5; i++)
-            {
-                bool hasDay = i <= days.Count;
-                cmd.Parameters.AddWithValue("@day" + i + "_fn", hasDay ? IntOrDbNull(days[i - 1].Fn) : DBNull.Value);
-                cmd.Parameters.AddWithValue("@day" + i + "_an", hasDay ? IntOrDbNull(days[i - 1].An) : DBNull.Value);
-            }
-            // NEW: the full dynamic list (any number of days) -> "DAY 1:FN=100,AN=80;DAY 2:FN=...,AN=...;"
-            cmd.Parameters.AddWithValue("@day_count", days.Count);
-            cmd.Parameters.AddWithValue("@day_wise_capacity", BuildDayWiseCapacity(days));
-
-            // Point 15 Undertaking (both checkboxes are mandatory, SIGNATURE / NAME / PLACE / DATE are non-mandatory)
-            cmd.Parameters.AddWithValue("@undertaking_accepted", chkUndertaking1.Checked && chkUndertaking2.Checked);
-            cmd.Parameters.AddWithValue("@undertaking_name", EmptyToDbNull(txtUndertakingName.Text));
-            cmd.Parameters.AddWithValue("@undertaking_place", EmptyToDbNull(txtUndertakingPlace.Text));
-            cmd.Parameters.AddWithValue("@undertaking_date", EmptyToDbNull(txtUndertakingDate.Text));
-
-            // Created by
-            //loginUserNo = Convert.ToInt32(Session["UserID"]);
+            // Created by (unchanged from the original page)
             loginUserNo = 43746;
-            int createdBy = loginUserNo;
+            cmd.Parameters.AddWithValue("@created_by", loginUserNo);
 
-            // string createdByValue = "SYSTEM";
-            //if (Session["username"] != null)
-            //    createdByValue = Session["username"].ToString();
-            cmd.Parameters.AddWithValue("@created_by", createdBy);
-
-            // Output parameter
             SqlParameter outParam = new SqlParameter("@NewAcceptanceId", SqlDbType.Int);
             outParam.Direction = ParameterDirection.Output;
             cmd.Parameters.Add(outParam);
 
             conn.Open();
             cmd.ExecuteNonQuery();
-            newId = Convert.ToInt32(outParam.Value);
+            return Convert.ToInt32(outParam.Value);
         }
-
-        // 1) Data has been sent to the server (above).
-        // 2) The PDF of the whole page along with the saved data is generated by the PDF page.
-        if (newId > 0)
-        {
-            int submittedVenueId = Convert.ToInt32(hdnVenueId.Value);
-
-            // Remember that Submit was clicked: from now on the upload box is shown for this venue.
-            ConsentUploadPanel.RecordSubmit(submittedVenueId, newId);
-
-            // The next page starts the PDF download (mode=download, as before) and shows the upload box.
-            string venueToken = EncryptDecrypt.EncryptString(submittedVenueId.ToString());
-            Response.Redirect("~/HO/ConsentUpload.aspx?v=" + HttpUtility.UrlEncode(venueToken) +
-                              "&id=" + newId + "&dl=1", false);
-        }
-        else
-        {
-            ShowError("Something went wrong while saving. Please try again.");
-        }
-
     }
 
     protected void btnClear_Click(object sender, EventArgs e)
     {
+        // Clear Form = throw away the auto-saved draft; the page reloads with the last SUBMITTED data (or empty if none).
+        int venueId;
+        if (int.TryParse(hdnVenueId.Value, out venueId)) DeleteDraft(venueId);
         Response.Redirect(Request.Url.ToString(), false);
     }
 
@@ -317,16 +531,22 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         lblMessage.ForeColor = Color.Red;
         lblMessage.Text = message;
 
-        // The page keeps its scroll position after a postback, so bring the message into view.
         ClientScript.RegisterStartupScript(GetType(), "scrollToMessage",
             "(function(){var m=document.getElementById('" + lblMessage.ClientID + "');" +
             "var go=function(){setTimeout(function(){if(m&&m.scrollIntoView){m.scrollIntoView();}},60);};" +
             "if(document.readyState==='complete'){go();}else{window.addEventListener('load',go);}})();", true);
     }
 
+    private void ShowInfo(string message)
+    {
+        if (!string.IsNullOrEmpty(lblMessage.Text)) return;   // never hide an error
+        lblMessage.ForeColor = Color.Green;
+        lblMessage.Text = message;
+    }
+
     #endregion
 
-    #region Prefill (CITY NAME & CENTRE CODE, REGIONAL CENTER, MOBILE, EMAIL)
+    #region Prefill from venue (CITY NAME, CENTRE CODE, REGIONAL CENTER, MOBILE, EMAIL)
 
     private void LoadVenuePrefillData(int venueId)
     {
@@ -342,7 +562,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(
             @"SELECT v.es_name, v.es_mail, v.es_phone, v.venue_name, v.venue_code, v.City, v.Rc_ID,
-                     ec.Code AS city_code, ec.Name AS city_name, rc.Name AS rc_name   -- ec.Code / ec.Name = centre code & city of the RC dashboard
+                     ec.Code AS city_code, ec.Name AS city_name, rc.Name AS rc_name  
               FROM Exam_Venues v
               LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID
               LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID
@@ -357,8 +577,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 string esName = DbString(rdr["es_name"]);
                 string esMail = DbString(rdr["es_mail"]);
                 string esPhone = DbString(rdr["es_phone"]);
-                string venueName = DbString(rdr["venue_name"]);
-                string venueCode = DbString(rdr["venue_code"]);
                 string city = DbString(rdr["City"]);
                 string cityName = DbString(rdr["city_name"]);
                 string cityCode = DbString(rdr["city_code"]);
@@ -372,17 +590,13 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 if (!string.IsNullOrWhiteSpace(esPhone))
                 {
                     txtEsMobile.Text = DigitsOnly(esPhone, 10);
-                    txtTelMobile.Text = txtEsMobile.Text;   // section 7 MOBILE is prefilled the same way
+                    txtTelMobile.Text = txtEsMobile.Text;
                 }
 
-                // Section 1: NAME OF REGIONAL CENTER = "NIELIT " + Regional Center name from the venue's Rc_ID
                 txtRcName.Text = BuildRcNameDisplay(rcName);
 
-                // City Name & Centre Code comes from RC dashboard venue data.
-                // City: the city saved by the dashboard (Exam_Venues.City), else the exam-centre name.
                 string resolvedCity = !string.IsNullOrWhiteSpace(city) ? city : cityName;
                 txtCityName.Text = resolvedCity.Trim().ToUpperInvariant();
-                // Centre code: Exam_Center.Code (5 characters) - NOT the long generated venue_code.
                 string code = cityCode.Trim().ToUpperInvariant();
                 txtCentreCode.Text = code.Length > 5 ? code.Substring(0, 5) : code;
             }
@@ -393,17 +607,311 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         rcName = (rcName ?? "").Trim();
         if (rcName == "") return "";
-        if (rcName.StartsWith("NIELIT", StringComparison.OrdinalIgnoreCase)) return rcName;   // do not double the prefix
+        if (rcName.StartsWith("NIELIT", StringComparison.OrdinalIgnoreCase)) return rcName;
         return "NIELIT " + rcName;
     }
 
     #endregion
 
-    #region STATE / DISTRICT drop downs
+    #region NEW: Prefill from the draft / last submitted form
 
-    // STATE drop down  -> stored procedure USP_GetStatesByCourseRc  (@course_id, @rc_id)
-    // DISTRICT drop down -> stored procedure USP_GetDistrictsByState (@state_id)
-    // (Both are in the SQL script ExamSuperintendentAcceptance_StoredProcedures.sql - edit them there if the logic changes.)
+    // Draft (auto-saved, not yet submitted) wins; otherwise the LAST submitted row of this venue; otherwise empty form.
+    private void LoadPreviousData(int venueId)
+    {
+        try
+        {
+            string draftJson;
+            if (TryGetDraft(venueId, out draftJson))
+            {
+                ApplyDraft(draftJson);
+                ShowInfo("Your auto-saved draft has been restored. Please continue and click Submit & Generate PDF when done.");
+                return;
+            }
+
+            int id;
+            Dictionary<string, string> row = GetLatestSaved(venueId, out id);
+            if (row != null)
+            {
+                ApplySaved(row);
+                ShowInfo("Your previously submitted details are shown below. If you edit anything, a new version is saved; if you change nothing, the same PDF is generated again.");
+            }
+        }
+        catch (Exception ex)
+        {
+            // prefill must never stop the form from opening
+            System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance LoadPreviousData: " + ex);
+        }
+    }
+
+    // Last submitted row of the venue: column name (lower case) -> value as text.
+    private Dictionary<string, string> GetLatestSaved(int venueId, out int acceptanceId)
+    {
+        acceptanceId = 0;
+        Dictionary<string, string> row = new Dictionary<string, string>();
+
+        using (SqlConnection conn = new SqlConnection(connStr))
+        {
+            conn.Open();
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT TOP 1 * FROM dbo.Venue_ES_Acceptance WHERE venue_id = @v ORDER BY created_date DESC", conn))
+            {
+                cmd.Parameters.AddWithValue("@v", venueId);
+                using (SqlDataReader rdr = cmd.ExecuteReader())
+                {
+                    if (!rdr.Read()) return null;
+                    for (int i = 0; i < rdr.FieldCount; i++)
+                        row[rdr.GetName(i).ToLowerInvariant()] = DbString(rdr.GetValue(i));
+                }
+            }
+
+            string pk;
+            if (row.TryGetValue(AcceptancePkColumn.ToLowerInvariant(), out pk)) int.TryParse(pk, out acceptanceId);
+
+            if (acceptanceId <= 0)
+            {
+                // fallback: id of the last submitted form is also kept by ConsentUploadPanel.RecordSubmit
+                using (SqlCommand cmd = new SqlCommand(
+                    "SELECT TOP 1 Last_Acceptance_ID FROM Exam_Venue_Consent_Submit WHERE Venue_ID = @v", conn))
+                {
+                    cmd.Parameters.AddWithValue("@v", venueId);
+                    object o = cmd.ExecuteScalar();
+                    if (o != null && o != DBNull.Value) int.TryParse(o.ToString(), out acceptanceId);
+                }
+            }
+        }
+        return row;
+    }
+
+    private static readonly string[,] SavedMap = new string[,]
+    {
+        {"txtEsDesignation","es_designation"}, {"txtNielitRcNameComm","nielit_rc_name_comm"},
+        {"txtCommOrgName","comm_org_name"}, {"txtCommAddress","comm_address1"}, {"txtCommLandmark","comm_landmark"},
+        {"ddlVenueStatus","venue_status"}, {"txtCommCity","comm_city"}, {"txtCommPincode","comm_pincode"},
+        {"txtVenueOrgName","venue_org_name"}, {"txtVenueAddress","venue_address1"}, {"txtVenueLandmark","venue_landmark"},
+        {"txtVenueCity","venue_city"}, {"txtVenuePincode","venue_pincode"},
+        {"txtTelOffice","tel_office"}, {"txtTelAltMobile","tel_alt_mobile"}, {"txtTelAltEmail","tel_alt_email"},
+        {"txtDmOfficeAddress","dm_office_address"}, {"txtDmCity","dm_city"}, {"txtDmPincode","dm_pincode"}, {"txtDmContact","dm_contact"}, {"txtDmEmail","dm_email"},
+        {"txtPoliceAddress","police_address"}, {"txtPoliceCity","police_city"}, {"txtPolicePincode","police_pincode"}, {"txtPoliceContact","police_contact"}, {"txtPoliceEmail","police_email"},
+        {"txtPostOfficeBooking","post_office_booking"}, {"txtLandlineNo","landline_no"}, {"txtTopAddress","top_address"}, {"txtTopCity","top_city"},
+        {"txtTopPincode","top_pincode"}, {"txtTopMobile","top_mobile"}, {"txtTopEmail","top_email"},
+        {"txtBankAcHolderName","bank_ac_holder_name"}, {"txtBankPanNumber","bank_pan_number"}, {"ddlAccountType","bank_account_type"},
+        {"txtBankAccountNumber","bank_account_number"}, {"txtBankName","bank_name"}, {"txtBankBranchName","bank_branch_name"}, {"txtBankIfscCode","bank_ifsc_code"},
+        {"txtAesName","aes_name"}, {"txtAesDesignation","aes_designation"}, {"txtAesMobile","aes_mobile"}, {"txtAesEmail","aes_email"},
+        {"txtUndertakingName","undertaking_name"}, {"txtUndertakingPlace","undertaking_place"}, {"txtUndertakingDate","undertaking_date"}
+    };
+
+    private string Get(Dictionary<string, string> row, string col)
+    {
+        string v;
+        return row.TryGetValue(col.ToLowerInvariant(), out v) && v != null ? v.Trim() : "";
+    }
+
+    private void ApplySaved(Dictionary<string, string> row)
+    {
+        // 1) STATE / DISTRICT first (saved as names): select the state, load its districts, select the district
+        string[][] geo = new string[][]
+        {
+            new string[]{"ddlCommState","comm_state","ddlCommDistrict","comm_district"},
+            new string[]{"ddlVenueState","venue_state","ddlVenueDistrict","venue_district"},
+            new string[]{"ddlDmState","dm_state","ddlDmDistrict","dm_district"},
+            new string[]{"ddlPoliceState","police_state","ddlPoliceDistrict","police_district"},
+            new string[]{"ddlTopState","top_state","ddlTopDistrict","top_district"}
+        };
+        Dictionary<string, Control> map = DraftControls();
+        foreach (string[] g in geo)
+        {
+            DropDownList st = (DropDownList)map[g[0]];
+            DropDownList di = (DropDownList)map[g[2]];
+            SetDdlByText(st, Get(row, g[1]));
+            BindDistricts(di, st.SelectedValue);
+            SetDdlByText(di, Get(row, g[3]));
+        }
+
+        // 2) plain fields
+        Dictionary<string, string> vals = new Dictionary<string, string>();
+        for (int i = 0; i < SavedMap.GetLength(0); i++)
+            vals[SavedMap[i, 0]] = Get(row, SavedMap[i, 1]);
+
+        // ID card name + number are stored together as "NAME - NUMBER"
+        string n, num;
+        SplitIdCard(Get(row, "es_id_card_name"), out n, out num);
+        vals["txtEsIdCardName"] = n; vals["txtEsIdCardNumber"] = num;
+        SplitIdCard(Get(row, "aes_id_card_name_number"), out n, out num);
+        vals["txtAesIdCardName"] = n; vals["txtAesIdCardNumber"] = num;
+
+        // undertaking (both boxes are mandatory -> a saved form is always accepted)
+        string acc = Get(row, "undertaking_accepted");
+        bool accepted = acc == "1" || acc.Equals("True", StringComparison.OrdinalIgnoreCase);
+        vals["chkUndertaking1"] = accepted ? "1" : "0";
+        vals["chkUndertaking2"] = accepted ? "1" : "0";
+
+        ApplyValues(vals, false);
+
+        // 3) section 14 days
+        List<DayRow> days = ParseSavedDays(row);
+        if (days.Count > 0) BindDays(days);
+    }
+
+    private void ApplyDraft(string json)
+    {
+        JavaScriptSerializer js = new JavaScriptSerializer();
+        js.MaxJsonLength = 400000;
+        DraftPayload p = js.Deserialize<DraftPayload>(json);
+        if (p == null) return;
+
+        if (p.f != null) ApplyValues(p.f, true);
+
+        if (p.d != null && p.d.Count > 0)
+        {
+            List<DayRow> list = new List<DayRow>();
+            foreach (List<string> r in p.d)
+            {
+                if (list.Count >= MaxDays) break;
+                int no = list.Count + 1;
+                list.Add(new DayRow
+                {
+                    DayNo = no,
+                    Label = "DAY " + no,
+                    Fn = r != null && r.Count > 0 ? DigitsOnly(r[0], 4) : "",
+                    An = r != null && r.Count > 1 ? DigitsOnly(r[1], 4) : ""
+                });
+            }
+            if (list.Count > 0) BindDays(list);
+        }
+    }
+
+    // Puts the values into the controls. withGeo = the values also hold STATE / DISTRICT drop down values (draft).
+    private void ApplyValues(Dictionary<string, string> vals, bool withGeo)
+    {
+        Dictionary<string, Control> map = DraftControls();
+
+        foreach (KeyValuePair<string, string> kv in vals)
+        {
+            Control c;
+            if (!map.TryGetValue(kv.Key, out c)) continue;           // unknown key: ignored
+
+            TextBox tb = c as TextBox;
+            if (tb != null)
+            {
+                string v = kv.Value ?? "";
+                if (tb.MaxLength > 0 && v.Length > tb.MaxLength) v = v.Substring(0, tb.MaxLength);
+                tb.Text = v;
+                continue;
+            }
+
+            CheckBox cb = c as CheckBox;
+            if (cb != null) { cb.Checked = kv.Value == "1"; continue; }
+
+            DropDownList ddl = c as DropDownList;
+            if (ddl != null && !IsGeoDropDown(ddl)) SetDdlByValue(ddl, kv.Value);
+        }
+
+        if (withGeo)
+        {
+            foreach (DropDownList st in AllStateDropDowns())
+            {
+                string v;
+                if (vals.TryGetValue(st.ID, out v)) SetDdlByValue(st, v);
+                DropDownList di = DistrictFor(st);
+                BindDistricts(di, st.SelectedValue);
+                if (vals.TryGetValue(di.ID, out v)) SetDdlByValue(di, v);
+            }
+        }
+
+        // "Same as section 5": section 6 is a copy of section 5 and is locked again
+        if (chkSameAsComm.Checked)
+        {
+            CopyCommToVenue();
+            SetVenueLock(true);
+        }
+    }
+
+    private bool IsGeoDropDown(DropDownList d)
+    {
+        foreach (DropDownList s in AllStateDropDowns())
+            if (d == s || d == DistrictFor(s)) return true;
+        return false;
+    }
+
+    private void SetDdlByValue(DropDownList ddl, string value)
+    {
+        ListItem it = ddl.Items.FindByValue(value ?? "");
+        if (it == null) return;                      // keep the current selection (e.g. the only state of the RC)
+        ddl.ClearSelection();
+        it.Selected = true;
+    }
+
+    private void SetDdlByText(DropDownList ddl, string text)
+    {
+        text = (text ?? "").Trim();
+        if (text == "") return;
+        foreach (ListItem it in ddl.Items)
+        {
+            if (it.Value != "" && it.Text.Trim().Equals(text, StringComparison.OrdinalIgnoreCase))
+            {
+                ddl.ClearSelection();
+                it.Selected = true;
+                return;
+            }
+        }
+    }
+
+    private void SplitIdCard(string combined, out string name, out string number)
+    {
+        combined = (combined ?? "").Trim();
+        int ix = combined.LastIndexOf(" - ", StringComparison.Ordinal);
+        if (ix < 0) { name = combined; number = ""; return; }
+        name = combined.Substring(0, ix).Trim();
+        number = combined.Substring(ix + 3).Trim();
+    }
+
+    // "DAY 1:FN=100,AN=80;DAY 2:FN=..,AN=..;"  ->  rows. Old rows without day_wise_capacity fall back to day1..day5.
+    private List<DayRow> ParseSavedDays(Dictionary<string, string> row)
+    {
+        List<DayRow> list = new List<DayRow>();
+        string cap = Get(row, "day_wise_capacity");
+        if (cap != "")
+        {
+            foreach (string part in cap.Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                Match m = Regex.Match(part, @"FN=(\d*),AN=(\d*)");
+                if (!m.Success || list.Count >= MaxDays) continue;
+                int no = list.Count + 1;
+                list.Add(new DayRow { DayNo = no, Label = "DAY " + no, Fn = m.Groups[1].Value, An = m.Groups[2].Value });
+            }
+        }
+        if (list.Count == 0)
+        {
+            for (int i = 1; i <= 5; i++)
+            {
+                string fn = Get(row, "day" + i + "_fn");
+                string an = Get(row, "day" + i + "_an");
+                if (fn == "" && an == "") continue;
+                int no = list.Count + 1;
+                list.Add(new DayRow { DayNo = no, Label = "DAY " + no, Fn = fn, An = an });
+            }
+        }
+        return list;
+    }
+
+    // true when EVERY value of the form equals the value of the last saved row (nothing was edited)
+    private bool IsSameAsSaved(List<KeyValuePair<string, object>> values, Dictionary<string, string> saved)
+    {
+        foreach (KeyValuePair<string, object> kv in values)
+        {
+            if (kv.Key == "venue_id") continue;
+            string now = (kv.Value == null || kv.Value == DBNull.Value) ? "" : kv.Value.ToString().Trim();
+            string old;
+            saved.TryGetValue(kv.Key.ToLowerInvariant(), out old);
+            old = (old ?? "").Trim();
+            if (!string.Equals(now, old, StringComparison.OrdinalIgnoreCase)) return false;
+        }
+        return true;
+    }
+
+    #endregion
+
+    #region STATE / DISTRICT drop downs
 
     private DropDownList[] AllStateDropDowns()
     {
@@ -430,7 +938,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             lblMessage.Text = "No states are configured for this Regional Center. Please contact the Regional Center / administrator.";
         }
 
-        // NEW: only ONE state for this RC -> prefill it and show a read-only box instead of the dropdown.
+        // ONE state in the RC's jurisdiction -> that state is prefilled and shown in ONE read-only box.
+        // MORE than one state -> ONE dropdown with those states.
         SingleState = dt.Rows.Count == 1;
 
         foreach (DropDownList ddlState in AllStateDropDowns())
@@ -440,24 +949,24 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             foreach (DataRow row in dt.Rows)
                 ddlState.Items.Add(new ListItem(row["Name"].ToString(), row["ID"].ToString()));
 
-            // Only one state allowed for this RC -> pre-select it (same behaviour as the RC dashboard)
-            if (dt.Rows.Count == 1)
+            if (SingleState)
                 ddlState.SelectedValue = dt.Rows[0]["ID"].ToString();
 
             BindDistricts(DistrictFor(ddlState), ddlState.SelectedValue);
 
-            // NEW: swap the dropdown for the fixed state box (dropdown is only hidden, it still carries the value).
             TextBox fixedBox = FixedStateBox(ddlState);
             if (SingleState)
             {
-                ddlState.Style["display"] = "none";
+                // CHANGED: the dropdown is hidden with a CSS class (state-hidden, display:none !important) because the old inline
+                // style was overridden by the .geo4 class, which showed BOTH the dropdown and the box (2 state columns).
+                // The hidden dropdown still carries the value for validation and saving.
+                ddlState.CssClass = "geo4 state-hidden";
                 fixedBox.Visible = true;
                 fixedBox.Text = dt.Rows[0]["Name"].ToString();
             }
         }
     }
 
-    // NEW: read-only box that replaces a STATE dropdown when the RC has a single state
     private TextBox FixedStateBox(DropDownList state)
     {
         if (state == ddlCommState) return txtCommStateFixed;
@@ -508,7 +1017,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         }
     }
 
-    // One handler for all 5 STATE drop downs: reload the matching DISTRICT drop down.
     protected void ddlState_SelectedIndexChanged(object sender, EventArgs e)
     {
         DropDownList ddlState = (DropDownList)sender;
@@ -554,12 +1062,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         }
     }
 
-    // Copies ALL section 5 sub-sections (Organization, Address, City, State, District, Pincode) into section 6.
     private void CopyCommToVenue()
     {
         txtVenueOrgName.Text = txtCommOrgName.Text;
         txtVenueAddress.Text = txtCommAddress.Text;
-        txtVenueLandmark.Text = txtCommLandmark.Text;   // CHANGED: landmark is copied too
+        txtVenueLandmark.Text = txtCommLandmark.Text;
         txtVenueCity.Text = txtCommCity.Text;
         txtVenuePincode.Text = txtCommPincode.Text;
 
@@ -568,12 +1075,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         SelectByValue(ddlVenueDistrict, ddlCommDistrict.SelectedValue);
     }
 
-    // Server side ReadOnly / disabled: the copied values are kept in ViewState and are not overwritten by the browser.
     private void SetVenueLock(bool locked)
     {
         txtVenueOrgName.ReadOnly = locked;
         txtVenueAddress.ReadOnly = locked;
-        txtVenueLandmark.ReadOnly = locked;   // CHANGED: landmark is locked with the rest (section 5 now has it as well)
+        txtVenueLandmark.ReadOnly = locked;
         txtVenueCity.ReadOnly = locked;
         txtVenuePincode.ReadOnly = locked;
         ddlVenueState.Enabled = !locked;
@@ -590,13 +1096,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         switch (DayCaseMode)
         {
             case 1:
-                // CASE 1: user can add or subtract days (minimum 1 day).
                 BindManualDays(DefaultDayCount);
                 pnlDayButtons.Visible = true;
                 break;
 
             case 2:
-                // CASE 2: days are fetched from table E_Date_Sheet (stored procedure USP_GetExamDateSheet).
                 // TODO: this case still needs to be worked on - see BindDateSheetDays().
                 BindDateSheetDays();
                 break;
@@ -618,9 +1122,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     }
 
     // CASE 2 (NOT ACTIVE BY DEFAULT)
-    // Reads the date sheet through USP_GetExamDateSheet (select * from E_Date_Sheet order by entry_date desc).
-    // TODO: edit USP_GetExamDateSheet to return only the rows of the current exam (see the SQL script),
-    //       then set DateSheetDateColumn above so the date is shown next to each DAY.
     private void BindDateSheetDays()
     {
         DataTable dt = new DataTable();
@@ -636,7 +1137,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         if (dt.Rows.Count == 0)
         {
-            // Nothing in the date sheet -> fall back to CASE 1 so the form can still be filled.
             BindManualDays(DefaultDayCount);
             pnlDayButtons.Visible = true;
             return;
@@ -655,7 +1155,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             list.Add(new DayRow { DayNo = i + 1, Label = label, Fn = "", An = "" });
         }
         BindDays(list);
-        pnlDayButtons.Visible = false;   // days come from the table, so no add / subtract buttons
+        pnlDayButtons.Visible = false;
     }
 
     private void BindDays(List<DayRow> list)
@@ -664,7 +1164,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         rptDays.DataBind();
     }
 
-    // Reads the current values of the day rows (works for both cases).
     private List<DayRow> ReadDaysFromGrid()
     {
         List<DayRow> list = new List<DayRow>();
@@ -689,7 +1188,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     protected void btnAddDay_Click(object sender, EventArgs e)
     {
-        if (DayCaseMode != 1) return;   // only CASE 1 lets the user add days
+        if (DayCaseMode != 1) return;
 
         lblDayMessage.Text = "";
         List<DayRow> days = ReadDaysFromGrid();
@@ -706,7 +1205,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     protected void btnRemoveDay_Click(object sender, EventArgs e)
     {
-        if (DayCaseMode != 1) return;   // only CASE 1 lets the user subtract days
+        if (DayCaseMode != 1) return;
 
         lblDayMessage.Text = "";
         List<DayRow> days = ReadDaysFromGrid();

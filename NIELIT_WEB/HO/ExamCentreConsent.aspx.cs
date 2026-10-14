@@ -453,7 +453,17 @@ public partial class ExamCentreConsent : System.Web.UI.Page
             if (rcSmsSent) to.Add("RC (" + MaskMobile(rcMobile) + ")");
         }
 
-        if (to.Count == 0)
+        if (to.Count == 0 && Request.Url.IsLoopback)
+        {
+            // LOCALHOST ONLY (never UAT / production): SMS / email cannot be delivered from a developer machine.
+            // The OTPs are already saved in Exam_Venue_OTP_Log above, so show the OTP boxes and let the developer
+            // read the OTP from that table (newest row, OTP_ES or OTP_RC) and enter it.
+            ViewState["Sent_" + channel] = true;
+            SetAwaitingOtp(channel, true);         // captcha disappears, OTP boxes appear
+            Ok(lbl, "Localhost: could not deliver the OTP by " + (isEmail ? "email" : "SMS") +
+                ". Read the OTP from Exam_Venue_OTP_Log (newest row, OTP_ES or OTP_RC) and enter it.");
+        }
+        else if (to.Count == 0)
         {
             SetAwaitingOtp(channel, false);        // nothing was delivered: keep the captcha, let the person try again
             Fail(lbl, "Could not send the OTP on " + (isEmail ? "email" : "SMS") + ". Please contact your Regional Centre.");
