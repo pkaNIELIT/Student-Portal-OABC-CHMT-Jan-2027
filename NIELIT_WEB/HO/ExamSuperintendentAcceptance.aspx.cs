@@ -401,6 +401,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         // Point 4
         add("nielit_rc_name_comm", EmptyToDbNull(txtNielitRcNameComm.Text));
 
+
         // Point 5
         add("comm_org_name", EmptyToDbNull(txtCommOrgName.Text));
         add("comm_address1", EmptyToDbNull(txtCommAddress.Text));

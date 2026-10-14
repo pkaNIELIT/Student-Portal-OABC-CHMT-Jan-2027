@@ -129,10 +129,28 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             Combine(V(row, "es_id_card_name"), V(row, "es_mobile")), fontLabel, fontValue, lightGray);
 
         // ===== 4–5. COMMUNICATION ADDRESS =====
-        AddBlueHeader(doc, "4 AND 5. NIELIT REGIONAL CENTRE / COMMUNICATION ADDRESS", navy, fontSectionHeader);
+        //AddBlueHeader(doc, "4 AND 5. NIELIT REGIONAL CENTRE / COMMUNICATION ADDRESS", navy, fontSectionHeader);
+        //AddRow(doc, "4. NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE",
+        //V(row, "nielit_rc_name_comm"), fontLabel, fontValue, lightGray);
+        //AddRow(doc, "5. EXAM CENTER NAME", V(row, "comm_org_name"), fontLabel, fontValue, lightGray);
+        //AddRow(doc, "COMPLETE ADDRESS (WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED)",
+        //    Combine(V(row, "comm_address1"), V(row, "comm_address2")), fontLabel, fontValue, lightGray);
+        //AddRow(doc, "PERMANENT LAND MARK", V(row, "comm_landmark"), fontLabel, fontValue, lightGray);
+
+        //string statusText = V(row, "venue_status");
+        //if (statusText == "Others" && !string.IsNullOrEmpty(V(row, "venue_status_others_spec")))
+        //    statusText += " (" + V(row, "venue_status_others_spec") + ")";
+        //AddRow(doc, "STATUS OF VENUE", statusText, fontLabel, fontValue, lightGray);
+        //AddCityState(doc, V(row, "comm_city"), V(row, "comm_state"), V(row, "comm_district"), V(row, "comm_pincode"), fontLabel, fontValue, lightGray);
+
+        // ===== 4. NAME OF NIELIT REGIONAL CENTRE =====
+        AddBlueHeader(doc, "4. NAME OF NIELIT REGIONAL CENTRE", navy, fontSectionHeader);
         AddRow(doc, "4. NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE",
             V(row, "nielit_rc_name_comm"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "5. EXAM CENTER NAME", V(row, "comm_org_name"), fontLabel, fontValue, lightGray);
+
+        // ===== 5. COMMUNICATION ADDRESS (WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED) =====
+        AddBlueHeader(doc, "5. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)", navy, fontSectionHeader);
+        AddRow(doc, "EXAM CENTER NAME", V(row, "comm_org_name"), fontLabel, fontValue, lightGray);
         AddRow(doc, "COMPLETE ADDRESS (WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED)",
             Combine(V(row, "comm_address1"), V(row, "comm_address2")), fontLabel, fontValue, lightGray);
         AddRow(doc, "PERMANENT LAND MARK", V(row, "comm_landmark"), fontLabel, fontValue, lightGray);
