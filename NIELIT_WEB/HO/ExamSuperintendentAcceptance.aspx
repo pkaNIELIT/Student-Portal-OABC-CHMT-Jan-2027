@@ -1,4 +1,3 @@
-akash
 <%@ Page Language="C#" MasterPageFile="~/MasterPages/MyInfo.master" AutoEventWireup="true"
     CodeFile="ExamSuperintendentAcceptance.aspx.cs" Inherits="ExamSuperintendentAcceptance" MaintainScrollPositionOnPostBack="true" %>
 
@@ -126,7 +125,7 @@ akash
         .form-table input.icon-state:not(.has-value)    { background-image: url("../images/state.png") !important; }
         .form-table input.icon-pincode:not(.has-value)  { background-image: url("../images/pincode.png") !important; }
         .form-table input.icon-email:not(.has-value)    { background-image: url("../images/email.png") !important; }
-        /* ---- New: 4-column CITY | STATE | DISTRICT | PINCODE row, locked fields, day buttons ---- */
+            /* ---- New: 4-column CITY | STATE | DISTRICT | PINCODE row, locked fields, day buttons ---- */
         .form-table .geo4 {
             width: 23% !important;
             display: inline-block !important;
@@ -140,13 +139,6 @@ akash
             background-color: #eeeeee;
             color: #333;
         }
-
-        /* NEW: RC with ONE state -> the dropdown is hidden (the read-only state box is shown), so only ONE state column is visible.
-           (!important is needed because .geo4 above forces display:inline-block !important) */
-        .form-table select.state-hidden { display: none !important; }
-
-        .autosave-status { font-size: 12px; color: #555; float: right; }
-
         .same-as-row {
             background-color: #fffde7;
             font-weight: bold;
@@ -187,10 +179,42 @@ akash
             width: 29%;
             background-color: #f2f2f2;
         }
-        .auto-style8 {
+        /* ---- Re-open popups (edit an already submitted form) ---- */
+        .es-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 99999;
+            align-items: center;
+            justify-content: center;
+        }
+        .es-modal {
+            background: #ffffff;
+            width: 560px;
+            max-width: 92%;
+            border-top: 6px solid #003366;
+            border-radius: 6px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+            padding: 20px 24px;
+        }
+        .es-modal-title {
             font-weight: bold;
-            width: 17%;
-            background-color: #f2f2f2;
+            font-size: 16px;
+            color: #003366;
+            margin-bottom: 12px;
+        }
+        .es-modal-body {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #222;
+        }
+        .es-modal-actions {
+            text-align: center;
+            margin-top: 18px;
+        }
+        .es-modal-actions .btn-submit {
+            margin: 0 6px;
         }
     </style>
     <script type="text/javascript">
@@ -198,20 +222,6 @@ akash
         // placeholders/icons remain visible only when the field is empty.
         function keepDigitsOnly(input, maxLength) {
             input.value = input.value.replace(/\D/g, '').substring(0, maxLength);
-            updateFieldSymbol(input);
-        }
-        // CHANGED: telephone fields - up to 14 digits and ONE optional hyphen anywhere in between (never first / last / twice).
-        function keepPhone(input) {
-            var v = input.value.replace(/[^0-9-]/g, '');
-            if (v.charAt(0) === '-') v = v.substring(1);                       // hyphen cannot be the first character
-            var h = v.indexOf('-');
-            if (h > -1) v = v.substring(0, h + 1) + v.substring(h + 1).replace(/-/g, '');   // keep only the first hyphen
-            var out = '', digits = 0;
-            for (var k = 0; k < v.length; k++) {                               // stop after 14 digits
-                var c = v.charAt(k);
-                if (c === '-') out += c; else if (digits < 14) { out += c; digits++; }
-            }
-            input.value = out;
             updateFieldSymbol(input);
         }
         function keepAlphaNumeric(input, maxLength) {
@@ -253,26 +263,48 @@ akash
     <%-- Signed consent form: hidden until "Submit and Generate PDF" was clicked once; then Upload, or Replace + Download --%>
     <uc:ConsentUploadPanel ID="ucConsentUpload" runat="server" />
 
-    <span id="autosaveStatus" class="autosave-status">Draft is saved automatically every 15 seconds.</span>
     <asp:Label ID="lblMessage" runat="server" Font-Bold="true" ForeColor="Green"></asp:Label>
     <asp:HiddenField ID="hdnVenueId" runat="server" />
+    <%-- RE-OPEN SUPPORT (page opened again for a venue that already has a row in Venue_ES_Acceptance):
+         hdnHasExisting  = 1 when a saved row exists (the form is then prefilled with it)
+         hdnDirty        = set to 1 by the browser when the ES edits anything (kept across postbacks)
+         hdnNoticeShown  = 1 once the CASE 2 popup has been shown, so it is shown only once --%>
+    <asp:HiddenField ID="hdnHasExisting" runat="server" Value="0" />
+    <asp:HiddenField ID="hdnDirty" runat="server" Value="0" />
+    <asp:HiddenField ID="hdnNoticeShown" runat="server" Value="0" />
+
+    <%-- CASE 2 popup: the ES edits something on an already submitted form. Only an OK button. --%>
+    <div id="esModalEdit" class="es-overlay">
+        <div class="es-modal">
+            <div class="es-modal-title">Editing a previously submitted form</div>
+            <div class="es-modal-body"><asp:Literal ID="litEditInfo" runat="server"></asp:Literal></div>
+            <div class="es-modal-actions">
+                <input type="button" class="btn-submit" value="OK" onclick="esCloseModal('esModalEdit');" />
+            </div>
+        </div>
+    </div>
+
+    <%-- CASE 1 popup: the ES clicked Submit without editing anything. The Submit button only shows the PDF
+         of the last saved data (no new row). Close lets the ES go back to the form. --%>
+    <div id="esModalNoChange" class="es-overlay">
+        <div class="es-modal">
+            <div class="es-modal-title">Form already submitted</div>
+            <div class="es-modal-body"><asp:Literal ID="litNoChangeInfo" runat="server"></asp:Literal></div>
+            <div class="es-modal-actions">
+                <asp:Button ID="btnShowPdf" runat="server" Text="Submit" CssClass="btn-submit" CausesValidation="false" OnClick="btnShowPdf_Click" />
+                <input type="button" class="btn-submit" style="background-color: #888;" value="Close" onclick="esCloseModal('esModalNoChange');" />
+            </div>
+        </div>
+    </div>
+
     <%-- NOTE POINT 1: Every field of this form is MANDATORY, except SIGNATURE, NAME, PLACE and DATE of section 15. --%>
     <div class="form-section-header">CITY NAME &amp; CENTRE CODE</div>
     <table class="form-table">
         <tr>
-            <td class="auto-style5">CITY NAME <span class="required">*</span></td>
+            <td class="auto-style5">CITY NAME &amp; CENTRE CODE <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtCityName" runat="server" MaxLength="100" ReadOnly="true" CssClass="field-icon icon-city" Width="496px"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCityName" runat="server" ControlToValidate="txtCityName"
-                    ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-            </td>
-        </tr>
-        <tr>
-            <td class="auto-style5">CENTRE CODE <span class="required">*</span></td>
-            <td>
-                <%-- Centre code is 5 characters (Exam_Center.Code, same code the RC dashboard shows). --%>
-                <asp:TextBox ID="txtCentreCode" runat="server" MaxLength="5" ReadOnly="true" CssClass="field-icon icon-id-number" Width="496px"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCentreCode" runat="server" ControlToValidate="txtCentreCode"
+                <asp:TextBox ID="txtCityNameCentreCode" runat="server" MaxLength="50" ReadOnly="true" CssClass="field-icon icon-city" Width="496px"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvCityCentre" runat="server" ControlToValidate="txtCityNameCentreCode"
                     ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
@@ -314,48 +346,37 @@ akash
         </tr>
     </table>
 
-    <div class="form-section-header">4. NAME OF NIELIT REGIONAL CENTRE</div>
+    <div class="form-section-header">4. NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE</div>
     <table class="form-table">
         <tr>
-            <td class="auto-style7">4. NAME OF NIELIT REGIONAL CENTRE <span class="required">*</span></td>
+            <td class="auto-style7">4. NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtNielitRcNameComm" runat="server" MaxLength="250" Height="31px" Width="521px"></asp:TextBox>
+                <asp:TextBox ID="txtNielitRcNameComm" runat="server" MaxLength="250" Height="31px" Width="403px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvNielitRcNameComm" runat="server" ControlToValidate="txtNielitRcNameComm" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">5. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)</div>
+    <div class="form-section-header">5. ORGANIZATION NAME AND ADDRESS FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (COMPLETE ADDRESS)</div>
     <table class="form-table">
         <tr>
-            <td class="auto-style3">EXAM CENTER NAME <span class="required">*</span></td>   
+            <td class="auto-style3">ORGANIZATION NAME FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (COMPLETE ADDRESS) <span class="required">*</span></td>
             <td class="auto-style4">
                 <%-- NEW: Organization name, maximum 100 characters. --%>
-                <asp:TextBox ID="txtCommOrgName" runat="server" MaxLength="100" Height="49px" Width="513px"></asp:TextBox>
+                <asp:TextBox ID="txtCommOrgName" runat="server" MaxLength="100" Height="106px" Width="513px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommOrgName" runat="server" ControlToValidate="txtCommOrgName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">COMPLETE ADDRESS <span class="required">*</span></td>  
+            <td class="field-label">ADDRESS FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (COMPLETE ADDRESS) <span class="required">*</span></td>
             <td>
                 <%-- Only ONE address field now (was 3 address lines + ADDRESS1/ADDRESS2 repeat rows). --%>
                 <asp:TextBox ID="txtCommAddress" runat="server" MaxLength="300" TextMode="MultiLine" Rows="3" Height="100px" OnTextChanged="txtCommAddress_TextChanged" Width="507px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommAddress" runat="server" ControlToValidate="txtCommAddress" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
-
-        </tr>
-
-        <%-- NEW: PERMANENT LAND MARK in section 5 (same as section 6). --%>
-        <tr>
-            <td class="field-label">PERMANENT LAND MARK <span class="required">*</span></td>
-            <td>
-                <asp:TextBox ID="txtCommLandmark" runat="server" MaxLength="200" placeholder="Landmark" Width="507px" Height="65px"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCommLandmark" runat="server" ControlToValidate="txtCommLandmark" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-            </td>
         </tr>
         <tr>
-            <td class="field-label">
-                STATUS OF VENUE <span class="required">*</span></td>
+            <td class="field-label">STATUS OF VENUE <span class="required">*</span></td>
             <td>
                 <asp:DropDownList ID="ddlVenueStatus" runat="server" OnSelectedIndexChanged="ddlVenueStatus_SelectedIndexChanged" Width="507px">
                     <asp:ListItem Text="-- Select --" Value=""></asp:ListItem>
@@ -376,10 +397,7 @@ akash
                 <asp:TextBox ID="txtCommCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: DROP DOWN. Filled in code-behind from stored procedure USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
                 <asp:DropDownList ID="ddlCommState" runat="server" CssClass="geo4" AutoPostBack="true"
-                    OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
-                </asp:DropDownList>
-                <%-- NEW: shown (read-only) INSTEAD of the dropdown when the RC has only ONE state; the dropdown stays hidden but holds the value. --%>
-                <asp:TextBox ID="txtCommStateFixed" runat="server" ReadOnly="true" Visible="false" CssClass="geo4 field-icon icon-state"></asp:TextBox>
+                    OnSelectedIndexChanged="ddlState_SelectedIndexChanged"></asp:DropDownList>
                 <%-- DISTRICT: DROP DOWN. Filled in code-behind from stored procedure USP_GetDistrictsByState (depends on the selected STATE). --%>
                 <asp:DropDownList ID="ddlCommDistrict" runat="server" CssClass="geo4" AutoPostBack="true" OnSelectedIndexChanged="ddlCommDistrict_SelectedIndexChanged"></asp:DropDownList>
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
@@ -396,7 +414,7 @@ akash
         </tr>
     </table>
 
-    <div class="form-section-header">6. DETAILS OF VENUE WHERE THE EXAMINATION WOULD BE HELD (PERMANENT DETAILS)</div>
+    <div class="form-section-header">6. ORGANIZATION NAME AND COMPLETE ADDRESS OF VENUE WHERE THE EXAMINATION WOULD BE HELD</div>
     <table class="form-table">
         <tr>
             <td class="field-label same-as-row">SAME AS SECTION 5</td>
@@ -408,7 +426,7 @@ akash
             </td>
         </tr>
         <tr>
-            <td class="field-label">EXAM CENTER NAME <span class="required">*</span></td>   
+            <td class="field-label">ORGANIZATION NAME OF VENUE WHERE THE EXAMINATION WOULD BE HELD<span class="required">*</span></td>
             <td>
                 <%-- NEW: Organization name, maximum 100 characters. --%>
                 <asp:TextBox ID="txtVenueOrgName" runat="server" MaxLength="100" Width="507px" Height="65px"></asp:TextBox>
@@ -416,7 +434,7 @@ akash
             </td>
         </tr>
         <tr>
-            <td class="field-label">COMPLETE ADDRESS <span class="required">*</span></td>   
+            <td class="field-label">ADDRESS <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtVenueAddress" runat="server" MaxLength="300" TextMode="MultiLine" Rows="3" Width="507px" Height="100px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvVenueAddress" runat="server" ControlToValidate="txtVenueAddress" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
@@ -425,7 +443,7 @@ akash
         <tr>
             <td class="field-label">PERMANENT LAND MARK <span class="required">*</span></td>
             <td>
-                <%-- CHANGED: section 5 now also has PERMANENT LAND MARK, so it is copied and locked together with the rest when "Same as section 5" is ticked. --%>
+                <%-- Landmark has no counterpart in section 5, so it stays editable even when "Same as section 5" is ticked. --%>
                 <asp:TextBox ID="txtVenueLandmark" runat="server" MaxLength="200" placeholder="Landmark" Width="507px" Height="65px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvVenueLandmark" runat="server" ControlToValidate="txtVenueLandmark" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
@@ -437,10 +455,7 @@ akash
                 <asp:TextBox ID="txtVenueCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: DROP DOWN. Filled in code-behind from stored procedure USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
                 <asp:DropDownList ID="ddlVenueState" runat="server" CssClass="geo4" AutoPostBack="true"
-                    OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
-                </asp:DropDownList>
-                <%-- NEW: shown (read-only) INSTEAD of the dropdown when the RC has only ONE state; the dropdown stays hidden but holds the value. --%>
-                <asp:TextBox ID="txtVenueStateFixed" runat="server" ReadOnly="true" Visible="false" CssClass="geo4 field-icon icon-state"></asp:TextBox>
+                    OnSelectedIndexChanged="ddlState_SelectedIndexChanged"></asp:DropDownList>
                 <%-- DISTRICT: DROP DOWN. Filled in code-behind from stored procedure USP_GetDistrictsByState (depends on the selected STATE). --%>
                 <asp:DropDownList ID="ddlVenueDistrict" runat="server" CssClass="geo4"></asp:DropDownList>
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
@@ -462,11 +477,9 @@ akash
         <tr>
             <td class="field-label">OFFICE (TELEPHONE NUMBER) <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTelOffice" runat="server" MaxLength="15" placeholder="Telephone Number" CssClass="field-icon icon-landline"
-                    onkeyup="keepPhone(this);" onchange="keepPhone(this);" Width="472px"></asp:TextBox>
+                <asp:TextBox ID="txtTelOffice" runat="server" MaxLength="10" placeholder="Telephone Number" CssClass="field-icon icon-landline"
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" Width="472px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTelOffice" runat="server" ControlToValidate="txtTelOffice" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
-                <asp:RegularExpressionValidator ID="revPhTelOffice" runat="server" ControlToValidate="txtTelOffice" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
@@ -492,17 +505,17 @@ akash
             <td class="field-label">EMAIL <span class="required">*</span></td>
             <td>
                 <%-- Prefilled (read-only) from the saved venue record, same way as CITY NAME & CENTRE CODE. --%>
-                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" ReadOnly="true" placeholder="Email Address" CssClass="field-icon icon-email" Width="472px"></asp:TextBox>
+                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" TextMode="Email" ReadOnly="true" placeholder="`Email Address" CssClass="field-icon icon-email" Width="472px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTelEmail" runat="server" ControlToValidate="txtTelEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTelEmail" runat="server" ControlToValidate="txtTelEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:RegularExpressionValidator ID="revTelEmail" runat="server" ControlToValidate="txtTelEmail" ValidationExpression="^[^@\s]+@[^@\s]+\.[^@\s]+$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
             <td class="field-label">ALTERNATE EMAIL <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" placeholder="Alternate Email Address" CssClass="field-icon icon-email" Width="472px"></asp:TextBox>
+                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Alternate Email Address" CssClass="field-icon icon-email" Width="472px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:RegularExpressionValidator ID="revTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ValidationExpression="^[^@\s]+@[^@\s]+\.[^@\s]+$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
     </table>
@@ -523,10 +536,7 @@ akash
                 <asp:TextBox ID="txtDmCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: DROP DOWN. Filled in code-behind from stored procedure USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
                 <asp:DropDownList ID="ddlDmState" runat="server" CssClass="geo4" AutoPostBack="true"
-                    OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
-                </asp:DropDownList>
-                <%-- NEW: shown (read-only) INSTEAD of the dropdown when the RC has only ONE state; the dropdown stays hidden but holds the value. --%>
-                <asp:TextBox ID="txtDmStateFixed" runat="server" ReadOnly="true" Visible="false" CssClass="geo4 field-icon icon-state"></asp:TextBox>
+                    OnSelectedIndexChanged="ddlState_SelectedIndexChanged"></asp:DropDownList>
                 <%-- DISTRICT: DROP DOWN. Filled in code-behind from stored procedure USP_GetDistrictsByState (depends on the selected STATE). --%>
                 <asp:DropDownList ID="ddlDmDistrict" runat="server" CssClass="geo4"></asp:DropDownList>
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
@@ -544,19 +554,17 @@ akash
         <tr>
             <td class="field-label">CONTACT NUMBER <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtDmContact" runat="server" MaxLength="15" placeholder="Contact Number" CssClass="field-icon icon-phone"
-                    onkeyup="keepPhone(this);" onchange="keepPhone(this);" Width="468px"></asp:TextBox>
+                <asp:TextBox ID="txtDmContact" runat="server" MaxLength="10" placeholder="Contact Number" CssClass="field-icon icon-phone"
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" Width="468px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvDmContact" runat="server" ControlToValidate="txtDmContact" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
-                <asp:RegularExpressionValidator ID="revPhDmContact" runat="server" ControlToValidate="txtDmContact" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
             <td class="field-label">EMAIL ID <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtDmEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email" Width="470px"></asp:TextBox>
+                <asp:TextBox ID="txtDmEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Email Address" CssClass="field-icon icon-email" Width="470px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvDmEmail" runat="server" ControlToValidate="txtDmEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revDmEmail" runat="server" ControlToValidate="txtDmEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:RegularExpressionValidator ID="revDmEmail" runat="server" ControlToValidate="txtDmEmail" ValidationExpression="^[^@\s]+@[^@\s]+\.[^@\s]+$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
     </table>
@@ -577,10 +585,7 @@ akash
                 <asp:TextBox ID="txtPoliceCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: DROP DOWN. Filled in code-behind from stored procedure USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
                 <asp:DropDownList ID="ddlPoliceState" runat="server" CssClass="geo4" AutoPostBack="true"
-                    OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
-                </asp:DropDownList>
-                <%-- NEW: shown (read-only) INSTEAD of the dropdown when the RC has only ONE state; the dropdown stays hidden but holds the value. --%>
-                <asp:TextBox ID="txtPoliceStateFixed" runat="server" ReadOnly="true" Visible="false" CssClass="geo4 field-icon icon-state"></asp:TextBox>
+                    OnSelectedIndexChanged="ddlState_SelectedIndexChanged"></asp:DropDownList>
                 <%-- DISTRICT: DROP DOWN. Filled in code-behind from stored procedure USP_GetDistrictsByState (depends on the selected STATE). --%>
                 <asp:DropDownList ID="ddlPoliceDistrict" runat="server" CssClass="geo4"></asp:DropDownList>
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
@@ -598,19 +603,17 @@ akash
         <tr>
             <td class="field-label">CONTACT NUMBER <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtPoliceContact" runat="server" MaxLength="15" placeholder="Contact Number" CssClass="field-icon icon-phone"
-                    onkeyup="keepPhone(this);" onchange="keepPhone(this);" Width="486px"></asp:TextBox>
+                <asp:TextBox ID="txtPoliceContact" runat="server" MaxLength="10" placeholder="Contact Number" CssClass="field-icon icon-phone"
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" Width="486px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvPoliceContact" runat="server" ControlToValidate="txtPoliceContact" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
-                <asp:RegularExpressionValidator ID="revPhPoliceContact" runat="server" ControlToValidate="txtPoliceContact" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
             <td class="field-label">EMAIL ID <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email" Width="485px"></asp:TextBox>
+                <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Email Address" CssClass="field-icon icon-email" Width="485px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:RegularExpressionValidator ID="revPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ValidationExpression="^[^@\s]+@[^@\s]+\.[^@\s]+$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
     </table>
@@ -627,11 +630,9 @@ akash
         <tr>
             <td class="field-label">TELEPHONE NO. (LANDLINE) <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="15" placeholder="Telephone Number" CssClass="field-icon icon-landline"
-                    onkeyup="keepPhone(this);" onchange="keepPhone(this);" Width="474px"></asp:TextBox>
+                <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="10" placeholder="Telephone Number" CssClass="field-icon icon-landline"
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" Width="474px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvLandlineNo" runat="server" ControlToValidate="txtLandlineNo" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
-                <asp:RegularExpressionValidator ID="revPhLandlineNo" runat="server" ControlToValidate="txtLandlineNo" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
@@ -648,10 +649,7 @@ akash
                 <asp:TextBox ID="txtTopCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: DROP DOWN. Filled in code-behind from stored procedure USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
                 <asp:DropDownList ID="ddlTopState" runat="server" CssClass="geo4" AutoPostBack="true"
-                    OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
-                </asp:DropDownList>
-                <%-- NEW: shown (read-only) INSTEAD of the dropdown when the RC has only ONE state; the dropdown stays hidden but holds the value. --%>
-                <asp:TextBox ID="txtTopStateFixed" runat="server" ReadOnly="true" Visible="false" CssClass="geo4 field-icon icon-state"></asp:TextBox>
+                    OnSelectedIndexChanged="ddlState_SelectedIndexChanged"></asp:DropDownList>
                 <%-- DISTRICT: DROP DOWN. Filled in code-behind from stored procedure USP_GetDistrictsByState (depends on the selected STATE). --%>
                 <asp:DropDownList ID="ddlTopDistrict" runat="server" CssClass="geo4"></asp:DropDownList>
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
@@ -669,19 +667,17 @@ akash
         <tr>
             <td class="field-label">MOBILE / CONTACT NUMBER <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTopMobile" runat="server" MaxLength="15" placeholder="Contact Number" CssClass="field-icon icon-phone"
-                    onkeyup="keepPhone(this);" onchange="keepPhone(this);" Width="474px"></asp:TextBox>
+                <asp:TextBox ID="txtTopMobile" runat="server" MaxLength="10" placeholder="Contact Number" CssClass="field-icon icon-phone"
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" Width="474px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTopMobile" runat="server" ControlToValidate="txtTopMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
-                <asp:RegularExpressionValidator ID="revPhTopMobile" runat="server" ControlToValidate="txtTopMobile" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
             <td class="field-label">EMAIL ID <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTopEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email" Width="474px"></asp:TextBox>
+                <asp:TextBox ID="txtTopEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Email Address" CssClass="field-icon icon-email" Width="474px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTopEmail" runat="server" ControlToValidate="txtTopEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTopEmail" runat="server" ControlToValidate="txtTopEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:RegularExpressionValidator ID="revTopEmail" runat="server" ControlToValidate="txtTopEmail" ValidationExpression="^[^@\s]+@[^@\s]+\.[^@\s]+$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
     </table>
@@ -689,10 +685,10 @@ akash
 
 <div class="form-section-header">11. NOTE</div>
 <table class="form-table">
-        <tr>
+    <tr>
         <td style="padding: 12px; line-height: 1.7; background-color: #fffde7; text-transform: uppercase;">
             IN CASE WHERE THE EXAMINATION SUPERINTENDENT <b>DOES NOT BELONG TO THE SAME ORGANIZATION / INSTITUTE,</b> 
-                WHERE EXAMINATION ARE TO BE CONDUCTED, THEN A PERMISSION LETTER OR A NO OBJECTION CERTIFICATE (NOC) 
+            WHERE EXAMINATION ARE TO BE CONDUCTED, THEN A PERMISSION LETTER OR A NO OBJECTION CERTIFICATE (NOC) 
             MUST BE OBTAINED FROM THE COMPETENT AUTHORITY OF THE ORGANIZATION / INSTITUTE WHERE EXAMINATION 
             WILL BE SCHEDULED.<br /><br />
             IN THAT CASE, ADVANCE AMOUNT AND FINAL SETTLEMENT SHALL BE DONE WITH BANK DETAILS OF EXAM. <br /><br />
@@ -794,9 +790,9 @@ akash
         <tr>
             <td class="field-label">EMAIL <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email" Width="462px"></asp:TextBox>
+                <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" TextMode="Email" placeholder="Email Address" CssClass="field-icon icon-email" Width="462px"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvAesEmail" runat="server" ControlToValidate="txtAesEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revAesEmail" runat="server" ControlToValidate="txtAesEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:RegularExpressionValidator ID="revAesEmail" runat="server" ControlToValidate="txtAesEmail" ValidationExpression="^[^@\s]+@[^@\s]+\.[^@\s]+$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
@@ -832,8 +828,7 @@ akash
         </HeaderTemplate>
         <ItemTemplate>
                 <tr>
-                <td class="day-name">
-                    <asp:Label ID="lblDayName" runat="server" Text='<%# Eval("Label") %>'></asp:Label></td>
+                    <td class="day-name"><asp:Label ID="lblDayName" runat="server" Text='<%# Eval("Label") %>'></asp:Label></td>
                     <td>
                         <asp:TextBox ID="txtFn" runat="server" MaxLength="4" Text='<%# Eval("Fn") %>'
                             onkeyup="keepDigitsOnly(this, 4);" onchange="keepDigitsOnly(this, 4);"></asp:TextBox>
@@ -883,7 +878,7 @@ akash
 
         <!-- Signature Box (for print / physical sign) -->
         <tr>
-            <td class="auto-style8">SIGNATURE</td>
+            <td class="field-label">SIGNATURE</td>
             <td>
                 <!--
                 <div style="border: 2px solid #333; width: 320px; height: 100px; background-color: #fff; margin-bottom: 8px; margin-left: 0px;">
@@ -896,7 +891,7 @@ akash
 
         <!-- Name (non-mandatory) -->
         <tr>
-            <td class="auto-style8">NAME</td>
+            <td class="field-label">NAME</td>
             <td>
                 <asp:TextBox ID="txtUndertakingName" runat="server" MaxLength="200" Width="507px" Height="65px"></asp:TextBox>
             </td>
@@ -904,7 +899,7 @@ akash
 
         <!-- Place (non-mandatory) -->
         <tr>
-            <td class="auto-style8">PLACE</td>
+            <td class="field-label">PLACE</td>
             <td>
                 <asp:TextBox ID="txtUndertakingPlace" runat="server" MaxLength="100" Width="507px" Height="65px"    ></asp:TextBox>
             </td>
@@ -912,7 +907,7 @@ akash
 
         <!-- Date (non-mandatory) -->
         <tr>
-            <td class="auto-style8">DATE</td>
+            <td class="field-label">DATE</td>
             <td>
                 <asp:TextBox ID="txtUndertakingDate" runat="server" MaxLength="100" Width="507px" Height="65px" placeholder="dd/mm/yyyy" OnTextChanged="txtUndertakingDate_TextChanged"></asp:TextBox>
             </td>
@@ -958,50 +953,73 @@ akash
     </script>
 
     <script type="text/javascript">
-        // AUTO SAVE: every ASF.sec seconds the whole form (all 15 sections) is sent to the server as a draft, but only when
-        // something changed since the last save. The list of fields (ASF) is written by the code-behind (Page_PreRender).
-        // The draft is restored when the page is opened again; "Submit & Generate PDF" removes it.
+        // ---- Re-open popups -------------------------------------------------------------------------
+        function esOpenModal(id) {
+            var m = document.getElementById(id);
+            if (m) m.style.display = 'flex';
+        }
+        function esCloseModal(id) {
+            var m = document.getElementById(id);
+            if (m) m.style.display = 'none';
+        }
+
+        // CASE 2: the venue already has a saved form and the ES EDITS something -> show the "opened by" popup once.
         (function () {
-            var last = null, busy = false;
+            var hasExisting = document.getElementById('<%= hdnHasExisting.ClientID %>');
+            var dirty = document.getElementById('<%= hdnDirty.ClientID %>');
+            var shown = document.getElementById('<%= hdnNoticeShown.ClientID %>');
+            var sameAsId = '<%= chkSameAsComm.ClientID %>';
+            if (!hasExisting || hasExisting.value !== '1' || !dirty || !shown) return;
 
-            function collect() {
-                var o = { f: {}, d: [] }, k, el;
-                for (k in ASF.v) { el = document.getElementById(ASF.v[k]); if (el) o.f[k] = el.value; }
-                for (k in ASF.c) { el = document.getElementById(ASF.c[k]); if (el) o.f[k] = el.checked ? '1' : '0'; }
-                var fn = document.querySelectorAll('input[id$="_txtFn"]');
-                var an = document.querySelectorAll('input[id$="_txtAn"]');
-                for (var i = 0; i < fn.length; i++) o.d.push([fn[i].value, an[i] ? an[i].value : '']);
-                return JSON.stringify(o);
+            var baseline = {};
+
+            function valueOf(el) {
+                return (el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? '1' : '0') : el.value;
             }
 
-            function say(t) { var s = document.getElementById('autosaveStatus'); if (s) s.innerHTML = t; }
+            function onEdit(el) {
+                if (el.readOnly || el.disabled) return;
+                if (valueOf(el) === baseline[el.id]) return;     // changed back to the original value
 
-            function tick() {
-                if (busy || typeof ASF === 'undefined') return;
-                var body = collect();
-                if (body === last) return;                      // nothing changed
-                busy = true;
-                var x = new XMLHttpRequest();
-                x.open('POST', window.location.href.split('#')[0], true);
-                x.setRequestHeader('Content-Type', 'application/json; charset=utf-8');
-                x.setRequestHeader('X-Autosave', '1');
-                x.onreadystatechange = function () {
-                    if (x.readyState !== 4) return;
-                    busy = false;
-                    try {
-                        var r = JSON.parse(x.responseText);
-                        if (x.status === 200 && r.ok) { last = body; say('Draft auto-saved at ' + r.t); }
-                        else if (x.status === 401) say('<span style="color:red">Session expired - please open your link again and verify the OTP.</span>');
-                    } catch (e) { }
-                };
-                x.send(body);
+                dirty.value = '1';
+                if (shown.value === '1') return;
+
+                // STATE drop downs post back straight away; the popup is then shown after the reload (see init).
+                var oc = el.getAttribute('onchange') || '';
+                if (el.tagName === 'SELECT' && oc.indexOf('__doPostBack') > -1) return;
+
+                shown.value = '1';
+                esOpenModal('esModalEdit');
             }
 
-            window.addEventListener('load', function () {
-                if (typeof ASF === 'undefined') return;
-                last = collect();                               // the state on opening is not a change
-                setInterval(tick, ASF.sec * 1000);
-            });
+            function init() {
+                var list = document.querySelectorAll('.form-table input, .form-table select, .form-table textarea, .day-table input');
+                for (var i = 0; i < list.length; i++) {
+                    var el = list[i];
+                    if (!el.id || el.id === sameAsId) continue;
+                    if (el.type === 'hidden' || el.type === 'button' || el.type === 'submit') continue;
+                    baseline[el.id] = valueOf(el);
+                    (function (e) {
+                        var h = function () { onEdit(e); };
+                        e.addEventListener('input', h);
+                        e.addEventListener('change', h);
+                    })(el);
+                }
+
+                // + Add Day / - Remove Day also count as an edit (they post back, so the popup comes after the reload).
+                var dayButtons = document.querySelectorAll('.btn-day');
+                for (var j = 0; j < dayButtons.length; j++)
+                    dayButtons[j].addEventListener('click', function () { dirty.value = '1'; });
+
+                // An edit that caused a postback (state drop down, add / remove day): show the popup now.
+                if (dirty.value === '1' && shown.value !== '1') {
+                    shown.value = '1';
+                    esOpenModal('esModalEdit');
+                }
+            }
+
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+            else init();
         })();
     </script>
 

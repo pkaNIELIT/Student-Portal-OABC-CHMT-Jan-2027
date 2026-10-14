@@ -1,8 +1,10 @@
 using EConnect.Utils.Data;
 using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
+using System.IO;
 using System.Text;
 using System.Web;
 using System.Web.UI;
@@ -28,6 +30,17 @@ using System.Web.UI.WebControls;
 // FREEZE LOGIC: a sitting is frozen when OABC_History has a FREEZE_CONFIRM row for that
 // month/year. There is no Unfreeze button: to unfreeze, delete ALL FREEZE_CONFIRM rows of that
 // month/year from OABC_History directly in the database.
+//
+// SIGNED CONSENT PDF (uploaded by the ES, see HO\ConsentUploadPanel.ascx.cs):
+//   Every venue row shows View / Download of its uploaded PDF and an Accept / Reject choice.
+//   Exam_Venues.Is_Finalized:  NULL / 0 = venue added by the RC (nothing uploaded yet),  1 = ES uploaded the consent PDF,
+//                              2 = finalized (HO tick box),  3 = consent ACCEPTED,  -3 = consent REJECTED.
+//   Is_Finalized must be an INT column (a BIT column cannot hold 3 or -3) - see 03_Is_Finalized_int.sql.
+//
+// CONSENT FORM button (city header, before "Set Priority"): shows the venues of that city with venue code, ES name /
+//   phone / e-mail, venue name, tentative capacity (entered by the RC), first and last upload (date, time and WHO:
+//   ES or RC) and the PDF (View / Download) when it was uploaded. Who/when comes from OABC_Consent_Upload_Log
+//   (see 04_Consent_Upload_Log.sql); without a log row the file's own date is shown instead.
 //
 // A CITY and an EXAM CENTER are the same thing on this page. The number of cities under a
 // Regional Center is therefore the number of its exam centers (Total_Centers).
@@ -69,6 +82,13 @@ public partial class OABC_finalized_venue : BasePage
     {
         get { object o = ViewState["PriorityCenter"]; return o == null ? 0 : (int)o; }
         set { ViewState["PriorityCenter"] = value; }
+    }
+
+    // City (exam center) whose "Consent Form" list is switched on (0 = none). Replaces the normal venue table of that city.
+    private int ConsentCenter
+    {
+        get { object o = ViewState["ConsentCenter"]; return o == null ? 0 : (int)o; }
+        set { ViewState["ConsentCenter"] = value; }
     }
 
     // True while the "are you sure" freeze box is on screen (nothing is saved until Confirm)
@@ -146,6 +166,11 @@ public partial class OABC_finalized_venue : BasePage
                     SaveAccess();
                 }
 
+                // Signed consent PDF: Accept / Reject save the decision; View / Download stream the file
+                // (the request ends there, so the page is not redrawn).
+                HandleConsentDecision();
+                if (HandleConsentPdfRequest()) return;
+
                 // Repeater controls do not rebuild their rows from ViewState, so the tree must be
                 // rebuilt on every postback or the Toggle RC / Toggle Center clicks do nothing.
                 BindRC();
@@ -210,6 +235,7 @@ public partial class OABC_finalized_venue : BasePage
             SelectedRC = 0;
             SelectedCenter = 0;
             PriorityCenter = 0;
+            ConsentCenter = 0;
             FreezePending = false;
             _frozenState = -1;   // sitting changed - re-read its freeze status
 
@@ -329,6 +355,7 @@ public partial class OABC_finalized_venue : BasePage
                 SelectedRC = (SelectedRC == rcId) ? 0 : rcId;
                 SelectedCenter = 0;
                 PriorityCenter = 0;
+                ConsentCenter = 0;
 
                 BindRC();
             }
@@ -435,6 +462,7 @@ public partial class OABC_finalized_venue : BasePage
                 // Click the open center again to collapse it
                 SelectedCenter = (SelectedCenter == centerId) ? 0 : centerId;
                 PriorityCenter = 0;
+                ConsentCenter = 0;
 
                 BindRC();
             }
@@ -444,6 +472,18 @@ public partial class OABC_finalized_venue : BasePage
 
                 // Click again to switch priority mode off. The city's venues are opened automatically.
                 PriorityCenter = (PriorityCenter == centerId) ? 0 : centerId;
+                ConsentCenter = 0;
+                SelectedCenter = centerId;
+
+                BindRC();
+            }
+            else if (e.CommandName == "ConsentForm")
+            {
+                int centerId = Convert.ToInt32(e.CommandArgument);
+
+                // Click again to close the consent list. The city's venues are opened automatically.
+                ConsentCenter = (ConsentCenter == centerId) ? 0 : centerId;
+                PriorityCenter = 0;
                 SelectedCenter = centerId;
 
                 BindRC();
@@ -472,8 +512,14 @@ public partial class OABC_finalized_venue : BasePage
         if (open) css += " open";
         card.CssClass = css;
 
+        // "Consent Form" button of this city (always shown - viewing / downloading is allowed when frozen too)
+        bool consentMode = centerId == ConsentCenter;
+        LinkButton btnCons = (LinkButton)e.Item.FindControl("btnConsent");
+        btnCons.Text = consentMode ? "Close Consent Form" : "Consent Form";
+        btnCons.CssClass = consentMode ? "pri-btn pri-btn-on" : "pri-btn";
+
         // "Set Priority" button of this city (hidden when the sitting is frozen)
-        bool priMode = centerId == PriorityCenter && !IsFrozen();
+        bool priMode = centerId == PriorityCenter && !IsFrozen() && !consentMode;
         LinkButton btnPri = (LinkButton)e.Item.FindControl("btnSetPri");
         btnPri.Visible = !IsFrozen();
         btnPri.Text = priMode ? "Close Priority" : "Set Priority";
@@ -492,6 +538,11 @@ public partial class OABC_finalized_venue : BasePage
             e.Item.FindControl("pnlVenueList").Visible = false;
             e.Item.FindControl("pnlNoVenue").Visible = true;
         }
+        else if (consentMode)
+        {
+            ((Literal)e.Item.FindControl("litVenueTable")).Text =
+                BuildConsentTable(dtVenue, GetUploadLog(centerId));
+        }
         else
         {
             ((Literal)e.Item.FindControl("litVenueTable")).Text =
@@ -507,16 +558,19 @@ public partial class OABC_finalized_venue : BasePage
 
     private DataTable GetVenues(int centerId)
     {
-        // Deliberately SELECT * : we've hit repeated "Invalid column name" errors assuming
+        // Deliberately v.* : we've hit repeated "Invalid column name" errors assuming
         // specific columns that turned out not to exist on the live Exam_Venues table.
         // Exam_Month / Exam_Year keep the list to the sitting chosen at the top.
+        // PDF_RC_Name / PDF_City_Code are only used to find the venue's uploaded consent PDF.
         const string sql = @"
-            SELECT *
-            FROM Exam_Venues
-            WHERE Exam_Centre_ID = @CenterID
-              AND Exam_Month = @Month
-              AND Exam_Year = @Year
-              AND ISNULL(RC_IsActive, 1) = 1;";
+            SELECT v.*, rc.Name AS PDF_RC_Name, ec.Code AS PDF_City_Code
+            FROM Exam_Venues v
+            LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID
+            LEFT JOIN Exam_Center ec ON ec.ID = v.Exam_Centre_ID
+            WHERE v.Exam_Centre_ID = @CenterID
+              AND v.Exam_Month = @Month
+              AND v.Exam_Year = @Year
+              AND ISNULL(v.RC_IsActive, 1) = 1;";
 
         return Query(sql,
             new SqlParameter("@CenterID", centerId),
@@ -532,6 +586,45 @@ public partial class OABC_finalized_venue : BasePage
         return "";
     }
 
+    // First / last upload (when + who) of every venue of the city, from OABC_Consent_Upload_Log.
+    // Key = Exam_Venues.ID. Returns an empty table when the log table does not exist yet (04_Consent_Upload_Log.sql
+    // not run): the Consent Form list then falls back to the PDF file's own dates.
+    private DataTable GetUploadLog(int centerId)
+    {
+        try
+        {
+            const string sql = @"
+                SELECT l.Venue_Row_ID,
+                       MIN(l.Uploaded_On) AS First_On,
+                       MAX(l.Uploaded_On) AS Last_On,
+                       (SELECT TOP 1 x.Uploaded_By_Type + '|' + ISNULL(x.Uploaded_By_Name, '')
+                          FROM OABC_Consent_Upload_Log x
+                         WHERE x.Venue_Row_ID = l.Venue_Row_ID
+                         ORDER BY x.Uploaded_On ASC, x.ID ASC)  AS First_By,
+                       (SELECT TOP 1 x.Uploaded_By_Type + '|' + ISNULL(x.Uploaded_By_Name, '')
+                          FROM OABC_Consent_Upload_Log x
+                         WHERE x.Venue_Row_ID = l.Venue_Row_ID
+                         ORDER BY x.Uploaded_On DESC, x.ID DESC) AS Last_By
+                FROM OABC_Consent_Upload_Log l
+                WHERE l.Venue_Row_ID IN (
+                        SELECT v.ID FROM Exam_Venues v
+                        WHERE v.Exam_Centre_ID = @CenterID
+                          AND v.Exam_Month = @Month
+                          AND v.Exam_Year = @Year)
+                GROUP BY l.Venue_Row_ID;";
+
+            return Query(sql,
+                new SqlParameter("@CenterID", centerId),
+                new SqlParameter("@Month", LoadedMonth),
+                new SqlParameter("@Year", LoadedYear));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("GetUploadLog: " + ex.Message);
+            return null;   // log table missing -> file dates are used instead
+        }
+    }
+
     // ============================================================
     // SAVE : Level (O/A/B/C/CHMT, multi-select) + Finalized checkbox + Priority (Pref_Id)
     //        per venue, posted from the plain HTML form below.
@@ -540,6 +633,8 @@ public partial class OABC_finalized_venue : BasePage
     //        part of every checkbox name (lvlO_123, lvlT_123 ...).
     //        Priority: prefNew_<ID> = new position (1,2,3...), origPref_<ID> = Pref_Id as it
     //        was in the DB. New Pref_Id = city code + 2-digit position (HKEKD01).
+    //        Is_Finalized is written ONLY when the Finalized tick was changed, so a consent
+    //        decision (3 = accepted, -3 = rejected) is never overwritten by a levels / priority save.
     // ============================================================
 
     private void SaveLevels(int centerId)
@@ -578,8 +673,9 @@ public partial class OABC_finalized_venue : BasePage
             string origLevel = origParts.Length > 0 ? origParts[0] : "";
             bool origFinalized = origParts.Length > 1 && origParts[1] == "1";
 
+            bool finalizedChanged = finalized != origFinalized;
             bool levelChanged = !string.Equals(newLevel, origLevel, StringComparison.OrdinalIgnoreCase)
-                                || finalized != origFinalized;
+                                || finalizedChanged;
 
             // Priority -> Pref_Id (city code + 2 digits)
             string origPref = (Request.Form["origPref_" + venueId] ?? "").Trim();
@@ -592,18 +688,28 @@ public partial class OABC_finalized_venue : BasePage
 
             if (!levelChanged && !prefChanged) continue;
 
-            const string sql = @"
-                UPDATE Exam_Venues
-                SET Finalized_Level = @Level,
-                    Is_Finalized = @Finalized,
-                    Pref_Id = @Pref
-                WHERE ID = @ID;";
+            // Is_Finalized is part of the UPDATE only when the tick was changed (keeps 3 / -3 otherwise)
+            string sql =
+                "UPDATE Exam_Venues " +
+                "SET Finalized_Level = @Level, " +
+                (finalizedChanged ? "Is_Finalized = @Finalized, " : "") +
+                "    Pref_Id = @Pref " +
+                "WHERE ID = @ID;";
 
-            Execute(sql,
-                new SqlParameter("@Level", newLevel),
-                new SqlParameter("@Finalized", finalized),
-                new SqlParameter("@Pref", newPref.Length == 0 ? (object)DBNull.Value : newPref),
-                new SqlParameter("@ID", venueId));
+            List<SqlParameter> ps = new List<SqlParameter>();
+            ps.Add(new SqlParameter("@Level", newLevel));
+            if (finalizedChanged)
+            {
+                // ticked -> 2 (finalized). Unticked -> 1 when the ES has uploaded the PDF, otherwise 0.
+                int unticked = 0;
+                string pdfPathTmp, pdfNameTmp;
+                if (!finalized && TryGetVenuePdf(venueId, out pdfPathTmp, out pdfNameTmp)) unticked = 1;
+                ps.Add(new SqlParameter("@Finalized", finalized ? 4 : unticked));
+            }
+            ps.Add(new SqlParameter("@Pref", newPref.Length == 0 ? (object)DBNull.Value : newPref));
+            ps.Add(new SqlParameter("@ID", venueId));
+
+            Execute(sql, ps.ToArray());
 
             if (levelChanged)
                 LogHistory("LEVEL_CHANGE", SelectedRC, centerId, venueId,
@@ -691,6 +797,170 @@ public partial class OABC_finalized_venue : BasePage
     }
 
     // ============================================================
+    // SIGNED CONSENT PDF  (uploaded by the ES - HO\ConsentUploadPanel.ascx.cs)
+    //   View / Download : streams the PDF of ONE venue (found again from the database, never from the page)
+    //   Accept / Reject : Exam_Venues.Is_Finalized = 3 (accepted) or -3 (rejected)
+    // ============================================================
+
+    private const string DefaultConsentRoot = @"\\172.16.60.76\ESConsentForm";
+
+    private static string ConsentRoot()
+    {
+        string root = ConfigurationManager.AppSettings["ConsentRootPath"];
+        return string.IsNullOrWhiteSpace(root) ? DefaultConsentRoot : root.Trim();
+    }
+
+    private static string CleanName(string s, string fallback)
+    {
+        s = (s ?? "").Trim();
+        foreach (char ch in Path.GetInvalidFileNameChars())
+            s = s.Replace(ch.ToString(), "");
+        s = s.Replace("..", "").Trim().TrimEnd('.', ' ');
+        return s.Length == 0 ? fallback : s;
+    }
+
+    // IMPORTANT: same path rule as HO\ConsentUploadPanel.ascx.cs and RC_ExamCentreDashboard.aspx.cs:
+    //   <ConsentRootPath>\<Year>\<Month 01-12>\<RC name>\<City code>\<Venue code>\<Venue code>.pdf
+    // Returns "" when the year / month of the venue is not valid.
+    private static string BuildConsentPdfPath(object venueIdObj, object yearObj, object monthObj,
+        object rcNameObj, object cityCodeObj, object venueCodeObj)
+    {
+        int year, month;
+        if (!int.TryParse(Convert.ToString(yearObj), out year) || !int.TryParse(Convert.ToString(monthObj), out month))
+            return "";
+        if (year <= 0 || month < 1 || month > 12) return "";
+
+        string code = CleanName(Convert.ToString(venueCodeObj), "VENUE-" + Convert.ToString(venueIdObj));
+        string folder = Path.Combine(ConsentRoot(), year.ToString(), month.ToString("00"),
+            CleanName(Convert.ToString(rcNameObj), "RC"),
+            CleanName(Convert.ToString(cityCodeObj), "CITY"),
+            code);
+        return Path.Combine(folder, code + ".pdf");
+    }
+
+    // Finds the uploaded PDF of one venue row (Exam_Venues.ID) of the loaded sitting. False when there is none.
+    private bool TryGetVenuePdf(int venueRowId, out string path, out string fileName)
+    {
+        path = ""; fileName = "";
+        try
+        {
+            DataTable dt = Query(
+                @"SELECT TOP 1 v.Venue_ID, v.venue_code, v.Exam_Year, v.Exam_Month, rc.Name AS rc_name, ec.Code AS city_code
+                  FROM Exam_Venues v
+                  LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID
+                  LEFT JOIN Exam_Center ec ON ec.ID = v.Exam_Centre_ID
+                  WHERE v.ID = @ID
+                    AND v.Exam_Month = @Month
+                    AND v.Exam_Year = @Year
+                    AND ISNULL(v.RC_IsActive, 1) = 1;",
+                new SqlParameter("@ID", venueRowId),
+                new SqlParameter("@Month", LoadedMonth),
+                new SqlParameter("@Year", LoadedYear));
+
+            if (dt == null || dt.Rows.Count == 0) return false;
+
+            DataRow r = dt.Rows[0];
+            path = BuildConsentPdfPath(r["Venue_ID"], r["Exam_Year"], r["Exam_Month"], r["rc_name"], r["city_code"], r["venue_code"]);
+            fileName = CleanName(Convert.ToString(r["venue_code"]), "VENUE-" + Convert.ToString(r["Venue_ID"])) + "_ConsentForm.pdf";
+            return path.Length > 0 && File.Exists(path);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("TryGetVenuePdf: " + ex.Message);
+            return false;   // storage not reachable
+        }
+    }
+
+    // "View" opens the PDF in a new tab, "Download" saves it. Returns true when the PDF was sent
+    // (the request is finished, nothing else must be written to the response).
+    private bool HandleConsentPdfRequest()
+    {
+        string viewId = Request.Form["pdfView"];
+        string downloadId = Request.Form["pdfDownload"];
+        bool isView = !string.IsNullOrEmpty(viewId);
+        string idText = isView ? viewId : downloadId;
+
+        int rowId;
+        if (string.IsNullOrEmpty(idText) || !int.TryParse(idText, out rowId)) return false;
+
+        string path, fileName;
+        if (!TryGetVenuePdf(rowId, out path, out fileName))
+        {
+            ShowMessage("The signed consent PDF is not available for this venue.", "error");
+            return false;
+        }
+
+        Response.Clear();
+        Response.ContentType = "application/pdf";
+        Response.AddHeader("Content-Disposition", (isView ? "inline" : "attachment") + "; filename=\"" + fileName + "\"");
+        Response.AddHeader("Content-Length", new FileInfo(path).Length.ToString());
+        Response.TransmitFile(path);
+        Response.Flush();
+        Response.SuppressContent = true;
+        Context.ApplicationInstance.CompleteRequest();
+        return true;
+    }
+
+    // Accept -> Is_Finalized = 3, Reject -> Is_Finalized = -3 (only for a venue that has an uploaded PDF).
+    private void HandleConsentDecision()
+    {
+        string acceptId = Request.Form["consentAccept"];
+        string rejectId = Request.Form["consentReject"];
+        bool isAccept = !string.IsNullOrEmpty(acceptId);
+        string idText = isAccept ? acceptId : rejectId;
+
+        int rowId;
+        if (string.IsNullOrEmpty(idText) || !int.TryParse(idText, out rowId)) return;
+
+        if (IsFrozen())
+        {
+            ShowMessage("This exam sitting is frozen. No further changes are allowed.", "error");
+            return;
+        }
+
+        string path, fileName;
+        if (!TryGetVenuePdf(rowId, out path, out fileName))
+        {
+            ShowMessage("There is no uploaded consent PDF for this venue, so it cannot be accepted or rejected.", "error");
+            return;
+        }
+
+        DataTable cur = Query("SELECT TOP 1 Exam_Centre_ID, Is_Finalized FROM Exam_Venues WHERE ID = @ID;",
+            new SqlParameter("@ID", rowId));
+        if (cur == null || cur.Rows.Count == 0) return;
+
+        int centerId = 0;
+        if (cur.Rows[0]["Exam_Centre_ID"] != DBNull.Value) int.TryParse(Convert.ToString(cur.Rows[0]["Exam_Centre_ID"]), out centerId);
+        int oldVal = FinalizedValue(cur.Rows[0]);
+        int newVal = isAccept ? 3 : -3;
+
+        Execute("UPDATE Exam_Venues SET Is_Finalized = @Val WHERE ID = @ID;",
+            new SqlParameter("@Val", newVal),
+            new SqlParameter("@ID", rowId));
+
+        if (centerId > 0) SelectedCenter = centerId;   // keep that city's venues open
+
+        // A BIT column turns 3 and -3 into 1: tell the admin instead of pretending it worked.
+        DataTable chk = Query("SELECT TOP 1 Is_Finalized FROM Exam_Venues WHERE ID = @ID;", new SqlParameter("@ID", rowId));
+        if (chk == null || chk.Rows.Count == 0 || FinalizedValue(chk.Rows[0]) != newVal)
+        {
+            ShowMessage("The decision could not be saved: the Is_Finalized column cannot hold " + newVal +
+                " (it is probably a BIT column). Run 03_Is_Finalized_int.sql once and try again.", "error");
+            return;
+        }
+
+        try
+        {
+            LogHistory(isAccept ? "CONSENT_ACCEPT" : "CONSENT_REJECT", SelectedRC, centerId, rowId,
+                ConsentText(oldVal), ConsentText(newVal),
+                "Signed consent PDF " + (isAccept ? "accepted" : "rejected") + " by " + CurrentUserName());
+        }
+        catch { /* history must never block the decision */ }
+
+        ShowMessage("Consent form " + (isAccept ? "ACCEPTED (Is_Finalized = 3)." : "REJECTED (Is_Finalized = -3)."), isAccept ? "success" : "info");
+    }
+
+    // ============================================================
     // FREEZE & FINALIZE  (per exam sitting)
     //   Freeze button   -> shows the warning box (nothing saved yet)
     //   Confirm         -> writes a FREEZE_CONFIRM history row; everything becomes read-only
@@ -709,7 +979,7 @@ public partial class OABC_finalized_venue : BasePage
             {
                 FreezePending = true;
                 Session["OABC_FreezeToken"] = LoadedMonth + "|" + LoadedYear;   // one-time permission to confirm
-            //    LogHistory("FREEZE_REQUEST", 0, 0, 0, null, null, "     requested for " + PeriodText());
+                                                                                //    LogHistory("FREEZE_REQUEST", 0, 0, 0, null, null, "     requested for " + PeriodText());
             }
             BindRC();
         }
@@ -725,7 +995,7 @@ public partial class OABC_finalized_venue : BasePage
         {
             FreezePending = false;
             Session.Remove("OABC_FreezeToken");
-           // LogHistory("FREEZE_CANCEL", 0, 0, 0, null, null, "Freeze & Finalize cancelled for " + PeriodText());
+            // LogHistory("FREEZE_CANCEL", 0, 0, 0, null, null, "Freeze & Finalize cancelled for " + PeriodText());
             ShowMessage("Freeze cancelled. Nothing was changed.", "info");
             BindRC();
         }
@@ -919,6 +1189,25 @@ public partial class OABC_finalized_venue : BasePage
         return (level.Length == 0 ? "-" : level) + (finalized ? " / Finalized" : "");
     }
 
+    // Is_Finalized as a number: 3 = consent accepted, -3 = consent rejected, 2 = finalized (tick), 1 = PDF uploaded by ES,
+    // 0 = RC added the venue (NULL is read as 0).
+    // Works for an INT column and for an old BIT column (true -> 1).
+    private static int FinalizedValue(DataRow r)
+    {
+        if (r == null || !r.Table.Columns.Contains("Is_Finalized") || r["Is_Finalized"] == DBNull.Value) return 0;
+        try { return Convert.ToInt32(r["Is_Finalized"]); }
+        catch { return 0; }
+    }
+
+    private static string ConsentText(int isFinalized)
+    {
+        if (isFinalized == 3) return "Accepted (3)";
+        if (isFinalized == -3) return "Rejected (-3)";
+        if (isFinalized == 4) return "Finalized (4)";
+        if (isFinalized == 1) return "Consent PDF uploaded (1)";
+        return "Not uploaded (0)";
+    }
+
     private string PeriodText()
     {
         return new DateTime(2000, LoadedMonth, 1).ToString("MMMM") + " " + LoadedYear;
@@ -1023,6 +1312,24 @@ public partial class OABC_finalized_venue : BasePage
         "Address"
     };
 
+    // Small style block for the Consent PDF / Consent decision columns (written once with each venue table).
+    private const string ConsentStyle =
+        "<style type=\"text/css\">" +
+        ".cx-cell{white-space:nowrap}" +
+        ".cx-btn{display:inline-block;margin:1px 2px;padding:3px 9px;border:1px solid transparent;border-radius:4px;font-size:11.5px;font-weight:bold;line-height:1.2;color:#fff;cursor:pointer;white-space:nowrap}" +
+        ".cx-btn:hover{filter:brightness(1.1)}" +
+        ".cx-btn[disabled]{opacity:.45;cursor:default;filter:none}" +
+        ".cx-view{background:#2a5d86;border-color:#1f4d75}" +
+        ".cx-down{background:#5b6f82;border-color:#44566a}" +
+        ".cx-accept{background:#2e7d32;border-color:#1e6a24}" +
+        ".cx-reject{background:#b3261e;border-color:#8f1d16}" +
+        ".cx-badge{display:inline-block;margin:0 4px 3px 0;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold}" +
+        ".cx-ok{background:#e3f4e4;color:#1e6a24;border:1px solid #9fd3a3}" +
+        ".cx-no{background:#fbe3e1;color:#8f1d16;border:1px solid #e3a29c}" +
+        ".cx-wait{background:#fff4d6;color:#8a6200;border:1px solid #ecd28b}" +
+        ".cx-na{color:#8a96a3;font-size:11.5px}" +
+        "</style>";
+
     // Pref_Id "HKEKD07" (city code HKEKD) -> 7.
     // Empty, or not starting with the city code (e.g. an old numeric pref id) -> int.MaxValue = "no priority yet".
     private static int ParsePriority(string prefId, string cityCode)
@@ -1032,6 +1339,11 @@ public partial class OABC_finalized_venue : BasePage
         if (!p.StartsWith(cityCode, StringComparison.OrdinalIgnoreCase)) return int.MaxValue;
         int n;
         return int.TryParse(p.Substring(cityCode.Length), out n) ? n : int.MaxValue;
+    }
+
+    private static object ColOrNull(DataRow r, string name)
+    {
+        return r.Table.Columns.Contains(name) ? r[name] : null;
     }
 
     private static string BuildVenueTable(DataTable dt, int centerId, string centerCode, bool readOnly, bool priMode)
@@ -1062,7 +1374,7 @@ public partial class OABC_finalized_venue : BasePage
         // Order venues by saved priority (lowest first); no priority yet -> last, then by row ID.
         List<DataRow> sorted = new List<DataRow>();
         foreach (DataRow dr in dt.Rows) sorted.Add(dr);
-        sorted.Sort(delegate(DataRow a, DataRow b)
+        sorted.Sort(delegate (DataRow a, DataRow b)
         {
             int pa = hasPrefCol ? ParsePriority(Txt(a["Pref_Id"]), centerCode) : int.MaxValue;
             int pb = hasPrefCol ? ParsePriority(Txt(b["Pref_Id"]), centerCode) : int.MaxValue;
@@ -1071,10 +1383,11 @@ public partial class OABC_finalized_venue : BasePage
         });
 
         StringBuilder sb = new StringBuilder();
+        sb.Append(ConsentStyle);
         sb.Append("<table class=\"venue-table" + (priMode ? " pri-table" : "") + "\"><tr><th>#</th><th>Priority</th>");
         foreach (DataColumn c in cols)
             sb.Append("<th>" + HttpUtility.HtmlEncode(c.ColumnName.Replace("_", " ")) + "</th>");
-        sb.Append("<th>Level</th><th>Finalized</th>");
+        sb.Append("<th>Level</th><th>Finalized</th><th>Consent PDF</th><th>Consent decision</th>");
         sb.Append("</tr>");
 
         int rowNum = 0;
@@ -1096,7 +1409,11 @@ public partial class OABC_finalized_venue : BasePage
             bool hasC = existingLevel.IndexOf("C", StringComparison.OrdinalIgnoreCase) >= 0;
             bool hasT = existingLevel.IndexOf("T", StringComparison.OrdinalIgnoreCase) >= 0;
 
-            bool existingFinalized = hasFinalizedCol && r["Is_Finalized"] != DBNull.Value && Convert.ToBoolean(r["Is_Finalized"]);
+            // Is_Finalized: 0/NULL = RC added, 1 = ES uploaded PDF, 2 = finalized by the tick box,
+            // 3 = consent accepted, -3 = consent rejected.
+            // The tick shows "finalized" for 2 and 3 only; 1 (just uploaded) and -3 (rejected) are not ticked.
+            int finValue = hasFinalizedCol ? FinalizedValue(r) : 0;
+            bool existingFinalized = finValue == 4 || finValue == 3;
             string existingPref = hasPrefCol ? Txt(r["Pref_Id"]).Trim() : "";
 
             // data-orig = the position the row had when the page loaded (used by the drag & drop colours).
@@ -1156,6 +1473,60 @@ public partial class OABC_finalized_venue : BasePage
             sb.Append(LevelCheckbox("fin_" + venueId, "Finalized", existingFinalized, readOnly));
             sb.Append("</td>");
 
+            // ---- signed consent PDF uploaded by the ES ----
+            string pdfPath = BuildConsentPdfPath(ColOrNull(r, "Venue_ID"), ColOrNull(r, "Exam_Year"), ColOrNull(r, "Exam_Month"),
+                ColOrNull(r, "PDF_RC_Name"), ColOrNull(r, "PDF_City_Code"), ColOrNull(r, "Venue_Code"));
+            bool hasPdf = false;
+            string pdfTip = "";
+            try
+            {
+                if (pdfPath.Length > 0 && File.Exists(pdfPath))
+                {
+                    hasPdf = true;
+                    pdfTip = "Uploaded on " + new FileInfo(pdfPath).LastWriteTime.ToString("dd-MMM-yyyy hh:mm tt");
+                }
+            }
+            catch { hasPdf = false; }   // storage not reachable -> shown as "Not uploaded"
+
+            // column "Consent PDF": View (new tab) + Download. Always available, also when the sitting is frozen.
+            sb.Append("<td class=\"cx-cell\">");
+            if (hasPdf)
+            {
+                sb.Append("<button type=\"submit\" name=\"pdfView\" value=\"" + venueId + "\" formtarget=\"_blank\" class=\"cx-btn cx-view\" title=\"" +
+                          HttpUtility.HtmlEncode(pdfTip) + "\">View</button>");
+                sb.Append("<button type=\"submit\" name=\"pdfDownload\" value=\"" + venueId + "\" class=\"cx-btn cx-down\" title=\"" +
+                          HttpUtility.HtmlEncode(pdfTip) + "\">Download</button>");
+            }
+            else
+            {
+                sb.Append("<span class=\"cx-na\">Not uploaded</span>");
+            }
+            sb.Append("</td>");
+
+            // column "Consent decision": Accepted (3) / Rejected (-3) / Pending + Accept / Reject buttons
+            sb.Append("<td class=\"cx-cell\">");
+            if (!hasPdf)
+            {
+                sb.Append("<span class=\"cx-na\">&ndash;</span>");
+            }
+            else
+            {
+                if (finValue == 3) sb.Append("<span class=\"cx-badge cx-ok\">Accepted</span>");
+                else if (finValue == -3) sb.Append("<span class=\"cx-badge cx-no\">Rejected</span>");
+                else sb.Append("<span class=\"cx-badge cx-wait\">Pending</span>");
+
+                if (!readOnly)
+                {
+                    sb.Append("<button type=\"submit\" name=\"consentAccept\" value=\"" + venueId + "\" class=\"cx-btn cx-accept\"" +
+                              (finValue == 3 ? " disabled=\"disabled\"" : "") +
+                              " onclick=\"return confirm('Accept this signed consent form?');\">Accept</button>");
+                    sb.Append("<button type=\"submit\" name=\"consentReject\" value=\"" + venueId + "\" class=\"cx-btn cx-reject\"" +
+                              (finValue == -3 ? " disabled=\"disabled\"" : "") +
+                              " onclick=\"return confirm('Reject this signed consent form?');\">Reject</button>");
+                }
+            }
+            sb.Append("</td>");
+
             sb.Append("</tr>");
         }
 
@@ -1163,7 +1534,7 @@ public partial class OABC_finalized_venue : BasePage
 
         if (readOnly)
         {
-            sb.Append("<div class=\"empty-note\">This sitting is frozen - levels and priority are read-only.</div>");
+            sb.Append("<div class=\"empty-note\">This sitting is frozen - levels, priority and consent decisions are read-only.</div>");
         }
         else
         {
@@ -1188,6 +1559,146 @@ public partial class OABC_finalized_venue : BasePage
         }
 
         return sb.ToString();
+    }
+
+    // ------------------------------------------------------------
+    // CONSENT FORM list of one city (button "Consent Form" in the city header).
+    // Every venue of the city is listed; the PDF buttons appear only for venues whose PDF was uploaded.
+    // View / Download post pdfView / pdfDownload, handled by HandleConsentPdfRequest() (path rebuilt from the DB).
+    // ------------------------------------------------------------
+    private static string BuildConsentTable(DataTable dt, DataTable log)
+    {
+        if (dt == null || dt.Rows.Count == 0) return "";
+
+        // log rows by Exam_Venues.ID
+        Dictionary<int, DataRow> logBy = new Dictionary<int, DataRow>();
+        if (log != null)
+            foreach (DataRow lr in log.Rows) logBy[Convert.ToInt32(lr["Venue_Row_ID"])] = lr;
+
+        List<DataRow> rows = new List<DataRow>();
+        foreach (DataRow dr in dt.Rows) rows.Add(dr);
+        rows.Sort(delegate (DataRow a, DataRow b)
+        {
+            string ca = Txt(ColOrNull(a, "Venue_Code")), cb = Txt(ColOrNull(b, "Venue_Code"));
+            int c = string.Compare(ca, cb, StringComparison.OrdinalIgnoreCase);
+            return c != 0 ? c : Convert.ToInt32(a["ID"]).CompareTo(Convert.ToInt32(b["ID"]));
+        });
+
+        StringBuilder body = new StringBuilder();
+        int n = 0, uploaded = 0;
+
+        foreach (DataRow r in rows)
+        {
+            n++;
+            int venueId = Convert.ToInt32(r["ID"]);
+
+            string pdfPath = BuildConsentPdfPath(ColOrNull(r, "Venue_ID"), ColOrNull(r, "Exam_Year"), ColOrNull(r, "Exam_Month"),
+                ColOrNull(r, "PDF_RC_Name"), ColOrNull(r, "PDF_City_Code"), ColOrNull(r, "Venue_Code"));
+
+            bool hasPdf = false;
+            DateTime fileFirst = DateTime.MinValue, fileLast = DateTime.MinValue;
+            try
+            {
+                if (pdfPath.Length > 0 && File.Exists(pdfPath))
+                {
+                    hasPdf = true;
+                    FileInfo fi = new FileInfo(pdfPath);
+                    fileFirst = fi.CreationTime;
+                    fileLast = fi.LastWriteTime;
+                }
+            }
+            catch { hasPdf = false; }   // storage not reachable -> shown as "Not uploaded"
+
+            if (hasPdf) uploaded++;
+
+            DataRow lg;
+            logBy.TryGetValue(venueId, out lg);
+
+            body.Append("<tr>");
+            body.Append("<td>" + n + "</td>");
+            body.Append("<td><b>" + CxCell(ColOrNull(r, "Venue_Code")) + "</b></td>");
+            body.Append("<td>" + CxCell(ColOrNull(r, "ES_Name")) + "</td>");
+            body.Append("<td>" + CxCell(ColOrNull(r, "ES_Phone")) + "</td>");
+            body.Append("<td>" + CxCell(ColOrNull(r, "ES_Mail")) + "</td>");
+            body.Append("<td>" + CxCell(ColOrNull(r, "Venue_Name")) + "</td>");
+            body.Append("<td>" + CxCell(ColOrNull(r, "Tent_Capacity")) + "</td>");
+
+            if (!hasPdf && lg == null)
+            {
+                body.Append("<td class=\"cx-cell\"><span class=\"cx-na\">&ndash;</span></td>");
+                body.Append("<td class=\"cx-cell\"><span class=\"cx-na\">&ndash;</span></td>");
+            }
+            else if (lg != null)
+            {
+                body.Append("<td class=\"cx-cell\">" + CxWhen(lg["First_On"], Convert.ToString(lg["First_By"]), false) + "</td>");
+                body.Append("<td class=\"cx-cell\">" + CxWhen(lg["Last_On"], Convert.ToString(lg["Last_By"]), false) + "</td>");
+            }
+            else
+            {
+                // PDF exists but nothing was logged (uploaded before the log table existed): show the file's own dates
+                body.Append("<td class=\"cx-cell\">" + CxWhen(fileFirst, "", true) + "</td>");
+                body.Append("<td class=\"cx-cell\">" + CxWhen(fileLast, "", true) + "</td>");
+            }
+
+            body.Append("<td class=\"cx-cell\">");
+            if (hasPdf)
+            {
+                string tip = "Last upload " + fileLast.ToString("dd-MMM-yyyy hh:mm tt");
+                body.Append("<button type=\"submit\" name=\"pdfView\" value=\"" + venueId + "\" formtarget=\"_blank\" class=\"cx-btn cx-view\" title=\"" +
+                            HttpUtility.HtmlEncode(tip) + "\">View</button>");
+                body.Append("<button type=\"submit\" name=\"pdfDownload\" value=\"" + venueId + "\" class=\"cx-btn cx-down\" title=\"" +
+                            HttpUtility.HtmlEncode(tip) + "\">Download</button>");
+            }
+            else
+            {
+                body.Append("<span class=\"cx-na\">Not uploaded</span>");
+            }
+            body.Append("</td>");
+            body.Append("</tr>");
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.Append(ConsentStyle);
+        sb.Append("<div class=\"swap-box\"><b>Consent forms:</b> " + uploaded + " of " + rows.Count +
+                  " venue(s) have an uploaded PDF.</div>");
+        sb.Append("<table class=\"venue-table\"><tr>" +
+                  "<th>#</th><th>Venue Code</th><th>ES Name</th><th>ES Phone</th><th>ES Email</th><th>Venue Name</th>" +
+                  "<th>Tentative Capacity (by RC)</th><th>First Upload</th><th>Last Upload</th><th>Consent PDF</th></tr>");
+        sb.Append(body.ToString());
+        sb.Append("</table>");
+        return sb.ToString();
+    }
+
+    private static string CxCell(object v)
+    {
+        string t = Txt(v).Trim();
+        return t.Length == 0 ? "&ndash;" : HttpUtility.HtmlEncode(t);
+    }
+
+    // "13-Oct-2026 10:42 AM" + "by ES (name)" / "by RC (name)". byInfo = "ES|Name" from the log.
+    // fromFile = true: no log row, the date is the PDF file's date and nobody is named.
+    private static string CxWhen(object when, string byInfo, bool fromFile)
+    {
+        if (when == null || when == DBNull.Value) return "<span class=\"cx-na\">&ndash;</span>";
+        DateTime d = Convert.ToDateTime(when);
+        if (d == DateTime.MinValue) return "<span class=\"cx-na\">&ndash;</span>";
+
+        string html = HttpUtility.HtmlEncode(d.ToString("dd-MMM-yyyy hh:mm tt"));
+
+        if (fromFile)
+            return html + "<br /><span class=\"cx-na\" title=\"Not recorded: date of the PDF file\">by &ndash;</span>";
+
+        string type = "", name = "";
+        if (!string.IsNullOrEmpty(byInfo))
+        {
+            int bar = byInfo.IndexOf('|');
+            type = (bar < 0 ? byInfo : byInfo.Substring(0, bar)).Trim().ToUpperInvariant();
+            name = bar < 0 ? "" : byInfo.Substring(bar + 1).Trim();
+        }
+        string badge = type == "RC" ? "cx-wait" : "cx-ok";
+        string who = type.Length == 0 ? "&ndash;" : HttpUtility.HtmlEncode(type);
+        return html + "<br /><span class=\"cx-badge " + badge + "\">" + who + "</span>" +
+               (name.Length > 0 ? "<span class=\"cx-na\">" + HttpUtility.HtmlEncode(name) + "</span>" : "");
     }
 
     private static string LevelCheckbox(string name, string label, bool isChecked, bool disabled)

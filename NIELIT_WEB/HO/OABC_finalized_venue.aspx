@@ -1395,6 +1395,16 @@ table.venue-table td:nth-child(5) {
 
 
                                                 <span class="meta">
+                                                    <asp:LinkButton
+    ID="btnConsent"
+    runat="server"
+    CssClass="pri-btn"
+    CommandName="ConsentForm"
+    CommandArgument='<%# Eval("ID") %>'
+    CausesValidation="false"
+    Text="Consent Form" />
+
+&nbsp;&nbsp;
 
                                                     <asp:LinkButton
                                                         ID="btnSetPri"

@@ -8,11 +8,16 @@ using System.Web.UI.WebControls;
 
 /// <summary>
 /// Upload / Replace / Download of the signed consent form PDF of ONE venue.
-/// Stored at:  [ConsentRootPath] \ Year \ Month \ RC name \ City code \ Venue code \ [Venue code].pdf
-/// Replacing deletes the old PDF (only the newest PDF of a venue is kept).
+/// Stored directly in the share folder:  [ConsentRootPath] \ [Venue code].pdf
+/// (no Year / Month / RC / City sub-folders).
+/// Uploading again for the same venue replaces the old PDF.
 /// The box is shown only after "Submit and Generate PDF" was clicked at least once for the venue
 /// (table Exam_Venue_Consent_Submit, filled by RecordSubmit) - or when a PDF already exists.
 /// Usage:  set VenueId on every request (the pages do this in Page_Load).
+///
+/// web.config  (inside appSettings):
+///   <add key="ConsentRootPath" value="\\172.16.60.76\ESConsentForm" />
+/// The account running the site needs Modify permission on that share.
 /// </summary>
 public partial class ConsentUploadPanel : System.Web.UI.UserControl
 {
@@ -35,9 +40,10 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
 
     private class Target
     {
-        public string Folder;
-        public string FilePath;
+        public string Folder;        // the share folder (ESConsentForm)
+        public string FilePath;      // ESConsentForm\VenueCode.pdf
         public string VenueCode;
+        public string ExistingPath;  // FilePath if the PDF already exists, otherwise null
     }
 
     // Only the person who passed the OTP check for THIS venue may upload / download.
@@ -77,6 +83,38 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
         catch (Exception ex)
         {
             System.Diagnostics.Trace.TraceError("ConsentUploadPanel.RecordSubmit: " + ex);
+        }
+    }
+
+    /// <summary>Saves who/when/where of the signed PDF upload. Never throws.</summary>
+    private void RecordUpload(string filePath, int sizeKb)
+    {
+        try
+        {
+            string by = Session["OtpVerifiedBy"] != null ? Session["OtpVerifiedBy"].ToString() : "ES";
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand(
+                @"IF EXISTS (SELECT 1 FROM Exam_Venue_Consent_Submit WHERE Venue_ID = @v)
+                  UPDATE Exam_Venue_Consent_Submit
+                  SET Upload_On = GETDATE(), Upload_Count = Upload_Count + 1,
+                      Upload_File_Path = @p, Upload_File_KB = @kb, Upload_By = @by, Upload_IP = @ip
+                  WHERE Venue_ID = @v;
+              ELSE
+                  INSERT INTO Exam_Venue_Consent_Submit (Venue_ID, Upload_On, Upload_Count, Upload_File_Path, Upload_File_KB, Upload_By, Upload_IP)
+                  VALUES (@v, GETDATE(), 1, @p, @kb, @by, @ip);", conn))
+            {
+                cmd.Parameters.AddWithValue("@v", VenueId);
+                cmd.Parameters.AddWithValue("@p", filePath);
+                cmd.Parameters.AddWithValue("@kb", sizeKb);
+                cmd.Parameters.AddWithValue("@by", by);
+                cmd.Parameters.AddWithValue("@ip", Request.UserHostAddress ?? "");
+                conn.Open();
+                cmd.ExecuteNonQuery();
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ConsentUploadPanel.RecordUpload: " + ex);
         }
     }
 
@@ -123,15 +161,12 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
     private bool TryGetTarget(out Target t, out string error)
     {
         t = null; error = "";
-        int year = 0, month = 0;
-        string venueCode = "", cityCode = "", rcName = "";
+        string venueCode = "";
 
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(
-            @"SELECT TOP 1 v.Exam_Year, v.Exam_Month, v.venue_code, ec.Code AS city_code, rc.Name AS rc_name
+            @"SELECT TOP 1 v.venue_code
               FROM Exam_Venues v
-              LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID
-              LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID
               WHERE v.venue_id = @venue_id AND v.RC_IsActive = 1", conn))
         {
             cmd.Parameters.AddWithValue("@venue_id", VenueId);
@@ -139,19 +174,10 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
             using (SqlDataReader r = cmd.ExecuteReader())
             {
                 if (!r.Read()) { error = "Venue not found."; return false; }
-                if (r["Exam_Year"] != DBNull.Value) int.TryParse(r["Exam_Year"].ToString(), out year);
-                if (r["Exam_Month"] != DBNull.Value) int.TryParse(r["Exam_Month"].ToString(), out month);
                 venueCode = r["venue_code"] == DBNull.Value ? "" : r["venue_code"].ToString();
-                cityCode = r["city_code"] == DBNull.Value ? "" : r["city_code"].ToString();
-                rcName = r["rc_name"] == DBNull.Value ? "" : r["rc_name"].ToString();
             }
         }
 
-        if (year <= 0 || month < 1 || month > 12)
-        {
-            error = "Exam year / month is not set for this venue. Please contact your Regional Centre.";
-            return false;
-        }
         if (string.IsNullOrWhiteSpace(venueCode))
         {
             error = "Venue code is not set for this venue. Please contact your Regional Centre.";
@@ -160,23 +186,15 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
 
         string root = RootPath();
         string code = Clean(venueCode, "VENUE-" + VenueId);
-        string folder = Path.Combine(root,
-            year.ToString(),
-            month.ToString("00"),                      // month folder: 01 ... 12  (change here if you want the month name)
-            Clean(rcName, "RC"),
-            Clean(cityCode, "CITY"),
-            code);
+        string filePath = Path.Combine(root, code + ".pdf");      // ESConsentForm\VenueCode.pdf
 
-        // safety net: the final folder must really be inside the root folder
-        string fullRoot = Path.GetFullPath(root).TrimEnd('\\') + "\\";
-        string fullFolder = Path.GetFullPath(folder);
-        if (!(fullFolder + "\\").StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
+        t = new Target
         {
-            error = "Invalid storage path.";
-            return false;
-        }
-
-        t = new Target { Folder = fullFolder, VenueCode = code, FilePath = Path.Combine(fullFolder, code + ".pdf") };
+            Folder = root,
+            VenueCode = code,
+            FilePath = filePath,
+            ExistingPath = File.Exists(filePath) ? filePath : null
+        };
         return true;
     }
 
@@ -201,7 +219,7 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
         try
         {
             bool gotTarget = TryGetTarget(out t, out err);
-            bool exists = gotTarget && File.Exists(t.FilePath);
+            bool exists = gotTarget && t.ExistingPath != null;
 
             // Not submitted even once (and no PDF from before): no upload option at all.
             if (!exists && !HasSubmitted())
@@ -219,7 +237,7 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
 
             if (exists)
             {
-                FileInfo fi = new FileInfo(t.FilePath);
+                FileInfo fi = new FileInfo(t.ExistingPath);
                 lblStatus.Text = "Consent form uploaded on " + fi.LastWriteTime.ToString("dd-MMM-yyyy hh:mm tt") +
                                  " (" + Math.Max(1, fi.Length / 1024) + " KB).";
                 lblStatus.CssClass = "cup-status-yes";
@@ -282,51 +300,27 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
 
     protected void btnUpload_Click(object sender, EventArgs e)
     {
-        lblMsg.Text = "";
+        if (!Authorized()) return;
 
-        if (!Authorized())
-        {
-            Msg("Your verification has expired. Please open the link again and verify the OTP.", false);
-            return;
-        }
+        if (!fuPdf.HasFile) { Msg("Please choose a PDF file first.", false); return; }
 
-        // ---- checks on the chosen file ----
-        HttpPostedFile f = fuPdf.PostedFile;
-        if (!fuPdf.HasFile || f == null || f.ContentLength == 0)
-        {
-            Msg("Please choose a PDF file.", false);
-            return;
-        }
-        if (f.ContentLength > MaxFileMb * 1024 * 1024)
-        {
-            Msg("The file is too large. Maximum size is " + MaxFileMb + " MB.", false);
-            return;
-        }
-        if (!Path.GetExtension(f.FileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
-        {
-            Msg("Only a PDF file is allowed.", false);
-            return;
-        }
+        string fileName = fuPdf.FileName ?? "";
+        if (!string.Equals(Path.GetExtension(fileName), ".pdf", StringComparison.OrdinalIgnoreCase))
+        { Msg("Only a PDF file is allowed.", false); return; }
 
-        // a real PDF starts with %PDF-
-        byte[] head = new byte[5];
-        int got = f.InputStream.Read(head, 0, 5);
-        f.InputStream.Position = 0;
-        if (got < 5 || System.Text.Encoding.ASCII.GetString(head) != "%PDF-")
-        {
-            Msg("This is not a valid PDF file.", false);
-            return;
-        }
+        int len = fuPdf.PostedFile.ContentLength;
+        if (len <= 0) { Msg("The selected file is empty.", false); return; }
+        if (len > MaxFileMb * 1024 * 1024) { Msg("File is too large. Maximum size is " + MaxFileMb + " MB.", false); return; }
 
-        // ---- where to save ----
+        byte[] data = fuPdf.FileBytes;
+        // a real PDF always starts with "%PDF-"  (the file extension alone can be faked)
+        if (data.Length < 5 || data[0] != 0x25 || data[1] != 0x50 || data[2] != 0x44 || data[3] != 0x46 || data[4] != 0x2D)
+        { Msg("The selected file is not a valid PDF.", false); return; }
+
         Target t; string err;
         try
         {
-            if (!TryGetTarget(out t, out err))
-            {
-                Msg(err, false);
-                return;
-            }
+            if (!TryGetTarget(out t, out err)) { Msg(err, false); return; }
         }
         catch (Exception ex)
         {
@@ -335,26 +329,32 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
             return;
         }
 
-        // ---- save: write to a temp file first, then replace the old PDF (the old PDF is never lost on a failed save) ----
-        string tmp = t.FilePath + ".tmp";
+        bool replacing = t.ExistingPath != null;
+        if (!replacing && !HasSubmitted())
+        { Msg("Please click Submit and Generate PDF first.", false); return; }
+
+        string tmp = Path.Combine(t.Folder, Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
-            Directory.CreateDirectory(t.Folder);          // creates Year\Month\RC\City\Venue when missing (no error if it exists)
-            f.SaveAs(tmp);
+            // the ESConsentForm folder itself is not created here: it is the shared folder on the other PC
+            // write to a temp file first, so a failed upload never destroys the existing PDF
+            File.WriteAllBytes(tmp, data);
 
-            if (File.Exists(t.FilePath)) File.Delete(t.FilePath);
-            File.Move(tmp, t.FilePath);
+            // ESConsentForm\VenueCode.pdf  (overwrites the old one)
+            File.Copy(tmp, t.FilePath, true);
+            File.Delete(tmp);
+
+            RecordUpload(t.FilePath, Math.Max(1, data.Length / 1024));
+
+            ReplaceMode = false;
+            Msg(replacing ? "PDF replaced successfully." : "PDF uploaded successfully.", true);
         }
         catch (Exception ex)
         {
             LogUploadError("Save", t.FilePath, ex);
             try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
-            Msg("DEBUG: " + ex.Message + " | PATH: " + t.FilePath, false);      // TEMPORARY - remove after fixing
-            return;
+            Msg("The file could not be saved on the server. Please try again or contact the administrator.", false);
         }
-
-        ReplaceMode = false;
-        Msg("Consent form uploaded successfully.", true);
     }
 
     protected void btnDownload_Click(object sender, EventArgs e)
@@ -364,21 +364,21 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
         Target t; string err;
         try
         {
-            if (!TryGetTarget(out t, out err) || !File.Exists(t.FilePath))
+            if (!TryGetTarget(out t, out err) || t.ExistingPath == null)
             { Msg(string.IsNullOrEmpty(err) ? "No PDF found." : err, false); return; }
 
             HttpResponse r = Response;
             r.Clear();
             r.ContentType = "application/pdf";
             r.AddHeader("Content-Disposition", "attachment; filename=\"" + t.VenueCode + "_ConsentForm.pdf\"");
-            r.AddHeader("Content-Length", new FileInfo(t.FilePath).Length.ToString());
-            r.TransmitFile(t.FilePath);
+            r.AddHeader("Content-Length", new FileInfo(t.ExistingPath).Length.ToString());
+            r.TransmitFile(t.ExistingPath);
             r.Flush();
             HttpContext.Current.ApplicationInstance.CompleteRequest();
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Trace.TraceError("ConsentUploadPanel download: " + ex);
+            LogUploadError("Download", "", ex);
             Msg("The file could not be read from the server. Please try again or contact the administrator.", false);
         }
     }
