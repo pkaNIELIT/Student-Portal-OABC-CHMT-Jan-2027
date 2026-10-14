@@ -3,6 +3,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Configuration;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Web.UI.WebControls;
 using iTextSharp.text;
 using iTextSharp.text.pdf;
@@ -120,9 +121,9 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
         // ===== 1–3. ES DETAILS =====
         AddBlueHeader(doc, "1 TO 3. EXAMINATION SUPERINTENDENT (ES) DETAILS", navy, fontSectionHeader);
-        AddRow(doc, "1. NAME OF THE EXAMINATION SUPERINTENDENT (IN CAPITAL LETTERS)",
-            V(row, "es_name").ToUpper(), fontLabel, fontValue, lightGray);
-       
+        AddRow(doc, "1. NAME OF REGIONAL CENTER",
+            V(row, "rc_name"), fontLabel, fontValue, lightGray);
+
         AddRow(doc, "2. DESIGNATION", V(row, "es_designation"), fontLabel, fontValue, lightGray);
         AddRow(doc, "3. NAME OF IDENTITY CARD AND MOBILE NUMBER OF ES",
             Combine(V(row, "es_id_card_name"), V(row, "es_mobile")), fontLabel, fontValue, lightGray);
@@ -131,37 +132,24 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         AddBlueHeader(doc, "4 AND 5. NIELIT REGIONAL CENTRE / COMMUNICATION ADDRESS", navy, fontSectionHeader);
         AddRow(doc, "4. NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE",
             V(row, "nielit_rc_name_comm"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "5. ADDRESS FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (COMPLETE ADDRESS)",
+        AddRow(doc, "5. EXAM CENTER NAME", V(row, "comm_org_name"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "COMPLETE ADDRESS (WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED)",
             Combine(V(row, "comm_address1"), V(row, "comm_address2")), fontLabel, fontValue, lightGray);
-
-        string repeatName = V(row, "nielit_rc_name_comm_repeat");
-        if (string.IsNullOrEmpty(repeatName)) repeatName = V(row, "nielit_rc_name_comm");
-        AddRow(doc, "NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE",
-            repeatName, fontLabel, fontValue, lightGray);
+        AddRow(doc, "PERMANENT LAND MARK", V(row, "comm_landmark"), fontLabel, fontValue, lightGray);
 
         string statusText = V(row, "venue_status");
         if (statusText == "Others" && !string.IsNullOrEmpty(V(row, "venue_status_others_spec")))
             statusText += " (" + V(row, "venue_status_others_spec") + ")";
         AddRow(doc, "STATUS OF VENUE", statusText, fontLabel, fontValue, lightGray);
-
-        string addr1 = V(row, "comm_addr1_extra");
-        if (string.IsNullOrEmpty(addr1)) addr1 = V(row, "comm_address1");
-        string addr2 = V(row, "comm_addr2_extra");
-        if (string.IsNullOrEmpty(addr2)) addr2 = V(row, "comm_address2");
-        AddRow(doc, "ADDRESS1", addr1, fontLabel, fontValue, lightGray);
-        AddRow(doc, "ADDRESS2", addr2, fontLabel, fontValue, lightGray);
-        AddCityState(doc, V(row, "comm_city"), V(row, "comm_state"), V(row, "comm_pincode"), fontLabel, fontValue, lightGray);
+        AddCityState(doc, V(row, "comm_city"), V(row, "comm_state"), V(row, "comm_district"), V(row, "comm_pincode"), fontLabel, fontValue, lightGray);
 
         // ===== 6. VENUE ADDRESS =====
         AddBlueHeader(doc, "6. COMPLETE ADDRESS OF VENUE WHERE THE EXAMINATION WOULD BE HELD", navy, fontSectionHeader);
-        AddRow(doc, "COMPLETE ADDRESS OF VENUE (WITH ORGANIZATION NAME), WHERE THE EXAMINATION WOULD BE HELD ALONG WITH A PERMANENT LAND MARK (IF ANY)",
-            Combine(V(row, "venue_org_name"), V(row, "venue_address1"), V(row, "venue_address2"), V(row, "venue_landmark")),
-            fontLabel, fontValue, lightGray);
-        AddRow(doc, "NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE",
-            V(row, "nielit_rc_name_venue"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ADDRESS1", V(row, "venue_addr1_repeat"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ADDRESS2", V(row, "venue_addr2_repeat"), fontLabel, fontValue, lightGray);
-        AddCityState(doc, V(row, "venue_city"), V(row, "venue_state"), V(row, "venue_pincode"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "EXAM CENTER NAME", V(row, "venue_org_name"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "COMPLETE ADDRESS OF VENUE WHERE THE EXAMINATION WOULD BE HELD",
+            Combine(V(row, "venue_address1"), V(row, "venue_address2")), fontLabel, fontValue, lightGray);
+        AddRow(doc, "PERMANENT LAND MARK", V(row, "venue_landmark"), fontLabel, fontValue, lightGray);
+        AddCityState(doc, V(row, "venue_city"), V(row, "venue_state"), V(row, "venue_district"), V(row, "venue_pincode"), fontLabel, fontValue, lightGray);
 
         // ===== 7. TELEPHONE =====
         AddBlueHeader(doc, "7. TELEPHONE NUMBERS (WITH STD CODE)", navy, fontSectionHeader);
@@ -174,12 +162,14 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         // ===== 8. DISTRICT MAGISTRATE =====
         AddBlueHeader(doc, "8. DETAILS OF DISTRICT MAGISTRATE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", navy, fontSectionHeader);
         AddRow(doc, "ADDRESS", V(row, "dm_office_address"), fontLabel, fontValue, lightGray);
-        AddCityState(doc, V(row, "dm_city"), V(row, "dm_state"), V(row, "dm_pincode"), fontLabel, fontValue, lightGray);
+        AddCityState(doc, V(row, "dm_city"), V(row, "dm_state"), V(row, "dm_district"), V(row, "dm_pincode"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "CONTACT NUMBER", V(row, "dm_contact"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "EMAIL ID", V(row, "dm_email"), fontLabel, fontValue, lightGray);
 
         // ===== 9. POLICE STATION =====
         AddBlueHeader(doc, "9. DETAILS OF NEAREST POLICE STATION UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", navy, fontSectionHeader);
         AddRow(doc, "ADDRESS", V(row, "police_address"), fontLabel, fontValue, lightGray);
-        AddCityState(doc, V(row, "police_city"), V(row, "police_state"), V(row, "police_pincode"), fontLabel, fontValue, lightGray);
+        AddCityState(doc, V(row, "police_city"), V(row, "police_state"), V(row, "police_district"), V(row, "police_pincode"), fontLabel, fontValue, lightGray);
         AddRow(doc, "CONTACT NUMBER", V(row, "police_contact"), fontLabel, fontValue, lightGray);
         AddRow(doc, "EMAIL ID", V(row, "police_email"), fontLabel, fontValue, lightGray);
 
@@ -188,7 +178,9 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         AddRow(doc, "BOOKING OFFICE", V(row, "post_office_booking"), fontLabel, fontValue, lightGray);
         AddRow(doc, "TELEPHONE NO. (LANDLINE)", V(row, "landline_no"), fontLabel, fontValue, lightGray);
         AddRow(doc, "ADDRESS", V(row, "top_address"), fontLabel, fontValue, lightGray);
-        AddCityState(doc, V(row, "top_city"), V(row, "top_state"), V(row, "top_pincode"), fontLabel, fontValue, lightGray);
+        AddCityState(doc, V(row, "top_city"), V(row, "top_state"), V(row, "top_district"), V(row, "top_pincode"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "MOBILE / CONTACT NUMBER", V(row, "top_mobile"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "EMAIL ID", V(row, "top_email"), fontLabel, fontValue, lightGray);
 
         // ===== 11. NOTE =====
         AddBlueHeader(doc, "11. NOTE", navy, fontSectionHeader);
@@ -317,17 +309,19 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         doc.Add(tbl);
     }
 
-    private void AddCityState(Document doc, string city, string state, string pin,
+    private void AddCityState(Document doc, string city, string state, string district, string pin,
         Font fontLabel, Font fontValue, BaseColor gray)
     {
-        PdfPTable tbl = new PdfPTable(6);
+        PdfPTable tbl = new PdfPTable(8);
         tbl.WidthPercentage = 100;
-        tbl.SetWidths(new float[] { 10, 24, 10, 24, 12, 20 });
+        tbl.SetWidths(new float[] { 7, 18, 8, 18, 10, 18, 9, 12 });
 
         tbl.AddCell(Cell("CITY", fontLabel, true, gray));
         tbl.AddCell(Cell(city, fontValue, false, gray));
         tbl.AddCell(Cell("STATE", fontLabel, true, gray));
         tbl.AddCell(Cell(state, fontValue, false, gray));
+        tbl.AddCell(Cell("DISTRICT", fontLabel, true, gray));
+        tbl.AddCell(Cell(district, fontValue, false, gray));
         tbl.AddCell(Cell("PINCODE", fontLabel, true, gray));
         tbl.AddCell(Cell(pin, fontValue, false, gray));
 
@@ -342,60 +336,92 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         return c;
     }
 
+    // Returns ONLY the days that were filled: [FN, AN] per day.
+    // New rows: from day_wise_capacity ("DAY 1:FN=100,AN=80;DAY 2:...") limited to day_count (any number of days).
+    // Old rows (no day_wise_capacity): day1..day5, skipping empty days.
+    private List<string[]> GetDays(DataRow row)
+    {
+        List<string[]> days = new List<string[]>();
+        string cap = V(row, "day_wise_capacity");
+        if (cap != "")
+        {
+            foreach (string part in cap.Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                Match m = Regex.Match(part, @"FN=(\d*),AN=(\d*)");
+                if (m.Success && (m.Groups[1].Value != "" || m.Groups[2].Value != ""))
+                    days.Add(new string[] { m.Groups[1].Value, m.Groups[2].Value });
+            }
+            int count;
+            if (int.TryParse(V(row, "day_count"), out count) && count > 0 && days.Count > count)
+                days.RemoveRange(count, days.Count - count);
+        }
+        if (days.Count == 0)
+        {
+            for (int d = 1; d <= 5; d++)
+            {
+                string fn = V(row, "day" + d + "_fn"), an = V(row, "day" + d + "_an");
+                if (fn != "" || an != "") days.Add(new string[] { fn, an });
+            }
+        }
+        return days;
+    }
+
     private void AddDayTable(Document doc, DataRow row, Font fontLabel, Font fontValue, BaseColor bg)
     {
-        PdfPTable tbl = new PdfPTable(11);
+        List<string[]> days = GetDays(row);
+
+        PdfPTable tbl = new PdfPTable(3);
         tbl.WidthPercentage = 100;
-        tbl.SetWidths(new float[] { 14, 8.6f, 8.6f, 8.6f, 8.6f, 8.6f, 8.6f, 8.6f, 8.6f, 8.6f, 8.6f });
+        tbl.SetWidths(new float[] { 20, 40, 40 });
 
-        PdfPCell cSession = new PdfPCell(new Phrase("SESSION", fontLabel));
-        cSession.Rowspan = 2; cSession.BackgroundColor = bg; cSession.Padding = 3;
-        cSession.HorizontalAlignment = Element.ALIGN_CENTER;
-        tbl.AddCell(cSession);
-
-        for (int d = 1; d <= 5; d++)
+        string[] heads = { "DAY", "FN (CANDIDATES)", "AN (CANDIDATES)" };
+        foreach (string h in heads)
         {
-            PdfPCell cDay = new PdfPCell(new Phrase("DAY " + d, fontLabel));
-            cDay.Colspan = 2; cDay.BackgroundColor = bg; cDay.Padding = 3;
-            cDay.HorizontalAlignment = Element.ALIGN_CENTER;
-            tbl.AddCell(cDay);
-        }
-
-        for (int d = 1; d <= 5; d++)
-        {
-            PdfPCell cFn = new PdfPCell(new Phrase("FN", fontLabel));
-            cFn.BackgroundColor = bg; cFn.Padding = 2; cFn.HorizontalAlignment = Element.ALIGN_CENTER;
-            PdfPCell cAn = new PdfPCell(new Phrase("AN", fontLabel));
-            cAn.BackgroundColor = bg; cAn.Padding = 2; cAn.HorizontalAlignment = Element.ALIGN_CENTER;
-            tbl.AddCell(cFn); tbl.AddCell(cAn);
-        }
-
-        tbl.AddCell(Cell("Candidates", fontValue, false, bg));
-
-        string[] fields = { "day1_fn", "day1_an", "day2_fn", "day2_an", "day3_fn", "day3_an",
-                            "day4_fn", "day4_an", "day5_fn", "day5_an" };
-        foreach (string f in fields)
-        {
-            PdfPCell c = new PdfPCell(new Phrase(V(row, f), fontValue));
-            c.Padding = 3; c.HorizontalAlignment = Element.ALIGN_CENTER;
+            PdfPCell c = new PdfPCell(new Phrase(h, fontLabel));
+            c.BackgroundColor = bg; c.Padding = 3; c.HorizontalAlignment = Element.ALIGN_CENTER;
             tbl.AddCell(c);
+        }
+
+        for (int i = 0; i < days.Count; i++)
+        {
+            PdfPCell cd = new PdfPCell(new Phrase("DAY " + (i + 1), fontLabel));
+            cd.BackgroundColor = bg; cd.Padding = 3; cd.HorizontalAlignment = Element.ALIGN_CENTER;
+            tbl.AddCell(cd);
+            for (int k = 0; k < 2; k++)
+            {
+                PdfPCell c = new PdfPCell(new Phrase(days[i][k], fontValue));
+                c.Padding = 3; c.HorizontalAlignment = Element.ALIGN_CENTER;
+                tbl.AddCell(c);
+            }
         }
 
         doc.Add(tbl);
     }
 
-    // Empty checkbox drawn as a bordered cell (no tick mark, to be ticked manually after printing)
-    private PdfPTable UndertakingPoint(string text, Font font)
+    // Checkbox drawn as a small bordered square; ticked (ZapfDingbats check mark) when the undertaking was accepted.
+    private PdfPTable UndertakingPoint(string text, Font font, bool ticked)
     {
         PdfPTable t = new PdfPTable(2);
         t.WidthPercentage = 100;
         t.SetWidths(new float[] { 4f, 96f });
 
-        // small hollow square (ZapfDingbats 'o'); change the size 9 to make it bigger or smaller
-        Font fontBox = new Font(Font.FontFamily.ZAPFDINGBATS, 9);
-        PdfPCell cBox = new PdfPCell(new Phrase("o", fontBox));
+        PdfPTable box = new PdfPTable(1);
+        box.TotalWidth = 11f;
+        box.LockedWidth = true;
+        box.HorizontalAlignment = Element.ALIGN_LEFT;
+        Font fontTick = new Font(Font.FontFamily.ZAPFDINGBATS, 8);
+        PdfPCell inner = new PdfPCell(new Phrase(ticked ? "4" : " ", fontTick));   // "4" = check mark
+        inner.FixedHeight = 11f;
+        inner.HorizontalAlignment = Element.ALIGN_CENTER;
+        inner.VerticalAlignment = Element.ALIGN_MIDDLE;
+        inner.Padding = 0f;
+        inner.Border = Rectangle.BOX;
+        box.AddCell(inner);
+
+        PdfPCell cBox = new PdfPCell();
         cBox.Border = Rectangle.NO_BORDER;
         cBox.PaddingTop = 1f;
+        cBox.AddElement(box);
         t.AddCell(cBox);
 
         PdfPCell cText = new PdfPCell(new Phrase(text, font));
@@ -407,25 +433,32 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
     private void AddUndertaking(Document doc, DataRow row, Font fontLabel, Font fontValue, Font fontBody, BaseColor gray)
     {
+        // Both boxes are mandatory on the form, so they are ticked unless the record explicitly says "not accepted".
+        string acc = V(row, "undertaking_accepted");
+        bool ticked = !(acc == "0" || acc.Equals("False", StringComparison.OrdinalIgnoreCase));
+
         PdfPTable tbl = new PdfPTable(1);
         tbl.WidthPercentage = 100;
         PdfPCell cell = new PdfPCell();
         cell.Padding = 8;
         cell.BorderColor = BaseColor.BLACK;
 
-        PdfPTable pt1 = UndertakingPoint("I DO NOT HAVE ANY PERSONAL INTEREST IN ANY INSTITUTE(S) OR STUDENT(S) CONNECTED WITH NIELIT EXAMINATIONS TO BE HELD IN THE CURRENT EXAMINATION CYCLE. IN THE EVENT OF HAVING ANY PERSONAL INTEREST, IN ANY INSTITUTE(S) OR STUDENT(S), CONNECTED WITH THE EXAMINATION, I SHALL INFORM NIELIT AND FORTHWITH NOT SERVE WITH THE SAID EXAMINATION.", fontBody);
+        PdfPTable pt1 = UndertakingPoint("I DO NOT HAVE ANY PERSONAL INTEREST IN ANY INSTITUTE(S) OR STUDENT(S) CONNECTED WITH NIELIT EXAMINATIONS TO BE HELD IN THE CURRENT EXAMINATION CYCLE. IN THE EVENT OF HAVING ANY PERSONAL INTEREST, IN ANY INSTITUTE(S) OR STUDENT(S), CONNECTED WITH THE EXAMINATION, I SHALL INFORM NIELIT AND FORTHWITH NOT SERVE WITH THE SAID EXAMINATION.", fontBody, ticked);
         pt1.SpacingAfter = 8f;
         cell.AddElement(pt1);
 
-        PdfPTable pt2 = UndertakingPoint("IN CASE, ANY EVENT OF UNFAIR MEANS AS INDICATED IN THE SOP FOR THE CONDUCT OF THEORY EXAMINATIONS TOOK PLACE AT MY INSTITUTE, THE PENALTIES AS MENTIONED IN THE SOP MAY BE IMPOSED ON THE INSTITUTE. ALSO, IF ANY STAFF OF EXAMINATION CENTRE IS FOUND INDULGED IN MALPRACTICES/IRREGULARITIES AT EXAMINATION CENTRE DIRECTLY/INDIRECTLY DURING EXAMINATION, I UNDERTAKE THAT I SHALL REFUND THE ENTIRE ADVANCE AMOUNT AND ACCEPT THE PENALTY AS DECIDED BY NIELIT WITHOUT FAIL. NIELIT SHALL HAVE FULL RIGHT TO INITIATE ACTION AS DEEMED FIT UNDER LAW OF LAND.", fontBody);
+        PdfPTable pt2 = UndertakingPoint("IN CASE, ANY EVENT OF UNFAIR MEANS AS INDICATED IN THE SOP FOR THE CONDUCT OF THEORY EXAMINATIONS TOOK PLACE AT MY INSTITUTE, THE PENALTIES AS MENTIONED IN THE SOP MAY BE IMPOSED ON THE INSTITUTE. ALSO, IF ANY STAFF OF EXAMINATION CENTRE IS FOUND INDULGED IN MALPRACTICES/IRREGULARITIES AT EXAMINATION CENTRE DIRECTLY/INDIRECTLY DURING EXAMINATION, I UNDERTAKE THAT I SHALL REFUND THE ENTIRE ADVANCE AMOUNT AND ACCEPT THE PENALTY AS DECIDED BY NIELIT WITHOUT FAIL. NIELIT SHALL HAVE FULL RIGHT TO INITIATE ACTION AS DEEMED FIT UNDER LAW OF LAND.", fontBody, ticked);
         cell.AddElement(pt2);
 
         // Bold instruction just above the signature block
         Font fontTickBold = new Font(fontBody);
         fontTickBold.SetStyle(Font.BOLD);
-        Paragraph pTick = new Paragraph("PLEASE TICK BOTH UNDERTAKING POINTS MANUALLY.", fontTickBold);
-        pTick.SpacingBefore = 8f;
-        cell.AddElement(pTick);
+        if (!ticked)
+        {
+            Paragraph pTick = new Paragraph("PLEASE TICK BOTH UNDERTAKING POINTS MANUALLY.", fontTickBold);
+            pTick.SpacingBefore = 8f;
+            cell.AddElement(pTick);
+        }
 
         tbl.AddCell(cell);
         doc.Add(tbl);

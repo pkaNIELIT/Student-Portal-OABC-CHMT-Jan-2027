@@ -164,6 +164,12 @@
             color: #333;
         }
 
+        /* NEW: RC with ONE state -> the dropdown is hidden (the read-only state box is shown), so only ONE state column is visible.
+           (!important is needed because .geo4 above forces display:inline-block !important) */
+        .form-table select.state-hidden { display: none !important; }
+
+        .autosave-status { font-size: 12px; color: #555; float: right; }
+
         .same-as-row {
             background-color: #fffde7;
             font-weight: bold;
@@ -274,6 +280,7 @@
     <%-- Signed consent form: hidden until "Submit and Generate PDF" was clicked once; then Upload, or Replace + Download --%>
     <uc:ConsentUploadPanel ID="ucConsentUpload" runat="server" />
 
+    <span id="autosaveStatus" class="autosave-status">Draft is saved automatically every 15 seconds.</span>
     <asp:Label ID="lblMessage" runat="server" Font-Bold="true" ForeColor="Green"></asp:Label>
     <asp:HiddenField ID="hdnVenueId" runat="server" />
     <%-- NOTE POINT 1: Every field of this form is MANDATORY, except SIGNATURE, NAME, PLACE and DATE of section 15. --%>
@@ -978,6 +985,54 @@
                 src.addEventListener('change', copy);
             }
             for (var i = 0; i < pairs.length; i++) hook(pairs[i][0], pairs[i][1]);
+        })();
+    </script>
+
+    <script type="text/javascript">
+        // AUTO SAVE: every ASF.sec seconds the whole form (all 15 sections) is sent to the server as a draft, but only when
+        // something changed since the last save. The list of fields (ASF) is written by the code-behind (Page_PreRender).
+        // The draft is restored when the page is opened again; "Submit & Generate PDF" removes it.
+        (function () {
+            var last = null, busy = false;
+
+            function collect() {
+                var o = { f: {}, d: [] }, k, el;
+                for (k in ASF.v) { el = document.getElementById(ASF.v[k]); if (el) o.f[k] = el.value; }
+                for (k in ASF.c) { el = document.getElementById(ASF.c[k]); if (el) o.f[k] = el.checked ? '1' : '0'; }
+                var fn = document.querySelectorAll('input[id$="_txtFn"]');
+                var an = document.querySelectorAll('input[id$="_txtAn"]');
+                for (var i = 0; i < fn.length; i++) o.d.push([fn[i].value, an[i] ? an[i].value : '']);
+                return JSON.stringify(o);
+            }
+
+            function say(t) { var s = document.getElementById('autosaveStatus'); if (s) s.innerHTML = t; }
+
+            function tick() {
+                if (busy || typeof ASF === 'undefined') return;
+                var body = collect();
+                if (body === last) return;                      // nothing changed
+                busy = true;
+                var x = new XMLHttpRequest();
+                x.open('POST', window.location.href.split('#')[0], true);
+                x.setRequestHeader('Content-Type', 'application/json; charset=utf-8');
+                x.setRequestHeader('X-Autosave', '1');
+                x.onreadystatechange = function () {
+                    if (x.readyState !== 4) return;
+                    busy = false;
+                    try {
+                        var r = JSON.parse(x.responseText);
+                        if (x.status === 200 && r.ok) { last = body; say('Draft auto-saved at ' + r.t); }
+                        else if (x.status === 401) say('<span style="color:red">Session expired - please open your link again and verify the OTP.</span>');
+                    } catch (e) { }
+                };
+                x.send(body);
+            }
+
+            window.addEventListener('load', function () {
+                if (typeof ASF === 'undefined') return;
+                last = collect();                               // the state on opening is not a change
+                setInterval(tick, ASF.sec * 1000);
+            });
         })();
     </script>
 
