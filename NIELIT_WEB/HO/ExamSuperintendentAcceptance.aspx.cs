@@ -340,7 +340,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(
             @"SELECT v.es_name, v.es_mail, v.es_phone, v.venue_name, v.venue_code, v.City, v.Rc_ID,
-                     ec.Code AS city_code, ec.Name AS city_name, rc.Name AS rc_name   -- ec.Code / ec.Name = centre code & city of the RC dashboard
+                     ec.Code AS city_code, ec.Name AS city_name, rc.Name AS rc_name  
               FROM Exam_Venues v
               LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID
               LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID

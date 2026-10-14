@@ -138,43 +138,15 @@
             padding-left: 32px !important;
             margin-left: 0px;
         }
-
-            .form-table input.field-icon.has-value {
-                background-image: none !important;
-                padding-left: 4px !important;
-            }
-
-        .form-table input.icon-id-card:not(.has-value) {
-            background-image: url("../images/id-card.png") !important;
-        }
-
-        .form-table input.icon-id-number:not(.has-value) {
-            background-image: url("../images/id-number.png") !important;
-        }
-
-        .form-table input.icon-phone:not(.has-value) {
-            background-image: url("../images/phone.png") !important;
-        }
-
-        .form-table input.icon-landline:not(.has-value) {
-            background-image: url("../images/landline.png") !important;
-        }
-
-        .form-table input.icon-city:not(.has-value) {
-            background-image: url("../images/city.png") !important;
-        }
-
-        .form-table input.icon-state:not(.has-value) {
-            background-image: url("../images/state.png") !important;
-        }
-
-        .form-table input.icon-pincode:not(.has-value) {
-            background-image: url("../images/pincode.png") !important;
-        }
-
-        .form-table input.icon-email:not(.has-value) {
-            background-image: url("../images/email.png") !important;
-        }
+        .form-table input.field-icon.has-value { background-image: none !important; padding-left: 4px !important; }
+        .form-table input.icon-id-card:not(.has-value)  { background-image: url("../images/id-card.png") !important; }
+        .form-table input.icon-id-number:not(.has-value){ background-image: url("../images/id-number.png") !important; }
+        .form-table input.icon-phone:not(.has-value)    { background-image: url("../images/phone.png") !important; }
+        .form-table input.icon-landline:not(.has-value) { background-image: url("../images/landline.png") !important; }
+        .form-table input.icon-city:not(.has-value)     { background-image: url("../images/city.png") !important; }
+        .form-table input.icon-state:not(.has-value)    { background-image: url("../images/state.png") !important; }
+        .form-table input.icon-pincode:not(.has-value)  { background-image: url("../images/pincode.png") !important; }
+        .form-table input.icon-email:not(.has-value)    { background-image: url("../images/email.png") !important; }
         /* ---- New: 4-column CITY | STATE | DISTRICT | PINCODE row, locked fields, day buttons ---- */
         .form-table .geo4 {
             width: 23% !important;
@@ -196,16 +168,8 @@
             background-color: #fffde7;
             font-weight: bold;
         }
-
-        .day-table {
-            border-collapse: collapse;
-        }
-
-            .day-table td.day-name {
-                font-weight: bold;
-                background-color: #f2f2f2;
-            }
-
+        .day-table { border-collapse: collapse; }
+        .day-table td.day-name { font-weight: bold; background-color: #f2f2f2; }
         .btn-day {
             background-color: #003366;
             color: #fff;
@@ -215,20 +179,16 @@
             cursor: pointer;
             margin: 8px 4px 0 4px;
         }
-
-            .btn-day:hover {
-                background-color: #00509e;
-            }
-
+        .btn-day:hover { background-color: #00509e; }
         .auto-style3 {
             font-weight: bold;
             width: 30%;
             background-color: #f2f2f2;
-            height: 73px;
+            height: 129px;
         }
 
         .auto-style4 {
-            height: 73px;
+            height: 129px;
         }
 
         .auto-style5 {
@@ -246,6 +206,11 @@
         .auto-style7 {
             font-weight: bold;
             width: 29%;
+            background-color: #f2f2f2;
+        }
+        .auto-style8 {
+            font-weight: bold;
+            width: 17%;
             background-color: #f2f2f2;
         }
     </style>
@@ -384,7 +349,7 @@
     <div class="form-section-header">5. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)</div>
     <table class="form-table">
         <tr>
-            <td class="auto-style3">ORGANIZATION NAME <span class="required">*</span></td>   
+            <td class="auto-style3">EXAM CENTER NAME <span class="required">*</span></td>   
             <td class="auto-style4">
                 <%-- NEW: Organization name, maximum 100 characters. --%>
                 <asp:TextBox ID="txtCommOrgName" runat="server" MaxLength="100" Height="49px" Width="513px"></asp:TextBox>
@@ -464,7 +429,7 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">ORGANIZATION NAME <span class="required">*</span></td>   
+            <td class="field-label">EXAM CENTER NAME <span class="required">*</span></td>   
             <td>
                 <%-- NEW: Organization name, maximum 100 characters. --%>
                 <asp:TextBox ID="txtVenueOrgName" runat="server" MaxLength="100" Width="507px" Height="65px"></asp:TextBox>
@@ -743,29 +708,18 @@
     </table>
 
 
-    <div class="form-section-header">11. NOTE</div>
-    <table class="form-table">
+<div class="form-section-header">11. NOTE</div>
+<table class="form-table">
         <tr>
-            <td style="padding: 12px; line-height: 1.7; background-color: #fffde7; text-transform: uppercase;">IN CASE WHERE THE EXAMINATION SUPERINTENDENT <b>DOES NOT BELONG TO THE SAME ORGANIZATION / INSTITUTE,</b>
+        <td style="padding: 12px; line-height: 1.7; background-color: #fffde7; text-transform: uppercase;">
+            IN CASE WHERE THE EXAMINATION SUPERINTENDENT <b>DOES NOT BELONG TO THE SAME ORGANIZATION / INSTITUTE,</b> 
                 WHERE EXAMINATION ARE TO BE CONDUCTED, THEN A PERMISSION LETTER OR A NO OBJECTION CERTIFICATE (NOC) 
             MUST BE OBTAINED FROM THE COMPETENT AUTHORITY OF THE ORGANIZATION / INSTITUTE WHERE EXAMINATION 
-            WILL BE SCHEDULED.<br />
-                <br />
-                IN THAT CASE, ADVANCE AMOUNT AND FINAL SETTLEMENT SHALL BE DONE WITH BANK DETAILS OF EXAM.
-                <br />
-                <br />
-                SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED BELOW AT POINT 11.
-                <br />
-                <br />
-                HOWEVER PAYMENT IN 
-            RESPECT OF CENTRE CHARGES WILL BE SETTLED IN FAVOR OF EXAM.
-                <br />
-                <br />
-                CENTRE ACCOUNT ONLY AND THEREFORE 
-            BANK DETAILS OF EXAM.
-                <br />
-                <br />
-                CENTRE IS TO BE FURNISHED IN CLAIM FORM WHILE SUBMITTING THE FINAL CLAIM 
+            WILL BE SCHEDULED.<br /><br />
+            IN THAT CASE, ADVANCE AMOUNT AND FINAL SETTLEMENT SHALL BE DONE WITH BANK DETAILS OF EXAM. <br /><br />
+            SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED BELOW AT POINT 11. <br /><br />HOWEVER PAYMENT IN 
+            RESPECT OF CENTRE CHARGES WILL BE SETTLED IN FAVOR OF EXAM. <br /><br />CENTRE ACCOUNT ONLY AND THEREFORE 
+            BANK DETAILS OF EXAM. <br /><br />CENTRE IS TO BE FURNISHED IN CLAIM FORM WHILE SUBMITTING THE FINAL CLAIM 
             AFTER CONDUCT OF THE EXAMINATION.
             </td>
         </tr>
@@ -952,7 +906,7 @@
 
         <!-- Signature Box (for print / physical sign) -->
         <tr>
-            <td class="field-label">SIGNATURE</td>
+            <td class="auto-style8">SIGNATURE</td>
             <td>
                 <!--
                 <div style="border: 2px solid #333; width: 320px; height: 100px; background-color: #fff; margin-bottom: 8px; margin-left: 0px;">
@@ -965,7 +919,7 @@
 
         <!-- Name (non-mandatory) -->
         <tr>
-            <td class="field-label">NAME</td>
+            <td class="auto-style8">NAME</td>
             <td>
                 <asp:TextBox ID="txtUndertakingName" runat="server" MaxLength="200" Width="507px" Height="65px"></asp:TextBox>
             </td>
@@ -973,7 +927,7 @@
 
         <!-- Place (non-mandatory) -->
         <tr>
-            <td class="field-label">PLACE</td>
+            <td class="auto-style8">PLACE</td>
             <td>
                 <asp:TextBox ID="txtUndertakingPlace" runat="server" MaxLength="100" Width="507px" Height="65px"></asp:TextBox>
             </td>
@@ -981,7 +935,7 @@
 
         <!-- Date (non-mandatory) -->
         <tr>
-            <td class="field-label">DATE</td>
+            <td class="auto-style8">DATE</td>
             <td>
                 <asp:TextBox ID="txtUndertakingDate" runat="server" MaxLength="100" Width="507px" Height="65px" placeholder="dd/mm/yyyy" OnTextChanged="txtUndertakingDate_TextChanged"></asp:TextBox>
             </td>
