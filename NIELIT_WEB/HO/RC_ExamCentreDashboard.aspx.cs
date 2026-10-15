@@ -32,7 +32,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         //if (Session["UserID"] == null) { Response.Redirect("../Index.aspx"); return; }
         //loginUserNo = Convert.ToInt32(Session["UserID"]);
 
-         loginUserNo = 43746; // test only — remove for UAT
+        loginUserNo = 43746; // test only — remove for UAT
 
         if (!IsPostBack)
         {
@@ -67,6 +67,26 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             }
         }
     }
+
+    #region HQ gate: RC may add venues only when HQ has enabled the date sheet (HQ_DatesheetUpload.aspx)
+
+    private const string VenueClosedMsg =
+        "Venue entry is not open for this exam cycle. HQ must upload the date sheet and enable it first.";
+
+    // True when HQ has pressed Enable for this exam month / year
+    private bool IsVenueEntryOpen(int examMonth, int examYear)
+    {
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand("SELECT dbo.fn_RC_Venue_Entry_Open(@m, @y)", conn))
+        {
+            cmd.Parameters.AddWithValue("@m", examMonth);
+            cmd.Parameters.AddWithValue("@y", examYear);
+            conn.Open();
+            return Convert.ToInt32(cmd.ExecuteScalar()) == 1;
+        }
+    }
+
+    #endregion
 
     #region Lookups
 
@@ -453,6 +473,12 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         if (hdnCityCode != null) hdnCityCode.Value = "";
         ClearVenueForm();
         BindCityPreferenceGrid(examMonth, examYear);
+
+        if (!IsVenueEntryOpen(examMonth, examYear))
+        {
+            lblNoData.Text = VenueClosedMsg;
+            lblNoData.Visible = true;
+        }
     }
 
     private void BindCityPreferenceGrid(int examMonth, int examYear)
@@ -464,8 +490,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             lblNoData.Visible = true;
             return;
         }
-       // loginUserNo = Convert.ToInt32(Session["UserID"]);
-          loginUserNo = 43746;
+        // loginUserNo = Convert.ToInt32(Session["UserID"]);
+        loginUserNo = 43746;
         string rcCode = GetRcCodeByUserId(loginUserNo);
         if (string.IsNullOrEmpty(rcCode))
         {
@@ -511,10 +537,18 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         string cityCode = args[1];
 
         //loginUserNo = Convert.ToInt32(Session["UserID"]);
-         loginUserNo = 43746;
-          string cityName = GetCityNameByCode(cityCode);
+        loginUserNo = 43746;
+        string cityName = GetCityNameByCode(cityCode);
         if (e.CommandName == "ToggleVenues")
         {
+            int gm, gy;
+            if (!TryGetExamSession(out gm, out gy) || !IsVenueEntryOpen(gm, gy))
+            {
+                phVenuePanel.Visible = false;
+                lblNoData.Text = VenueClosedMsg;
+                lblNoData.Visible = true;
+                return;
+            }
             hdnPrefId.Value = prefId.ToString();
             hdnVenueId.Value = "0";
             if (hdnCityCode != null) hdnCityCode.Value = cityCode;
@@ -661,103 +695,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         }
     }
 
-    //private void BindVenues()
-    //{
-    //    DataTable dt = new DataTable();
-    //    int examMonth, examYear;
-    //    if (!TryGetExamSession(out examMonth, out examYear))
-    //    {
-    //        gvVenues.Visible = false;
-    //        lblNoVenues.Visible = true;
-    //        return;
-    //    }
 
-    //    // City CODE (from hidden) — for Exam_Centre_ID / GenerateVenueCode
-    //    string cityCode = "";
-    //    if (hdnCityCode != null && !string.IsNullOrEmpty(hdnCityCode.Value))
-    //        cityCode = hdnCityCode.Value.Trim();
-
-    //    // Exam CITY NAME — for display + bind filter
-    //    string cityName = "";
-    //    if (!string.IsNullOrEmpty(cityCode))
-    //        cityName = GetCityNameByCode(cityCode);
-    //    if (string.IsNullOrEmpty(cityName) && lblActiveCityCode != null)
-    //        cityName = lblActiveCityCode.Text.Trim();
-
-    //    if (string.IsNullOrEmpty(cityName) && string.IsNullOrEmpty(cityCode))
-    //    {
-    //        gvVenues.Visible = false;
-    //        lblNoVenues.Visible = true;
-    //        return;
-    //    }
-
-    //    int? examCentreId = GetExamCentreId(cityCode);
-
-    //    using (SqlConnection conn = new SqlConnection(connStr))
-    //    {
-    //        string sql =
-    //            @"SELECT v.venue_id, v.es_name, v.es_phone, v.es_mail,
-    //                 v.venue_name AS centre_name,
-    //                 v.district_name, v.state_id, loc.Name AS state_name,
-    //                 v.Tent_Capacity,
-    //                 v.district_id, v.venue_code, v.pref_id,
-    //                  v.City
-    //          FROM Exam_Venues v
-    //          LEFT JOIN Location loc ON loc.ID = v.state_id
-    //          WHERE v.RC_IsActive = 1
-    //            AND v.exam_month = @exam_month
-    //            AND v.exam_year  = @exam_year
-    //            AND (
-    //                  -- preferred: same exam centre
-    //                  (@exam_centre_id IS NOT NULL AND v.Exam_Centre_ID = @exam_centre_id)
-    //                  -- or match saved City name
-    //               OR (@city_name <> '' AND LTRIM(RTRIM(ISNULL(v.City, ''))) = @city_name)
-    //                  -- or match Exam_Center.Name
-    //               OR (@city_name <> '' AND EXISTS (
-    //                      SELECT 1 FROM Exam_Center ec
-    //                      WHERE ec.id = v.Exam_Centre_ID
-    //                        AND LTRIM(RTRIM(ec.Name)) = @city_name))
-    //                  -- fallback: code
-    //               OR (@city_code <> '' AND EXISTS (
-    //                      SELECT 1 FROM Exam_Center ec
-    //                      WHERE ec.id = v.Exam_Centre_ID
-    //                        AND ec.Code = @city_code))
-    //            )
-    //          ORDER BY v.venue_id";
-
-    //        using (SqlCommand cmd = new SqlCommand(sql, conn))
-    //        {
-    //            cmd.Parameters.AddWithValue("@exam_month", examMonth);
-    //            cmd.Parameters.AddWithValue("@exam_year", examYear);
-    //            cmd.Parameters.AddWithValue("@city_name",
-    //                string.IsNullOrEmpty(cityName) ? "" : cityName);
-    //            cmd.Parameters.AddWithValue("@city_code",
-    //                string.IsNullOrEmpty(cityCode) ? "" : cityCode);
-    //            cmd.Parameters.AddWithValue("@exam_centre_id",
-    //                examCentreId.HasValue ? (object)examCentreId.Value : DBNull.Value);
-
-    //            SqlDataAdapter da = new SqlDataAdapter(cmd);
-    //            da.Fill(dt);
-    //        }
-    //    }
-
-    //    // Sort by priority if you use SortByPriority
-    //    if (!string.IsNullOrEmpty(cityCode) && dt.Rows.Count > 0)
-    //        dt = SortByPriority(dt, cityCode);
-
-    //    if (dt.Rows.Count > 0)
-    //    {
-    //        gvVenues.Visible = true;
-    //        lblNoVenues.Visible = false;
-    //        gvVenues.DataSource = dt;
-    //        gvVenues.DataBind();
-    //    }
-    //    else
-    //    {
-    //        gvVenues.Visible = false;
-    //        lblNoVenues.Visible = true;
-    //    }
-    //}
     #region Send consent link (Email to ES + RC, OTP SMS to ES)
 
     private void SendConsentLinkToEsAndRc(int venueId)
@@ -1208,7 +1146,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             }
         }
 
-      
+
 
         // "PDF Download" column: link only when this venue has uploaded the signed consent PDF
         LinkButton lnkPdf = e.Row.FindControl("lnkPdf") as LinkButton;
@@ -1227,7 +1165,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                     hasPdf = true;
                     lnkPdf.ToolTip = "Uploaded on " +
                         new System.IO.FileInfo(pdfPath).LastWriteTime.ToString("dd-MMM-yyyy hh:mm tt");
-                        imgPdf.ToolTip = lnkPdf.ToolTip;
+                    imgPdf.ToolTip = lnkPdf.ToolTip;
                 }
             }
             catch { hasPdf = false; }       // storage not reachable -> shown as "Not available"
@@ -1632,6 +1570,15 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         Session["exam_year"] = examYear;
 
         loginUserNo = 43746; // UAT: Convert.ToInt32(Session["UserID"]);
+
+        // HQ gate: no add / edit unless HQ has enabled venue entry for this cycle
+        if (!IsVenueEntryOpen(examMonth, examYear))
+        {
+            lblNoData.Text = VenueClosedMsg;
+            lblNoData.Visible = true;
+            phVenuePanel.Visible = false;
+            return;
+        }
         int createdBy = loginUserNo;
 
         // **** FIX: code from hidden, name from label / lookup ****
