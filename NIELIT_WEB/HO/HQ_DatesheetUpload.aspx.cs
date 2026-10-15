@@ -2,15 +2,19 @@ using System;
 using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
-using System.Globalization;
 using System.Web.UI.WebControls;
 
 /// <summary>
-/// HQ: Exam month / year are pre-filled from the latest row in table Exam.
-/// On "Enable" a row is saved in HQ_Approval (Last_Cycle = 4, Enable_Disable = 1, all levels = 1).
+/// HQ: enable the date sheet / RC venue entry for the fixed cycle (January 2027) for the selected levels.
+/// Saves to HQ_Approval with usp_HQ_Set_Approval; reads it back with usp_HQ_Get_Approval.
 /// </summary>
 public partial class HQ_DatesheetUpload : BasePage
 {
+    // Fixed exam cycle
+    private const int ExamMonth = 1;
+    private const int ExamYear = 2027;
+    private const int MaxLastCycles = 4;      // Last Cycle = number of previous cycles, 1 to 4
+
     Int32 loginUserNo = 0;
     private string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
 
@@ -23,68 +27,98 @@ public partial class HQ_DatesheetUpload : BasePage
 
         if (IsPostBack) return;
 
-        BindMonthYear();
+        txtExamMonth.Text = new DateTime(ExamYear, ExamMonth, 1).ToString("MMMM");
+        txtExamYear.Text = ExamYear.ToString();
+
+        ddlLastCycle.Items.Add(new ListItem("-- Select --", "0"));
+        for (int i = 1; i <= MaxLastCycles; i++)
+            ddlLastCycle.Items.Add(new ListItem(i == 1 ? "Last 1 Cycle" : "Last " + i + " Cycles", i.ToString()));
+        ddlLastCycle.SelectedValue = MaxLastCycles.ToString();      // default = 4
+
+        LoadSaved();
     }
 
-    // ---------- Month / Year drop-downs, pre-selected with the latest Exam month / year ----------
-    private void BindMonthYear()
+    // Read HQ_Approval, pre-fill the form and show the status line
+    private void LoadSaved()
     {
-        int latestMonth = DateTime.Now.Month;
-        int latestYear = DateTime.Now.Year;
+        string period = new DateTime(ExamYear, ExamMonth, 1).ToString("MMMM yyyy");
 
         DataTable dt = new DataTable();
         using (SqlConnection conn = new SqlConnection(connStr))
-        using (SqlCommand cmd = new SqlCommand("usp_HQ_Get_Latest_Exam", conn))
+        using (SqlCommand cmd = new SqlCommand("usp_HQ_Get_Approval", conn))
         {
             cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Exam_Month", ExamMonth);
+            cmd.Parameters.AddWithValue("@Exam_Year", ExamYear);
             new SqlDataAdapter(cmd).Fill(dt);
         }
-        if (dt.Rows.Count > 0 && dt.Rows[0]["Exam_Month"] != DBNull.Value && dt.Rows[0]["Exam_Year"] != DBNull.Value)
+
+        if (dt.Rows.Count == 0)
         {
-            latestMonth = Convert.ToInt32(dt.Rows[0]["Exam_Month"]);
-            latestYear = Convert.ToInt32(dt.Rows[0]["Exam_Year"]);
+            lblStatus.Text = "RC venue entry: <span class='off'>NOT enabled</span> for " + period + ".";
+            return;
         }
 
-        ddlExamMonth.Items.Clear();
-        for (int m = 1; m <= 12; m++)
-            ddlExamMonth.Items.Add(new ListItem(CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m), m.ToString()));
+        DataRow r = dt.Rows[0];
+        bool enabled = Convert.ToBoolean(r["Enable_Disable"]);
+        lblStatus.Text = "RC venue entry: " +
+            (enabled ? "<span class='on'>ENABLED</span>" : "<span class='off'>NOT enabled</span>") +
+            " for " + period + ".";
 
-        ddlExamYear.Items.Clear();
-        for (int y = latestYear - 1; y <= latestYear + 1; y++)
-            ddlExamYear.Items.Add(new ListItem(y.ToString(), y.ToString()));
+        ListItem li = ddlLastCycle.Items.FindByValue(Convert.ToString(r["Last_Cycle"]));
+        if (li != null) ddlLastCycle.SelectedValue = li.Value;
 
-        ddlExamMonth.SelectedValue = latestMonth.ToString();
-        ddlExamYear.SelectedValue = latestYear.ToString();
+        chkLevelO.Checked = Convert.ToBoolean(r["Level_O"]);
+        chkLevelA.Checked = Convert.ToBoolean(r["Level_A"]);
+        chkLevelB.Checked = Convert.ToBoolean(r["Level_B"]);
+        chkLevelC.Checked = Convert.ToBoolean(r["Level_C"]);
+        chkLevelT.Checked = Convert.ToBoolean(r["Level_T"]);
     }
 
-    // ---------- Enable button : save into HQ_Approval ----------
+    // Enable: send the data to HQ_Approval
     protected void btnEnable_Click(object sender, EventArgs e)
     {
-        int month = Convert.ToInt32(ddlExamMonth.SelectedValue);
-        int year = Convert.ToInt32(ddlExamYear.SelectedValue);
+        int lastCycle;
+        if (!int.TryParse(ddlLastCycle.SelectedValue, out lastCycle) || lastCycle < 1 || lastCycle > MaxLastCycles)
+        {
+            Say("Please select the Last Cycle.", System.Drawing.Color.Red);
+            LoadSaved();
+            return;
+        }
+        if (!(chkLevelO.Checked || chkLevelA.Checked || chkLevelB.Checked || chkLevelC.Checked || chkLevelT.Checked))
+        {
+            Say("Please select at least one level.", System.Drawing.Color.Red);
+            LoadSaved();
+            return;
+        }
 
         try
         {
             using (SqlConnection conn = new SqlConnection(connStr))
-            using (SqlCommand cmd = new SqlCommand("usp_HQ_Set_Datesheet_Enabled", conn))
+            using (SqlCommand cmd = new SqlCommand("usp_HQ_Set_Approval", conn))
             {
                 cmd.CommandType = CommandType.StoredProcedure;
-                cmd.Parameters.AddWithValue("@Exam_Month", month);
-                cmd.Parameters.AddWithValue("@Exam_Year", year);
-                cmd.Parameters.AddWithValue("@User_No", loginUserNo);
+                cmd.Parameters.AddWithValue("@Exam_Month", ExamMonth);
+                cmd.Parameters.AddWithValue("@Exam_Year", ExamYear);
+                cmd.Parameters.AddWithValue("@Last_Cycle", lastCycle);
+                cmd.Parameters.AddWithValue("@Enable_Disable", true);
+                cmd.Parameters.AddWithValue("@Level_O", chkLevelO.Checked);
+                cmd.Parameters.AddWithValue("@Level_A", chkLevelA.Checked);
+                cmd.Parameters.AddWithValue("@Level_B", chkLevelB.Checked);
+                cmd.Parameters.AddWithValue("@Level_C", chkLevelC.Checked);
+                cmd.Parameters.AddWithValue("@Level_T", chkLevelT.Checked);
+                cmd.Parameters.AddWithValue("@User_No", loginUserNo);      // Created_By
                 conn.Open();
                 cmd.ExecuteNonQuery();
             }
-
-            Say("Data entered: Exam Month = " + ddlExamMonth.SelectedItem.Text +
-                ", Exam Year = " + year +
-                ", Exam Cycle = 4, Levels enabled = O, A, B, C, T.",
-                System.Drawing.Color.Green);
+            Say("Enabled successfully.", System.Drawing.Color.Green);
         }
         catch (SqlException ex)
         {
             Say(ex.Message, System.Drawing.Color.Red);
         }
+
+        LoadSaved();
     }
 
     private void Say(string text, System.Drawing.Color color)
