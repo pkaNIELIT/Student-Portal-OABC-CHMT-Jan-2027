@@ -1,0 +1,217 @@
+[33mcommit 1305c13e3f5653b3a10b017c5a40063adb6ec2cd[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmaster[m[33m)[m
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Fri Oct 16 10:09:37 2026 +0530
+
+    Code given by Aditya
+
+[33mcommit 2c9ee7fce28737cfcc84c319139ce110da70e5f0[m
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Thu Oct 15 16:49:59 2026 +0530
+
+    Fixed HQ_DatesheetUpload
+
+[33mcommit c6a66646749491622d0fa80a4aad1436c9cf69c0[m
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Thu Oct 15 16:23:07 2026 +0530
+
+    Fixed HQ_DatesheetUpload page's Frontend part
+
+[33mcommit 8bca468f10ccba65dc50e5203488be3f4c823c67[m
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Thu Oct 15 14:31:20 2026 +0530
+
+    Latest Code Shared
+
+[33mcommit 1c6c00d41776f6e364e62721dcee5bc9af196c46[m[33m ([m[1;31morigin/master[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Wed Oct 14 15:37:07 2026 +0530
+
+    Latest Code Shared by Akash 14 OCT 2026, 3:35 PM
+
+[33mcommit 4e18de321e6ac10877e2b6d446b3eaff8c60c3a0[m
+Merge: 595a11a 7ffd25b
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Wed Oct 14 13:44:59 2026 +0530
+
+    Merge ANNEXURE-13 into master (using ANNEXURE-13 changes)
+
+[33mcommit 7ffd25b8ea9486569c8a16e344bc1a8b295840fd[m[33m ([m[1;31morigin/ANNEXURE-13[m[33m, [m[1;32mANNEXURE-13[m[33m)[m
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Wed Oct 14 12:31:52 2026 +0530
+
+    Updates
+
+[33mcommit 9adfc771276e7b4b46e5b1a777a59f44d7887c93[m
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Wed Oct 14 11:29:56 2026 +0530
+
+    Updated ExamCentreConsent.aspx.cs and ExamCentreConsent.aspx Latest files send by  Akash
+
+[33mcommit 63f22df49ede56cc91ff8f7fbc95c4786983152f[m
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Wed Oct 14 10:50:47 2026 +0530
+
+    Claude Code : 10:35 AM - 14 OCT 2026 - Done all updates as per 13 OCT 2026 Meeting Requirements
+
+[33mcommit 342ad202e8d66f9d4a9f56819c426bd7a5dc9490[m
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Wed Oct 14 09:48:40 2026 +0530
+
+    Clean and working with latest code
+
+[33mcommit 595a11a22e48190521dfdce13215b986c6aeca5b[m
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Tue Oct 13 14:09:29 2026 +0530
+
+    Latest HO Folder from Anupam
+
+[33mcommit dd072f174f46b46e3b7c6c41b334bbd7ea69d00e[m
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Tue Oct 13 10:46:02 2026 +0530
+
+    Done all changes as per meeting on friday at 13:53 PM. Except 2 pages in pdf one
+
+[33mcommit 15a04da2c7bc4652dd6bb7fe18abb58592637bf3[m
+Author: pkaNIELIT <jrp-sw02@nielit.ac.in>
+Date:   Fri Oct 9 14:24:05 2026 +0530
+
+    Using Latest Files shared with me
+
+[33mcommit cc7f614e730128d8632e6f5d3b3d42160d31ff71[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Thu Oct 8 14:04:58 2026 +0530
+
+    Using Latest Files shared by Anupam
+
+[33mcommit 9aad4596344ca474b80ce03d06eaca728bcc428f[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Wed Oct 7 16:07:10 2026 +0530
+
+    Everything Working Fine -- Take this as Backup Point
+
+[33mcommit cac7272501fd651ff3be2789ed9fdad98253fdca[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Wed Oct 7 14:21:39 2026 +0530
+
+    Got latest RC_ExamCentreDashboard page from Natasha Mam
+
+[33mcommit 4277d4dd79e384ddb37a8957ffa8edc9b43d1800[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Wed Oct 7 12:42:17 2026 +0530
+
+    Page : ExamSuperintendentAcceptance --> Done all changes as discussed in meeting but no Testing on local done
+
+[33mcommit ffd56f466fba507b456c1b63325074bea43fa8b5[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Tue Oct 6 17:18:07 2026 +0530
+
+    All are Working and Safe -->  Take this as Recovery Point After 6 OCT 2026 Meeting -- 3:15 PM
+
+[33mcommit 1d1ff4ef0652b9b84783e35fe18d76ab28c1c634[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Tue Oct 6 16:12:13 2026 +0530
+
+    Page : ExamSuperintendentAcceptance Before Meeting at 2:05 PM Changes
+
+[33mcommit 502dd6ec4ee854d63905732c1d8d54b8315b280d[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Tue Oct 6 09:35:05 2026 +0530
+
+    Symbols missing problem also fixed in Page : ExamSuperintendentAcceptance
+
+[33mcommit 002b44a1bdddc532126a51af439523229f77a50d[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Mon Oct 5 17:25:26 2026 +0530
+
+    All are correct only Symbols are missing in Page : ExamSuperintendentAcceptance
+
+[33mcommit 668098ba50121dddc64ae590d5a7ec88d465eb40[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Mon Oct 5 17:23:40 2026 +0530
+
+    All are correct only Symbols are missing
+
+[33mcommit 77a9a46abfa9250fbc7196596c83db3f9b9a3e2d[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Mon Oct 5 15:24:19 2026 +0530
+
+    Updated the Exam Superintendent Acceptance flow to prefill RC dashboard venue/ES data and enforce required form limits, placeholders, uppercase/name, mobile, pincode, telephone, PAN, IFSC, email, and address-line changes
+
+[33mcommit fbc3adf8c447aa58ae02215db5fc4a0a2910fd81[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Mon Oct 5 13:57:25 2026 +0530
+
+    BLOB Security - Updated Working
+
+[33mcommit 4ca77aba89c0547fb231d6bf94511d49365b9014[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Mon Oct 5 11:27:22 2026 +0530
+
+    BLOB Security
+
+[33mcommit 0b4e1138fd860d98e94fa2f8345dcceedffcdd6d[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Thu Oct 1 11:10:55 2026 +0530
+
+    Fixed all the Following things:
+    Mobile – exactly 10 digits
+    State – max 30 characters
+    Pincode – max 6 digits only
+    Telephone – max 10 digits
+    PAN – max 10 chars, letters + digits only
+    Account Number – max 30 characters
+    IFSC – max 11 chars, letters + digits only
+    Email – must have @ in the middle
+    
+    in ExamSuperintendentAcceptance.aspx.cs page/File
+
+[33mcommit 9602b6d86b5e88fe20c25b0a6e0b0ca25f9b55fe[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Thu Oct 1 09:40:56 2026 +0530
+
+    Restored to Correct Working Code send on Whatsapp
+
+[33mcommit 9e0a50ece14fa6d9ed768055ab4744233d9fd797[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Wed Sep 30 14:44:50 2026 +0530
+
+    Final update of all fixes done in for Pages
+    
+    1. ExamSuperintendentAcceptance_Pdf
+    2. ExamSuperintendentAcceptance.aspx
+
+[33mcommit 5fad222bac5bff1a52dbd7a5116f346634d829fa[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Wed Sep 30 14:12:17 2026 +0530
+
+    Updated ExamSuperintendentAcceptance_Pdf page
+
+[33mcommit b6a6c2737d52d27a2797b53893792a9e51df7aaf[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Wed Sep 30 13:32:34 2026 +0530
+
+    Updated ExamSuperintendentAcceptance Pages noe updating pages -ExamSuperintendentAcceptance_Pdf
+
+[33mcommit deb93f95e4bd96dbd50d29b0d3cef922ebd0ce15[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Wed Sep 30 11:59:24 2026 +0530
+
+    Updated ExamSuperintendentAcceptance.aspx.cs File - Small Fix
+
+[33mcommit 9f7df3a331558991ee269c935954f2952927eaef[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Wed Sep 30 11:50:17 2026 +0530
+
+    Updated ExamSuperintendentAcceptance.aspx.cs File.
+
+[33mcommit 7a384fc6c67d242e8d34afa686a3a9c0e85f6ec5[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Wed Sep 30 11:42:38 2026 +0530
+
+    Updated ExamSuperintendentAcceptance.aspx File and Got Latest Files of ExamSuperintendentAcceptance.aspx
+
+[33mcommit 8d697216b66103d30013285362dbcd30670869f6[m
+Author: Pranav <jrp02-sw@nielit.gov.in>
+Date:   Wed Sep 30 10:04:56 2026 +0530
+
+    Initial commit

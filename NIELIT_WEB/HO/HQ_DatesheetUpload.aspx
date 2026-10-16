@@ -13,14 +13,42 @@
     .dsu .info { display: block; margin: 12px 0; padding: 10px 12px; background: #eef4fb; border: 1px solid #b9cde4; }
     .dsu .on  { color: #1e6a24; font-weight: bold; }
     .dsu .off { color: #8f1d16; font-weight: bold; }
+
+    /* Fixed (locked) fields: Exam Month, Exam Year, Last Cycle */
+    .dsu .fixed { background: #e9ecef !important; color: #003366 !important; font-weight: bold; text-align: center;
+                  border: 1px solid #9aa5b1; padding: 5px 6px; cursor: not-allowed; pointer-events: none;
+                  -webkit-appearance: none; -moz-appearance: none; appearance: none; opacity: 1; }
+
     .dsu .levels { border-collapse: separate; border-spacing: 18px 0; margin: 22px auto; }
     .dsu .levels th { border: 2px solid #003366; background: #003366; color: #fff; padding: 14px 10px; width: 150px; text-align: center; vertical-align: middle; }
     .dsu .levels td { border: 2px solid #003366; border-top: 0; padding: 14px 10px; text-align: center; }
-    .dsu .levels input[type=checkbox] { transform: scale(1.6); cursor: pointer; }
+    .dsu .levels input[type=checkbox] { transform: scale(1.6); cursor: not-allowed; pointer-events: none; }
     .dsu .actions { text-align: center; margin-top: 10px; }
     .dsu .actions .btn-enable { padding: 8px 40px; font-weight: bold; cursor: pointer; }
     .dsu .pdf { text-align: center; margin-top: 14px; }
+
+    /* Caution pop-up */
+    .cx-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                  background: rgba(0,0,0,0.6); z-index: 9999; }
+    .cx-box { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+              width: 620px; max-width: 92%; background: #fff; border: 4px solid #b71c1c;
+              box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+    .cx-head { background: #b71c1c; color: #fff; font-size: 30px; font-weight: bold; text-align: center;
+               padding: 14px; letter-spacing: 3px; text-transform: uppercase; }
+    .cx-body { padding: 24px 28px; font-size: 17px; font-weight: bold; line-height: 1.6; text-align: justify; color: #222; }
+    .cx-foot { text-align: center; padding: 0 0 24px; }
+    .cx-foot .cx-btn { min-width: 120px; padding: 10px 24px; margin: 0 14px; font-size: 16px; font-weight: bold; cursor: pointer; }
 </style>
+<script type="text/javascript">
+    function showCaution() {
+        document.getElementById('cxOverlay').style.display = 'block';
+        return false;   // stop the direct postback; the OK button does the real work
+    }
+    function hideCaution() {
+        document.getElementById('cxOverlay').style.display = 'none';
+        return false;
+    }
+</script>
 </asp:Content>
 
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
@@ -30,7 +58,7 @@
 <asp:Content ID="Content3" ContentPlaceHolderID="cphContents" runat="Server">
 <div class="dsu">
 
-    <%-- Exam Month / Exam Year fixed to January 2027; Last Cycle = how many previous cycles (max 4) --%>
+    <%-- Exam Month / Exam Year / Last Cycle are fixed and cannot be changed by the user --%>
     <table class="top">
         <tr>
             <td class="lbl">Exam Month</td>
@@ -38,17 +66,16 @@
             <td class="lbl">Last Cycle</td>
         </tr>
         <tr>
-            <td><asp:TextBox ID="txtExamMonth" runat="server" ReadOnly="true" Width="150px" /></td>
-            <td><asp:TextBox ID="txtExamYear" runat="server" ReadOnly="true" Width="100px" /></td>
-            <td><asp:DropDownList ID="ddlLastCycle" runat="server" Width="150px" /></td>
+            <td><asp:TextBox ID="txtExamMonth" runat="server" ReadOnly="true" Enabled="false" CssClass="fixed" Width="150px" /></td>
+            <td><asp:TextBox ID="txtExamYear" runat="server" ReadOnly="true" Enabled="false" CssClass="fixed" Width="100px" /></td>
+            <td><asp:DropDownList ID="ddlLastCycle" runat="server" Enabled="false" CssClass="fixed" Width="150px" /></td>
         </tr>
     </table>
 
+    <asp:Label ID="lblStatus" runat="server" CssClass="info" />
     <asp:Label ID="lblMsg" runat="server" CssClass="msg" Visible="false" />
 
-    <asp:Label ID="lblStatus" runat="server" CssClass="info" />
-
-    <%-- Levels (Course_ID 1, 2, 3, 4, 1213) --%>
+    <%-- Levels (Course_ID 1, 2, 3, 4, 1213) - permanently ticked and locked --%>
     <table class="levels">
         <tr>
             <th>IT Course</th>
@@ -58,23 +85,42 @@
             <th>CHM-T<br />(Computer Hardware Maintenance-Technician)</th>
         </tr>
         <tr>
-            <td><asp:CheckBox ID="chkLevelO" runat="server" Checked="true" /></td>
-            <td><asp:CheckBox ID="chkLevelA" runat="server" Checked="true" /></td>
-            <td><asp:CheckBox ID="chkLevelB" runat="server" Checked="true" /></td>
-            <td><asp:CheckBox ID="chkLevelC" runat="server" Checked="true" /></td>
-            <td><asp:CheckBox ID="chkLevelT" runat="server" Checked="true" /></td>
+            <td><asp:CheckBox ID="chkLevelO" runat="server" Checked="true" Enabled="false" /></td>
+            <td><asp:CheckBox ID="chkLevelA" runat="server" Checked="true" Enabled="false" /></td>
+            <td><asp:CheckBox ID="chkLevelB" runat="server" Checked="true" Enabled="false" /></td>
+            <td><asp:CheckBox ID="chkLevelC" runat="server" Checked="true" Enabled="false" /></td>
+            <td><asp:CheckBox ID="chkLevelT" runat="server" Checked="true" Enabled="false" /></td>
         </tr>
     </table>
 
+    <%-- Enable only opens the caution pop-up; the OK button in the pop-up does the actual save --%>
     <div class="actions">
         <asp:Button ID="btnEnable" runat="server" Text="Enable" CssClass="btn-enable"
-            OnClick="btnEnable_Click" CausesValidation="false" />
+            OnClientClick="return showCaution();" CausesValidation="false" UseSubmitBehavior="false" />
     </div>
 
     <%-- Put the PDF at ~/Documents/Datesheet.pdf (or change NavigateUrl) --%>
     <div class="pdf">
         <asp:HyperLink ID="lnkDatesheetPdf" runat="server" Target="_blank"
-            NavigateUrl="~/Documents/Datesheet.pdf">View Date Sheet (PDF)</asp:HyperLink>
+            NavigateUrl="~/Documents/InstructionManual.pdf">Instruction Manual (PDF)</asp:HyperLink>
+    </div>
+
+    <%-- Caution pop-up --%>
+    <div id="cxOverlay" class="cx-overlay">
+        <div class="cx-box">
+            <div class="cx-head">Caution</div>
+            <div class="cx-body">
+                YOU ARE GOING TO OPEN JULY 2026 CYCLE FOR SELECTED COURSES. ARE YOU SURE TO ENABLE RC TO FIND VENUE FOR JULY 2026 CYCLE.
+                IF YES CLICK OK BUTTON. ELSE CLICK CLEAR BUTTON.
+                IF INCORRECT THEN CLICK CANCEL AND ASK THE CONCERNED OFFICIAL TO DECLARE THE RESULT AND PUBLISH IN THE STUDENT PORTAL
+                THEN YOU WILL GET THE NEXT EXAM CYCLE AUTOMATICALLY.
+            </div>
+            <div class="cx-foot">
+                <asp:Button ID="btnOk" runat="server" Text="OK" CssClass="cx-btn"
+                    OnClick="btnOk_Click" CausesValidation="false" />
+                <input type="button" id="btnClear" value="Clear" class="cx-btn" onclick="return hideCaution();" />
+            </div>
+        </div>
     </div>
 
 </div>
