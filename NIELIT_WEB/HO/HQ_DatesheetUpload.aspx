@@ -37,7 +37,7 @@
                padding: 14px; letter-spacing: 3px; text-transform: uppercase; }
     .cx-body { padding: 24px 28px; font-size: 17px; font-weight: bold; line-height: 1.6; text-align: justify; color: #222; }
     .cx-foot { text-align: center; padding: 0 0 24px; }
-    .cx-foot .cx-btn { min-width: 120px; padding: 10px 24px; margin: 0 14px; font-size: 16px; font-weight: bold; cursor: pointer; }
+     .cx-foot .cx-btn { width: 130px; height: 42px; box-sizing: border-box; padding: 0; margin: 0 14px; font-size: 16px; font-weight: bold; cursor: pointer; vertical-align: middle; }
 </style>
 <script type="text/javascript">
     function showCaution() {
@@ -110,10 +110,17 @@
         <div class="cx-box">
             <div class="cx-head">Caution</div>
             <div class="cx-body">
-                YOU ARE GOING TO OPEN JULY 2026 CYCLE FOR SELECTED COURSES. ARE YOU SURE TO ENABLE RC TO FIND VENUE FOR JULY 2026 CYCLE.
-                IF YES CLICK OK BUTTON. ELSE CLICK CLEAR BUTTON.
-                IF INCORRECT THEN CLICK CANCEL AND ASK THE CONCERNED OFFICIAL TO DECLARE THE RESULT AND PUBLISH IN THE STUDENT PORTAL
-                THEN YOU WILL GET THE NEXT EXAM CYCLE AUTOMATICALLY.
+                You are about to enable the Regional Centre (RC) to identify and submit examination venue details for the selected courses under the July 2026 Examination Cycle.
+
+                Please verify the examination cycle and selected courses carefully before proceeding.
+
+                Click OK to confirm and enable the RC to find examination venues for the selected courses.
+
+                Click Clear to clear your current selection.
+
+                Click Cancel if the examination cycle or course selection is incorrect. In this case, contact the concerned official and request them to declare the results and publish them on the Student Portal. Once the results are published, the next examination cycle will be made available.
+
+                Proceed only after verifying that the July 2026 cycle is the correct examination cycle for the selected courses.
             </div>
             <div class="cx-foot">
                 <asp:Button ID="btnOk" runat="server" Text="OK" CssClass="cx-btn"
