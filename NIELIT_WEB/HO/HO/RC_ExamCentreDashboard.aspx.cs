@@ -1,4 +1,4 @@
-
+using DocumentFormat.OpenXml.Wordprocessing;
 using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
@@ -13,6 +13,9 @@ using System.Text;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+// The project also references DocumentFormat.OpenXml, which has its own "ListItem" and "TableCell": tell the compiler which ones this page means.
+using ListItem = System.Web.UI.WebControls.ListItem;
+using TableCell = System.Web.UI.WebControls.TableCell;
 
 public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 {
@@ -42,6 +45,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         if (!IsPostBack)
         {
             BindExamYearDropdown();
+            ApplyAuthorizedCycle();
             BindStateDropdown();
             BindExamCentreTypeDropdown();
             BindExamCentreForDropdown();
@@ -72,6 +76,79 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             }
         }
     }
+    #region HQ authorised exam cycle
+
+    // Reads HQ_Auth_RC_to_find_Venue_in_Exam_Cycle. Returns true only when exactly ONE row has HQAuthRC = 1.
+    private bool GetAuthorizedCycle(out int month, out int year, out string err)
+    {
+        month = 0; year = 0; err = "";
+        DataTable dt = new DataTable();
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "SELECT Exam_Month, Exam_Year, HQAuthRC FROM dbo.HQ_Auth_RC_to_find_Venue_in_Exam_Cycle", conn))
+        {
+            new SqlDataAdapter(cmd).Fill(dt);
+        }
+
+        List<DataRow> authRows = new List<DataRow>();
+        foreach (DataRow r in dt.Rows)
+            if (ToInt(r["HQAuthRC"]) == 1) authRows.Add(r);
+
+        if (authRows.Count > 1)
+        {
+            err = "Configuration error: more than one exam cycle is enabled by HQ (HQAuthRC = 1). Please contact HQ.";
+            return false;
+        }
+        if (authRows.Count == 0)
+        {
+            err = "Please contact HQ to enable the process.";
+            return false;
+        }
+
+        month = ToInt(authRows[0]["Exam_Month"]);
+        year = ToInt(authRows[0]["Exam_Year"]);
+        if (month < 1 || month > 12 || year < 1900)
+        {
+            err = "HQ has enabled an invalid exam month/year. Please contact HQ.";
+            return false;
+        }
+        return true;
+    }
+
+    // Pre-fills + locks the dropdowns, enables/disables the Show button.
+    private void ApplyAuthorizedCycle()
+    {
+        int m, y; string err;
+        bool ok;
+        try { ok = GetAuthorizedCycle(out m, out y, out err); }
+        catch (Exception ex) { ok = false; m = 0; y = 0; err = "Could not read HQ authorisation: " + ex.Message; }
+
+        if (ok)
+        {
+            ListItem mi = ddlExamMonth.Items.FindByValue(m.ToString());
+            if (mi == null) { mi = new ListItem(GetExamCycleLabel(m), m.ToString()); ddlExamMonth.Items.Add(mi); }
+            ddlExamMonth.ClearSelection(); mi.Selected = true;
+
+            ListItem yi = ddlExamYear.Items.FindByValue(y.ToString());
+            if (yi == null) { yi = new ListItem(y.ToString(), y.ToString()); ddlExamYear.Items.Add(yi); }
+            ddlExamYear.ClearSelection(); yi.Selected = true;
+
+            lblNoData.Visible = false;
+        }
+        else
+        {
+            lblNoData.Text = Server.HtmlEncode(err);
+            lblNoData.ForeColor = System.Drawing.Color.Red;
+            lblNoData.Visible = true;
+            divGrid.Visible = false;
+        }
+
+        ddlExamMonth.Enabled = false;
+        ddlExamYear.Enabled = false;
+        btnLoad.Enabled = ok;
+    }
+
+    #endregion
 
     #region Lookups
 
@@ -358,8 +435,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             string sql =
                 @"SELECT ISNULL(LTRIM(RTRIM(venue_code)), '') AS venue_code
                   FROM Exam_Venues
-                  WHERE RC_IsActive = 1
-                    AND exam_month = @exam_month
+                  WHERE exam_month = @exam_month        -- inactive venues (RC_IsActive = 0) keep their code
                     AND exam_year  = @exam_year
                     AND Exam_Centre_ID = @exam_centre_id
                     AND ISNULL(venue_code, '') <> ''";
@@ -439,13 +515,11 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     protected void btnLoad_Click(object sender, EventArgs e)
     {
-        int examMonth = Convert.ToInt32(ddlExamMonth.SelectedValue);
-        int examYear = Convert.ToInt32(ddlExamYear.SelectedValue);
-        if (examMonth == 0 || examYear == 0)
+        // Always re-check HQ authorisation on the server (a disabled button can be bypassed)
+        int examMonth, examYear; string authErr;
+        if (!GetAuthorizedCycle(out examMonth, out examYear, out authErr))
         {
-            lblNoData.Text = "Please select Exam Month and Exam Year.";
-            lblNoData.Visible = true;
-            divGrid.Visible = false;
+            ApplyAuthorizedCycle();      // shows the error + disables Show
             return;
         }
         Session["exam_month"] = examMonth;
@@ -498,6 +572,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         {
             divGrid.Visible = true;
             lblNoData.Visible = false;
+            gvCityPreference.AllowPaging = false;
             gvCityPreference.DataSource = dt;
             gvCityPreference.DataBind();
         }
@@ -632,8 +707,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     "LEFT JOIN Location loc ON loc.ID = v.state_id " +
     "LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID " +
     "LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID " +
-    "WHERE 1 = 1 " +
-    "  AND v.exam_month = @exam_month " +
+    "WHERE v.exam_month = @exam_month " +      // RC_IsActive 0 (inactive) venues are listed too - their row is grey
     "  AND v.exam_year = @exam_year " +
     "  AND v.Exam_Centre_ID = @exam_centre_id " +
     "ORDER BY v.venue_id";
@@ -652,10 +726,17 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         // Show venues in the priority saved by "Set Priority" (no priority yet -> last, by venue_id)
         dt = SortByPriority(dt, cityCode);
 
+        // Priority box of the Add Venue form: allowed 1 .. (venues + 1); empty = last
+        int newMax = dt.Rows.Count + 1;
+        rvPriority.MaximumValue = newMax.ToString();
+        rvPriority.ErrorMessage = "Enter a whole number from 1 to " + newMax + ", or leave it empty to put this venue last.";
+        lblPriHint.Text = "Optional: 1 to " + newMax + ". Empty = last (" + newMax.ToString("00") + ").";
+
         if (dt.Rows.Count > 0)
         {
             gvVenues.Visible = true;
             lblNoVenues.Visible = false;
+            gvVenues.AllowPaging = false;   // a theme skin may turn paging on (PageSize 10) - show every venue
             gvVenues.DataSource = dt;
             gvVenues.DataBind();
         }
@@ -1129,7 +1210,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
               FROM Exam_Venues v
               LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID
               LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID
-              WHERE v.venue_id = @venue_id AND v.RC_IsActive = 1", conn))
+              WHERE v.venue_id = @venue_id", conn))
         {
             cmd.Parameters.AddWithValue("@venue_id", venueId);
             conn.Open();
@@ -1239,89 +1320,114 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         }
     }
 
-    private void SetVenueActive(int venueId, int value)
-    {
-        using (SqlConnection conn = new SqlConnection(connStr))
-        using (SqlCommand cmd = new SqlCommand("UPDATE Exam_Venues SET RC_IsActive = @v WHERE Venue_ID = @id", conn))
-        {
-            cmd.Parameters.AddWithValue("@v", value);
-            cmd.Parameters.AddWithValue("@id", venueId);
-            conn.Open();
-            cmd.ExecuteNonQuery();
-        }
-    }
-
-    // Active -> Inactive, or Inactive -> Active (blocked if the venue code is now used by another active venue).
-    private bool ToggleVenueStatus(int venueId, out string msg)
+    // "View by HQ" button = two-way Active / Inactive switch (Exam_Venues.Is_Finalized):
+    //   0 or 1 (Inactive)  -> click -> 2 (Active, HQ can see it)
+    //   2      (Active)    -> click -> back to 1 if the signed PDF exists, otherwise 0 (Inactive)
+    //   3 / 4  (HO already accepted / finalized) and -3 (HO rejected) -> RC cannot change it here.
+    private bool SendToHq(int venueId, out string msg)
     {
         msg = "";
         int active, fin;
         if (!GetVenueState(venueId, out active, out fin)) { msg = "Venue not found."; return false; }
-        if (fin >= 2) { msg = "This venue is already submitted and cannot be changed."; return false; }
+        if (active != 1) { msg = "This venue is Inactive (No). Switch \"Venue Active\" to Yes first."; return false; }
 
-        if (active == 1)
+        if (fin >= 3) { msg = "HO has already accepted / finalized this venue, so its status cannot be changed."; return false; }
+        if (fin < 0) { msg = "HO rejected the consent form. The ES must upload a new signed PDF first."; return false; }
+
+        int rows;
+        if (fin == 2)
         {
-            SetVenueActive(venueId, 0);
-            try { LogVenueAction("VENUE_INACTIVE", venueId, "Active", "Inactive", "Venue made inactive by RC"); } catch { }
-            msg = "Venue marked Inactive.";
+            // ---- Active -> Inactive ----
+            bool pdfExists = false;
+            try { string pp, pn; pdfExists = TryGetConsentPdf(venueId, out pp, out pn) && System.IO.File.Exists(pp); }
+            catch { pdfExists = false; }
+            int backTo = pdfExists ? 1 : 0;
+
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand(
+                "UPDATE Exam_Venues SET Is_Finalized = @to " +
+                "WHERE Venue_ID = @id AND RC_IsActive = 1 AND ISNULL(Is_Finalized, 0) = 2", conn))
+            {
+                cmd.Parameters.AddWithValue("@to", backTo);
+                cmd.Parameters.AddWithValue("@id", venueId);
+                conn.Open();
+                rows = cmd.ExecuteNonQuery();
+            }
+            if (rows == 0) { msg = "Venue could not be updated (its status changed in the meantime)."; return false; }
+
+            // read the value back: what is really stored in Exam_Venues.Is_Finalized
+            int chkActive, chkFin;
+            GetVenueState(venueId, out chkActive, out chkFin);
+            if (chkFin != backTo)
+            {
+                msg = "The update ran, but Exam_Venues.Is_Finalized now holds " + chkFin + " instead of " + backTo +
+                      ". Check the column (it must be INT): run SQL\\05_Is_Finalized_int.sql.";
+                return false;
+            }
+
+            try { LogVenueAction("RC_HQ_INACTIVE", venueId, "2", backTo.ToString(), "RC made the venue Inactive for HQ view"); } catch { }
+            msg = "This venue is now Inactive (hidden from HQ). Saved in Exam_Venues: Is_Finalized = " + chkFin + ".";
             return true;
         }
 
-        int clash;
-        using (SqlConnection conn = new SqlConnection(connStr))
-        using (SqlCommand cmd = new SqlCommand(
-            @"SELECT COUNT(1) FROM Exam_Venues a
-              INNER JOIN Exam_Venues b
-                 ON b.Exam_Centre_ID = a.Exam_Centre_ID AND b.exam_month = a.exam_month AND b.exam_year = a.exam_year
-                AND b.venue_code = a.venue_code AND b.Venue_ID <> a.Venue_ID AND b.RC_IsActive = 1
-              WHERE a.Venue_ID = @id", conn))
-        {
-            cmd.Parameters.AddWithValue("@id", venueId);
-            conn.Open();
-            clash = Convert.ToInt32(cmd.ExecuteScalar());
-        }
-        if (clash > 0)
-        {
-            msg = "Cannot activate: this venue code is already used by another active venue of this city.";
-            return false;
-        }
-
-        SetVenueActive(venueId, 1);
-        try { LogVenueAction("VENUE_ACTIVE", venueId, "Inactive", "Active", "Venue made active by RC"); } catch { }
-        msg = "Venue marked Active.";
-        return true;
-    }
-
-    // RC has downloaded the ES-signed form and clicks Submit -> Is_Finalized = 2.
-    private bool SubmitVenueFinal(int venueId, out string msg)
-    {
-        msg = "";
-        int active, fin;
-        if (!GetVenueState(venueId, out active, out fin)) { msg = "Venue not found."; return false; }
-        if (active != 1) { msg = "An inactive venue cannot be submitted."; return false; }
-        if (fin >= 2) { msg = "This venue is already submitted."; return false; }
-
-        string path, name;
-        bool exists = false;
-        try { exists = TryGetConsentPdf(venueId, out path, out name) && System.IO.File.Exists(path); }
-        catch { exists = false; }
-        if (!exists) { msg = "The signed consent PDF is not available, so the venue cannot be submitted."; return false; }
-
-        int rows;
+        // ---- Inactive (0 or 1) -> Active ----
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(
             "UPDATE Exam_Venues SET Is_Finalized = 2 " +
-            "WHERE Venue_ID = @id AND RC_IsActive = 1 AND ISNULL(Is_Finalized, 0) < 2", conn))
+            "WHERE Venue_ID = @id AND RC_IsActive = 1 AND ISNULL(Is_Finalized, 0) IN (0, 1)", conn))
         {
             cmd.Parameters.AddWithValue("@id", venueId);
             conn.Open();
             rows = cmd.ExecuteNonQuery();
         }
-        if (rows == 0) { msg = "Venue could not be submitted."; return false; }
+        if (rows == 0) { msg = "Venue could not be updated (its status changed in the meantime)."; return false; }
 
-        Session.Remove("dl_" + venueId);
-        try { LogVenueAction("RC_SUBMIT", venueId, fin.ToString(), "2", "Consent form submitted (finalised) by RC"); } catch { }
-        msg = "Consent form submitted. This venue is now final.";
+        // read the value back: what is really stored in Exam_Venues.Is_Finalized
+        int chkActive2, chkFin2;
+        GetVenueState(venueId, out chkActive2, out chkFin2);
+        if (chkFin2 != 2)
+        {
+            msg = "The update ran, but Exam_Venues.Is_Finalized now holds " + chkFin2 + " instead of 2. " +
+                  "The column is probably still BIT (a BIT cannot hold 2): run SQL\\05_Is_Finalized_int.sql.";
+            return false;
+        }
+
+        try { LogVenueAction("RC_VIEW_BY_HQ", venueId, fin.ToString(), "2", "RC made the venue Active for HQ view"); } catch { }
+        msg = "This venue is now Active for HQ view. Saved in Exam_Venues: Is_Finalized = " + chkFin2 + ".";
+        return true;
+    }
+
+    // "Venue Active" column: switches Exam_Venues.RC_IsActive between 1 (Yes, default) and 0 (No = inactive, grey row).
+    // Only this flag changes - Is_Finalized is not touched.
+    private bool ToggleVenueActive(int venueId, out string msg)
+    {
+        msg = "";
+        int current, fin;
+        if (!GetVenueState(venueId, out current, out fin)) { msg = "Venue not found."; return false; }
+
+        int to = current == 1 ? 0 : 1;
+        int rows;
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "UPDATE Exam_Venues SET RC_IsActive = @to WHERE Venue_ID = @id", conn))
+        {
+            cmd.Parameters.AddWithValue("@to", to);
+            cmd.Parameters.AddWithValue("@id", venueId);
+            conn.Open();
+            rows = cmd.ExecuteNonQuery();
+        }
+        if (rows == 0) { msg = "Venue could not be updated."; return false; }
+
+        try
+        {
+            LogVenueAction(to == 0 ? "VENUE_INACTIVE" : "VENUE_ACTIVE", venueId, current.ToString(), to.ToString(),
+                             to == 0 ? "RC made the venue Inactive" : "RC made the venue Active");
+        }
+        catch { }
+
+        msg = to == 0
+            ? "This venue is now Inactive (RC_IsActive = 0). Its row is grey."
+            : "This venue is Active again (RC_IsActive = 1).";
         return true;
     }
 
@@ -1366,49 +1472,51 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         int venueId = Convert.ToInt32(drv["venue_id"]);
         bool isActive = ToInt(drv["is_active"]) == 1;
         int finalized = ToInt(drv["is_finalized"]);   // 0 = not uploaded, 1 = ES uploaded, 2 = RC submitted
-        bool locked = finalized >= 2;
 
-        if (!isActive) e.Row.CssClass = (e.Row.CssClass + " row-inactive").Trim();
+        // Venue Active = Exam_Venues.RC_IsActive: 1 = venue active (default, shows "Yes"), 0 = inactive (shows "No").
+        bool venueActive = isActive;
 
-        // ---- Edit / Send: only for active, not-yet-submitted venues ----
-        LinkButton lnkEdit = e.Row.FindControl("lnkEdit") as LinkButton;
-        if (lnkEdit != null) lnkEdit.Visible = isActive && !locked;
-        LinkButton lnkSendLink = e.Row.FindControl("lnkSendLink") as LinkButton;
-        if (lnkSendLink != null) lnkSendLink.Visible = isActive && !locked;
-
-        // ---- Status: pill shows the state, the button does the opposite action ----
-        //Label lblState = e.Row.FindControl("lblState") as Label;
-        //if (lblState != null)
-        //{
-        //    lblState.Text = isActive ? "Active" : "Inactive";
-        //    lblState.CssClass = "st-pill " + (isActive ? "st-pill-on" : "st-pill-off");
-        //}
-        LinkButton lnkStatus = e.Row.FindControl("lnkStatus") as LinkButton;
-        if (lnkStatus != null)
+        // Row colour:  inactive venue (RC_IsActive = 0)  -> light GREY  (wins over the red)
+        //              "View by HQ" button shows Active (Is_Finalized 2, 3 or 4) -> light red
+        //              otherwise the normal colour.
+        // The colour is also written on each cell itself (inline !important), so the site theme / master page CSS cannot override it.
+        string rowColor = !venueActive ? "#e4e4e4" : (finalized >= 2 ? "#fde7e7" : "");
+        if (rowColor.Length > 0)
         {
-            if (locked)
+            e.Row.CssClass = (e.Row.CssClass + (venueActive ? " row-inactive" : " row-off")).Trim();
+            foreach (TableCell tc in e.Row.Cells)
             {
-                lnkStatus.Visible = false;
-            }
-            else
-            {
-                lnkStatus.Text = isActive ? "Inactive" : "Active";
-                lnkStatus.CssClass = "btn-st " + (isActive ? "btn-st-off" : "btn-st-on");
-                lnkStatus.ToolTip = isActive ? "Make this venue Inactive" : "Make this venue Active again";
-                lnkStatus.OnClientClick = "return confirm('" +
-                    (isActive ? "Make this venue Inactive?" : "Make this venue Active again?") + "');";
+                string st = tc.Attributes["style"];
+                tc.Attributes["style"] = (string.IsNullOrEmpty(st) ? "" : st.TrimEnd().TrimEnd(';') + ";") +
+                                         "background-color:" + rowColor + " !important;" +
+                                         (venueActive ? "" : "color:#6f6f6f;");
             }
         }
 
-        // ---- PDF Download + Submit ----
+        // ---- "Venue Active" column: Yes / No button (click = switch) ----
+        LinkButton lnkActive = e.Row.FindControl("lnkActive") as LinkButton;
+        if (lnkActive != null)
+        {
+            lnkActive.Text = venueActive ? "Yes" : "No";
+            lnkActive.CssClass = venueActive ? "btn-st btn-st-on" : "btn-st btn-st-grey";
+            lnkActive.ToolTip = venueActive ? "Venue is Active. Click to make it Inactive" : "Venue is Inactive. Click to make it Active";
+            lnkActive.OnClientClick = venueActive
+                ? "return confirm('Make this venue Inactive? Its row will turn grey.');"
+                : "return confirm('Make this venue Active again?');";
+        }
+
+        // ---- Edit / Send: always shown ----
+        LinkButton lnkEdit = e.Row.FindControl("lnkEdit") as LinkButton;
+        if (lnkEdit != null) lnkEdit.Visible = true;          // always shown, Active or Inactive
+        LinkButton lnkSendLink = e.Row.FindControl("lnkSendLink") as LinkButton;
+        if (lnkSendLink != null) lnkSendLink.Visible = true;  // always shown, Active or Inactive
+
+        // ---- PDF Download ----
         LinkButton lnkPdf = e.Row.FindControl("lnkPdf") as LinkButton;
         ImageButton imgPdf = e.Row.FindControl("imgPdf") as ImageButton;
         Label lblPdfNA = e.Row.FindControl("lblPdfNA") as Label;
-        LinkButton lnkSubmit = e.Row.FindControl("lnkSubmitFinal") as LinkButton;
-        Label lblSubmitted = e.Row.FindControl("lblSubmitted") as Label;
 
         bool hasPdf = false;
-        if (isActive)
         {
             string pdfPath = BuildConsentPdfPath(
                 drv["pdf_year"], drv["pdf_month"], drv["pdf_rc_name"], drv["pdf_city_code"],
@@ -1430,22 +1538,54 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         if (imgPdf != null) imgPdf.Visible = hasPdf;
         if (lblPdfNA != null) lblPdfNA.Visible = !hasPdf;
 
-        // Submit: appears once the RC has downloaded the form (button is revealed by JS on click,
-        // and stays visible after a postback because of the session flag).
-        if (lnkSubmit != null)
+        // ---- View by HQ: two-way Active / Inactive button ----
+        //   Is_Finalized 0 / 1 : red  "Inactive" -> click makes it Active   (2)
+        //   Is_Finalized 2     : green "Active"  -> click makes it Inactive (1, or 0 when there is no PDF)
+        //   Is_Finalized 3 / 4 : green "Active", locked - HO has already accepted / finalized it
+        //   Is_Finalized -3    : red "Inactive", locked - HO rejected it, the ES must upload a new PDF
+        LinkButton lnkStatus = e.Row.FindControl("lnkStatus") as LinkButton;
+        if (lnkStatus != null)
         {
-            bool canSubmit = hasPdf && finalized < 2;
-            lnkSubmit.Visible = canSubmit;
-            if (canSubmit && Session["dl_" + venueId] == null)
-                lnkSubmit.Style["display"] = "none";
+            if (finalized >= 3)
+            {
+                lnkStatus.Text = "Active";
+                lnkStatus.CssClass = "btn-st btn-st-on btn-st-done";
+                lnkStatus.ToolTip = "HO has already accepted / finalized this venue";
+                lnkStatus.Enabled = false;
+            }
+            else if (finalized == 2)
+            {
+                lnkStatus.Text = "Active";
+                lnkStatus.CssClass = "btn-st btn-st-on";
+                lnkStatus.ToolTip = "Visible to HQ. Click to make it Inactive";
+                lnkStatus.Enabled = true;
+                lnkStatus.OnClientClick = "return confirm('Make this venue Inactive? HQ will no longer see it.');";
+            }
+            else if (finalized < 0)
+            {
+                lnkStatus.Text = "Inactive";
+                lnkStatus.CssClass = "btn-st btn-st-off";
+                lnkStatus.ToolTip = "HO rejected the consent form. The ES must upload a new signed PDF";
+                lnkStatus.Enabled = false;
+            }
+            else
+            {
+                lnkStatus.Text = "Inactive";
+                lnkStatus.CssClass = "btn-st btn-st-off";
+                lnkStatus.Enabled = true;
+                lnkStatus.ToolTip = "Click to make it Active for HQ";
+                lnkStatus.OnClientClick = hasPdf
+                    ? "return confirm('Have you downloaded and reviewed the signed PDF? OK will make this venue Active for HQ.');"
+                    : "return confirm('The signed consent PDF is not uploaded yet. Make this venue Active for HQ anyway?');";
+            }
         }
-        if (lblSubmitted != null) lblSubmitted.Visible = locked;
+
     }
 
     protected void gvVenues_RowCommand(object sender, GridViewCommandEventArgs e)
     {
-        if (e.CommandName != "EditVenue" && e.CommandName != "ToggleStatus" && e.CommandName != "SendLink" &&
-            e.CommandName != "DownloadPdf" && e.CommandName != "SubmitFinal")
+        if (e.CommandName != "EditVenue" && e.CommandName != "ViewByHQ" && e.CommandName != "SendLink" &&
+            e.CommandName != "DownloadPdf" && e.CommandName != "ToggleActive")
             return;
 
         int rowIndex;
@@ -1462,25 +1602,15 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             return;
         }
 
-        if (e.CommandName == "SubmitFinal")
-        {
-            string submitMsg;
-            bool submitOk = SubmitVenueFinal(venueId, out submitMsg);
-            BindVenues();
-            phVenuePanel.Visible = true;
-            ShowRowMessage(submitMsg, submitOk);
-            return;
-        }
-
         if (e.CommandName == "SendLink")
         {
             int sendActive, sendFin;
             GetVenueState(venueId, out sendActive, out sendFin);
-            if (sendActive != 1 || sendFin >= 2)
+            if (sendActive != 1)
             {
                 BindVenues();
                 phVenuePanel.Visible = true;
-                ShowRowMessage("The consent link cannot be sent for an inactive or already submitted venue.", false);
+                ShowRowMessage("The consent link cannot be sent for an Inactive venue. Switch \"Venue Active\" to Yes first.", false);
                 return;
             }
             SendConsentLinkToEsAndRc(venueId);
@@ -1491,15 +1621,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
         if (e.CommandName == "EditVenue")
         {
-            int editActive, editFin;
-            GetVenueState(venueId, out editActive, out editFin);
-            if (editActive != 1 || editFin >= 2)
-            {
-                BindVenues();
-                phVenuePanel.Visible = true;
-                ShowRowMessage("An inactive or already submitted venue cannot be edited.", false);
-                return;
-            }
             int loadedStateId = 0;
             int loadedDistrictId = 0;
 
@@ -1507,7 +1628,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             {
                 string sql =
                     @"SELECT es_name, es_phone, es_mail, venue_name, district_name, state_id, Tent_Capacity,
-                             district_id, venue_code, exam_centre_type_id, exam_centre_for_id
+                             district_id, venue_code, exam_centre_type_id, exam_centre_for_id, pref_id
                       FROM Exam_Venues WHERE venue_id = @venue_id";
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
@@ -1526,6 +1647,11 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                             txtVenueCode.Enabled = false;
                             hdnVenueId.Value = venueId.ToString();
                             litFormTitle.Text = "Edit Venue";
+                            // priority of an existing venue is changed with "Set Priority", so it is only shown here
+                            int curPri = ParsePriority(rdr["pref_id"] == DBNull.Value ? "" : rdr["pref_id"].ToString(),
+                                hdnCityCode != null ? hdnCityCode.Value : "");
+                            txtPriority.Text = curPri == int.MaxValue ? "" : curPri.ToString();
+                            txtPriority.Enabled = false;
 
                             if (rdr["state_id"] != DBNull.Value)
                                 int.TryParse(rdr["state_id"].ToString(), out loadedStateId);
@@ -1562,10 +1688,20 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
             phVenuePanel.Visible = true;
         }
-        else if (e.CommandName == "ToggleStatus")
+        else if (e.CommandName == "ToggleActive")
+        {
+            string actMsg;
+            bool actOk = ToggleVenueActive(venueId, out actMsg);
+            BindVenues();
+            string actCity = hdnCityCode != null ? hdnCityCode.Value : lblActiveCityCode.Text.Trim();
+            SetVenueCodeTextBox(actCity);
+            phVenuePanel.Visible = true;
+            ShowRowMessage(actMsg, actOk);
+        }
+        else if (e.CommandName == "ViewByHQ")
         {
             string toggleMsg;
-            bool toggleOk = ToggleVenueStatus(venueId, out toggleMsg);
+            bool toggleOk = SendToHq(venueId, out toggleMsg);
             BindVenues();
             string cityCode = hdnCityCode != null ? hdnCityCode.Value : lblActiveCityCode.Text.Trim();
             SetVenueCodeTextBox(cityCode);
@@ -1620,6 +1756,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         {
             gvPrevCentres.Visible = true;
             lblNoPrevCentres.Visible = false;
+            gvPrevCentres.AllowPaging = false;
             gvPrevCentres.DataSource = dt;
             gvPrevCentres.DataBind();
         }
@@ -1709,6 +1846,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         hdnPrefId.Value = prefId.ToString();
         hdnVenueId.Value = "0";
         litFormTitle.Text = "Add Venue";
+        txtPriority.Text = "";
+        txtPriority.Enabled = true;
         SetVenueCodeTextBox(lblPrevCityCode.Text.Trim());
         BindVenues();
         phPrevCentresPanel.Visible = false;
@@ -1717,6 +1856,12 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     protected void btnSaveVenue_Click(object sender, EventArgs e)
     {
+        if (!Page.IsValid)
+        {
+            BindVenues();
+            phVenuePanel.Visible = true;
+            return;
+        }
         int prefId;
         if (!int.TryParse(hdnPrefId.Value, out prefId)) return;
 
@@ -1776,6 +1921,31 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             lblNoData.Visible = true;
             phVenuePanel.Visible = true;
             return;
+        }
+
+        // ---- Priority typed by the RC (new venue only). Empty = last priority. ----
+        int reqPriority = 0;
+        if (venueId == 0)
+        {
+            string priText = txtPriority.Text.Trim();
+            if (priText.Length > 0)
+            {
+                int maxPos = GetPriorityVenues(cityCode, examMonth, examYear).Rows.Count + 1;
+                string priErr = "";
+                if (!int.TryParse(priText, out reqPriority) || reqPriority < 1)
+                    priErr = "Priority must be a whole number of 1 or more. Leave it empty to put the venue last.";
+                else if (reqPriority > maxPos)
+                    priErr = "Priority can be from 1 to " + maxPos + ". Leave it empty to put the venue last.";
+                else if (IsSittingFrozen(examMonth, examYear))
+                    priErr = "This exam sitting is frozen by HO, so a priority cannot be set. Leave the Priority box empty.";
+                if (priErr.Length > 0)
+                {
+                    BindVenues();
+                    phVenuePanel.Visible = true;
+                    ShowRowMessage(priErr, false);
+                    return;
+                }
+            }
         }
 
         string rcCode = GetRcCodeByUserId(loginUserNo);
@@ -1841,13 +2011,13 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                     sql = @"INSERT INTO Exam_Venues
                 (venue_id, pref_id, es_name, es_phone, es_mail, venue_name, district_name, district_id, state_id,
                  Tent_Capacity, venue_code, exam_centre_type_id, exam_centre_for_id,
-                 exam_month, exam_year, RC_IsActive, created_by, Exam_Centre_ID, Rc_ID, City)
+                 exam_month, exam_year, RC_IsActive, created_by, Exam_Centre_ID, Rc_ID, City, Is_Finalized)
                 VALUES
                 (
                     (SELECT ISNULL(MAX(venue_id), 0) + 1 FROM Exam_Venues WITH (UPDLOCK, HOLDLOCK)),
                     @pref_id, @es_name, @es_phone, @es_mail, @centre_name, @district_name, @district_id, @state_id,
                     @capacity, @venue_code, @exam_centre_type_id, @exam_centre_for_id,
-                    @exam_month, @exam_year, 1, @created_by, @exam_centre_id, @regional_center_id, @city
+                    @exam_month, @exam_year, 1, @created_by, @exam_centre_id, @regional_center_id, @city, 0
                 )";
                 }
 
@@ -1931,6 +2101,14 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             }
         }
 
+        // Place the new venue at the typed priority (empty = last) and renumber the other venues of this city.
+        int finalPriority = 0;
+        if (venueId == 0 && venueIdForLink > 0)
+        {
+            try { finalPriority = ApplyNewVenuePriority(cityCode, examCentreId.Value, examMonth, examYear, venueIdForLink, reqPriority); }
+            catch { finalPriority = 0; }
+        }
+
         string token = EncryptDecrypt.EncryptString(venueIdForLink.ToString());
         string urlToken = HttpUtility.UrlEncode(token);
         string consentLink = Request.Url.GetLeftPart(UriPartial.Authority)
@@ -1953,6 +2131,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         BindVenues();
         BindCityPreferenceGrid(examMonth, examYear);
         phVenuePanel.Visible = true;
+        if (finalPriority > 0)
+            ShowRowMessage("Venue saved. Priority " + finalPriority.ToString("00") + " is set.", true);
     }
 
     #region Venue priority (Exam_Venues.Pref_Id = city code + 2-digit priority, e.g. HKEKD01)
@@ -1992,6 +2172,66 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             res.Rows.Add(nr);
         }
         return res;
+    }
+
+    // Puts the new venue at position reqPos (0 or too big = last) among the active venues of the city
+    // and renumbers all of them: Pref_Id = city code + 2-digit priority. Returns the final position (0 = nothing done).
+    private int ApplyNewVenuePriority(string cityCode, int examCentreId, int examMonth, int examYear, int newVenueId, int reqPos)
+    {
+        if (IsSittingFrozen(examMonth, examYear)) return 0;
+
+        DataTable dt = GetPriorityVenues(cityCode, examMonth, examYear);   // active venues of this city + sitting
+        List<DataRow> rows = new List<DataRow>();
+        foreach (DataRow dr in dt.Rows) rows.Add(dr);
+        rows.Sort(delegate (DataRow x, DataRow y)
+        {
+            int px = ParsePriority(Convert.ToString(x["pref_id"]), cityCode);
+            int py = ParsePriority(Convert.ToString(y["pref_id"]), cityCode);
+            if (px != py) return px.CompareTo(py);
+            return Convert.ToInt32(x["venue_id"]).CompareTo(Convert.ToInt32(y["venue_id"]));
+        });
+
+        DataRow newRow = null;
+        foreach (DataRow r in rows)
+            if (Convert.ToInt32(r["venue_id"]) == newVenueId) { newRow = r; break; }
+        if (newRow == null) return 0;
+
+        rows.Remove(newRow);
+        int index = (reqPos < 1 || reqPos > rows.Count + 1) ? rows.Count : reqPos - 1;   // empty -> last
+        rows.Insert(index, newRow);
+
+        List<string[]> changes = new List<string[]>();   // venueId, old, new
+        using (SqlConnection conn = new SqlConnection(connStr))
+        {
+            conn.Open();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                string oldPref = Convert.ToString(rows[i]["pref_id"]).Trim();
+                string newPref = cityCode + (i + 1).ToString("00");
+                if (string.Equals(oldPref, newPref, StringComparison.OrdinalIgnoreCase)) continue;
+
+                using (SqlCommand cmd = new SqlCommand(
+                    "UPDATE Exam_Venues SET Pref_Id = @pref " +
+                    "WHERE venue_id = @venue_id AND Exam_Centre_ID = @centre " +
+                    "  AND exam_month = @m AND exam_year = @y AND RC_IsActive = 1", conn))
+                {
+                    cmd.Parameters.AddWithValue("@pref", newPref);
+                    cmd.Parameters.AddWithValue("@venue_id", Convert.ToInt32(rows[i]["venue_id"]));
+                    cmd.Parameters.AddWithValue("@centre", examCentreId);
+                    cmd.Parameters.AddWithValue("@m", examMonth);
+                    cmd.Parameters.AddWithValue("@y", examYear);
+                    if (cmd.ExecuteNonQuery() > 0)
+                        changes.Add(new string[] { Convert.ToString(rows[i]["venue_id"]), oldPref.Length == 0 ? "-" : oldPref, newPref });
+                }
+            }
+        }
+
+        foreach (string[] ch in changes)
+        {
+            try { LogPriorityHistory(int.Parse(ch[0]), ch[1], ch[2], examCentreId, examMonth, examYear); }
+            catch { /* history must never block saving */ }
+        }
+        return index + 1;
     }
 
     // Same rule as the HO page: frozen when OABC_History has a FREEZE_CONFIRM row for the sitting.
@@ -2264,6 +2504,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         txtEsMail.Text = "";
         txtCentreName.Text = "";
         txtCapacity.Text = "";
+        txtPriority.Text = "";
+        txtPriority.Enabled = true;
         hdnVenueId.Value = "0";
         litFormTitle.Text = "Add Venue";
 

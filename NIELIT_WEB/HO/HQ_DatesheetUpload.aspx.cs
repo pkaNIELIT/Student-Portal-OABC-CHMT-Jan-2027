@@ -58,7 +58,7 @@ public partial class HQ_DatesheetUpload : BasePage
 
         if (dt.Rows.Count == 0)
         {
-            lblStatus.Text = "RC venue entry: <span class='off'>NOT enabled</span> for " + period + ".";
+            lblStatus.Text = "RC venue entry: <span class='off'>NOT ENABLED</span> for " + period + ".";
             return;
         }
 

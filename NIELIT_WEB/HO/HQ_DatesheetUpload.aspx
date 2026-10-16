@@ -63,7 +63,7 @@
         <b>Note:</b> This page is for HQ to authorize Regional Centers to start finding venues for the exam cycle below.
         For more details, click on this
         <asp:HyperLink ID="lnkDatesheetPdf" runat="server" Target="_blank"
-            NavigateUrl="~/Documents/InstructionManual.pdf">Instruction Manual</asp:HyperLink>.
+            NavigateUrl="~/Documents/InstructionManual.pdf">PDF Link </asp:HyperLink>.
     </div>
 
     <%-- 2. Levels (Course_ID 1, 2, 3, 4, 1213) - permanently ticked and locked --%>

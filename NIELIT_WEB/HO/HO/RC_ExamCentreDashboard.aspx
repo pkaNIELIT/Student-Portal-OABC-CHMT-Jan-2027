@@ -17,29 +17,59 @@
 <asp:Content ID="Content5" ContentPlaceHolderID="cphContents" runat="Server">
 
     <script type="text/javascript" language="javascript">
-        function copyConsentLink(btn) {
+        // ---- consent-link popup ----
+        function getConsentBox() {
             var boxes = document.querySelectorAll("input[id$='txtConsentLink']");
-            if (boxes.length === 0) return;
-            var input = boxes[0];
-            input.select();
-            input.setSelectionRange(0, 99999);
-            navigator.clipboard.writeText(input.value).then(function () {
-                var statusLabels = document.querySelectorAll("span[id$='lblCopyStatus']");
-                if (statusLabels.length > 0) { statusLabels[0].style.display = 'block'; }
-            });
+            return boxes.length > 0 ? boxes[0] : null;
         }
+        function showConsentToast(text) {
+            var t = document.createElement('div');
+            t.textContent = text;
+            t.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:10001;' +
+                'background:#2e7d32;color:#fff;padding:10px 22px;border-radius:4px;font:bold 13px Arial,sans-serif;' +
+                'box-shadow:0 4px 14px rgba(0,0,0,.3);';
+            document.body.appendChild(t);
+            setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2200);
+        }
+        // Copy Link: copies the URL to the clipboard, then the popup closes.
+        function copyConsentLink(btn) {
+            var input = getConsentBox();
+            if (!input) return;
+            var url = input.value;
+
+            function done() { closeConsentModal(); showConsentToast('Link copied to clipboard.'); }
+            function fallback() {
+                // older browsers / plain http (navigator.clipboard needs https)
+                input.removeAttribute('readonly');
+                input.focus();
+                input.select();
+                input.setSelectionRange(0, 99999);
+                var ok = false;
+                try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+                input.setAttribute('readonly', 'readonly');
+                if (ok) done(); else alert('Could not copy automatically. Please select the link and press Ctrl+C.');
+            }
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(url).then(done, fallback);
+            } else {
+                fallback();
+            }
+        }
+        // Open Link: opens the consent form link in a new tab.
+        function openConsentLink() {
+            var input = getConsentBox();
+            if (!input || !input.value) return;
+            window.open(input.value, '_blank', 'noopener');
+        }
+        // Show the popup: it is moved to <body> (so no parent element can push it away from the screen)
+        // and the page scrolls to the top, so the person sees it straight after "Save Venue".
         function showConsentModal() {
-            document.getElementById('consentOverlay').style.display = 'block';
-        }
-        // After the RC clicks the PDF download, reveal the Submit button of that row
-        function showSubmit(el) {
-            setTimeout(function () {
-                var td = el.closest ? el.closest('td') : null;
-                if (!td) return;
-                var b = td.querySelectorAll('a.btn-submit');
-                for (var i = 0; i < b.length; i++) b[i].style.display = 'block';
-            }, 400);
-            return true;
+            var o = document.getElementById('consentOverlay');
+            if (!o) return;
+            if (o.parentNode !== document.body) document.body.appendChild(o);
+            window.scrollTo(0, 0);
+            o.style.display = 'block';
         }
         // Loader while the e-mail / SMS is being sent (the page reloads when the postback finishes)
         function showLoader(text) {
@@ -55,15 +85,16 @@
             return true;
         }
         function closeConsentModal() {
-            document.getElementById('consentOverlay').style.display = 'none';
+            var o = document.getElementById('consentOverlay');
+            if (o) o.style.display = 'none';
         }
-        window.onload = function () {
+        window.addEventListener('load', function () {
             var flagBoxes = document.querySelectorAll("input[id$='hdnShowConsentPopup']");
             if (flagBoxes.length > 0 && flagBoxes[0].value === '1') {
                 showConsentModal();
                 flagBoxes[0].value = '0';
             }
-        };
+        });
     </script>
 
     <style type="text/css">
@@ -196,6 +227,19 @@
 
         /* ---- consent-link popup ---- */
         #consentOverlay > div { border-top: 4px solid #2a5d86; box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+        /* the popup is moved to <body> when shown, so it is styled here and not through .rcx */
+        #consentOverlay { overflow-y: auto; }
+        #consentOverlay input[type="button"] {
+            padding: 7px 18px; border: 1px solid #0e3556; border-radius: 3px; cursor: pointer; font-size: 13px; font-weight: bold;
+            color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.35); background: linear-gradient(#8fb4d3, #2a5d86); }
+        #consentOverlay input[type="button"]:hover { background: linear-gradient(#7aa6c9, #1f4d75); }
+        #consentOverlay input[value="Close"] { color: #14344f; text-shadow: none; border-color: #9aaebf; background: linear-gradient(#f7fafc, #d3dde6); }
+        /* link box: fixed inside the popup (the theme skin "txt756" made it 756px wide and pushed it outside) */
+        #consentOverlay input.consent-url {
+            display: block; width: 100%; max-width: 100%; box-sizing: border-box; margin: 0;
+            padding: 7px 8px; border: 1px solid #9aaebf; border-radius: 3px; background: #f4f8fb; color: #12304d;
+            font: 12px Arial, Helvetica, sans-serif; text-overflow: ellipsis; }
+        #consentOverlay .rc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
         /* ---- venue priority (drag & drop / swap) ---- */
         .pri-hint { margin: 8px 0; color: #555; }
@@ -237,7 +281,9 @@
         .rcx .t-venues td a.btn-st:hover { filter: brightness(1.1); transform: translateY(-1px); color: #fff !important; }
         .rcx .t-venues td a.btn-st-off { background: linear-gradient(#e25555, #b71c1c); border: 1px solid #8e1414; }
         .rcx .t-venues td a.btn-st-on  { background: linear-gradient(#4caf50, #2e7d32); border: 1px solid #1f5a22; }
-        .rcx table.sample2 tr.row-inactive td { background: #f6ecec !important; color: #7a6a6a; }
+        .rcx .t-venues td a.btn-st-grey { background: linear-gradient(#a3a3a3, #6b6b6b); border: 1px solid #505050; }
+        .rcx table.sample2 tr.row-inactive td { background: #fde7e7 !important; }
+        .rcx table.sample2 tr.row-off td { background: #e4e4e4 !important; color: #6f6f6f; }
         .rcx .t-venues td a.btn-edit { }
 
         /* ---- Submit (final) button + Submitted badge ---- */
@@ -282,6 +328,12 @@
         #sendLoader .spin { width: 42px; height: 42px; margin: 0 auto 12px; border: 5px solid #d3dde6;
                             border-top-color: #2a5d86; border-radius: 50%; animation: rcspin .9s linear infinite; }
         @keyframes rcspin { to { transform: rotate(360deg); } }
+
+        /* ---- View by HQ button states ---- */
+        .rcx .t-venues td a.btn-st.aspNetDisabled { opacity: .55; cursor: not-allowed; pointer-events: none; }
+        .rcx .t-venues td a.btn-st.btn-st-done { opacity: 1; cursor: default; }
+
+        .rcx .pri-field-hint { display: block; margin-top: 3px; font-size: 11.5px; color: #5c7690; }
     </style>
 
     <div class="rcx">
@@ -289,9 +341,9 @@
     <ul class="rc-steps">
         <li>Choose Exam Month and Exam Year, then click Show</li>
         <li>Click View / Add Venues for your city</li>
-        <li>Fill in the venue details and click Save Venue</li>
+        <li>Fill in the venue details (enter a Priority number, or leave it empty to put the venue last) and click Save Venue</li>
         <li>Click Send to email the consent link and OTP to the ES</li>
-        <li>When the ES has uploaded the signed form, download it from PDF Download, then click Submit to finalise the venue</li>
+        <li>When the ES has uploaded the signed form, download and review it from PDF Download, then click View by HQ (Inactive) to send it to HQ</li>
     </ul>
 
     <div class="rc-filter">
@@ -317,7 +369,7 @@
     <asp:Label ID="lblNoData" runat="server" SkinID="CaptionLabel" Text="No city preference data found for this RC." Visible="false" />
 
     <div id="divGrid" runat="server" class="table-scroll t-city">
-        <asp:GridView ID="gvCityPreference" runat="server" AutoGenerateColumns="false"
+        <asp:GridView ID="gvCityPreference" runat="server" AutoGenerateColumns="false" AllowPaging="false"
             CssClass="sample2 gv-city" Width="100%" DataKeyNames="pref_id"
             OnRowCommand="gvCityPreference_RowCommand"
             OnRowDataBound="gvCityPreference_RowDataBound">
@@ -367,7 +419,7 @@
                     <asp:Label ID="lblPrevCityCode" runat="server" SkinID="CaptionLabel" /></div>
 
         <div class="table-scroll t-prev">
-        <asp:GridView ID="gvPrevCentres" runat="server" AutoGenerateColumns="false"
+        <asp:GridView ID="gvPrevCentres" runat="server" AutoGenerateColumns="false" AllowPaging="false"
             CssClass="sample2 gv-prev" Width="100%" DataKeyNames="venue_id"
             OnRowCommand="gvPrevCentres_RowCommand"
             OnRowDataBound="gvPrevCentres_RowDataBound">
@@ -423,7 +475,7 @@
         <asp:Label ID="lblSendLinkMsg" runat="server" SkinID="CaptionLabel"
     Font-Bold="true" Visible="false" />
   <div class="table-scroll t-venues">
-  <asp:GridView ID="gvVenues" runat="server" AutoGenerateColumns="false"
+  <asp:GridView ID="gvVenues" runat="server" AutoGenerateColumns="false" AllowPaging="false"
     CssClass="sample2 gv-venues" Width="100%" DataKeyNames="venue_id"
     OnRowCommand="gvVenues_RowCommand"
     OnRowDataBound="gvVenues_RowDataBound">
@@ -480,28 +532,40 @@
             </ItemTemplate>
         </asp:TemplateField>
 
-        <%-- Status: shows the state as a pill, and ONE button for the opposite action:
-             venue Active   -> red "Inactive" button
-             venue Inactive -> green "Active" button --%>
-        <asp:TemplateField HeaderText="Status"
-            ItemStyle-Width="8%" HeaderStyle-Width="8%"
+        <%-- Venue Active: Exam_Venues.RC_IsActive = 1 shows "Yes" (default), RC_IsActive = 0 shows "No" and the row turns grey.
+             Click the button to switch. Only the RC_IsActive flag changes. --%>
+        <asp:TemplateField HeaderText="Venue Active"
+            ItemStyle-Width="7%" HeaderStyle-Width="7%"
             ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
             <ItemTemplate>
-                <asp:Label ID="lblState" runat="server" />
-                <asp:LinkButton ID="lnkStatus" runat="server"
-                    CommandName="ToggleStatus" CommandArgument='<%# Container.DataItemIndex %>'
+                <asp:LinkButton ID="lnkActive" runat="server"
+                    CommandName="ToggleActive" CommandArgument='<%# Container.DataItemIndex %>'
                     CausesValidation="false" />
             </ItemTemplate>
         </asp:TemplateField>
 
-        <asp:TemplateField HeaderText="Send Link via (SMS/EMAIL)"
+        <%-- View by HQ (two-way button):  Is_Finalized 0/1 = red "Inactive" -> click = Active (2)
+                                      Is_Finalized 2   = green "Active"  -> click = Inactive (1, or 0 without PDF)
+                                      3 / 4 / -3 = set by HO, locked here --%>
+        <asp:TemplateField HeaderText="View by HQ"
+            ItemStyle-Width="8%" HeaderStyle-Width="8%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
+            ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
+            <ItemTemplate>
+                <asp:LinkButton ID="lnkStatus" runat="server"
+                    CommandName="ViewByHQ" CommandArgument='<%# Container.DataItemIndex %>'
+                    CausesValidation="false" />
+            </ItemTemplate>
+        </asp:TemplateField>
+
+        <asp:TemplateField HeaderText="Send"
             ItemStyle-Width="6%" HeaderStyle-Width="6%"
             ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
             <ItemTemplate>
                 <asp:LinkButton ID="lnkSendLink" runat="server"
-                    Text="Send Link"
+                    Text="Send"
                     CssClass="lnkSendLink"
                     CommandName="SendLink"
                     CommandArgument='<%# Container.DataItemIndex %>'
@@ -523,21 +587,13 @@
                         AlternateText="PDF" ToolTip="Download signed consent PDF"
                         CommandName="DownloadPdf"
                         CommandArgument='<%# Container.DataItemIndex %>'
-                        OnClientClick="return showSubmit(this);"
                         CausesValidation="false" Visible="false" />
                     <asp:LinkButton ID="lnkPdf" runat="server" Text="Download"
                         CommandName="DownloadPdf"
                         CommandArgument='<%# Container.DataItemIndex %>'
-                        OnClientClick="return showSubmit(this);"
                         CausesValidation="false" Visible="false" />
                 </span>
                 <asp:Label ID="lblPdfNA" runat="server" Text="Not available" CssClass="pdf-na" />
-                <asp:LinkButton ID="lnkSubmitFinal" runat="server" Text="Submit"
-                    CssClass="btn-submit" ToolTip="Finalise this venue (cannot be changed afterwards)"
-                    CommandName="SubmitFinal" CommandArgument='<%# Container.DataItemIndex %>'
-                    OnClientClick="return confirm('Submit this venue as final? It cannot be edited after submission.');"
-                    CausesValidation="false" Visible="false" />
-                <asp:Label ID="lblSubmitted" runat="server" Text="Submitted" CssClass="pdf-done" Visible="false" />
             </ItemTemplate>
         </asp:TemplateField>
 
@@ -615,6 +671,17 @@
             <div class="field">
                 <asp:Label ID="Label12" runat="server" SkinID="CaptionLabel" Text="Venue Code" />
                 <asp:TextBox ID="txtVenueCode" runat="server" MaxLength="200" SkinID="txt248" Enabled="false" />
+            </div>
+
+            <div class="field">
+                <asp:Label ID="Label16" runat="server" SkinID="CaptionLabel" Text="Priority" />
+                <asp:TextBox ID="txtPriority" runat="server" MaxLength="3" SkinID="txt248"
+                    onkeypress="return event.charCode >= 48 &amp;&amp; event.charCode &lt;= 57;" />
+                <asp:Label ID="lblPriHint" runat="server" CssClass="pri-field-hint" />
+                <asp:RangeValidator ID="rvPriority" runat="server" ControlToValidate="txtPriority"
+                    Type="Integer" MinimumValue="1" MaximumValue="999"
+                    ErrorMessage="Enter a whole number of 1 or more, or leave it empty to put this venue last."
+                    CssClass="error" Display="Dynamic" ValidationGroup="VenueForm" />
             </div>
 
             <div class="field">
@@ -765,14 +832,15 @@
     </div>
 
     <div id="consentOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.45); z-index:9999;">
-        <div style="background:#fff; max-width:460px; width:90%; margin:100px auto; padding:20px; border-radius:4px;">
+        <div style="background:#fff; max-width:460px; width:90%; margin:60px auto 0; padding:20px; border-radius:4px;">
             <asp:Label ID="Label10" runat="server" SkinID="CaptionLabel" Text="Venue Saved" Font-Bold="true" /><br /><br />
             <asp:Label ID="Label11" runat="server" SkinID="CaptionLabel" Text="Copy this consent form link and send it to the concerned ES:" /><br /><br />
-            <asp:TextBox ID="txtConsentLink" runat="server" ReadOnly="true" SkinID="txt756" Width="70%" />
-            <input type="button" value="Copy Link" onclick="copyConsentLink(this);" />
-            <br />
+            <asp:TextBox ID="txtConsentLink" runat="server" ReadOnly="true" EnableTheming="false" CssClass="consent-url" />
+            <br /><br />
             <asp:Label ID="lblCopyStatus" runat="server" SkinID="CaptionLabel" Text="Link copied to clipboard." Visible="false" />
-            <div class="rc-actions">
+            <div class="rc-actions" style="justify-content:flex-start;">
+                <input type="button" value="Copy Link" onclick="copyConsentLink(this);" />
+                <input type="button" value="Open Link" onclick="openConsentLink();" />
                 <input type="button" value="Close" onclick="closeConsentModal();" />
             </div>
         </div>
