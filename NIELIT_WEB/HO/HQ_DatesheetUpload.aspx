@@ -113,17 +113,11 @@
         <div class="cx-box">
             <div class="cx-head">Caution</div>
             <div class="cx-body">
-                You are about to enable the Regional Centre (RC) to identify and submit examination venue details for the selected courses under the July 2026 Examination Cycle.
-
-                Please verify the examination cycle and selected courses carefully before proceeding.
-
-                Click OK to confirm and enable the RC to find examination venues for the selected courses.
-
-                Click Clear to clear your current selection.
-
-                Click Cancel if the examination cycle or course selection is incorrect. In this case, contact the concerned official and request them to declare the results and publish them on the Student Portal. Once the results are published, the next examination cycle will be made available.
-
-                Proceed only after verifying that the July 2026 cycle is the correct examination cycle for the selected courses.
+            You are about to open the  <span class="highlight-cycle">JANUARY 2027</span> Exam Cycle for the selected courses and enable the Regional Centre (RC) to find examination venues.
+            <br /><br />  
+            Click OK to proceed.
+            <br /><br />
+            Click Clear if you want to clear the current selection.
             </div>
             <div class="cx-foot">
                 <asp:Button ID="btnOk" runat="server" Text="OK" CssClass="cx-btn"
