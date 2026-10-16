@@ -63,7 +63,7 @@
         <b>Note:</b> This page is for HQ to authorize Regional Centers to start finding venues for the exam cycle below.
         For more details, click on this
         <asp:HyperLink ID="lnkDatesheetPdf" runat="server" Target="_blank"
-            NavigateUrl="~/Documents/InstructionManual.pdf">PDF Link </asp:HyperLink>.
+            NavigateUrl="~D:\Student Portal OABC CHMT Jan 2027\NIELIT_WEB\download\HQ_Complete_User_Manual.pdf">PDF Link </asp:HyperLink>.
     </div>
 
     <%-- 2. Levels (Course_ID 1, 2, 3, 4, 1213) - permanently ticked and locked --%>
@@ -114,9 +114,9 @@
             <div class="cx-head">Caution</div>
             <div class="cx-body">
             You are about to open the  <span class="highlight-cycle">JANUARY 2027</span> Exam Cycle for the selected courses and enable the Regional Centre (RC) to find examination venues.
-            <br /><br />  
+            <br />
             Click OK to proceed.
-            <br /><br />
+            <br />
             Click Clear if you want to clear the current selection.
             </div>
             <div class="cx-foot">
