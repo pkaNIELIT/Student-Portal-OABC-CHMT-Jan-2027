@@ -8,6 +8,8 @@ using System.Web.UI.WebControls;
 /// HQ: enable the date sheet / RC venue entry for the fixed cycle (January 2027) for all levels.
 /// Saves to HQ_Approval with usp_HQ_Set_Approval; reads it back with usp_HQ_Get_Approval.
 /// Exam Month, Exam Year, Last Cycle (4) and all level ticks are fixed and cannot be changed from the UI.
+/// The Enable button is controlled from HQ_DatesheetControl: it works only when HQ_PageControl has
+/// Exam Last Cycle, Exam Subjects and Enable Button all enabled (usp_HQ_Get_PageControl).
 /// </summary>
 public partial class HQ_DatesheetUpload : BasePage
 {
@@ -36,9 +38,32 @@ public partial class HQ_DatesheetUpload : BasePage
 
         chkLevelO.Checked = chkLevelA.Checked = chkLevelB.Checked = chkLevelC.Checked = chkLevelT.Checked = true;
 
+        // Enable button works only if HQ enabled all 3 options on HQ_DatesheetControl (checked on every request)
+        btnEnable.Enabled = IsControlOpen();
+
         if (IsPostBack) return;
 
         LoadSaved();
+    }
+
+    // True only when Exam Last Cycle, Exam Subjects and Enable Button are all enabled in HQ_PageControl
+    private bool IsControlOpen()
+    {
+        DataTable dt = new DataTable();
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand("usp_HQ_Get_PageControl", conn))
+        {
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Exam_Month", ExamMonth);
+            cmd.Parameters.AddWithValue("@Exam_Year", ExamYear);
+            new SqlDataAdapter(cmd).Fill(dt);
+        }
+
+        if (dt.Rows.Count == 0) return false;
+        DataRow r = dt.Rows[0];
+        return Convert.ToBoolean(r["Last_Cycle_Enabled"])
+            && Convert.ToBoolean(r["Exam_Subjects_Enabled"])
+            && Convert.ToBoolean(r["Enable_Button_Enabled"]);
     }
 
     // Read HQ_Approval and show the status line
@@ -56,21 +81,32 @@ public partial class HQ_DatesheetUpload : BasePage
             new SqlDataAdapter(cmd).Fill(dt);
         }
 
+        string gate = btnEnable.Enabled ? "" : "<br />The Enable button is inactive until HQ enables it from the HQ Date Sheet Control page.";
+
         if (dt.Rows.Count == 0)
         {
-            lblStatus.Text = "RC venue entry: <span class='off'>NOT ENABLED</span> for " + period + ".";
+            lblStatus.Text = "RC venue entry: <span class='off'>NOT ENABLED</span> for " + period + "." + gate;
             return;
         }
 
         bool enabled = Convert.ToBoolean(dt.Rows[0]["Enable_Disable"]);
         lblStatus.Text = "RC venue entry: " +
             (enabled ? "<span class='on'>ENABLED</span>" : "<span class='off'>NOT enabled</span>") +
-            " for " + period + ".";
+            " for " + period + "." + gate;
     }
 
     // OK button of the Caution pop-up: this is the original Enable action
     protected void btnOk_Click(object sender, EventArgs e)
     {
+        // Server-side guard: HQ may have disabled the options after the page was loaded
+        if (!IsControlOpen())
+        {
+            btnEnable.Enabled = false;
+            Say("Enable is not allowed. HQ has not enabled this option on the HQ Date Sheet Control page.", System.Drawing.Color.Red);
+            LoadSaved();
+            return;
+        }
+
         try
         {
             using (SqlConnection conn = new SqlConnection(connStr))

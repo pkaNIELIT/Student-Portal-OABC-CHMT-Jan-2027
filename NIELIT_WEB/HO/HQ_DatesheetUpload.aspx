@@ -25,6 +25,7 @@
     .dsu .levels input[type=checkbox] { transform: scale(1.6); cursor: not-allowed; pointer-events: none; }
     .dsu .actions { text-align: center; margin-top: 10px; }
     .dsu .actions .btn-enable { padding: 8px 40px; font-weight: bold; cursor: pointer; }
+    .dsu .actions .btn-enable:disabled { opacity: 0.45; cursor: not-allowed; }
     .dsu .note { margin: 6px 0 4px; padding: 10px 14px; background: #fff8e1; border: 1px solid #e0c36a; border-left: 5px solid #e0a800; line-height: 1.6; }
 
     /* Caution pop-up */
