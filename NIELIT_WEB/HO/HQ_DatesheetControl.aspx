@@ -24,7 +24,7 @@
 </asp:Content>
 
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
-  HQ Control for Date Sheet Upload Page
+  HQ Control for HQ Authorization For Regional Centers to Find Venues for Exam Cycle Page
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="cphContents" runat="Server">
@@ -49,7 +49,7 @@
             <th>Disable</th>
         </tr>
         <tr>
-            <td class="name">Exam Last Cycle</td>
+            <td class="name">Last Cycle</td>
             <td><asp:RadioButton ID="rbCycleEnable"   runat="server" GroupName="grpCycle"  Text="Enable" /></td>
             <td><asp:RadioButton ID="rbCycleDisable"  runat="server" GroupName="grpCycle"  Text="Disable" /></td>
         </tr>
@@ -80,7 +80,7 @@
     <%-- Bottom note --%>
     <div class="note">
         <b>Key Note:</b> The Enable button below works only if all three options &ndash;
-        Exam Last Cycle, Exam Subjects and Enable Button &ndash; are set to Enable.
+        Last Cycle, Exam Subjects and Enable Button &ndash; are set to Enable.
     </div>
 
 </div>

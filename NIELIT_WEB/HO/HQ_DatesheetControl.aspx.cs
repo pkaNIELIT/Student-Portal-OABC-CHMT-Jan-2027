@@ -67,10 +67,10 @@ public partial class HQ_DatesheetControl : BasePage
         rbButtonEnable.Checked = button;  rbButtonDisable.Checked = !button;
         btnEnable.Enabled = cycle && subj && button;
 
-        lblStatus.Text = "Exam Last Cycle: " + State(cycle) +
+        lblStatus.Text = "Last Cycle: " + State(cycle) +
                          " &nbsp;|&nbsp; Exam Subjects: " + State(subj) +
                          " &nbsp;|&nbsp; Enable Button: " + State(button) +
-                         "<br />RC venue entry (Date Sheet Upload page): " +
+                         "<br />RC Venue Page: " +
                          (authorised ? "<span class='on'>ENABLED</span>" : "<span class='off'>NOT enabled</span>") +
                          " for " + new DateTime(ExamYear, ExamMonth, 1).ToString("MMMM yyyy") + ".";
     }
@@ -85,7 +85,7 @@ public partial class HQ_DatesheetControl : BasePage
     {
         if (!(rbCycleEnable.Checked && rbSubjEnable.Checked && rbButtonEnable.Checked))
         {
-            Say("Exam Last Cycle, Exam Subjects and Enable Button must all be Enabled.", System.Drawing.Color.Red);
+            Say("Last Cycle, Exam Subjects and Enable Button must all be Enabled.", System.Drawing.Color.Red);
             btnEnable.Enabled = false;
             return;
         }
@@ -97,7 +97,9 @@ public partial class HQ_DatesheetControl : BasePage
                 conn.Open();
                 SetPageControl(conn, null, true);
             }
-            Say("Enabled successfully. The Enable button on the Date Sheet Upload page is now active.", System.Drawing.Color.Green);
+            Say("Enabled successfully.", System.Drawing.Color.Green);
+            Say(""); // Line space between here ...... Fix this 
+            Say("The Enable button on the HQ Authorization For Regional Centers to Find Venues for Exam Cycle page is now active.", System.Drawing.Color.Blue);
         }
         catch (SqlException ex)
         {

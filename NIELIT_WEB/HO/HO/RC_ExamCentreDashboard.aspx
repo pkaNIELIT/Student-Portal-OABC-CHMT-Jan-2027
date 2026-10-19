@@ -338,17 +338,17 @@
 
     <div class="rcx">
 
-    <ul class="rc-steps">
+   <%-- <ul class="rc-steps">
         <li>Choose Exam Month and Exam Year, then click Show</li>
         <li>Click View / Add Venues for your city</li>
         <li>Fill in the venue details (enter a Priority number, or leave it empty to put the venue last) and click Save Venue</li>
         <li>Click Send to email the consent link and OTP to the ES</li>
         <li>When the ES has uploaded the signed form, download and review it from PDF Download, then click View by HQ (Inactive) to send it to HQ</li>
-    </ul>
+    </ul>--%>
 
     <div class="rc-filter">
         <div class="field">
-            <asp:Label ID="LabelExamMonth" runat="server" SkinID="CaptionLabel" Text="Exam Month" Font-Bold="true" />
+            <asp:Label ID="LabelExamMonth" runat="server" SkinID="CaptionLabel" Text="Exam Months" Font-Bold="true" />
             <asp:DropDownList ID="ddlExamMonth" runat="server">
                 <asp:ListItem Text="-- Select --" Value="0" />
                 <asp:ListItem Text="January" Value="1" />
@@ -375,13 +375,13 @@
             OnRowDataBound="gvCityPreference_RowDataBound">
             <Columns>
                 <asp:TemplateField HeaderText="City Code">
-                   <%-- <ItemTemplate>
-                        <%# Eval("city_code") %>&nbsp;(<%# Eval("city_name") %>)
-                    </ItemTemplate>--%>
+                    <ItemTemplate>
+                        <%# Eval("city_name") %>&nbsp;(<%# Eval("city_code") %>)
+                    </ItemTemplate>
 
-                     <ItemTemplate>
+                    <%-- <ItemTemplate>
     <%# Eval("city_name") %>
- </ItemTemplate>
+ </ItemTemplate>--%>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Per Session (Max) - Last 3 Exams">
                     <ItemTemplate>

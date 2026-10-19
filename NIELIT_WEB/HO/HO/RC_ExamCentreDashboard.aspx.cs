@@ -598,7 +598,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             hdnPrefId.Value = prefId.ToString();
             hdnVenueId.Value = "0";
             if (hdnCityCode != null) hdnCityCode.Value = cityCode;
-            lblActiveCityCode.Text = cityName;
+            lblActiveCityCode.Text = cityName + " (" + cityCode + ")";
             litFormTitle.Text = "Add Venue";
             ClearVenueForm();
             BindVenues();
