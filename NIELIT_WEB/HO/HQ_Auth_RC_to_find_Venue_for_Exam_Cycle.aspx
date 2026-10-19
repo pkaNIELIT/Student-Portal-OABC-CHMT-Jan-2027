@@ -22,7 +22,10 @@
     .dsu .levels { border-collapse: separate; border-spacing: 18px 0; margin: 22px auto; }
     .dsu .levels th { border: 2px solid #003366; background: #003366; color: #fff; padding: 14px 10px; width: 150px; text-align: center; vertical-align: middle; }
     .dsu .levels td { border: 2px solid #003366; border-top: 0; padding: 14px 10px; text-align: center; }
-    .dsu .levels input[type=checkbox] { transform: scale(1.6); cursor: not-allowed; pointer-events: none; }
+    /* Course tick boxes: clickable when the page lets HQ choose courses, locked otherwise */
+    .dsu .levels input[type=checkbox] { transform: scale(1.6); cursor: pointer; }
+    .dsu .levels input[type=checkbox]:disabled,
+    .dsu .levels span[disabled] input { cursor: not-allowed; pointer-events: none; }
     .dsu .actions { text-align: center; margin-top: 10px; }
     .dsu .actions .btn-enable { padding: 8px 40px; font-weight: bold; cursor: pointer; }
     .dsu .actions .btn-enable:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -40,16 +43,6 @@
     .cx-foot { text-align: center; padding: 0 0 24px; }
      .cx-foot .cx-btn { width: 130px; height: 42px; box-sizing: border-box; padding: 0; margin: 0 14px; font-size: 16px; font-weight: bold; cursor: pointer; vertical-align: middle; }
 </style>
-<script type="text/javascript">
-    function showCaution() {
-        document.getElementById('cxOverlay').style.display = 'block';
-        return false;   // stop the direct postback; the OK button does the real work
-    }
-    function hideCaution() {
-        document.getElementById('cxOverlay').style.display = 'none';
-        return false;
-    }
-</script>
 </asp:Content>
 
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
@@ -62,12 +55,16 @@
     <%-- 1. Note --%>
     <div class="note">
         <b>Note:</b> This page is for HQ to authorize Regional Centers to start finding venues for the exam cycle below.
+        The first time, all courses are selected. After the first Enable, HQ can select or deselect courses and click Enable again;
+        every Enable click is saved with its date and time.
         For more details, click on this
         <asp:HyperLink ID="lnkDatesheetPdf" runat="server" Target="_blank"
     NavigateUrl="~/download/HQ_Complete_User_Manual.pdf">PDF Link</asp:HyperLink>.
     </div>
 
-    <%-- 2. Levels (Course_ID 1, 2, 3, 4, 1213) - permanently ticked and locked --%>
+    <%-- 2. Courses (Course_ID 1, 2, 3, 4, 1213).
+            No earlier entry for the cycle  : all ticked and locked.
+            Earlier entry exists            : HQ can tick / untick (set in code-behind). --%>
     <table class="levels">
         <tr>
             <th>IT Course</th>
@@ -114,7 +111,8 @@
         <div class="cx-box">
             <div class="cx-head">Caution</div>
             <div class="cx-body">
-            You are about to open the  <span class="highlight-cycle">JANUARY 2027</span> Exam Cycle for the selected courses and enable the Regional Centre (RC) to find examination venues.
+            You are about to open the  <span class="highlight-cycle">JANUARY 2027</span> Exam Cycle for the selected courses
+            (<span id="cxCourses"></span>) and enable the Regional Centre (RC) to find examination venues.
             <br />
             Click OK to proceed.
             <br />
@@ -129,4 +127,34 @@
     </div>
 
 </div>
+
+<script type="text/javascript">
+    // code + display name + checkbox of each course
+    var courseBoxes = [
+        { code: 'O', name: 'IT Course',         id: '<%= chkLevelO.ClientID %>' },
+        { code: 'A', name: 'PG Diploma in IOT', id: '<%= chkLevelA.ClientID %>' },
+        { code: 'B', name: 'B Level',           id: '<%= chkLevelB.ClientID %>' },
+        { code: 'C', name: 'C Level Test',      id: '<%= chkLevelC.ClientID %>' },
+        { code: 'T', name: 'CHM-T',             id: '<%= chkLevelT.ClientID %>' }
+    ];
+
+    function showCaution() {
+        var names = [];
+        for (var i = 0; i < courseBoxes.length; i++) {
+            var el = document.getElementById(courseBoxes[i].id);
+            if (el && el.checked) names.push(courseBoxes[i].name);
+        }
+        if (names.length === 0) {
+            alert('Please select at least one course.');
+            return false;
+        }
+        document.getElementById('cxCourses').textContent = names.join(', ');
+        document.getElementById('cxOverlay').style.display = 'block';
+        return false;   // stop the direct postback; the OK button does the real work
+    }
+    function hideCaution() {
+        document.getElementById('cxOverlay').style.display = 'none';
+        return false;
+    }
+</script>
 </asp:Content>

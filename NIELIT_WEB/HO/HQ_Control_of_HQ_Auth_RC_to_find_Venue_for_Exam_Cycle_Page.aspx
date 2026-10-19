@@ -35,11 +35,11 @@
         <b>Warning</b><br /> This page is for HQ to control the
         <b>HQ Authorization For Regional Centers to Find Venues for Exam Cycle</b> page
         for the <b><asp:Label ID="lblCycle" runat="server" /></b> exam cycle.<br />
-        Until HQ enables all the options below, the Enable button on that page remains inactive.<br />
+        Until HQ enables both options below, the Enable button on that page remains inactive.<br />
         Click <b>Disable</b> to switch everything off again and withdraw the authorization given to the Regional Centers.
     </div>
 
-    <%-- Control table --%>
+    <%-- Control table (the "Enable Button" row was removed: it is switched on automatically when Enable is clicked) --%>
     <table class="ctl">
         <tr>
             <th>Option</th>
@@ -47,23 +47,19 @@
             <th>Disable</th>
         </tr>
         <tr>
-            <td class="name">Last Cycle</td>
+            <td class="name">Last Exam Cycle Count</td>
             <td><asp:RadioButton ID="rbCycleEnable"   runat="server" GroupName="grpCycle"  Text="Enable" /></td>
             <td><asp:RadioButton ID="rbCycleDisable"  runat="server" GroupName="grpCycle"  Text="Disable" /></td>
         </tr>
         <tr>
-            <td class="name">Exam Subjects</td>
+            <td class="name">Course Selection</td>
             <td><asp:RadioButton ID="rbSubjEnable"    runat="server" GroupName="grpSubj"   Text="Enable" /></td>
             <td><asp:RadioButton ID="rbSubjDisable"   runat="server" GroupName="grpSubj"   Text="Disable" /></td>
         </tr>
-        <tr>
-            <td class="name">Enable Button</td>
-            <td><asp:RadioButton ID="rbButtonEnable"  runat="server" GroupName="grpButton" Text="Enable" /></td>
-            <td><asp:RadioButton ID="rbButtonDisable" runat="server" GroupName="grpButton" Text="Disable" /></td>
-        </tr>
     </table>
 
-    <%-- Enable works only when all 3 options above are Enabled; Disable resets everything to 0 --%>
+    <%-- Enable works only when both options above are Enabled; Disable resets everything to 0.
+         Every click on Enable / Disable is saved as a NEW row (history). --%>
     <div class="actions">
         <asp:Button ID="btnEnable" runat="server" Text="Enable" CssClass="btn"
             OnClick="btnEnable_Click" CausesValidation="false" />
@@ -77,26 +73,26 @@
 
     <%-- Bottom note --%>
     <div class="note">
-        <b>Key Note:</b> The Enable button below works only if all three options &ndash;
-        Last Cycle, Exam Subjects and Enable Button &ndash; are set to Enable.
+        <b>Key Note:</b> The Enable button below works only if both options &ndash;
+        Last Exam Cycle Count and Course Selection &ndash; are set to Enable.
+        When Enable is clicked, the Enable button on the HQ Authorization page is switched on automatically.
+        Every click on Enable or Disable is saved as a new entry with date and time.
     </div>
 
 </div>
 
 <script type="text/javascript">
-    // Enable button is active only when all 3 radios are on "Enable"
+    // Enable button is active only when both radios are on "Enable"
     var enRadios = [
         document.getElementById('<%= rbCycleEnable.ClientID %>'),
-        document.getElementById('<%= rbSubjEnable.ClientID %>'),
-        document.getElementById('<%= rbButtonEnable.ClientID %>')
+        document.getElementById('<%= rbSubjEnable.ClientID %>')
     ];
     var allRadios = enRadios.concat([
         document.getElementById('<%= rbCycleDisable.ClientID %>'),
-        document.getElementById('<%= rbSubjDisable.ClientID %>'),
-        document.getElementById('<%= rbButtonDisable.ClientID %>')
+        document.getElementById('<%= rbSubjDisable.ClientID %>')
     ]);
     function refreshEnableBtn() {
-        var all = enRadios[0].checked && enRadios[1].checked && enRadios[2].checked;
+        var all = enRadios[0].checked && enRadios[1].checked;
         document.getElementById('<%= btnEnable.ClientID %>').disabled = !all;
     }
     for (var i = 0; i < allRadios.length; i++) allRadios[i].onclick = refreshEnableBtn;

@@ -5,11 +5,18 @@ using System.Data.SqlClient;
 using System.Web.UI.WebControls;
 
 /// <summary>
-/// HQ: enable the date sheet / RC venue entry for the fixed cycle (January 2027) for all levels.
-/// Saves to HQ_Approval with usp_HQ_Set_Approval; reads it back with usp_HQ_Get_Approval.
-/// Exam Month, Exam Year, Last Cycle (4) and all level ticks are fixed and cannot be changed from the UI.
-/// The Enable button is controlled from HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page: it works only when HQ_PageControl has
-/// Exam Last Cycle, Exam Subjects and Enable Button all enabled (usp_HQ_Get_PageControl).
+/// HQ: enable the RC venue entry for the fixed cycle (January 2027).
+/// Saves with usp_HQ_Set_Approval (HQ_Auth_RC_to_find_Venue_in_Exam_Cycle); reads it back with usp_HQ_Get_Approval.
+/// Exam Month, Exam Year and Last Cycle (4) are fixed and cannot be changed from the UI.
+///
+/// Courses (O, A, B, C, T):
+///   - No row yet for this cycle in HQ_Auth_RC_to_find_Venue_in_Exam_Cycle : ALL courses are selected (locked).
+///   - Row exists (Enable was clicked before)                              : HQ can select / deselect courses.
+/// Every click on Enable (OK in the pop-up) saves the courses and, in the same transaction, adds a NEW history row in
+/// HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle with Is_Change = date/time and Selected_courses (e.g. O,A,B,C,T or A,T).
+///
+/// The Enable button works only when HQ has enabled the options on HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page
+/// (latest row of the control table, usp_HQ_Get_PageControl).
 /// </summary>
 public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
 {
@@ -36,17 +43,11 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
             ddlLastCycle.Items.Add(new ListItem("Last " + FixedLastCycle + " Cycles", FixedLastCycle.ToString()));
         ddlLastCycle.SelectedValue = FixedLastCycle.ToString();
 
-        chkLevelO.Checked = chkLevelA.Checked = chkLevelB.Checked = chkLevelC.Checked = chkLevelT.Checked = true;
-
-        // Enable button works only if HQ enabled all 3 options on HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page (checked on every request)
-        btnEnable.Enabled = IsControlOpen();
-
-        if (IsPostBack) return;
-
-        LoadSaved();
+        // Button + course boxes + status (checked on every request)
+        ApplyState(!IsPostBack);
     }
 
-    // True only when Exam Last Cycle, Exam Subjects and Enable Button are all enabled in HQ_PageControl
+    // True only when Last Exam Cycle Count, Course Selection and Enable Button are all enabled (latest control row)
     private bool IsControlOpen()
     {
         DataTable dt = new DataTable();
@@ -56,7 +57,7 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
             cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@Exam_Month", ExamMonth);
             cmd.Parameters.AddWithValue("@Exam_Year", ExamYear);
-               new SqlDataAdapter(cmd).Fill(dt);
+            new SqlDataAdapter(cmd).Fill(dt);
         }
 
         if (dt.Rows.Count == 0) return false;
@@ -66,11 +67,9 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
             && Convert.ToBoolean(r["Enable_Button_Enabled"]);
     }
 
-    // Read HQ_Approval and show the status line
-    private void LoadSaved()
+    // Saved approval rows for the cycle (newest first)
+    private DataTable GetApproval()
     {
-        string period = new DateTime(ExamYear, ExamMonth, 1).ToString("MMMM yyyy");
-
         DataTable dt = new DataTable();
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand("usp_HQ_Get_Approval", conn))
@@ -80,30 +79,105 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
             cmd.Parameters.AddWithValue("@Exam_Year", ExamYear);
             new SqlDataAdapter(cmd).Fill(dt);
         }
+        return dt;
+    }
 
-        string gate = btnEnable.Enabled ? "" : "<br />The Enable button is inactive until HQ enables it from the HQ Date Sheet Control page.";
+    // Sets Enable button, course boxes (locked or editable) and the status line from the database
+    // loadLevelsFromDb = true on the first load of the page: ticks the saved courses
+    private void ApplyState(bool loadLevelsFromDb)
+    {
+        bool controlOpen = IsControlOpen();
+        DataTable saved = GetApproval();
+        bool hasEntry = saved.Rows.Count > 0;
+
+        btnEnable.Enabled = controlOpen;
+
+        // Courses can be changed only when an entry exists for the cycle and HQ has opened the page
+        bool editable = hasEntry && controlOpen;
+        chkLevelO.Enabled = chkLevelA.Enabled = chkLevelB.Enabled = chkLevelC.Enabled = chkLevelT.Enabled = editable;
+
+        if (!hasEntry)
+        {
+            // First time for this cycle: all courses selected
+            SetLevels(true, true, true, true, true);
+        }
+        else if (loadLevelsFromDb)
+        {
+            DataRow r = saved.Rows[0];
+            SetLevels(Convert.ToBoolean(r["Level_O"]), Convert.ToBoolean(r["Level_A"]),
+                      Convert.ToBoolean(r["Level_B"]), Convert.ToBoolean(r["Level_C"]),
+                      Convert.ToBoolean(r["Level_T"]));
+        }
+
+        ShowStatus(saved, controlOpen);
+    }
+
+    private void SetLevels(bool o, bool a, bool b, bool c, bool t)
+    {
+        chkLevelO.Checked = o;
+        chkLevelA.Checked = a;
+        chkLevelB.Checked = b;
+        chkLevelC.Checked = c;
+        chkLevelT.Checked = t;
+    }
+
+    // "O,A,B,C,T" / "A,T" ... (same format as Selected_courses in the history table)
+    private static string CoursesText(bool o, bool a, bool b, bool c, bool t)
+    {
+        System.Collections.Generic.List<string> l = new System.Collections.Generic.List<string>();
+        if (o) l.Add("O");
+        if (a) l.Add("A");
+        if (b) l.Add("B");
+        if (c) l.Add("C");
+        if (t) l.Add("T");
+        return string.Join(",", l.ToArray());
+    }
+
+    private void ShowStatus(DataTable dt, bool controlOpen)
+    {
+        string period = new DateTime(ExamYear, ExamMonth, 1).ToString("MMMM yyyy");
+        string gate = controlOpen ? "" : "<br />The Enable button is inactive until HQ enables it from the HQ Date Sheet Control page.";
 
         if (dt.Rows.Count == 0)
         {
-            lblStatus.Text = "RC Venue Entry Page: <span class='off'>NOT ENABLED</span> for " + period + "." + gate;
+            lblStatus.Text = "RC Venue Entry Page: <span class='off'>NOT ENABLED</span> for " + period + "." +
+                             "<br />First time for this cycle: all courses are selected." + gate;
             return;
         }
 
-        bool enabled = Convert.ToBoolean(dt.Rows[0]["Enable_Disable"]);
+        DataRow r = dt.Rows[0];
+        bool enabled = Convert.ToBoolean(r["Enable_Disable"]);
+        string courses = CoursesText(Convert.ToBoolean(r["Level_O"]), Convert.ToBoolean(r["Level_A"]),
+                                     Convert.ToBoolean(r["Level_B"]), Convert.ToBoolean(r["Level_C"]),
+                                     Convert.ToBoolean(r["Level_T"]));
+        string hint = controlOpen ? "<br />You can select or deselect courses and click Enable to save the change." : "";
+
         lblStatus.Text = "RC Venue Entry: " +
             (enabled ? "<span class='on'>ENABLED</span>" : "<span class='off'>NOT enabled</span>") +
-            " for " + period + "." + gate;
+            " for " + period + "." +
+            "<br />Courses saved: <b>" + courses + "</b> (last saved " + Convert.ToDateTime(r["Created_On"]).ToString("dd-MMM-yyyy hh:mm tt") + ")." +
+            hint + gate;
     }
 
-    // OK button of the Caution pop-up: this is the original Enable action
+    // OK button of the Caution pop-up: this is the Enable action
     protected void btnOk_Click(object sender, EventArgs e)
     {
         // Server-side guard: HQ may have disabled the options after the page was loaded
         if (!IsControlOpen())
         {
-            btnEnable.Enabled = false;
             Say("Enable is not allowed. HQ has not enabled this option on the HQ Date Sheet Control page.", System.Drawing.Color.Red);
-            LoadSaved();
+            ApplyState(false);
+            return;
+        }
+
+        // Courses: all selected on the first time (ApplyState forced them), HQ's choice afterwards
+        bool o = chkLevelO.Checked, a = chkLevelA.Checked, b = chkLevelB.Checked,
+             c = chkLevelC.Checked, t = chkLevelT.Checked;
+
+        if (!(o || a || b || c || t))
+        {
+            Say("Please select at least one course.", System.Drawing.Color.Red);
+            ApplyState(false);
             return;
         }
 
@@ -117,23 +191,25 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
                 cmd.Parameters.AddWithValue("@Exam_Year", ExamYear);
                 cmd.Parameters.AddWithValue("@Last_Cycle", FixedLastCycle);   // always 4
                 cmd.Parameters.AddWithValue("@Enable_Disable", true);
-                cmd.Parameters.AddWithValue("@Level_O", true);                // always 1
-                cmd.Parameters.AddWithValue("@Level_A", true);
-                cmd.Parameters.AddWithValue("@Level_B", true);
-                cmd.Parameters.AddWithValue("@Level_C", true);
-                cmd.Parameters.AddWithValue("@Level_T", true);
+                cmd.Parameters.AddWithValue("@Level_O", o);
+                cmd.Parameters.AddWithValue("@Level_A", a);
+                cmd.Parameters.AddWithValue("@Level_B", b);
+                cmd.Parameters.AddWithValue("@Level_C", c);
+                cmd.Parameters.AddWithValue("@Level_T", t);
                 cmd.Parameters.AddWithValue("@User_No", loginUserNo);         // Created_By
+                cmd.Parameters.AddWithValue("@Log_Change", true);             // new history row (Is_Change + Selected_courses)
                 conn.Open();
                 cmd.ExecuteNonQuery();
             }
-            Say("Enabled successfully.", System.Drawing.Color.Green);
+            Say("Enabled successfully. Courses: " + CoursesText(o, a, b, c, t) + ".", System.Drawing.Color.Green);
         }
         catch (SqlException ex)
         {
             Say(ex.Message, System.Drawing.Color.Red);
         }
 
-        LoadSaved();
+        // An entry now exists, so the courses become editable from the next visit onwards
+        ApplyState(false);
     }
 
     private void Say(string text, System.Drawing.Color color)
