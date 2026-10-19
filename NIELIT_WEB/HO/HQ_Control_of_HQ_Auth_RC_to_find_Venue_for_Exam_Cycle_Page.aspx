@@ -75,8 +75,7 @@
     <div class="note">
         <b>Key Note:</b> The Enable button below works only if both options &ndash;
         Last Exam Cycle Count and Course Selection &ndash; are set to Enable.
-        When Enable is clicked, the Enable button on the HQ Authorization page is switched on automatically.
-        Every click on Enable or Disable is saved as a new entry with date and time.
+        
     </div>
 
 </div>
