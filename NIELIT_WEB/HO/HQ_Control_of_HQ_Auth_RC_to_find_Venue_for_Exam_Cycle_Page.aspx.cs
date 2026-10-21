@@ -5,14 +5,16 @@ using System.Data.SqlClient;
 
 /// <summary>
 /// HQ: controls the HQ_Auth_RC_to_find_Venue_for_Exam_Cycle page for the fixed cycle (January 2027).
-/// Options: Last Exam Cycle Count and Course Selection (the old "Enable Button" option was removed;
-///          Enable_Button_Enabled is set to 1 automatically by the table default when Enable is clicked).
-/// Enable  : only if both options are Enabled -> NEW row in HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle
-///           (usp_HQ_Set_PageControl) which opens the Enable button on HQ_Auth_RC_to_find_Venue_for_Exam_Cycle.
-/// Disable : NEW row with all flags = 0 and HQ_Auth_RC_to_find_Venue_in_Exam_Cycle.HQAuthRC = 0
-///           (usp_HQ_Set_PageControl / usp_HQ_Set_Approval, in one transaction).
+/// Options: Last Exam Cycle Count and Course Selection.
+///          First time the page is opened (no row saved yet) BOTH options are set to Enable by default.
+/// Enable  : works if EITHER option is Enabled (OR rule) -> NEW row in HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle
+///           (usp_HQ_Set_PageControl, saves each option as selected; Enable_Button_Enabled = 1) which opens the Enable button
+///           on HQ_Auth_RC_to_find_Venue_for_Exam_Cycle.
+/// Disable : NEW row with both flags = 0 and HQ_Auth_RC_to_find_Venue_in_Exam_Cycle.HQAuthRC = 0
+///           (usp_HQ_Set_Approval then usp_HQ_Set_PageControl, in one transaction).
 ///           The course selection already saved is kept as it is.
-/// Every Enable / Disable click is a new row (history with date and time).
+/// Every Enable / Disable click is also logged as a new row in History_HQ_Auth_RC_to_find_Venue_in_Exam_Cycle
+/// (done inside usp_HQ_Set_PageControl).
 /// </summary>
 public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page : BasePage
 {
@@ -55,16 +57,20 @@ public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page 
         }
 
         DataRow r = dt.Rows[0];
-        bool cycle = Convert.ToBoolean(r["Last_Cycle_Enabled"]);
-        bool subj  = Convert.ToBoolean(r["Exam_Subjects_Enabled"]);
+        bool hasRow = Convert.ToBoolean(r["Has_Row"]);
+
+        // First time (nothing saved yet): both options are Enable by default
+        bool cycle = hasRow ? Convert.ToBoolean(r["Last_Cycle_Enabled"]) : true;
+        bool subj  = hasRow ? Convert.ToBoolean(r["Exam_Subjects_Enabled"]) : true;
         bool authorised = da.Rows.Count > 0 && Convert.ToBoolean(da.Rows[0]["Enable_Disable"]);
 
         rbCycleEnable.Checked = cycle;  rbCycleDisable.Checked = !cycle;
         rbSubjEnable.Checked  = subj;   rbSubjDisable.Checked  = !subj;
-        btnEnable.Enabled = cycle && subj;
+        btnEnable.Enabled = cycle || subj;     // OR rule
 
         lblStatus.Text = "Last Exam Cycle Count: " + State(cycle) +
                          " &nbsp;|&nbsp; Course Selection: " + State(subj) +
+                         (hasRow ? "" : "<br />Nothing saved yet: both options are set to Enable by default. Click Enable to save.") +
                          "<br />RC Venue Page: " +
                          (authorised ? "<span class='on'>ENABLED</span>" : "<span class='off'>NOT enabled</span>") +
                          " for " + new DateTime(ExamYear, ExamMonth, 1).ToString("MMMM yyyy") + ".";
@@ -98,12 +104,15 @@ public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page 
         return da;
     }
 
-    // Enable: works only if both options are Enabled (checked again on the server). Saves a NEW row.
+    // Enable: works if EITHER option is Enabled (checked again on the server). Saves a NEW row.
     protected void btnEnable_Click(object sender, EventArgs e)
     {
-        if (!(rbCycleEnable.Checked && rbSubjEnable.Checked))
+        bool cycle = rbCycleEnable.Checked;
+        bool subj  = rbSubjEnable.Checked;
+
+        if (!(cycle || subj))
         {
-            Say("Last Exam Cycle Count and Course Selection must both be Enabled.", System.Drawing.Color.Red);
+            Say("Enable at least one option: Last Exam Cycle Count or Course Selection.", System.Drawing.Color.Red);
             btnEnable.Enabled = false;
             return;
         }
@@ -113,7 +122,7 @@ public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page 
             using (SqlConnection conn = new SqlConnection(connStr))
             {
                 conn.Open();
-                SetPageControl(conn, null, true);   // new row, Enable_Button_Enabled = default 1
+                SetPageControl(conn, null, cycle, subj);   // new row (+ history row), Enable_Button_Enabled = 1
             }
             // Two messages, each in its own colour, with a blank line between them
             SayHtml(Span("Enabled successfully.", "green") + "<br /><br />" +
@@ -127,7 +136,7 @@ public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page 
         LoadSaved();
     }
 
-    // Disable: saves a NEW row with flags = 0 and sets HQAuthRC = 0 (if the RC page was ever enabled) in one transaction
+    // Disable: sets HQAuthRC = 0 (if the RC page was ever enabled) and saves a NEW row with both flags = 0, in one transaction
     protected void btnDisable_Click(object sender, EventArgs e)
     {
         try
@@ -141,9 +150,7 @@ public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page 
 
                 using (SqlTransaction tx = conn.BeginTransaction())
                 {
-                    SetPageControl(conn, tx, false);
-
-                    // Only if the Auth page was used before; otherwise no row is created in HQ_Auth_RC_to_find_Venue_in_Exam_Cycle
+                    // 1) Auth table first (only if the Auth page was used before), so the history row written in step 2 shows HQAuthRC = 0
                     if (appr.Rows.Count > 0)
                     {
                         DataRow a = appr.Rows[0];
@@ -167,10 +174,13 @@ public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page 
                             cmd.Parameters.AddWithValue("@Level_C", lc);
                             cmd.Parameters.AddWithValue("@Level_T", lt);
                             cmd.Parameters.AddWithValue("@User_No", loginUserNo);
-                            cmd.Parameters.AddWithValue("@Log_Change", false);         // this page already wrote its own history row
+                            cmd.Parameters.AddWithValue("@Log_Change", false);         // Is_Change / Change_Date untouched, no history row here
                             cmd.ExecuteNonQuery();
                         }
                     }
+
+                    // 2) Control table: new row with both flags = 0 + history row (CONTROL_DISABLE)
+                    SetPageControl(conn, tx, false, false);
                     tx.Commit();
                 }
             }
@@ -184,17 +194,17 @@ public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page 
         LoadSaved();
     }
 
-    // Writes a NEW row to HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle (both flags = value).
-    // Enable_Button_Enabled is set inside the procedure (table default 1 on Enable, 0 on Disable).
-    private void SetPageControl(SqlConnection conn, SqlTransaction tx, bool value)
+    // Writes a NEW row to HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle (and its history row).
+    // Enable_Button_Enabled is set inside the procedure: 1 if either flag is 1, otherwise 0.
+    private void SetPageControl(SqlConnection conn, SqlTransaction tx, bool cycle, bool subj)
     {
         using (SqlCommand cmd = new SqlCommand("usp_HQ_Set_PageControl", conn, tx))
         {
             cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@Exam_Month", ExamMonth);
             cmd.Parameters.AddWithValue("@Exam_Year", ExamYear);
-            cmd.Parameters.AddWithValue("@Last_Cycle_Enabled", value);
-            cmd.Parameters.AddWithValue("@Exam_Subjects_Enabled", value);
+            cmd.Parameters.AddWithValue("@Last_Cycle_Enabled", cycle);
+            cmd.Parameters.AddWithValue("@Exam_Subjects_Enabled", subj);
             cmd.Parameters.AddWithValue("@User_No", loginUserNo);
             cmd.ExecuteNonQuery();
         }

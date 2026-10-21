@@ -12,11 +12,12 @@ using System.Web.UI.WebControls;
 /// Courses (O, A, B, C, T):
 ///   - No row yet for this cycle in HQ_Auth_RC_to_find_Venue_in_Exam_Cycle : ALL courses are selected (locked).
 ///   - Row exists (Enable was clicked before)                              : HQ can select / deselect courses.
-/// Every click on Enable (OK in the pop-up) saves the courses and, in the same transaction, adds a NEW history row in
-/// HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle with Is_Change = date/time and Selected_courses (e.g. O,A,B,C,T or A,T).
+/// Every click on Enable (OK in the pop-up) saves the courses in HQ_Auth_RC_to_find_Venue_in_Exam_Cycle
+/// (Change_Date = date/time of the click, Is_Change = 1 if the course selection changed, else 0) and, in the same
+/// transaction, adds a NEW row in History_HQ_Auth_RC_to_find_Venue_in_Exam_Cycle (usp_HQ_Set_Approval, @Log_Change = 1).
 ///
-/// The Enable button works only when HQ has enabled the options on HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page
-/// (latest row of the control table, usp_HQ_Get_PageControl).
+/// The Enable button works only when HQ has enabled at least ONE of the two options (Last Exam Cycle Count OR Course Selection)
+/// on HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page (latest row of the control table, usp_HQ_Get_PageControl).
 /// </summary>
 public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
 {
@@ -47,7 +48,7 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
         ApplyState(!IsPostBack);
     }
 
-    // True only when Last Exam Cycle Count, Course Selection and Enable Button are all enabled (latest control row)
+    // True when (Last Exam Cycle Count OR Course Selection) is enabled and the Enable Button flag is on (latest control row)
     private bool IsControlOpen()
     {
         DataTable dt = new DataTable();
@@ -62,8 +63,7 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
 
         if (dt.Rows.Count == 0) return false;
         DataRow r = dt.Rows[0];
-        return Convert.ToBoolean(r["Last_Cycle_Enabled"])
-            && Convert.ToBoolean(r["Exam_Subjects_Enabled"])
+        return (Convert.ToBoolean(r["Last_Cycle_Enabled"]) || Convert.ToBoolean(r["Exam_Subjects_Enabled"]))
             && Convert.ToBoolean(r["Enable_Button_Enabled"]);
     }
 
@@ -121,7 +121,7 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
         chkLevelT.Checked = t;
     }
 
-    // "O,A,B,C,T" / "A,T" ... (same format as Selected_courses in the history table)
+    // "O,A,B,C,T" / "A,T" ... (text shown on the page)
     private static string CoursesText(bool o, bool a, bool b, bool c, bool t)
     {
         System.Collections.Generic.List<string> l = new System.Collections.Generic.List<string>();
@@ -150,13 +150,17 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
         string courses = CoursesText(Convert.ToBoolean(r["Level_O"]), Convert.ToBoolean(r["Level_A"]),
                                      Convert.ToBoolean(r["Level_B"]), Convert.ToBoolean(r["Level_C"]),
                                      Convert.ToBoolean(r["Level_T"]));
+        string change = "";
+        if (r["Change_Date"] != DBNull.Value)
+            change = "<br />Last Enable click: " + Convert.ToDateTime(r["Change_Date"]).ToString("dd-MMM-yyyy hh:mm tt") +
+                     (Convert.ToBoolean(r["Is_Change"]) ? " (course selection was changed)." : " (no change in courses).");
         string hint = controlOpen ? "<br />You can select or deselect courses and click Enable to save the change." : "";
 
         lblStatus.Text = "RC Venue Entry: " +
             (enabled ? "<span class='on'>ENABLED</span>" : "<span class='off'>NOT enabled</span>") +
             " for " + period + "." +
             "<br />Courses saved: <b>" + courses + "</b> (last saved " + Convert.ToDateTime(r["Created_On"]).ToString("dd-MMM-yyyy hh:mm tt") + ")." +
-            hint + gate;
+            change + hint + gate;
     }
 
     // OK button of the Caution pop-up: this is the Enable action
@@ -197,7 +201,7 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
                 cmd.Parameters.AddWithValue("@Level_C", c);
                 cmd.Parameters.AddWithValue("@Level_T", t);
                 cmd.Parameters.AddWithValue("@User_No", loginUserNo);         // Created_By
-                cmd.Parameters.AddWithValue("@Log_Change", true);             // new history row (Is_Change + Selected_courses)
+                cmd.Parameters.AddWithValue("@Log_Change", true);             // sets Is_Change / Change_Date and adds a history row
                 conn.Open();
                 cmd.ExecuteNonQuery();
             }

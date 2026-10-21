@@ -35,7 +35,7 @@
         <b>Warning</b><br /> This page is for HQ to control the
         <b>HQ Authorization For Regional Centers to Find Venues for Exam Cycle</b> page
         for the <b><asp:Label ID="lblCycle" runat="server" /></b> exam cycle.<br />
-        Until HQ enables both options below, the Enable button on that page remains inactive.<br />
+        Until HQ enables at least one of the two options below (Last Exam Cycle Count or Course Selection), the Enable button on that page remains inactive.<br />
         Click <b>Disable</b> to switch everything off again and withdraw the authorization given to the Regional Centers.
     </div>
 
@@ -58,7 +58,7 @@
         </tr>
     </table>
 
-    <%-- Enable works only when both options above are Enabled; Disable resets everything to 0.
+    <%-- Enable works when Last Exam Cycle Count OR Course Selection is Enabled (either one is enough); Disable resets everything to 0.
          Every click on Enable / Disable is saved as a NEW row (history). --%>
     <div class="actions">
         <asp:Button ID="btnEnable" runat="server" Text="Enable" CssClass="btn"
@@ -73,15 +73,15 @@
 
     <%-- Bottom note --%>
     <div class="note">
-        <b>Key Note:</b> The Enable button below works only if both options &ndash;
-        Last Exam Cycle Count and Course Selection &ndash; are set to Enable.
+        <b>Key Note:</b> The Enable button above works if either option &ndash;
+        Last Exam Cycle Count or Course Selection &ndash; is set to Enable. Both options are set to Enable by default when this page is opened for the first time.
         
     </div>
 
 </div>
 
 <script type="text/javascript">
-    // Enable button is active only when both radios are on "Enable"
+    // Enable button is active when at least one of the two radios is on "Enable" (OR rule)
     var enRadios = [
         document.getElementById('<%= rbCycleEnable.ClientID %>'),
         document.getElementById('<%= rbSubjEnable.ClientID %>')
@@ -91,8 +91,8 @@
         document.getElementById('<%= rbSubjDisable.ClientID %>')
     ]);
     function refreshEnableBtn() {
-        var all = enRadios[0].checked && enRadios[1].checked;
-        document.getElementById('<%= btnEnable.ClientID %>').disabled = !all;
+        var any = enRadios[0].checked || enRadios[1].checked;
+        document.getElementById('<%= btnEnable.ClientID %>').disabled = !any;
     }
     for (var i = 0; i < allRadios.length; i++) allRadios[i].onclick = refreshEnableBtn;
     refreshEnableBtn();
