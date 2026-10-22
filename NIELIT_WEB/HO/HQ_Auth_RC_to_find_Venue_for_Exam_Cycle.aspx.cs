@@ -9,7 +9,7 @@ using System.Web.UI.WebControls;
 /// Saves with usp_HQ_Set_Approval (HQ_Auth_RC_to_find_Venue_in_Exam_Cycle); reads it back with usp_HQ_Get_Approval.
 /// Exam Month, Exam Year and Last Cycle (4) are fixed and cannot be changed from the UI.
 ///
-/// Courses (O, A, B, C, T):
+/// Courses (O, A, B, C):
 ///   - No row yet for this cycle in HQ_Auth_RC_to_find_Venue_in_Exam_Cycle : ALL courses are selected (locked).
 ///   - Row exists (Enable was clicked before)                              : HQ can select / deselect courses.
 /// Every click on Enable (OK in the pop-up) saves the courses in HQ_Auth_RC_to_find_Venue_in_Exam_Cycle
@@ -94,42 +94,39 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
 
         // Courses can be changed only when an entry exists for the cycle and HQ has opened the page
         bool editable = hasEntry && controlOpen;
-        chkLevelO.Enabled = chkLevelA.Enabled = chkLevelB.Enabled = chkLevelC.Enabled = chkLevelT.Enabled = editable;
+        chkLevelO.Enabled = chkLevelA.Enabled = chkLevelB.Enabled = chkLevelC.Enabled = editable;
 
         if (!hasEntry)
         {
             // First time for this cycle: all courses selected
-            SetLevels(true, true, true, true, true);
+            SetLevels(true, true, true, true);
         }
         else if (loadLevelsFromDb)
         {
             DataRow r = saved.Rows[0];
             SetLevels(Convert.ToBoolean(r["Level_O"]), Convert.ToBoolean(r["Level_A"]),
-                      Convert.ToBoolean(r["Level_B"]), Convert.ToBoolean(r["Level_C"]),
-                      Convert.ToBoolean(r["Level_T"]));
+                      Convert.ToBoolean(r["Level_B"]), Convert.ToBoolean(r["Level_C"]));
         }
 
         ShowStatus(saved, controlOpen);
     }
 
-    private void SetLevels(bool o, bool a, bool b, bool c, bool t)
+    private void SetLevels(bool o, bool a, bool b, bool c)
     {
         chkLevelO.Checked = o;
         chkLevelA.Checked = a;
         chkLevelB.Checked = b;
         chkLevelC.Checked = c;
-        chkLevelT.Checked = t;
     }
 
-    // "O,A,B,C,T" / "A,T" ... (text shown on the page)
-    private static string CoursesText(bool o, bool a, bool b, bool c, bool t)
+    // "O,A,B,C" / "A,C" ... (text shown on the page)
+    private static string CoursesText(bool o, bool a, bool b, bool c)
     {
         System.Collections.Generic.List<string> l = new System.Collections.Generic.List<string>();
         if (o) l.Add("O");
         if (a) l.Add("A");
         if (b) l.Add("B");
         if (c) l.Add("C");
-        if (t) l.Add("T");
         return string.Join(",", l.ToArray());
     }
 
@@ -148,8 +145,7 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
         DataRow r = dt.Rows[0];
         bool enabled = Convert.ToBoolean(r["Enable_Disable"]);
         string courses = CoursesText(Convert.ToBoolean(r["Level_O"]), Convert.ToBoolean(r["Level_A"]),
-                                     Convert.ToBoolean(r["Level_B"]), Convert.ToBoolean(r["Level_C"]),
-                                     Convert.ToBoolean(r["Level_T"]));
+                                     Convert.ToBoolean(r["Level_B"]), Convert.ToBoolean(r["Level_C"]));
         string change = "";
         if (r["Change_Date"] != DBNull.Value)
             change = "<br />Last Enable click: " + Convert.ToDateTime(r["Change_Date"]).ToString("dd-MMM-yyyy hh:mm tt") +
@@ -176,9 +172,9 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
 
         // Courses: all selected on the first time (ApplyState forced them), HQ's choice afterwards
         bool o = chkLevelO.Checked, a = chkLevelA.Checked, b = chkLevelB.Checked,
-             c = chkLevelC.Checked, t = chkLevelT.Checked;
+             c = chkLevelC.Checked;
 
-        if (!(o || a || b || c || t))
+        if (!(o || a || b || c))
         {
             Say("Please select at least one course.", System.Drawing.Color.Red);
             ApplyState(false);
@@ -199,13 +195,12 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
                 cmd.Parameters.AddWithValue("@Level_A", a);
                 cmd.Parameters.AddWithValue("@Level_B", b);
                 cmd.Parameters.AddWithValue("@Level_C", c);
-                cmd.Parameters.AddWithValue("@Level_T", t);
                 cmd.Parameters.AddWithValue("@User_No", loginUserNo);         // Created_By
                 cmd.Parameters.AddWithValue("@Log_Change", true);             // sets Is_Change / Change_Date and adds a history row
                 conn.Open();
                 cmd.ExecuteNonQuery();
             }
-            Say("Enabled successfully. Courses: " + CoursesText(o, a, b, c, t) + ".", System.Drawing.Color.Green);
+            Say("Enabled successfully. Courses: " + CoursesText(o, a, b, c) + ".", System.Drawing.Color.Green);
         }
         catch (SqlException ex)
         {
