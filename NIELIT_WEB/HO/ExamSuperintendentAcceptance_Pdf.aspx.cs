@@ -18,17 +18,10 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
         if (string.IsNullOrEmpty(idParam) || !int.TryParse(idParam, out acceptanceId) || acceptanceId <= 0)
         {
-            // the list of ALL submissions is for logged-in staff only
-            if (!IsStaff()) { Deny(); return; }
-
             if (!IsPostBack)
                 BindGrid();
             return;
         }
-
-        // ONE acceptance: logged-in staff, or the verified ES/RC who just submitted THIS acceptance.
-        // (Changing the id in the link no longer downloads another venue's PDF.)
-        if (!IsStaff() && !IsOwnAcceptance(acceptanceId)) { Deny(); return; }
 
         DataTable dt = GetRecord(acceptanceId);
         if (dt == null || dt.Rows.Count == 0)
@@ -39,31 +32,6 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         }
 
         GeneratePdf(dt.Rows[0]);
-    }
-
-    // Logged-in staff (same session + cookie check the other pages use).
-    private bool IsStaff()
-    {
-        return Session["kxyz"] != null && Request.Cookies["kxyz"] != null
-            && Session["kxyz"].ToString() == Request.Cookies["kxyz"].Value;
-    }
-
-    // The ES/RC who passed the OTP check for a venue may open only the acceptance submitted in this session
-    // (ExamSuperintendentAcceptance.aspx sets Session["AcceptanceId_<venueId>"] at submit).
-    private bool IsOwnAcceptance(int acceptanceId)
-    {
-        object verified = Session["VerifiedVenueId"];
-        if (verified == null) return false;
-        object last = Session["AcceptanceId_" + verified.ToString()];
-        return last != null && last.ToString() == acceptanceId.ToString();
-    }
-
-    private void Deny()
-    {
-        Response.StatusCode = 403;
-        Response.TrySkipIisCustomErrors = true;
-        Response.Write("Access denied. Please open your consent link again and verify the OTP.");
-        Response.End();
     }
 
     private void BindGrid()
