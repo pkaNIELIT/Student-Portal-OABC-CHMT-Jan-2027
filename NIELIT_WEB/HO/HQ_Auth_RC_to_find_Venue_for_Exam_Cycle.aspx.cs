@@ -22,8 +22,8 @@ using System.Web.UI.WebControls;
 public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
 {
     // Fixed exam cycle
-    private const int ExamMonth = 1;
-    private const int ExamYear = 2027;
+    private const int ExamMonth = 7;
+    private const int ExamYear = 2018;
     private const int FixedLastCycle = 4;     // Last Cycle is always 4
 
     Int32 loginUserNo = 0;
