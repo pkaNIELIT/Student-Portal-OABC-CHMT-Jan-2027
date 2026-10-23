@@ -3,6 +3,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Configuration;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Web.UI.WebControls;
 using iTextSharp.text;
 using iTextSharp.text.pdf;
@@ -342,46 +343,76 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         return c;
     }
 
+    // Section 14: one row per day -> DAY | MAXIMUM CAPACITY | FN (CANDIDATES) | AN (CANDIDATES).
+    // FN and AN always carry the same value as Maximum Capacity.
+    // Reads day_wise_capacity ("DAY 1:MAX=100,FN=100,AN=100;..."), old text without MAX, or old day1..day5 columns.
     private void AddDayTable(Document doc, DataRow row, Font fontLabel, Font fontValue, BaseColor bg)
     {
-        PdfPTable tbl = new PdfPTable(11);
-        tbl.WidthPercentage = 100;
-        tbl.SetWidths(new float[] { 14, 8.6f, 8.6f, 8.6f, 8.6f, 8.6f, 8.6f, 8.6f, 8.6f, 8.6f, 8.6f });
+        List<string[]> days = new List<string[]>();   // [label, max]
 
-        PdfPCell cSession = new PdfPCell(new Phrase("SESSION", fontLabel));
-        cSession.Rowspan = 2; cSession.BackgroundColor = bg; cSession.Padding = 3;
-        cSession.HorizontalAlignment = Element.ALIGN_CENTER;
-        tbl.AddCell(cSession);
-
-        for (int d = 1; d <= 5; d++)
+        string cap = V(row, "day_wise_capacity");
+        if (cap != "")
         {
-            PdfPCell cDay = new PdfPCell(new Phrase("DAY " + d, fontLabel));
-            cDay.Colspan = 2; cDay.BackgroundColor = bg; cDay.Padding = 3;
+            foreach (string part in cap.Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                Match m = Regex.Match(part, @"(?:MAX=(\d*),)?FN=(\d*),AN=(\d*)");
+                if (!m.Success) continue;
+                string mx = (m.Groups[1].Success && m.Groups[1].Value != "") ? m.Groups[1].Value : BiggerOf(m.Groups[2].Value, m.Groups[3].Value);
+                days.Add(new string[] { "DAY " + (days.Count + 1), mx });
+            }
+        }
+        if (days.Count == 0)
+        {
+            for (int d = 1; d <= 5; d++)
+            {
+                string mx = V(row, "day" + d + "_max");
+                if (mx == "") mx = BiggerOf(V(row, "day" + d + "_fn"), V(row, "day" + d + "_an"));
+                if (mx == "") continue;
+                days.Add(new string[] { "DAY " + (days.Count + 1), mx });
+            }
+        }
+
+        PdfPTable tbl = new PdfPTable(4);
+        tbl.WidthPercentage = 100;
+        tbl.SetWidths(new float[] { 16, 28, 28, 28 });
+
+        string[] heads = { "DAY", "MAXIMUM CAPACITY", "FN (CANDIDATES)", "AN (CANDIDATES)" };
+        foreach (string h in heads)
+        {
+            PdfPCell ch = new PdfPCell(new Phrase(h, fontLabel));
+            ch.BackgroundColor = bg; ch.Padding = 3;
+            ch.HorizontalAlignment = Element.ALIGN_CENTER;
+            tbl.AddCell(ch);
+        }
+        tbl.HeaderRows = 1;
+
+        foreach (string[] d in days)
+        {
+            PdfPCell cDay = new PdfPCell(new Phrase(d[0], fontLabel));
+            cDay.BackgroundColor = bg; cDay.Padding = 3;
             cDay.HorizontalAlignment = Element.ALIGN_CENTER;
             tbl.AddCell(cDay);
-        }
 
-        for (int d = 1; d <= 5; d++)
-        {
-            PdfPCell cFn = new PdfPCell(new Phrase("FN", fontLabel));
-            cFn.BackgroundColor = bg; cFn.Padding = 2; cFn.HorizontalAlignment = Element.ALIGN_CENTER;
-            PdfPCell cAn = new PdfPCell(new Phrase("AN", fontLabel));
-            cAn.BackgroundColor = bg; cAn.Padding = 2; cAn.HorizontalAlignment = Element.ALIGN_CENTER;
-            tbl.AddCell(cFn); tbl.AddCell(cAn);
-        }
-
-        tbl.AddCell(Cell("Candidates", fontValue, false, bg));
-
-        string[] fields = { "day1_fn", "day1_an", "day2_fn", "day2_an", "day3_fn", "day3_an",
-                            "day4_fn", "day4_an", "day5_fn", "day5_an" };
-        foreach (string f in fields)
-        {
-            PdfPCell c = new PdfPCell(new Phrase(V(row, f), fontValue));
-            c.Padding = 3; c.HorizontalAlignment = Element.ALIGN_CENTER;
-            tbl.AddCell(c);
+            for (int k = 0; k < 3; k++)   // Maximum Capacity, FN, AN = same value
+            {
+                PdfPCell c = new PdfPCell(new Phrase(d[1], fontValue));
+                c.Padding = 3; c.HorizontalAlignment = Element.ALIGN_CENTER;
+                tbl.AddCell(c);
+            }
         }
 
         doc.Add(tbl);
+    }
+
+    private string BiggerOf(string a, string b)
+    {
+        int x, y;
+        bool okA = int.TryParse((a ?? "").Trim(), out x);
+        bool okB = int.TryParse((b ?? "").Trim(), out y);
+        if (!okA && !okB) return "";
+        if (!okA) return y.ToString();
+        if (!okB) return x.ToString();
+        return Math.Max(x, y).ToString();
     }
 
     // Empty checkbox drawn as a bordered cell (no tick mark, to be ticked manually after printing)

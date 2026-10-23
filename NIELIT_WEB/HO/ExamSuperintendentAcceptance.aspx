@@ -55,6 +55,22 @@
             text-align: center;
         }
 
+        /* Section 14: FN / AN boxes are shown only (filled automatically from Maximum Capacity) */
+        .day-table input[type="text"].cap-readonly {
+            background-color: #eef1f5;
+            color: #003366;
+            font-weight: bold;
+            cursor: default;
+        }
+        .cap-note {
+            margin: 6px 0;
+            padding: 8px 10px;
+            background-color: #fffde7;
+            border: 1px solid #e0d98a;
+            font-weight: bold;
+            color: #333;
+        }
+
         .btn-submit {
             background-color: #003366;
             color: #fff;
@@ -223,6 +239,15 @@
     <script type="text/javascript">
         // Client-side helpers: numeric fields digits only, alphanumeric fields free from special characters,
         // placeholders/icons remain visible only when the field is empty.
+        // Section 14: the value typed in "Maximum Capacity" is shown as-is in FN (Candidates) and AN (Candidates) of the same row.
+        function mirrorCapacity(input) {
+            keepDigitsOnly(input, 4);
+            var fn = document.getElementById(input.id.replace('_txtMax', '_txtFn'));
+            var an = document.getElementById(input.id.replace('_txtMax', '_txtAn'));
+            if (fn) fn.value = input.value;
+            if (an) an.value = input.value;
+        }
+
         function keepDigitsOnly(input, maxLength) {
             input.value = input.value.replace(/\D/g, '').substring(0, maxLength);
             updateFieldSymbol(input);
@@ -849,11 +874,13 @@
                                    The Add/Remove buttons are hidden in this case.
         TODO: Case 2 needs to be worked on / finished (see BindDateSheetDays in the code-behind).
     --%>
+    <div class="cap-note">VENUE CAPACITY : ADD DAYS IN A SESSION &mdash; enter the Maximum Capacity for each day (use + Add Day for more days). The same value is shown automatically in both FN (Candidates) and AN (Candidates).</div>
     <asp:Repeater ID="rptDays" runat="server">
         <HeaderTemplate>
             <table class="day-table" style="width: 100%;">
                 <tr>
                     <th>DAY</th>
+                    <th>MAXIMUM CAPACITY</th>
                     <th>FN (CANDIDATES)</th>
                     <th>AN (CANDIDATES)</th>
                 </tr>
@@ -863,16 +890,18 @@
                 <td class="day-name">
                     <asp:Label ID="lblDayName" runat="server" Text='<%# Eval("Label") %>'></asp:Label></td>
                 <td>
-                    <asp:TextBox ID="txtFn" runat="server" MaxLength="4" Text='<%# Eval("Fn") %>'
-                        onkeyup="keepDigitsOnly(this, 4);" onchange="keepDigitsOnly(this, 4);"></asp:TextBox>
-                    <asp:RequiredFieldValidator ID="rfvFn" runat="server" ControlToValidate="txtFn"
+                    <%-- ONLY this box is typed by the user --%>
+                    <asp:TextBox ID="txtMax" runat="server" MaxLength="4" Text='<%# Eval("Max") %>'
+                        onkeyup="mirrorCapacity(this);" onchange="mirrorCapacity(this);"></asp:TextBox>
+                    <asp:RequiredFieldValidator ID="rfvMax" runat="server" ControlToValidate="txtMax"
                         ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 </td>
                 <td>
-                    <asp:TextBox ID="txtAn" runat="server" MaxLength="4" Text='<%# Eval("An") %>'
-                        onkeyup="keepDigitsOnly(this, 4);" onchange="keepDigitsOnly(this, 4);"></asp:TextBox>
-                    <asp:RequiredFieldValidator ID="rfvAn" runat="server" ControlToValidate="txtAn"
-                        ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <%-- read-only copy of Maximum Capacity (the server re-calculates it, so it cannot be tampered with) --%>
+                    <asp:TextBox ID="txtFn" runat="server" MaxLength="4" ReadOnly="true" CssClass="cap-readonly" TabIndex="-1" Text='<%# Eval("Fn") %>'></asp:TextBox>
+                </td>
+                <td>
+                    <asp:TextBox ID="txtAn" runat="server" MaxLength="4" ReadOnly="true" CssClass="cap-readonly" TabIndex="-1" Text='<%# Eval("An") %>'></asp:TextBox>
                 </td>
             </tr>
         </ItemTemplate>
@@ -999,9 +1028,8 @@
                 var o = { f: {}, d: [] }, k, el;
                 for (k in ASF.v) { el = document.getElementById(ASF.v[k]); if (el) o.f[k] = el.value; }
                 for (k in ASF.c) { el = document.getElementById(ASF.c[k]); if (el) o.f[k] = el.checked ? '1' : '0'; }
-                var fn = document.querySelectorAll('input[id$="_txtFn"]');
-                var an = document.querySelectorAll('input[id$="_txtAn"]');
-                for (var i = 0; i < fn.length; i++) o.d.push([fn[i].value, an[i] ? an[i].value : '']);
+                var mx = document.querySelectorAll('input[id$="_txtMax"]');
+                for (var i = 0; i < mx.length; i++) o.d.push([mx[i].value]);
                 return JSON.stringify(o);
             }
 

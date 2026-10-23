@@ -46,11 +46,13 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         public int DayNo { get; set; }
         public string Label { get; set; }
+        public string Max { get; set; }      // NEW: Maximum Capacity = the only box typed by the user
         public string Fn { get; set; }
         public string An { get; set; }
     }
 
-    // NEW: shape of the auto-saved draft (f = field values by control ID, d = day rows [FN, AN])
+    // NEW: shape of the auto-saved draft (f = field values by control ID, d = day rows [Maximum Capacity])
+    // (old drafts stored [FN, AN] - they are still read, see CapFromDraftRow)
     public class DraftPayload
     {
         public Dictionary<string, string> f;
@@ -140,9 +142,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                         foreach (List<string> row in p.d)
                         {
                             if (clean.d.Count >= MaxDays) break;
-                            string fn = row != null && row.Count > 0 ? DigitsOnly(row[0], 4) : "";
-                            string an = row != null && row.Count > 1 ? DigitsOnly(row[1], 4) : "";
-                            clean.d.Add(new List<string> { fn, an });
+                            clean.d.Add(new List<string> { CapFromDraftRow(row) });
                         }
                     }
 
@@ -473,15 +473,17 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("aes_email", EmptyToDbNull(txtAesEmail.Text));
         add("aes_id_card_name_number", EmptyToDbNull(CombineIdCardDetails(txtAesIdCardName.Text, txtAesIdCardNumber.Text)));
 
-        // Point 14: days 1 to 5 still go to dayN_fn / dayN_an; ONLY the days really shown / filled are sent (others are NULL).
+        // Point 14: Maximum Capacity is typed once per day; FN and AN get the SAME value.
+        // days 1 to 5 go to dayN_max / dayN_fn / dayN_an; ONLY the days really shown / filled are sent (others are NULL).
         for (int i = 1; i <= 5; i++)
         {
             bool hasDay = i <= days.Count;
+            add("day" + i + "_max", hasDay ? IntOrDbNull(days[i - 1].Max) : DBNull.Value);
             add("day" + i + "_fn", hasDay ? IntOrDbNull(days[i - 1].Fn) : DBNull.Value);
             add("day" + i + "_an", hasDay ? IntOrDbNull(days[i - 1].An) : DBNull.Value);
         }
         add("day_count", days.Count);                                   // the PDF must print exactly this many days
-        add("day_wise_capacity", BuildDayWiseCapacity(days));           // "DAY 1:FN=..,AN=..;DAY 2:..." (any number of days)
+        add("day_wise_capacity", BuildDayWiseCapacity(days));           // "DAY 1:MAX=..,FN=..,AN=..;DAY 2:..." (any number of days)
 
         // Point 15: both boxes are mandatory, so a saved form always has undertaking_accepted = 1 (the PDF prints both boxes ticked)
         add("undertaking_accepted", chkUndertaking1.Checked && chkUndertaking2.Checked);
@@ -766,13 +768,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             {
                 if (list.Count >= MaxDays) break;
                 int no = list.Count + 1;
-                list.Add(new DayRow
-                {
-                    DayNo = no,
-                    Label = "DAY " + no,
-                    Fn = r != null && r.Count > 0 ? DigitsOnly(r[0], 4) : "",
-                    An = r != null && r.Count > 1 ? DigitsOnly(r[1], 4) : ""
-                });
+                list.Add(MakeDay(no, "DAY " + no, CapFromDraftRow(r)));
             }
             if (list.Count > 0) BindDays(list);
         }
@@ -863,7 +859,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         number = combined.Substring(ix + 3).Trim();
     }
 
-    // "DAY 1:FN=100,AN=80;DAY 2:FN=..,AN=..;"  ->  rows. Old rows without day_wise_capacity fall back to day1..day5.
+    // "DAY 1:MAX=100,FN=100,AN=100;DAY 2:..;"  ->  rows. Old text "DAY 1:FN=100,AN=80;" (no MAX) and old rows without
+    // day_wise_capacity (day1..day5 only) are still read: the Maximum Capacity is then the bigger of FN / AN.
     private List<DayRow> ParseSavedDays(Dictionary<string, string> row)
     {
         List<DayRow> list = new List<DayRow>();
@@ -872,10 +869,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         {
             foreach (string part in cap.Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                Match m = Regex.Match(part, @"FN=(\d*),AN=(\d*)");
+                Match m = Regex.Match(part, @"(?:MAX=(\d*),)?FN=(\d*),AN=(\d*)");
                 if (!m.Success || list.Count >= MaxDays) continue;
                 int no = list.Count + 1;
-                list.Add(new DayRow { DayNo = no, Label = "DAY " + no, Fn = m.Groups[1].Value, An = m.Groups[2].Value });
+                string mx = m.Groups[1].Success && m.Groups[1].Value != "" ? m.Groups[1].Value : BiggerOf(m.Groups[2].Value, m.Groups[3].Value);
+                list.Add(MakeDay(no, "DAY " + no, mx));
             }
         }
         if (list.Count == 0)
@@ -884,9 +882,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             {
                 string fn = Get(row, "day" + i + "_fn");
                 string an = Get(row, "day" + i + "_an");
-                if (fn == "" && an == "") continue;
+                string mx = Get(row, "day" + i + "_max");
+                if (mx == "") mx = BiggerOf(fn, an);
+                if (mx == "") continue;
                 int no = list.Count + 1;
-                list.Add(new DayRow { DayNo = no, Label = "DAY " + no, Fn = fn, An = an });
+                list.Add(MakeDay(no, "DAY " + no, mx));
             }
         }
         return list;
@@ -1114,7 +1114,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         if (count < MinDays) count = MinDays;
         List<DayRow> list = new List<DayRow>();
         for (int i = 1; i <= count; i++)
-            list.Add(new DayRow { DayNo = i, Label = "DAY " + i, Fn = "", An = "" });
+            list.Add(MakeDay(i, "DAY " + i, ""));
         BindDays(list);
     }
 
@@ -1149,10 +1149,36 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 object v = dt.Rows[i][DateSheetDateColumn];
                 label += " (" + (v is DateTime ? ((DateTime)v).ToString("dd-MMM-yyyy") : v.ToString()) + ")";
             }
-            list.Add(new DayRow { DayNo = i + 1, Label = label, Fn = "", An = "" });
+            list.Add(MakeDay(i + 1, label, ""));
         }
         BindDays(list);
         pnlDayButtons.Visible = false;
+    }
+
+    // NEW: one day row. FN and AN are ALWAYS the same as Maximum Capacity.
+    private DayRow MakeDay(int no, string label, string max)
+    {
+        string m = DigitsOnly(max ?? "", 4);
+        return new DayRow { DayNo = no, Label = label, Max = m, Fn = m, An = m };
+    }
+
+    private static string BiggerOf(string a, string b)
+    {
+        int x, y;
+        bool okA = int.TryParse((a ?? "").Trim(), out x);
+        bool okB = int.TryParse((b ?? "").Trim(), out y);
+        if (!okA && !okB) return "";
+        if (!okA) return y.ToString();
+        if (!okB) return x.ToString();
+        return Math.Max(x, y).ToString();
+    }
+
+    // draft row: new drafts = [max]; old drafts = [fn, an] (bigger value is used)
+    private string CapFromDraftRow(List<string> r)
+    {
+        if (r == null || r.Count == 0) return "";
+        if (r.Count == 1) return DigitsOnly(r[0], 4);
+        return BiggerOf(DigitsOnly(r[0], 4), DigitsOnly(r[1], 4));
     }
 
     private void BindDays(List<DayRow> list)
@@ -1169,15 +1195,17 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             if (item.ItemType != ListItemType.Item && item.ItemType != ListItemType.AlternatingItem) continue;
 
             Label lbl = (Label)item.FindControl("lblDayName");
-            TextBox fn = (TextBox)item.FindControl("txtFn");
-            TextBox an = (TextBox)item.FindControl("txtAn");
+            TextBox mx = (TextBox)item.FindControl("txtMax");
 
+            // only Maximum Capacity is read from the browser; FN and AN are set from it here (read-only boxes are never trusted)
+            string m = mx != null ? mx.Text.Trim() : "";
             list.Add(new DayRow
             {
                 DayNo = item.ItemIndex + 1,
                 Label = lbl != null ? lbl.Text : "DAY " + (item.ItemIndex + 1),
-                Fn = fn != null ? fn.Text.Trim() : "",
-                An = an != null ? an.Text.Trim() : ""
+                Max = m,
+                Fn = m,
+                An = m
             });
         }
         return list;
@@ -1196,7 +1224,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         }
 
         int next = days.Count + 1;
-        days.Add(new DayRow { DayNo = next, Label = "DAY " + next, Fn = "", An = "" });
+        days.Add(MakeDay(next, "DAY " + next, ""));
         BindDays(days);
     }
 
@@ -1220,7 +1248,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         StringBuilder sb = new StringBuilder();
         foreach (DayRow d in days)
-            sb.Append("DAY ").Append(d.DayNo).Append(":FN=").Append(d.Fn).Append(",AN=").Append(d.An).Append(";");
+            sb.Append("DAY ").Append(d.DayNo).Append(":MAX=").Append(d.Max).Append(",FN=").Append(d.Max).Append(",AN=").Append(d.Max).Append(";");
         return sb.ToString();
     }
 
@@ -1351,16 +1379,14 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 return r.Label + " cannot exceed " + r.MaxLength + " characters.";
         }
 
-        // Section 14 - every displayed day needs FN and AN (minimum 1 day)
+        // Section 14 - every displayed day needs Maximum Capacity (FN and AN take the same value) (minimum 1 day)
         List<DayRow> days = ReadDaysFromGrid();
         if (days.Count < MinDays)
             return "At least " + MinDays + " day is required in section 14.";
         foreach (DayRow d in days)
         {
-            if (!IsValidDigitsMax(d.Fn, 4) || d.Fn == "")
-                return d.Label + " FN candidates is required and must be a number (maximum 4 digits).";
-            if (!IsValidDigitsMax(d.An, 4) || d.An == "")
-                return d.Label + " AN candidates is required and must be a number (maximum 4 digits).";
+            if (!IsValidDigitsMax(d.Max, 4) || d.Max == "")
+                return d.Label + " Maximum Capacity is required and must be a number (maximum 4 digits).";
         }
 
         // Section 15 - BOTH undertaking checkboxes must be ticked
