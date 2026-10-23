@@ -3,7 +3,6 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Configuration;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 using System.Web.UI.WebControls;
 using iTextSharp.text;
 using iTextSharp.text.pdf;
@@ -343,76 +342,38 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         return c;
     }
 
-    // Section 14: one row per day -> DAY | MAXIMUM CAPACITY | FN (CANDIDATES) | AN (CANDIDATES).
+    // Section 14: Venue Capacity -> MAXIMUM CAPACITY | FN (CANDIDATES) | AN (CANDIDATES)
     // FN and AN always carry the same value as Maximum Capacity.
-    // Reads day_wise_capacity ("DAY 1:MAX=100,FN=100,AN=100;..."), old text without MAX, or old day1..day5 columns.
     private void AddDayTable(Document doc, DataRow row, Font fontLabel, Font fontValue, BaseColor bg)
     {
-        List<string[]> days = new List<string[]>();   // [label, max]
+        string max = V(row, "max_capacity");
+        string fn = V(row, "fn_candidates");
+        string an = V(row, "an_candidates");
+        if (fn == "") fn = max;
+        if (an == "") an = max;
 
-        string cap = V(row, "day_wise_capacity");
-        if (cap != "")
-        {
-            foreach (string part in cap.Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                Match m = Regex.Match(part, @"(?:MAX=(\d*),)?FN=(\d*),AN=(\d*)");
-                if (!m.Success) continue;
-                string mx = (m.Groups[1].Success && m.Groups[1].Value != "") ? m.Groups[1].Value : BiggerOf(m.Groups[2].Value, m.Groups[3].Value);
-                days.Add(new string[] { "DAY " + (days.Count + 1), mx });
-            }
-        }
-        if (days.Count == 0)
-        {
-            for (int d = 1; d <= 5; d++)
-            {
-                string mx = V(row, "day" + d + "_max");
-                if (mx == "") mx = BiggerOf(V(row, "day" + d + "_fn"), V(row, "day" + d + "_an"));
-                if (mx == "") continue;
-                days.Add(new string[] { "DAY " + (days.Count + 1), mx });
-            }
-        }
-
-        PdfPTable tbl = new PdfPTable(4);
+        PdfPTable tbl = new PdfPTable(3);
         tbl.WidthPercentage = 100;
-        tbl.SetWidths(new float[] { 16, 28, 28, 28 });
+        tbl.SetWidths(new float[] { 34, 33, 33 });
 
-        string[] heads = { "DAY", "MAXIMUM CAPACITY", "FN (CANDIDATES)", "AN (CANDIDATES)" };
+        string[] heads = { "MAXIMUM CAPACITY", "FN (CANDIDATES)", "AN (CANDIDATES)" };
         foreach (string h in heads)
         {
             PdfPCell ch = new PdfPCell(new Phrase(h, fontLabel));
-            ch.BackgroundColor = bg; ch.Padding = 3;
+            ch.BackgroundColor = bg; ch.Padding = 4;
             ch.HorizontalAlignment = Element.ALIGN_CENTER;
             tbl.AddCell(ch);
         }
-        tbl.HeaderRows = 1;
 
-        foreach (string[] d in days)
+        string[] vals = { max, fn, an };
+        foreach (string v in vals)
         {
-            PdfPCell cDay = new PdfPCell(new Phrase(d[0], fontLabel));
-            cDay.BackgroundColor = bg; cDay.Padding = 3;
-            cDay.HorizontalAlignment = Element.ALIGN_CENTER;
-            tbl.AddCell(cDay);
-
-            for (int k = 0; k < 3; k++)   // Maximum Capacity, FN, AN = same value
-            {
-                PdfPCell c = new PdfPCell(new Phrase(d[1], fontValue));
-                c.Padding = 3; c.HorizontalAlignment = Element.ALIGN_CENTER;
-                tbl.AddCell(c);
-            }
+            PdfPCell c = new PdfPCell(new Phrase(v, fontValue));
+            c.Padding = 5; c.HorizontalAlignment = Element.ALIGN_CENTER;
+            tbl.AddCell(c);
         }
 
         doc.Add(tbl);
-    }
-
-    private string BiggerOf(string a, string b)
-    {
-        int x, y;
-        bool okA = int.TryParse((a ?? "").Trim(), out x);
-        bool okB = int.TryParse((b ?? "").Trim(), out y);
-        if (!okA && !okB) return "";
-        if (!okA) return y.ToString();
-        if (!okB) return x.ToString();
-        return Math.Max(x, y).ToString();
     }
 
     // Empty checkbox drawn as a bordered cell (no tick mark, to be ticked manually after printing)
