@@ -1,600 +1,166 @@
-﻿
-
-<%@ Page Title="Post Exam Disclosure Schedule" 
-    Language="C#" 
+﻿<%@ Page Title="Post Exam Disclosure Schedule"
+    Language="C#"
     MasterPageFile="~/MasterPages/FullInfo.master"
-    AutoEventWireup="true" 
+    AutoEventWireup="true"
     CodeFile="PostExamDisclosureSchedule.aspx.cs"
-    Inherits="PostExamDisclosureSchedule" 
+    Inherits="PostExamDisclosureSchedule"
     Debug="True" %>
 
-<%@ Register Assembly="AjaxControlToolkit"
-    Namespace="AjaxControlToolkit"
-    TagPrefix="asp" %>
-
-<%@ Register Src="~/UserControl/BreadCrumb.ascx"
-    TagName="BreadCrumb"
-    TagPrefix="uc1" %>
+<%@ Register Assembly="AjaxControlToolkit" Namespace="AjaxControlToolkit" TagPrefix="asp" %>
+<%@ Register Src="~/UserControl/BreadCrumb.ascx" TagName="BreadCrumb" TagPrefix="uc1" %>
+<%@ Register Src="~/UserControl/PagingBar.ascx" TagName="PagingBar" TagPrefix="uc2" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
+    <style type="text/css">
+        /* =========================================================
+           Styling follows CHMT_PostExamMarksApproval.aspx:
+           the site's own classes (sample2 / sample3 / head1 /
+           gdrow1 / gdalternate1) do the heavy lifting; only small
+           page-specific additions live here.
+           ========================================================= */
 
-	<style type="text/css">
-		.gdheader {
-			line-height: 12px !important;
-		}
-
-
-        .locked-value-text {
-            font-size: 12px;
-            font-weight: 600;
-            color: #1a2e4a;
-            text-align: center;
-            margin-bottom: 3px;
+        /* ---- Same grid rules as the CHMT page ---- */
+        .sample3 th, table.sample3 th, tr.head1 th, .head1 th {
+            height: auto !important;
+            padding-top: 6px !important;
+            padding-bottom: 6px !important;
+            vertical-align: middle !important;
+            white-space: nowrap !important;
+            font-size: 11px !important;
+        }
+        .sample3 td {
+            font-size: 11px !important;
+            padding: 4px 5px !important;
+            vertical-align: middle !important;
+        }
+        .sample2 select {
+            width: 96% !important;
         }
 
-        .locked-badge {
-            display: inline-block;
-            background: #1a2e4a;
-            color: #fff;
-            padding: 2px 10px;
-            border-radius: 3px;
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 0.04em;
-            text-align: center;
-            margin: 3px auto 0;
-        }
-        .page-header {
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            margin-bottom: 18px;
-            padding-bottom: 14px;
-            border-bottom: 1px solid #e2e8f0;
-        }
-
-        .page-header-left h1 {
-            font-size: 22px;
-            font-weight: 700;
-            color: #1a2e4a;
-            margin: 0 0 4px;
-            line-height: 1.2;
-        }
-
-        .page-header-left p {
-            font-size: 12px;
-            color: #6b7280;
-            margin: 0;
-        }
-
-        .page-header-actions {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-            flex-shrink: 0;
-        }
-
-        .btn-hdr-outline {
-            background: #fff;
-            border: 1px solid #cbd5e0;
-            color: #4a5568;
-            padding: 6px 14px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            text-decoration: none;
-        }
-
-        .btn-hdr-dark {
-            background: #1a2e4a;
-            border: 1px solid #1a2e4a;
-            color: #fff;
-            padding: 6px 14px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: 600;
-        }
-        .filter-card {
-            background: #ffffff;
-            border: 1px solid #dce3ea;
-            border-radius: 6px;
-            padding: 16px 20px 14px;
-            margin-bottom: 14px;
-            box-shadow: 0 1px 4px rgba(26,46,74,.06);
-        }
-
-        .filter-card .card-title {
-            font-size: 13px;
-            font-weight: 700;
-            color: #1a2e4a;
-            border-left: 3px solid #1a2e4a;
-            padding-left: 9px;
-            margin-bottom: 14px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .filter-card .card-title .mandatory-note {
-            font-size: 11px;
-            font-weight: 400;
-            color: #6b7280;
-            font-style: italic;
-        }
-
-        .filter-row {
-            display: flex;
-            gap: 14px;
-            margin-bottom: 12px;
-            flex-wrap: wrap;
-        }
-
-        .filter-col {
-            flex: 1;
-            min-width: 140px;
-        }
-
-        .filter-label {
-            font-weight: 600;
-            font-size: 12px;
-            color: #374151;
-            margin-bottom: 5px;
+        /* Grid scrolls horizontally inside its own box (page itself never scrolls sideways) */
+        .grid-scroll-wrapper {
+            width: 960px;
+            max-width: 100%;
+            overflow-x: auto;
             display: block;
-        }
-
-        .filter-label .req {
-            color: #e74c3c;
-            margin-left: 2px;
-        }
-
-        .filter-col select.form-control,
-        .filter-col .form-control,
-        .filter-card select.form-control {
-            width: 100%;
-            height: 34px;
-            font-size: 12px;
-            border: 1px solid #d1d5db;
-            border-radius: 4px;
-            padding: 4px 8px;
-            transition: border-color .2s;
-            box-sizing: border-box;
-            background: #fff;
-        }
-
-        .filter-col select.form-control:focus,
-        .filter-card select.form-control:focus {
-            border-color: #1a2e4a;
-            box-shadow: 0 0 0 2px rgba(26,46,74,.10);
-            outline: none;
-        }
-
-        .filter-actions {
-            display: flex;
-            justify-content: flex-end;
-            align-items: center;
-            gap: 8px;
-            padding-top: 10px;
-            border-top: 1px solid #f0f2f5;
-            margin-top: 6px;
-        }
-
-        .btn-reset-filters {
-            background: #fff;
-            border: 1px solid #d1d5db;
-            color: #4b5563;
-            padding: 6px 16px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .btn-show-candidates {
-            background: #1a2e4a;
-            border: 1px solid #1a2e4a;
-            color: #fff;
-            padding: 6px 18px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .filter-note {
-            font-size: 11px;
-            color: #6b7280;
-            margin: 8px 0 0;
-        }
-
-        .filter-note b { color: #374151; }
-
-        .filter-card.filter-card--alt .card-title {
-            border-left-color: #2563eb;
-            color: #1e40af;
-        }
-
-        .filter-card.filter-card--alt {
-            border-color: #bfdbfe;
-            background: #f8faff;
-        }
-
-        .reg-search-row {
-            display: flex;
-            gap: 12px;
-            align-items: flex-end;
-            flex-wrap: wrap;
-        }
-
-        .reg-search-input-wrap {
-            flex: 0 0 280px;
-        }
-
-        .reg-search-btns {
-            display: flex;
-            gap: 8px;
-            align-items: flex-end;
-        }
-
-        .reg-search-help {
-            flex: 1;
-            font-size: 11px;
-            color: #6b7280;
-            line-height: 1.5;
-            padding-bottom: 4px;
-        }
-        .or-divider {
-            display: flex;
-            align-items: center;
-            text-align: center;
-            margin: 12px 0;
-            color: #9ca3af;
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: .08em;
-        }
-
-        .or-divider::before,
-        .or-divider::after {
-            content: "";
-            flex: 1;
-            border-top: 1px solid #e5e7eb;
-        }
-
-        .or-divider span {
-            padding: 0 14px;
-        }
-
-        .section-divider {
-            border: none;
-            border-top: 1px solid #e5e7eb;
-            margin: 10px 0;
-        }
-
-        .result-card {
-            background: #ffffff;
-            border: 1px solid #dce3ea;
-            border-radius: 6px;
-            padding: 16px 18px;
-            margin-top: 14px;
-            box-shadow: 0 1px 4px rgba(26,46,74,.06);
-        }
-
-        .result-title {
-            font-size: 14px;
-            font-weight: 700;
-            color: #1a2e4a;
+            margin-top: 10px;
             margin-bottom: 10px;
-            padding-left: 9px;
-            border-left: 3px solid #1a2e4a;
+            border: 1px solid #ccc;
+            background-color: #ffffff;
+            box-sizing: border-box;
         }
-
-        .result-summary {
-            background: #eef4ff;
-            border: 1px solid #c3d9f8;
-            border-left: 4px solid #1a2e4a;
-            border-radius: 4px;
-            padding: 10px 14px;
-            margin-bottom: 12px;
-            display: block;
+        /* Fixed column widths so every detail is readable; the grid scrolls sideways inside its box.
+           Order: 1 S.No | 2 Reg No | 3 App No | 4 Name | 5 Course | 6 Module | 7 Email |
+                  8 Contact | 9 Disclosure Date | 10 Disclosure Time | 11 Email Status | 12 Save */
+        .grid-scroll-wrapper table.candidate-table {
+            table-layout: fixed !important;
+            width: 1980px !important;
+            min-width: 1980px !important;
         }
+        .candidate-table th:nth-child(1),  .candidate-table td:nth-child(1)  { width: 55px  !important; }
+        .candidate-table th:nth-child(2),  .candidate-table td:nth-child(2)  { width: 115px !important; }
+        .candidate-table th:nth-child(3),  .candidate-table td:nth-child(3)  { width: 190px !important; }
+        .candidate-table th:nth-child(4),  .candidate-table td:nth-child(4)  { width: 150px !important; }
+        .candidate-table th:nth-child(5),  .candidate-table td:nth-child(5)  { width: 290px !important; }
+        .candidate-table th:nth-child(6),  .candidate-table td:nth-child(6)  { width: 250px !important; }
+        .candidate-table th:nth-child(7),  .candidate-table td:nth-child(7)  { width: 190px !important; }
+        .candidate-table th:nth-child(8),  .candidate-table td:nth-child(8)  { width: 115px !important; }
+        .candidate-table th:nth-child(9),  .candidate-table td:nth-child(9)  { width: 150px !important; }
+        .candidate-table th:nth-child(10), .candidate-table td:nth-child(10) { width: 190px !important; }
+        .candidate-table th:nth-child(11), .candidate-table td:nth-child(11) { width: 100px !important; }
+        .candidate-table th:nth-child(12), .candidate-table td:nth-child(12) { width: 100px !important; }
+        .candidate-table td:nth-child(4), .candidate-table td:nth-child(5),
+        .candidate-table td:nth-child(6), .candidate-table td:nth-child(7) { white-space: normal !important; word-break: break-word; }
 
-        .summary-grid {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px 12px;
+        /* ---- Page container: the master page frame is ~1000px wide and clips anything wider,
+               so the page is pinned to a fixed width instead of relying on 100% of a
+               container that can grow (e.g. because of the wide PagingBar). ---- */
+        .pe-page {
+            width: 960px; max-width: 960px; box-sizing: border-box;
+            margin: 0 0 0 8px; padding: 6px 0 14px;
+            font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #222;
         }
+        .pe-page table.head td { font-family: Arial, Helvetica, sans-serif; }
 
-        .summary-item {
-            display: flex;
-            flex-direction: column;
-            background: #fff;
-            border: 1px solid #c3d9f8;
-            border-radius: 4px;
-            padding: 5px 12px;
-            min-width: 90px;
+        /* ---- Notes / section captions ---- */
+        .pe-note { font-size: 11px; color: #555; margin: 6px 0 0; }
+        .pe-note b { color: #333; }
+        .pe-mandatory { float: right; font-size: 10px; color: #666; font-weight: normal; }
+        .pe-req { color: #d00; }
+        .pe-section-title {
+            font-weight: bold; font-size: 13px; color: #333;
+            border-left: 3px solid #1a365d; padding: 3px 8px; margin: 14px 0 6px;
         }
+        .pe-or { text-align: center; color: #777; font-size: 10px; font-weight: bold; margin: 12px 0 6px; }
+        .pe-help { font-size: 11px; line-height: 1.4; color: #555; margin: 6px 0 0; }
 
-        .summary-item .s-label {
-            font-size: 10px;
-            font-weight: 700;
-            color: #6b7280;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-            margin-bottom: 2px;
+        /* ---- Registration number search bar ---- */
+        .pe-search-row { padding: 8px 8px !important; white-space: nowrap; }
+        .pe-search-row input[type=text], .pe-search-row .pe-search-input {
+            width: 260px; height: 26px; box-sizing: border-box; vertical-align: middle;
+            padding: 2px 8px; font-family: Arial, Helvetica, sans-serif; font-size: 12px;
+            border: 1px solid #8f9ba4; background: #fff; color: #222; outline: none;
         }
-
-        .summary-item .s-value {
-            font-size: 13px;
-            font-weight: 700;
-            color: #1a2e4a;
-            line-height: 1.3;
+        .pe-search-row input[type=text]:focus { border-color: #1f4d68; box-shadow: 0 0 0 1px #1f4d68; }
+        .pe-search-row input[type=submit], .pe-search-row input[type=button] {
+            height: 26px; box-sizing: border-box; vertical-align: middle; margin: 0 0 0 6px; padding: 0 12px;
+            cursor: pointer;
         }
+        .pe-search-row input[disabled] { opacity: .55; cursor: not-allowed; }
 
-        .result-summary b { color: #1a2e4a; font-weight: 700; }
+        /* ---- Messages (CssClass is set from code-behind) ---- */
+        .status-message { display: block; font-weight: bold; margin: 8px 0; }
+        .error-message { color: #c00; }
+        .success-message { color: #2e7d32; }
 
-   
+        /* ---- Batch slot bar ---- */
         .batch-bar {
-            background: #f1f5f9;
-            border: 1px solid #dfe5eb;
-            border-radius: 5px;
-            padding: 10px 14px;
-            margin-bottom: 12px;
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 8px;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+            margin-top: 8px; padding: 6px 8px;
+            border: 1px solid #ccc; background: #f2f5f8; font-size: 11px;
         }
+        .batch-label { font-weight: bold; color: #333; margin-right: 4px; }
+        .apply-label { color: #333; white-space: nowrap; }
+        .batch-bar .date-input { width: 125px; }
+        .time-cell { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+        .time-part { height: 22px; font-size: 11px; }
 
-        .batch-label {
-            font-size: 11px;
-            font-weight: 700;
-            color: #1a2e4a;
-            letter-spacing: .05em;
-            margin-right: 4px;
-            white-space: nowrap;
+        /* ---- Disclosure date / time cells inside the grid ---- */
+        .disclosure-cell { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+        .candidate-table .date-input { width: 118px; }
+        .candidate-table .time-part { width: 48px; }
+        .candidate-table .time-part.row-ampm { width: 52px; }
+        .disclosure-locked-value { font-weight: bold; color: #1a365d; white-space: nowrap; }
+        .locked-badge { font-size: 9px; padding: 1px 6px; background: #1a365d; color: #fff; }
+
+        /* ---- Save column (last column of the grid) ---- */
+        .row-saved { font-size: 10px; font-weight: bold; color: #2e7d32; white-space: nowrap; }
+
+        /* ---- Email status badge (HTML emitted by GetStatusBadgeHtml) ---- */
+        .status-badge { display: inline-block; font-size: 10px; font-weight: bold; padding: 1px 6px; white-space: nowrap; border: 1px solid; }
+        .badge-sent    { color: #2e7d32; border-color: #2e7d32; background: #eaf5ea; }
+        .badge-failed  { color: #c00;    border-color: #c00;    background: #fdeaea; }
+        .badge-notsent { color: #666;    border-color: #aaa;    background: #f3f3f3; }
+
+        /* ---- Action bar ---- */
+        .total-module-count { margin-left: 16px; }
+        .save-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0; font-size: 11px; }
+        .save-bar-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+        #divNavigation { margin-top: 8px; width: 100%; max-width: 960px; overflow-x: auto; }
+        #divNavigation table { width: 100% !important; }
+        #divNavigation td, #divNavigation th { font-size: 11px; padding: 3px 4px; white-space: nowrap; }
+
+        /* ---- "Download Schedule PDF" uses the browser print dialog: print only the data ---- */
+        @media print {
+            .no-print, #divNavigation { display: none !important; }
+            .grid-scroll-wrapper { overflow: visible !important; border: 0; }
+            .grid-scroll-wrapper table.candidate-table { min-width: 0 !important; width: 100% !important; }
+            .candidate-table th:nth-child(12), .candidate-table td:nth-child(12) { display: none !important; }
         }
-
-        .apply-label,
-        .bulk-bar label {
-            font-size: 12px;
-            font-weight: 600;
-            color: #374151;
-            margin-right: 4px;
-            white-space: nowrap;
-        }
-
-        .date-input {
-            height: 30px;
-            border: 1px solid #d1d5db;
-            border-radius: 4px;
-            padding: 3px 4px;
-            font-size: 11px;
-            box-sizing: border-box;
-            width: 100%;
-        }
-
-        /* Disclosure Date / Time cell wrapper */
-        .disclosure-cell {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 4px;
-        }
-
-        .disclosure-locked-value {
-            font-size: 12px;
-            font-weight: 600;
-            color: #1a2e4a;
-            text-align: center;
-            line-height: 1.4;
-            white-space: nowrap;
-        }
-
-        .apply-btn {
-            background: #e2e8f0;
-            border: 1px solid #cbd5e0;
-            color: #374151;
-            padding: 4px 12px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            height: 30px;
-            margin-left: 2px;
-        }
-
-        .batch-bar-sep {
-            width: 1px;
-            height: 20px;
-            background: #cbd5e0;
-            flex-shrink: 0;
-        }
-
-        .time-cell {
-            display: inline-flex;
-            flex-wrap: nowrap;
-            align-items: center;
-            gap: 2px;
-            white-space: nowrap;
-        }
-
-        .bulk-bar .time-cell {
-            justify-content: flex-start;
-            display: inline-flex;
-            margin-right: 8px;
-        }
-
-        .time-part {
-            padding: 3px 2px;
-            border: 1px solid #d1d5db;
-            border-radius: 4px;
-            background: #fff;
-            flex: 0 0 auto;
-            font-size: 11px;
-            height: 28px;
-        }
-
-        .time-part.row-hour,
-        .time-part.row-min {
-            width: 48px;
-        }
-
-        .time-part.row-ampm {
-            width: 54px;
-        }
-
-        .time-sep {
-            flex: 0 0 auto;
-            color: #9ca3af;
-            font-weight: 600;
-            font-size: 11px;
-        }
-
-        .candidate-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 12px;
-        }
-
-        .candidate-table th {
-            background: #1a2e4a;
-            color: #ffffff;
-            padding: 9px 7px;
-            text-align: center;
-            white-space: nowrap;
-            border: 1px solid #162440;
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: .03em;
-        }
-
-        .candidate-table td {
-            padding: 7px 6px;
-            border: 1px solid #e5e7eb;
-            vertical-align: middle;
-            text-align: center;
-        }
-
-        .candidate-table tr:nth-child(even) td {
-            background: #f9fafb;
-        }
-
-        .candidate-table tr:hover td {
-            background: #eff6ff;
-        }
-
-        .candidate-table input[type="text"],
-        .candidate-table input[type="date"] {
-            width: 100%;
-            height: 28px;
-            border: 1px solid #d1d5db;
-            border-radius: 4px;
-            padding: 2px 4px;
-            box-sizing: border-box;
-            font-size: 11px;
-        }
-
-        .save-bar {
-            margin-top: 14px;
-            padding: 10px 14px;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 5px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-
-        .save-bar-left {
-            font-size: 12px;
-            color: #4b5563;
-        }
-
-        .save-bar-right {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-        }
-
-        .btn-download-pdf {
-            background: #fff;
-            border: 1px solid #2563eb;
-            color: #2563eb;
-            padding: 7px 16px;
-            border-radius: 5px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-       
-        .status-message {
-            display: block;
-            margin-bottom: 12px;
-            padding: 9px 12px;
-            border-radius: 4px;
-            font-size: 13px;
-        }
-
-        .success-message { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
-        .error-message   { background: #fff1f0; border: 1px solid #fecaca; color: #b91c1c; }
-        .info-message    { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
-
-        .pager { text-align: center; padding: 10px; }
-
-        .pager a,
-        .pager span {
-            display: inline-block;
-            padding: 4px 10px;
-            margin: 2px;
-            border: 1px solid #d1d5db;
-            border-radius: 3px;
-            text-decoration: none;
-            font-size: 12px;
-        }
-
-        .pager span { background: #1a2e4a; color: #fff; border-color: #1a2e4a; }
-
-        .total-count { font-weight: 700; color: #1a2e4a; font-size: 12px; }
-
-        .status-badge {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 10px;
-            font-size: 10px;
-            font-weight: 600;
-            white-space: nowrap;
-        }
-
-        .badge-sent    { background: #dcfce7; color: #15803d; }
-        .badge-failed  { background: #fee2e2; color: #b91c1c; }
-        .badge-notsent { background: #f3f4f6; color: #6b7280; }
-
-        .ddlNormal { width: 200px !important; }
-        .page-container { width: 100%; }
-        .sep-row td { height: 4px !important; padding: 0 !important; }
-
-        .btn-primary-dark {
-            background: #1a2e4a !important;
-            border-color: #1a2e4a !important;
-            color: #fff !important;
-            font-weight: 700 !important;
-            padding: 7px 20px !important;
-            border-radius: 5px !important;
-            font-size: 13px !important;
-        }
-
     </style>
 
     <script type="text/javascript">
 
- 
         function validateDateInput(input) {
             var val = input.value;
             if (!val) { return true; } // empty is fine here; required-ness is checked elsewhere
@@ -614,6 +180,7 @@
             }
             return true;
         }
+
         function syncRowDate(dateInput) {
             var tr = dateInput.closest('tr');
             if (!tr) { return; }
@@ -622,14 +189,12 @@
         }
 
         function applyDateToAll() {
-
             var dateBox = document.getElementById('<%= txtCommonDate.ClientID %>');
 
             if (!dateBox.value) {
                 alert('Please select the disclosure date.');
                 return false;
             }
-
             if (!validateDateInput(dateBox)) {
                 return false;
             }
@@ -637,12 +202,10 @@
             var dateInputs = document.querySelectorAll(
                 '#<%= gvCandidates.ClientID %> input[data-field="date"]'
             );
-
             for (var i = 0; i < dateInputs.length; i++) {
                 dateInputs[i].value = dateBox.value;
                 syncRowDate(dateInputs[i]);
             }
-
             return false;
         }
 
@@ -678,7 +241,6 @@
             }
         }
 
-  
         function setTimePartsFrom24h(hidden, hourSel, minSel, ampmSel) {
             var val = hidden.value;
             if (!val || val.indexOf(':') === -1) { return; }
@@ -693,18 +255,18 @@
             ampmSel.value = ampm;
         }
 
+        // Writes the HH / MM / AM-PM dropdowns of one row into its hidden 24h "HH:mm" field
         function syncRowTime(changedSelect) {
-            var cell = changedSelect.closest('td');
-            if (!cell) { return; }
-            var hourSel = cell.querySelector('.row-hour');
-            var minSel = cell.querySelector('.row-min');
-            var ampmSel = cell.querySelector('.row-ampm');
-            var hidden = cell.querySelector('.row-time');
+            var td = changedSelect.closest('td');
+            if (!td) { return; }
+            var hourSel = td.querySelector('.row-hour');
+            var minSel = td.querySelector('.row-min');
+            var ampmSel = td.querySelector('.row-ampm');
+            var hidden = td.querySelector('.row-time');
             if (!hourSel || !minSel || !ampmSel || !hidden) { return; }
 
             if (hourSel.value && minSel.value && ampmSel.value) {
-                var h12 = parseInt(hourSel.value, 10);
-                var h24 = h12 % 12;
+                var h24 = parseInt(hourSel.value, 10) % 12;
                 if (ampmSel.value === 'PM') { h24 += 12; }
                 hidden.value = pad2(h24) + ':' + minSel.value;
             } else {
@@ -720,32 +282,25 @@
                 alert('Please choose an Hour, Minute and AM/PM first, then click "Apply Time to All".');
                 return false;
             }
-            var hourSels = document.querySelectorAll(
-                '#<%= gvCandidates.ClientID %> .row-hour'
-            );
+            var hourSels = document.querySelectorAll('#<%= gvCandidates.ClientID %> .row-hour');
             for (var i = 0; i < hourSels.length; i++) {
-                var cell = hourSels[i].closest('td');
-                var minSel = cell.querySelector('.row-min');
-                var ampmSel = cell.querySelector('.row-ampm');
+                var td = hourSels[i].closest('td');
                 hourSels[i].value = mh.value;
-                minSel.value = mm.value;
-                ampmSel.value = ma.value;
+                td.querySelector('.row-min').value = mm.value;
+                td.querySelector('.row-ampm').value = ma.value;
                 syncRowTime(hourSels[i]);
             }
             return false;
         }
 
         function initAllTimeControls() {
-            // Row controls - locked rows don't render these selects at all, so this
-            // naturally skips them.
-            var hourSels = document.querySelectorAll(
-                '#<%= gvCandidates.ClientID %> .row-hour'
-            );
+            // Locked rows don't render these selects at all, so they are skipped naturally.
+            var hourSels = document.querySelectorAll('#<%= gvCandidates.ClientID %> .row-hour');
             for (var i = 0; i < hourSels.length; i++) {
-                var cell = hourSels[i].closest('td');
-                var minSel = cell.querySelector('.row-min');
-                var ampmSel = cell.querySelector('.row-ampm');
-                var hidden = cell.querySelector('.row-time');
+                var td = hourSels[i].closest('td');
+                var minSel = td.querySelector('.row-min');
+                var ampmSel = td.querySelector('.row-ampm');
+                var hidden = td.querySelector('.row-time');
                 populateTimeSelect(hourSels[i], minSel, ampmSel);
                 setTimePartsFrom24h(hidden, hourSels[i], minSel, ampmSel);
             }
@@ -767,465 +322,326 @@
             }
         })();
 
+        // Bottom "Save" button: saves every filled row of the current page (no email is sent)
         function prepareSave() {
+            var gv = document.getElementById('<%= gvCandidates.ClientID %>');
+            if (!gv) { return false; }
 
-
-            var datePickers = document.querySelectorAll(
-                '#<%= gvCandidates.ClientID %> input[data-field="date"]'
-            );
-
+            // 1. Make sure every row's hidden date/time fields reflect what is on screen
+            var datePickers = gv.querySelectorAll('input[data-field="date"]');
             for (var d = 0; d < datePickers.length; d++) {
                 syncRowDate(datePickers[d]);
             }
+            var hourSels = gv.querySelectorAll('.row-hour');
+            for (var h = 0; h < hourSels.length; h++) {
+                syncRowTime(hourSels[h]);
+            }
 
-            var rows = document.querySelectorAll(
-        '#<%= gvCandidates.ClientID %> .time-cell'
-    );
-
-    for (var i = 0; i < rows.length; i++) {
-
-        var cell = rows[i];
-
-        var hour =
-            cell.querySelector('.row-hour');
-
-        var minute =
-            cell.querySelector('.row-min');
-
-        var ampm =
-            cell.querySelector('.row-ampm');
-
-        var hidden =
-            cell.parentElement.querySelector('.row-time');
-
-        if (!hour || !minute || !ampm || !hidden) {
-            continue;
-        }
-
-      
-        syncRowTime(hour);
-    }
-    for (var j = 0; j < datePickers.length; j++) {
-
-                if (datePickers[j].value &&
-                    !validateDateInput(datePickers[j])) {
-
+            // 2. Validate the year of every filled date
+            for (var j = 0; j < datePickers.length; j++) {
+                if (datePickers[j].value && !validateDateInput(datePickers[j])) {
                     return false;
                 }
             }
 
-    var gv = document.getElementById('<%= gvCandidates.ClientID %>');
-    if (gv) {
-        var dataRows = gv.querySelectorAll('tr');
-        for (var r = 0; r < dataRows.length; r++) {
-            var tr = dataRows[r];
+            // 3. Date and time must be given together
+            var dataRows = gv.querySelectorAll('tr');
+            for (var r = 0; r < dataRows.length; r++) {
+                var tr = dataRows[r];
+                var dHidden = tr.querySelector('.row-date');
+                var tHidden = tr.querySelector('.row-time');
+                if (!dHidden || !tHidden) { continue; } // header / locked row
+                var hasD = dHidden.value && dHidden.value.trim() !== '';
+                var hasT = tHidden.value && tHidden.value.trim() !== '';
+                if (hasT && !hasD) {
+                    var dpInput = tr.querySelector('input[data-field="date"]');
+                    alert('Row ' + r + ': Disclosure Date is required.\n\nPlease enter the Disclosure Date for every row where you have selected a Disclosure Time.');
+                    if (dpInput) { dpInput.focus(); }
+                    return false;
+                }
+                if (hasD && !hasT) {
+                    alert('Row ' + r + ': Disclosure Time is required.\n\nPlease choose Hour, Minute and AM/PM for every row where you have entered a Disclosure Date.');
+                    return false;
+                }
+            }
+
+            // 4. Confirmation
+            return confirm(
+                'Save the Disclosure Date & Time for the filled rows on the current page?'
+            );
+        }
+
+        // Save button of a single module row: validates and saves ONLY that row (no email is sent)
+        function prepareSaveRow(btn) {
+            var tr = btn.closest('tr');
+            if (!tr) { return false; }
+
+            var dateInput = tr.querySelector('input[data-field="date"]');
+            var hourSel = tr.querySelector('.row-hour');
+
+            // Make sure the hidden fields reflect what is on screen
+            if (dateInput) { syncRowDate(dateInput); }
+            if (hourSel) { syncRowTime(hourSel); }
+
+            if (dateInput && dateInput.value && !validateDateInput(dateInput)) {
+                return false;
+            }
+
             var dHidden = tr.querySelector('.row-date');
             var tHidden = tr.querySelector('.row-time');
-            if (!dHidden || !tHidden) { continue; } // header / locked row
-            var hasD = dHidden.value && dHidden.value.trim() !== '';
-            var hasT = tHidden.value && tHidden.value.trim() !== '';
-            if (hasT && !hasD) {
-                var dpInput = tr.querySelector('input[data-field="date"]');
-                alert('Row ' + (r) + ': Disclosure Date is required.\n\nPlease enter the Disclosure Date for every row where you have selected a Disclosure Time.');
-                if (dpInput) { dpInput.focus(); }
+            var hasD = dHidden && dHidden.value && dHidden.value.trim() !== '';
+            var hasT = tHidden && tHidden.value && tHidden.value.trim() !== '';
+
+            if (!hasD) {
+                alert('Please select the Disclosure Date for this module.');
+                if (dateInput) { dateInput.focus(); }
                 return false;
             }
-            if (hasD && !hasT) {
-                alert('Row ' + (r) + ': Disclosure Time is required.\n\nPlease choose Hour, Minute and AM/PM for every row where you have entered a Disclosure Date.');
+            if (!hasT) {
+                alert('Please choose Hour, Minute and AM/PM for this module.');
+                if (hourSel) { hourSel.focus(); }
                 return false;
             }
+
+            return confirm('Save the Disclosure Date & Time for this module?');
         }
-    }
 
-            // ------------------------------------------------------------
-            // 5. Confirmation
-            // ------------------------------------------------------------
-
+        // "Send Notification" button
+        function confirmSendNotification() {
             return confirm(
-                'Save the Disclosure Date & Time for the filled rows ' +
-                'on the current page and send Email/SMS notifications?'
+                'Send the notification email now?\n\n' +
+                'Each candidate will receive ONE email listing all modules that have a ' +
+                'Disclosure Date & Time assigned and for which the email has not been sent yet.'
             );
         }
 
     </script>
-
 </asp:Content>
 
-
-<asp:Content ID="Content2"
-    ContentPlaceHolderID="chpHeading"
-    runat="Server">
-
+<asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
     Post-Exam Disclosure Date &amp; Time Assignment
-
 </asp:Content>
 
-<asp:Content ID="Content4"
-    ContentPlaceHolderID="cphBreadScrum"
-    runat="Server">
-
+<asp:Content ID="Content4" ContentPlaceHolderID="cphBreadScrum" runat="Server">
     <uc1:BreadCrumb ID="BreadCrumb1" runat="server" />
-
 </asp:Content>
 
+<asp:Content ID="Content5" ContentPlaceHolderID="cphContents" runat="Server">
 
-<asp:Content ID="Content5"
-    ContentPlaceHolderID="cphContents"
-    runat="Server">
+    <script src="../../Script/GlobalFunction.js" type="text/javascript"></script>
 
-    <script src="../../Script/GlobalFunction.js"
-        type="text/javascript"></script>
+    <div class="pe-page">
 
-    <div class="page-container">
+        <!-- ===================== FILTER PANEL ===================== -->
+        <asp:UpdatePanel ID="upFilter" runat="server" UpdateMode="Conditional">
+            <ContentTemplate>
 
-        <!-- PAGE HEADER -->
-        <div class="page-header">
-            <div class="page-header-left">
-                <h1>Post-Exam Disclosure Date &amp; Time Assignment</h1>
-                <p>Schedule, batch-assign, and notify candidates requesting formal answer script disclosure.</p>
-            </div>
-        </div>
+                <table class="head" width="100%">
+                    <tr>
+                        <td style="font-weight: bold; font-size: 14px; color: #333;">
+                            Filter Candidates for Disclosure Date/Time Assignment
+                            <span class="pe-mandatory">Fields marked with <span class="pe-req">*</span> are mandatory</span>
+                        </td>
+                    </tr>
+                </table>
+                <br />
 
+                <table class="sample2" width="100%" border="0" cellpadding="2" cellspacing="0">
+                    <tr>
+                        <td style="width: 50%;">
+                            <asp:Label ID="lblCat" runat="server" SkinID="CaptionLabel" Text="Course Category *"></asp:Label>
+                        </td>
+                        <td style="width: 50%;">
+                            <asp:Label ID="lblCourse" runat="server" SkinID="CaptionLabel" Text="Course Name *"></asp:Label>
+                        </td>
+                    </tr>
+                    <tr class="even">
+                        <td>
+                            <asp:DropDownList ID="ddlCourseCategory" runat="server" Height="22px" SkinID="ddl250"
+                                AutoPostBack="true" OnSelectedIndexChanged="ddlCourseCategory_SelectedIndexChanged">
+                                <asp:ListItem Value="0" Text="-- Select Course Category --" />
+                            </asp:DropDownList>
+                        </td>
+                        <td>
+                            <asp:DropDownList ID="ddlCourseName" runat="server" Height="22px" SkinID="ddl250">
+                                <asp:ListItem Value="0" Text="-- Select Course --" />
+                            </asp:DropDownList>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <asp:Label ID="lblYear" runat="server" SkinID="CaptionLabel" Text="Exam Year *"></asp:Label>
+                        </td>
+                        <td>
+                            <asp:Label ID="lblMonth" runat="server" SkinID="CaptionLabel" Text="Exam Month *"></asp:Label>
+                        </td>
+                    </tr>
+                    <tr class="even">
+                        <td>
+                            <asp:DropDownList ID="ddlExamYear" runat="server" Height="22px" SkinID="ddl250"
+                                AutoPostBack="true" OnSelectedIndexChanged="ddlExamYear_SelectedIndexChanged">
+                                <asp:ListItem Value="0" Text="-- Select Year --" />
+                            </asp:DropDownList>
+                        </td>
+                        <td>
+                            <asp:DropDownList ID="ddlExamMonth" runat="server" Height="22px" SkinID="ddl250">
+                                <asp:ListItem Value="0" Text="-- Select Month --" />
+                            </asp:DropDownList>
+                        </td>
+                    </tr>
+                </table>
 
-        <asp:UpdatePanel ID="upFilter"
-            runat="server"
-            UpdateMode="Conditional">
+                <div style="text-align: right; margin-top: 10px; margin-bottom: 4px;">
+                    <asp:Button ID="btnResetFilters" runat="server" Text="Reset Filters"
+                        OnClick="btnResetFilters_Click" CausesValidation="false" />
+                    <asp:Button ID="btnLoadCandidates" runat="server" Text="Show Candidates"
+                        OnClick="btnLoadCandidates_Click" Style="margin-left: 10px;" />
+                </div>
+
+                <p class="pe-note">
+                    &#9432; Note: This filter only lists verified and <b>paid</b> candidates whose request type is <b>Disclosure</b>.
+                </p>
+
+            </ContentTemplate>
+        </asp:UpdatePanel>
+
+        <!-- ===================== RESULTS ===================== -->
+        <asp:UpdatePanel ID="upCandidates" runat="server" UpdateMode="Conditional">
+
+            <Triggers>
+                <asp:AsyncPostBackTrigger ControlID="btnLoadCandidates" EventName="Click" />
+                <asp:AsyncPostBackTrigger ControlID="btnResetFilters" EventName="Click" />
+                <asp:AsyncPostBackTrigger ControlID="btnSave" EventName="Click" />
+                <asp:AsyncPostBackTrigger ControlID="btnSendNotification" EventName="Click" />
+                <asp:AsyncPostBackTrigger ControlID="btnRegSearch" EventName="Click" />
+                <asp:AsyncPostBackTrigger ControlID="btnClearRegSearch" EventName="Click" />
+            </Triggers>
 
             <ContentTemplate>
 
-                <div class="filter-card">
+                <!-- Notification label -->
+                <asp:Label ID="lblMessage" runat="server" Visible="false"></asp:Label>
 
-                    <div class="card-title">
-                        <span>Filter Candidates for Disclosure Date/Time Assignment</span>
-                        <span class="mandatory-note">Fields marked with <span style="color:#e74c3c">*</span> are mandatory</span>
-                    </div>
+                <!-- Registration number quick search (shown after "Show Candidates") -->
+                <div id="regSearchPanel" runat="server" visible="false" class="no-print">
 
-                    <div class="filter-row">
+                    <div class="pe-or">&mdash; OR QUICK DIRECT LOOKUP &mdash;</div>
 
-                        <div class="filter-col">
-                            <span class="filter-label">Course Category <span class="req">*</span></span>
-                            <asp:DropDownList
-                                ID="ddlCourseCategory"
-                                runat="server"
-                                CssClass="form-control"
-                                AutoPostBack="true"
-                                OnSelectedIndexChanged="ddlCourseCategory_SelectedIndexChanged">
-                                <asp:ListItem Value="0" Text="-- Select Course Category --" />
-                            </asp:DropDownList>
-                        </div>
-
-                        <div class="filter-col">
-                            <span class="filter-label">Course Name <span class="req">*</span></span>
-                            <asp:DropDownList
-                                ID="ddlCourseName"
-                                runat="server"
-                                CssClass="form-control">
-                                <asp:ListItem Value="0" Text="-- Select Course --" />
-                            </asp:DropDownList>
-                        </div>
-
-                        <div class="filter-col">
-                            <span class="filter-label">Exam Year <span class="req">*</span></span>
-                            <asp:DropDownList
-                                ID="ddlExamYear"
-                                runat="server"
-                                CssClass="form-control"
-                                AutoPostBack="true"
-                                OnSelectedIndexChanged="ddlExamYear_SelectedIndexChanged">
-                                <asp:ListItem Value="0" Text="-- Select Year --" />
-                            </asp:DropDownList>
-                        </div>
-
-                        <div class="filter-col">
-                            <span class="filter-label">Exam Month <span class="req">*</span></span>
-                            <asp:DropDownList
-                                ID="ddlExamMonth"
-                                runat="server"
-                                CssClass="form-control">
-                                <asp:ListItem Value="0" Text="-- Select Month --" />
-                            </asp:DropDownList>
-                        </div>
-
-                    </div>
-
-                    <div class="filter-actions">
-                        <button type="button" class="btn-reset-filters"
-                            onclick="document.getElementById('<%=ddlCourseCategory.ClientID%>').selectedIndex=0;document.getElementById('<%=ddlCourseName.ClientID%>').selectedIndex=0;document.getElementById('<%=ddlExamYear.ClientID%>').selectedIndex=0;document.getElementById('<%=ddlExamMonth.ClientID%>').selectedIndex=0;">
-                            Reset Filters
-                        </button>
-                        <asp:Button
-                            ID="btnLoadCandidates"
-                            runat="server"
-                            Text="Show Candidates"
-                            CssClass="btn-show-candidates"
-                            OnClick="btnLoadCandidates_Click" />
-                    </div>
-
-                    <p class="filter-note">
-                        &#9432; Note: This filter only lists verified and <b>paid</b> Candidate whose request type is <b>Disclosure</b>.
+                    <table class="sample2" width="100%" border="0" cellpadding="2" cellspacing="0">
+                        <tr>
+                            <td>
+                                <asp:Label ID="lblRegSearch" runat="server" SkinID="CaptionLabel"
+                                    Text="Search by Candidate Registration Number"></asp:Label>
+                            </td>
+                        </tr>
+                        <tr class="even">
+                            <td class="pe-search-row">
+                                <asp:TextBox ID="txtRegNo" runat="server" CssClass="pe-search-input"
+                                    MaxLength="50" placeholder="e.g. ABC12345" />
+                                <asp:Button ID="btnRegSearch" runat="server" Text="Search"
+                                    OnClick="btnRegSearch_Click" />
+                                <asp:Button ID="btnClearRegSearch" runat="server" Text="Clear Search"
+                                    OnClick="btnClearRegSearch_Click" />
+                            </td>
+                        </tr>
+                    </table>
+                    <p class="pe-help">
+                        Search runs only inside the candidate list already loaded by the filters above.
+                        Select the filters and click &lsquo;Show Candidates&rsquo; first, then enter a
+                        Registration Number to narrow the displayed result.
                     </p>
 
                 </div>
 
-            </ContentTemplate>
+                <!-- Candidate list -->
+                <div id="divCandidates" runat="server" visible="false">
 
-        </asp:UpdatePanel>
-        <asp:UpdatePanel
-            ID="upCandidates"
-            runat="server"
-            UpdateMode="Conditional">
-
-            <Triggers>
-
-                <asp:AsyncPostBackTrigger
-                    ControlID="btnLoadCandidates"
-                    EventName="Click" />
-
-                <asp:AsyncPostBackTrigger
-                    ControlID="btnSave"
-                    EventName="Click" />
-
-                <asp:AsyncPostBackTrigger
-                    ControlID="btnRegSearch"
-                    EventName="Click" />
-
-                <asp:AsyncPostBackTrigger
-                    ControlID="btnClearRegSearch"
-                    EventName="Click" />
-
-            </Triggers>
-
-
-            <ContentTemplate>
-                <asp:Label ID="lblMessage"
-                    runat="server"
-                    Visible="false">
-                </asp:Label>
-
-                <div class="or-divider"><span>OR QUICK DIRECT LOOKUP</span></div>
-
-                <div class="filter-card filter-card--alt">
-
-                    <div class="card-title">
-                        Search by Candidate Registration Number:
-                    </div>
-
-                    <div class="reg-search-row">
-
-                        <div class="reg-search-input-wrap">
-                            <span class="filter-label">Registration Number</span>
-                            <asp:TextBox
-                                ID="txtRegNo"
-                                runat="server"
-                                CssClass="form-control"
-                                placeholder="e.g. ABC12345" />
-                        </div>
-
-                        <div class="reg-search-btns">
-                            <asp:Button
-                                ID="btnRegSearch"
-                                runat="server"
-                                Text="Search"
-                                CssClass="btn btn-primary"
-                                Style="font-weight:600;"
-                                OnClick="btnRegSearch_Click" />
-                            <asp:Button
-                                ID="btnClearRegSearch"
-                                runat="server"
-                                Text="Clear Search"
-                                CssClass="btn btn-default"
-                                OnClick="btnClearRegSearch_Click" />
-                        </div>
-
-                        <div class="reg-search-help">
-                            Shows every eligible Disclosure module for the entered Registration
-                            Number, regardless of the Course selected above. Leave this blank
-                            and click &lsquo;Show Candidates&rsquo; to browse by Course Category / Course Name / Exam Year / Exam Month instead.
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div id="divCandidates"
-                    runat="server"
-                    visible="false"
-                    class="result-card">
-
-
-                    <div class="result-title">Candidates</div>
-                    <asp:Label
-                        ID="lblFilterSummary"
-                        runat="server"
-                        CssClass="result-summary">
-                    </asp:Label>
-
-                    <div class="batch-bar">
-
-                        <span class="batch-label">BATCH SLOT ASSIGNMENT:</span>
+                    <!-- Batch slot assignment -->
+                    <div class="batch-bar no-print">
+                        <span class="batch-label">Disclosure Date &amp; Time Assignment:</span>
 
                         <span class="apply-label">Apply Same Date:</span>
+                        <asp:TextBox ID="txtCommonDate" runat="server" TextMode="Date" CssClass="date-input"></asp:TextBox>
+                        <asp:Button ID="btnApplyDate" runat="server" Text="Apply Date to All"
+                            UseSubmitBehavior="false" OnClientClick="return applyDateToAll();" />
 
-                        <asp:TextBox
-                            ID="txtCommonDate"
-                            runat="server"
-                            TextMode="Date"
-                            CssClass="date-input">
-                        </asp:TextBox>
-
-                        <asp:Button
-                            ID="btnApplyDate"
-                            runat="server"
-                            Text="Apply Date to All"
-                            CssClass="apply-btn"
-                            UseSubmitBehavior="false"
-                            OnClientClick="return applyDateToAll();" />
-
-                        <span class="batch-bar-sep"></span>
-
-                        <span class="apply-label">Apply Same Time:</span>
-
-                        <fieldset
-                            id="fsMasterTime"
-                            runat="server"
-                            class="time-cell"
-                            style="border:none;margin:0;padding:0;display:inline-flex;">
+                        <span class="apply-label" style="margin-left: 10px;">Apply Same Time:</span>
+                        <fieldset id="fsMasterTime" runat="server" class="time-cell"
+                            style="border: none; margin: 0; padding: 0;">
                             <select id="ddlMasterHour" class="time-part"></select>
                             <span class="time-sep">:</span>
                             <select id="ddlMasterMinute" class="time-part"></select>
                             <select id="ddlMasterAmPm" class="time-part"></select>
                         </fieldset>
-
-                        <asp:Button
-                            ID="btnApplyTime"
-                            runat="server"
-                            Text="Apply Time to All"
-                            CssClass="apply-btn"
-                            UseSubmitBehavior="false"
-                            OnClientClick="return applyTimeToAll();" />
-
+                        <asp:Button ID="btnApplyTime" runat="server" Text="Apply Time to All"
+                            UseSubmitBehavior="false" OnClientClick="return applyTimeToAll();" />
                     </div>
 
-
-                    <!-- CANDIDATE GRID -->
-
-                    <div style="overflow-x:auto;">
-
-                        <asp:GridView
-                            ID="gvCandidates"
-                            runat="server"
-                            AutoGenerateColumns="false"
-                            DataKeyNames="ApplicationID"
-                            CssClass="candidate-table"
-                            AllowPaging="true"
-                            PageSize="20"
-                            OnPageIndexChanging="gvCandidates_PageIndexChanging"
-                            OnRowDataBound="gvCandidates_RowDataBound"
-                            GridLines="None">
-
-                            <PagerStyle
-                                CssClass="pager"
-                                HorizontalAlign="Center" />
-
-
+                    <!-- Candidate grid -->
+                    <!-- DataKeyNames holds BOTH keys: one application can contain several modules -->
+                    <div class="grid-scroll-wrapper">
+                        <asp:GridView ID="gvCandidates" runat="server" AutoGenerateColumns="false"
+                            DataKeyNames="ApplicationID,ModuleID" CssClass="sample3 candidate-table" Width="100%"
+                            CellPadding="4" OnRowDataBound="gvCandidates_RowDataBound"
+                            OnRowCommand="gvCandidates_RowCommand"
+                            EmptyDataText="No candidates found matching the selected filters.">
+                            <PagerSettings Visible="False" />
+                            <HeaderStyle CssClass="head1" Wrap="false" />
+                            <AlternatingRowStyle CssClass="gdalternate1" />
+                            <RowStyle CssClass="gdrow1" />
+                            <EmptyDataRowStyle ForeColor="#718096" HorizontalAlign="Center" />
                             <Columns>
-                                <asp:TemplateField
-                                    HeaderText="S.No."
-                                    ItemStyle-Width="45px">
 
+                                <asp:TemplateField HeaderText="S.No." ItemStyle-HorizontalAlign="Center" HeaderStyle-Wrap="false">
                                     <ItemTemplate>
-
-                                        <%# (gvCandidates.PageIndex * gvCandidates.PageSize) + Container.DisplayIndex + 1 %>
-
+                                        <%# (PagingBar1.CurrentPageIndex * PagingBar1.CurrentPageSize) + Container.DisplayIndex + 1 %>
                                     </ItemTemplate>
-
-                                    <ItemStyle
-                                        HorizontalAlign="Center" />
-
                                 </asp:TemplateField>
 
+                                <asp:BoundField DataField="RegistrationNo" HeaderText="Registration No."
+                                    ItemStyle-HorizontalAlign="Center" HeaderStyle-Wrap="false" ItemStyle-Wrap="false" />
 
-                                <asp:BoundField
-                                    DataField="RegistrationNo"
-                                    HeaderText="Registration No." />
+                                <asp:BoundField DataField="ApplicationNo" HeaderText="App No."
+                                    ItemStyle-HorizontalAlign="Center" HeaderStyle-Wrap="false" ItemStyle-Wrap="false" />
 
+                                <asp:BoundField DataField="CandidateName" HeaderText="Candidate Name"
+                                    HeaderStyle-Wrap="false" ItemStyle-Wrap="false" />
 
-                                <asp:BoundField
-                                    DataField="ApplicationNo"
-                                    HeaderText="App No." />
+                                <asp:BoundField DataField="CourseName" HeaderText="Course"
+                                    HeaderStyle-Wrap="false" ItemStyle-Width="190px" ItemStyle-Wrap="true" />
 
+                                <asp:BoundField DataField="ModuleName" HeaderText="Module"
+                                    HeaderStyle-Wrap="false" ItemStyle-Width="170px" ItemStyle-Wrap="true" />
 
-                                <asp:BoundField
-                                    DataField="CandidateName"
-                                    HeaderText="Candidate Name" />
+                                <asp:BoundField DataField="Email" HeaderText="Email"
+                                    HeaderStyle-Wrap="false" ItemStyle-Wrap="false" />
 
+                                <asp:BoundField DataField="ContactNumber" HeaderText="Contact Number"
+                                    ItemStyle-HorizontalAlign="Center" HeaderStyle-Wrap="false" ItemStyle-Wrap="false" />
 
-                                <asp:BoundField
-                                    DataField="CourseName"
-                                    HeaderText="Course" 
-                                    ItemStyle-Width="180px"
-                                    ItemStyle-Wrap="true"/>
-
-
-                                <asp:BoundField
-                                    DataField="ModuleName"
-                                    HeaderText="Module"
-                                    ItemStyle-Width="160px"
-                                    ItemStyle-Wrap="true" />
-
-
-                                <asp:BoundField
-                                    DataField="Email"
-                                    HeaderText="Email" />
-
-
-                                <asp:BoundField
-                                    DataField="ContactNumber"
-                                    HeaderText="Contact Number" />
-
-
-                        
-
-                                <asp:TemplateField
-                                    HeaderText="Disclosure Date"
-                                    ItemStyle-Width="140px"
-                                    ItemStyle-HorizontalAlign="Center">
-
+                                <asp:TemplateField HeaderText="Disclosure Date" HeaderStyle-Wrap="false"
+                                    ItemStyle-Width="140px" ItemStyle-HorizontalAlign="Center">
                                     <ItemTemplate>
                                         <input type="hidden" id="hdnDisclosureDate" runat="server"
-                                            class="row-date"
-                                            value='<%# Eval("DisclosureDateStr") %>' />
+                                            class="row-date" value='<%# Eval("DisclosureDateStr") %>' />
 
                                         <div class="disclosure-cell">
-                                            <asp:TextBox
-                                                ID="txtDisclosureDate"
-                                                runat="server"
-                                                TextMode="Date"
-                                                Text='<%# Eval("DisclosureDateStr") %>'
-                                                CssClass="date-input"
-                                                data-field="date"
-                                                onchange="syncRowDate(this);">
+                                            <asp:TextBox ID="txtDisclosureDate" runat="server" TextMode="Date"
+                                                Text='<%# Eval("DisclosureDateStr") %>' CssClass="date-input"
+                                                data-field="date" onchange="syncRowDate(this);">
                                             </asp:TextBox>
 
                                             <div id="lblDateLocked" runat="server" class="disclosure-locked-value" visible="false"></div>
                                             <div id="lockedBadgeDate" runat="server" class="locked-badge" visible="false">Locked</div>
                                         </div>
-
                                     </ItemTemplate>
-
                                 </asp:TemplateField>
 
-
-                                <asp:TemplateField
-                                    HeaderText="Disclosure Time"
-                                    ItemStyle-Width="160px"
-                                    ItemStyle-HorizontalAlign="Center">
-
+                                <asp:TemplateField HeaderText="Disclosure Time" HeaderStyle-Wrap="false"
+                                    ItemStyle-Width="170px" ItemStyle-HorizontalAlign="Center">
                                     <ItemTemplate>
-
                                         <input type="hidden" id="txtDisclosureTime" runat="server"
-                                            class="row-time"
-                                            value='<%# Eval("DisclosureTime") %>' />
+                                            class="row-time" value='<%# Eval("DisclosureTime") %>' />
 
                                         <div class="disclosure-cell">
                                             <div id="timeCellDiv" runat="server" class="time-cell">
@@ -1238,56 +654,60 @@
                                             <div id="lblTimeLocked" runat="server" class="disclosure-locked-value" visible="false"></div>
                                             <div id="lockedBadgeTime" runat="server" class="locked-badge" visible="false">Locked</div>
                                         </div>
-
                                     </ItemTemplate>
-
                                 </asp:TemplateField>
 
-
-                                <asp:TemplateField HeaderText="Email Status">
+                                <asp:TemplateField HeaderText="Email Status" HeaderStyle-Wrap="false"
+                                    ItemStyle-HorizontalAlign="Center">
                                     <ItemTemplate>
                                         <asp:Literal ID="litEmailStatus" runat="server" Mode="PassThrough"
                                             Text='<%# GetStatusBadgeHtml(Eval("EmailStatus")) %>' />
                                     </ItemTemplate>
                                 </asp:TemplateField>
 
-                                <asp:TemplateField HeaderText="SMS Status">
+                                <%-- NEW: Save button for every module (hidden once the row is saved/locked) --%>
+                                <asp:TemplateField HeaderText="Save" HeaderStyle-Wrap="false"
+                                    ItemStyle-HorizontalAlign="Center">
                                     <ItemTemplate>
-                                        <asp:Literal ID="litSmsStatus" runat="server" Mode="PassThrough"
-                                            Text='<%# GetStatusBadgeHtml(Eval("SmsStatus")) %>' />
+                                        <asp:Button ID="btnRowSave" runat="server" Text="Save"
+                                            CommandName="SaveRow" CausesValidation="false"
+                                            OnClientClick="return prepareSaveRow(this);" />
+                                        <span id="spnRowSaved" runat="server" class="row-saved" visible="false">Saved</span>
                                     </ItemTemplate>
                                 </asp:TemplateField>
 
-
                             </Columns>
-
                         </asp:GridView>
-
                     </div>
 
-
+                    <!-- Action bar -->
                     <div class="save-bar">
                         <div class="save-bar-left">
                             <asp:Label ID="lblCandidateCount" runat="server" CssClass="total-count"></asp:Label>
+                            <asp:Label ID="lblModuleCount" runat="server"  CssClass="module-count" ></asp:Label>
                         </div>
-                        <div class="save-bar-right">
-                            <button type="button" class="btn-download-pdf" onclick="window.print();">&#8659; Download Schedule PDF</button>
-                            <asp:Button
-                                ID="btnSave"
-                                runat="server"
-                                Text="Save &amp; Send Notification"
-                                CssClass="btn btn-primary btn-primary-dark"
-                                OnClick="btnSave_Click"
-                                OnClientClick="return prepareSave();" />
+
+                        <div class="save-bar-right no-print">
+                            <input type="button" value="Download Schedule PDF" onclick="window.print();" />
+                            <%-- Step 1: save the date & time (no email) --%>
+                            <asp:Button ID="btnSave" runat="server" Text="Save"
+                                OnClick="btnSave_Click" OnClientClick="return prepareSave();" />
+                            <%-- Step 2: one email per candidate for all saved modules whose email is not sent yet --%>
+                            <asp:Button ID="btnSendNotification" runat="server" Text="Send Notification"
+                                OnClick="btnSendNotification_Click" OnClientClick="return confirmSendNotification();" />
                         </div>
+                    </div>
+
+                    <!-- Paging: Records Per Page / First / Prev / Next / Last -->
+                    <div id="divNavigation" runat="server" class="no-print">
+                        <uc2:PagingBar ID="PagingBar1" runat="server" CurrentPageSize="20"
+                            OnPageIndexChanged="PageIndexChanged" />
                     </div>
 
                 </div>
 
             </ContentTemplate>
-
         </asp:UpdatePanel>
 
     </div>
-
 </asp:Content>

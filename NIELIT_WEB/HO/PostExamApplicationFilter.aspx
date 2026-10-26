@@ -132,10 +132,9 @@
 							</asp:DropDownList>
 						</td>
 						<td>
-							<asp:DropDownList ID="ddlPaymentStatus" runat="server" Height="22px" SkinID="ddl250"
-								AutoPostBack="true" OnSelectedIndexChanged="ddlPaymentStatus_SelectedIndexChanged">
-								<asp:ListItem Value="0" Text="-- All --" />
-							</asp:DropDownList>
+							<asp:DropDownList ID="ddlPaymentStatus" runat="server" Height="22px" SkinID="ddl250" Enabled="false">
+                                <asp:ListItem Value="2" Text="Paid" Selected="True" />
+                            </asp:DropDownList>
 						</td>
 					</tr>
 				</table>

@@ -1,3 +1,4 @@
+using AjaxControlToolkit;
 using EConnect;
 using EConnect.DAL;
 using EConnect.URM;
@@ -13,6 +14,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 using System.Web.UI;
+using System.Web.UI.DataVisualization.Charting;
 using System.Web.UI.WebControls;
 
 public partial class HO_RetotalingPaymentReconciliation : BasePage
@@ -518,8 +520,25 @@ public partial class HO_RetotalingPaymentReconciliation : BasePage
             return;
         }
 
-        DateTime dateFrom = Convert.ToDateTime(txtDateFrom.Text);
-        DateTime dateTo = Convert.ToDateTime(txtDateto.Text);
+        DateTime dateFrom, dateTo;
+        if (!DateTime.TryParse(txtDateFrom.Text, out dateFrom))
+        {
+            lblMsg.Text = "Invalid 'Date From' value. Please enter a valid date.";
+            lblMsg.ForeColor = System.Drawing.Color.Red;
+            return;
+        }
+        if (!DateTime.TryParse(txtDateto.Text, out dateTo))
+        {
+            lblMsg.Text = "Invalid 'Date To' value. Please enter a valid date.";
+            lblMsg.ForeColor = System.Drawing.Color.Red;
+            return;
+        }
+        if (dateFrom > dateTo)
+        {
+            lblMsg.Text = "'Date From' cannot be greater than 'Date To'. Please enter a valid date range.";
+            lblMsg.ForeColor = System.Drawing.Color.Red;
+            return;
+        }
 
         DataSet ds = utility.getICICIPendingPayments(dateFrom, dateTo);
         if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)

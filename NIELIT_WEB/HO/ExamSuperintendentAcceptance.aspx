@@ -43,13 +43,17 @@
             box-sizing: border-box;
         }
 
-        /* Section 14: Venue Capacity boxes (Maximum Capacity = user input; FN / AN = shown only) */
-        .cap-table { border-collapse: collapse; width: 100%; }
-        .cap-table th, .cap-table td { border: 1px solid #999; padding: 8px; text-align: center; }
-        .cap-table th { background-color: #f2f2f2; }
-        .cap-table input[type="text"] { width: 120px; height: 28px; text-align: center; font-size: 15px; }
-        .cap-table input[type="text"].cap-readonly { background-color: #eef1f5; color: #003366; font-weight: bold; cursor: default; }
-        .cap-note { margin: 6px 0; padding: 8px 10px; background-color: #fffde7; border: 1px solid #e0d98a; font-weight: bold; color: #333; }
+        .day-table th,
+        .day-table td {
+            border: 1px solid #999;
+            padding: 6px;
+            text-align: center;
+        }
+
+        .day-table input[type="text"] {
+            width: 60px;
+            text-align: center;
+        }
 
         .btn-submit {
             background-color: #003366;
@@ -170,6 +174,18 @@
             background-color: #fffde7;
             font-weight: bold;
         }
+        .day-table { border-collapse: collapse; }
+        .day-table td.day-name { font-weight: bold; background-color: #f2f2f2; }
+        .btn-day {
+            background-color: #003366;
+            color: #fff;
+            padding: 6px 18px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 8px 4px 0 4px;
+        }
+        .btn-day:hover { background-color: #00509e; }
         .auto-style3 {
             font-weight: bold;
             width: 30%;
@@ -207,15 +223,6 @@
     <script type="text/javascript">
         // Client-side helpers: numeric fields digits only, alphanumeric fields free from special characters,
         // placeholders/icons remain visible only when the field is empty.
-        // Section 14: the value typed in "Maximum Capacity" is shown as-is in FN (Candidates) and AN (Candidates).
-        function mirrorCapacity(input) {
-            keepDigitsOnly(input, 4);
-            var fn = document.getElementById(input.id.replace('txtMaxCapacity', 'txtFnCandidates'));
-            var an = document.getElementById(input.id.replace('txtMaxCapacity', 'txtAnCandidates'));
-            if (fn) fn.value = input.value;
-            if (an) an.value = input.value;
-        }
-
         function keepDigitsOnly(input, maxLength) {
             input.value = input.value.replace(/\D/g, '').substring(0, maxLength);
             updateFieldSymbol(input);
@@ -835,31 +842,51 @@
     </table>
 
     <div class="form-section-header">14. MAXIMUM NUMBER OF CANDIDATES WHICH CAN BE ACCOMMODATED EACH DAY (SESSION WISE COMPULSORY)</div>
-    <div class="cap-note">VENUE CAPACITY : ADD DAYS IN A SESSION</div>
-    <table class="cap-table">
-        <tr>
-            <th>MAXIMUM CAPACITY</th>
-            <th>FN (CANDIDATES)</th>
-            <th>AN (CANDIDATES)</th>
-        </tr>
-        <tr>
-            <td>
-                <%-- ONLY this box is typed by the user --%>
-                <asp:TextBox ID="txtMaxCapacity" runat="server" MaxLength="4" placeholder="USER INPUT"
-                    onkeyup="mirrorCapacity(this);" onchange="mirrorCapacity(this);"></asp:TextBox>
-                <br />
-                <asp:RequiredFieldValidator ID="rfvMaxCapacity" runat="server" ControlToValidate="txtMaxCapacity"
-                    ErrorMessage="MAXIMUM CAPACITY IS REQUIRED" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-            </td>
-            <td>
-                <%-- shown only: same value as Maximum Capacity (server also re-sets it, the browser value is never trusted) --%>
-                <asp:TextBox ID="txtFnCandidates" runat="server" MaxLength="4" ReadOnly="true" CssClass="cap-readonly" TabIndex="-1"></asp:TextBox>
-            </td>
-            <td>
-                <asp:TextBox ID="txtAnCandidates" runat="server" MaxLength="4" ReadOnly="true" CssClass="cap-readonly" TabIndex="-1"></asp:TextBox>
-            </td>
-        </tr>
-    </table>
+    <%--
+        SECTION 14 - DYNAMIC DAYS (works like a switch case, see DayCaseMode in the code-behind)
+        CASE 1 (DEFAULT / ACTIVE): the user adds or removes days with the buttons below. Minimum 1 day is always kept.
+        CASE 2 (NOT ACTIVE YET)  : days come from table E_Date_Sheet through stored procedure USP_GetExamDateSheet.
+                                   The Add/Remove buttons are hidden in this case.
+        TODO: Case 2 needs to be worked on / finished (see BindDateSheetDays in the code-behind).
+    --%>
+    <asp:Repeater ID="rptDays" runat="server">
+        <HeaderTemplate>
+            <table class="day-table" style="width: 100%;">
+                <tr>
+                    <th>DAY</th>
+                    <th>FN (CANDIDATES)</th>
+                    <th>AN (CANDIDATES)</th>
+                </tr>
+        </HeaderTemplate>
+        <ItemTemplate>
+            <tr>
+                <td class="day-name">
+                    <asp:Label ID="lblDayName" runat="server" Text='<%# Eval("Label") %>'></asp:Label></td>
+                <td>
+                    <asp:TextBox ID="txtFn" runat="server" MaxLength="4" Text='<%# Eval("Fn") %>'
+                        onkeyup="keepDigitsOnly(this, 4);" onchange="keepDigitsOnly(this, 4);"></asp:TextBox>
+                    <asp:RequiredFieldValidator ID="rfvFn" runat="server" ControlToValidate="txtFn"
+                        ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                </td>
+                <td>
+                    <asp:TextBox ID="txtAn" runat="server" MaxLength="4" Text='<%# Eval("An") %>'
+                        onkeyup="keepDigitsOnly(this, 4);" onchange="keepDigitsOnly(this, 4);"></asp:TextBox>
+                    <asp:RequiredFieldValidator ID="rfvAn" runat="server" ControlToValidate="txtAn"
+                        ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                </td>
+            </tr>
+        </ItemTemplate>
+        <FooterTemplate>
+            </table>
+        </FooterTemplate>
+    </asp:Repeater>
+
+    <asp:Panel ID="pnlDayButtons" runat="server" Style="text-align: center;">
+        <asp:Button ID="btnAddDay" runat="server" Text="+ Add Day" CssClass="btn-day" CausesValidation="false" OnClick="btnAddDay_Click" />
+        <asp:Button ID="btnRemoveDay" runat="server" Text="- Remove Day" CssClass="btn-day" CausesValidation="false" OnClick="btnRemoveDay_Click" />
+        <br />
+        <asp:Label ID="lblDayMessage" runat="server" ForeColor="Red" Font-Bold="true"></asp:Label>
+    </asp:Panel>
 
     <div class="form-section-header">15. UNDERTAKING</div>
     <table class="form-table">
@@ -969,9 +996,12 @@
             var last = null, busy = false;
 
             function collect() {
-                var o = { f: {} }, k, el;
+                var o = { f: {}, d: [] }, k, el;
                 for (k in ASF.v) { el = document.getElementById(ASF.v[k]); if (el) o.f[k] = el.value; }
                 for (k in ASF.c) { el = document.getElementById(ASF.c[k]); if (el) o.f[k] = el.checked ? '1' : '0'; }
+                var fn = document.querySelectorAll('input[id$="_txtFn"]');
+                var an = document.querySelectorAll('input[id$="_txtAn"]');
+                for (var i = 0; i < fn.length; i++) o.d.push([fn[i].value, an[i] ? an[i].value : '']);
                 return JSON.stringify(o);
             }
 

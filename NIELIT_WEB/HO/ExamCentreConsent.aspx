@@ -390,7 +390,7 @@
 
                         <%-- STEP 1: captcha -> Send OTP.  Hidden as soon as the OTP is sent; shown again after a wrong OTP. --%>
                         <asp:Panel ID="pnlMobileCaptcha" runat="server">
-                            <div class="form-text mb-2">Enter the captcha and click the button. A separate OTP is sent by SMS to the Exam Superintendent (ES) and to the Regional Centre (RC).</div>
+                            <div class="form-text mb-2">Enter the captcha and click the button.OTP is sent by SMS, and from your next visit also by email, to the Exam Superintendent (ES) and the Regional Centre (RC).</div>
                             <div class="captcha-row">
                                 <asp:Image ID="imgCaptchaSms" runat="server" AlternateText="Captcha" />
                                 <a href="#" onclick="return refreshCaptcha('<%= imgCaptchaSms.ClientID %>', 2);">Refresh</a>

@@ -1384,10 +1384,10 @@ public partial class OABC_finalized_venue : BasePage
 
         StringBuilder sb = new StringBuilder();
         sb.Append(ConsentStyle);
-        sb.Append("<table class=\"venue-table" + (priMode ? " pri-table" : "") + "\"><tr><th>#</th><th>Priority</th>");
+        sb.Append("<div class=\"tbl-scroll\"><table class=\"venue-table" + (priMode ? " pri-table" : "") + "\"><tr><th class=\"c-num\">#</th><th class=\"c-pri\">Priority</th>");
         foreach (DataColumn c in cols)
-            sb.Append("<th>" + HttpUtility.HtmlEncode(c.ColumnName.Replace("_", " ")) + "</th>");
-        sb.Append("<th>Level</th><th>Finalized</th><th>Consent PDF</th><th>Consent decision</th>");
+            sb.Append("<th class=\"c-" + c.ColumnName.ToLowerInvariant() + "\">" + HttpUtility.HtmlEncode(FriendlyHead(c.ColumnName)) + "</th>");
+        sb.Append("<th>Level</th><th class=\"c-fin\">Finalized</th><th>Consent PDF</th><th>Consent decision</th>");
         sb.Append("</tr>");
 
         int rowNum = 0;
@@ -1421,12 +1421,12 @@ public partial class OABC_finalized_venue : BasePage
             string trClass = ((priMode ? "drag-row" : "") + (active ? "" : " inactive-row")).Trim();
             sb.Append("<tr" + (trClass.Length > 0 ? " class=\"" + trClass + "\"" : "") +
                       (priMode ? " data-orig=\"" + rowNum + "\" draggable=\"true\"" : "") + ">");
-            sb.Append("<td class=\"rownum\">" + rowNum + "</td>");
+            sb.Append("<td class=\"rownum c-num\">" + rowNum + "</td>");
 
             // Priority cell. Normal view: saved priority (01, 02 ...) or a dash if none saved yet.
             // Set Priority mode: handle + live position + hidden new value.
             int savedPri = hasPrefCol ? ParsePriority(existingPref, centerCode) : int.MaxValue;
-            sb.Append("<td class=\"pri-cell\">");
+            sb.Append("<td class=\"pri-cell c-pri\">");
             if (!readOnly)
             {
                 // always posted, so a Save of levels alone never touches Pref_Id
@@ -1451,7 +1451,7 @@ public partial class OABC_finalized_venue : BasePage
                 string text = (val == null || val == DBNull.Value)
                     ? "&ndash;"
                     : HttpUtility.HtmlEncode(Convert.ToString(val));
-                sb.Append("<td>" + text + "</td>");
+                sb.Append("<td class=\"c-" + c.ColumnName.ToLowerInvariant() + "\">" + text + "</td>");
             }
 
             sb.Append("<td class=\"level-cell\">");
@@ -1462,14 +1462,15 @@ public partial class OABC_finalized_venue : BasePage
                 sb.Append("<input type=\"hidden\" name=\"orig_" + venueId + "\" value=\"" +
                           HttpUtility.HtmlEncode(existingLevel + "|" + (existingFinalized ? "1" : "0")) + "\" />");
             }
+            sb.Append("<div class=\"lvl-grid\">");
             sb.Append(LevelCheckbox("lvlO_" + venueId, "O", hasO, readOnly));
             sb.Append(LevelCheckbox("lvlA_" + venueId, "A", hasA, readOnly));
             sb.Append(LevelCheckbox("lvlB_" + venueId, "B", hasB, readOnly));
             sb.Append(LevelCheckbox("lvlC_" + venueId, "C", hasC, readOnly));
             sb.Append(LevelCheckbox("lvlT_" + venueId, "CHMT-O", hasT, readOnly));
-            sb.Append("</td>");
+            sb.Append("</div></td>");
 
-            sb.Append("<td>");
+            sb.Append("<td class=\"c-fin\">");
             sb.Append(LevelCheckbox("fin_" + venueId, "Finalized", existingFinalized, readOnly));
             sb.Append("</td>");
 
@@ -1530,7 +1531,7 @@ public partial class OABC_finalized_venue : BasePage
             sb.Append("</tr>");
         }
 
-        sb.Append("</table>");
+        sb.Append("</table></div>");
 
         if (readOnly)
         {
@@ -1615,13 +1616,13 @@ public partial class OABC_finalized_venue : BasePage
             logBy.TryGetValue(venueId, out lg);
 
             body.Append("<tr>");
-            body.Append("<td>" + n + "</td>");
+            body.Append("<td class=\"c-num\">" + n + "</td>");
             body.Append("<td><b>" + CxCell(ColOrNull(r, "Venue_Code")) + "</b></td>");
             body.Append("<td>" + CxCell(ColOrNull(r, "ES_Name")) + "</td>");
-            body.Append("<td>" + CxCell(ColOrNull(r, "ES_Phone")) + "</td>");
-            body.Append("<td>" + CxCell(ColOrNull(r, "ES_Mail")) + "</td>");
+            body.Append("<td class=\"c-es_phone\">" + CxCell(ColOrNull(r, "ES_Phone")) + "</td>");
+            body.Append("<td class=\"c-es_mail\">" + CxCell(ColOrNull(r, "ES_Mail")) + "</td>");
             body.Append("<td>" + CxCell(ColOrNull(r, "Venue_Name")) + "</td>");
-            body.Append("<td>" + CxCell(ColOrNull(r, "Tent_Capacity")) + "</td>");
+            body.Append("<td class=\"c-tent_capacity\">" + CxCell(ColOrNull(r, "Tent_Capacity")) + "</td>");
 
             if (!hasPdf && lg == null)
             {
@@ -1661,12 +1662,25 @@ public partial class OABC_finalized_venue : BasePage
         sb.Append(ConsentStyle);
         sb.Append("<div class=\"swap-box\"><b>Consent forms:</b> " + uploaded + " of " + rows.Count +
                   " venue(s) have an uploaded PDF.</div>");
-        sb.Append("<table class=\"venue-table\"><tr>" +
-                  "<th>#</th><th>Venue Code</th><th>ES Name</th><th>ES Phone</th><th>ES Email</th><th>Venue Name</th>" +
-                  "<th>Tentative Capacity (by RC)</th><th>First Upload</th><th>Last Upload</th><th>Consent PDF</th></tr>");
+        sb.Append("<div class=\"tbl-scroll\"><table class=\"venue-table consent-table\"><tr>" +
+                  "<th class=\"c-num\">#</th><th>Venue Code</th><th>ES Name</th><th>ES Phone</th><th>ES Email</th><th>Venue Name</th>" +
+                  "<th>Tentative Capacity</th><th>First Upload</th><th>Last Upload</th><th>Consent PDF</th></tr>");
         sb.Append(body.ToString());
-        sb.Append("</table>");
+        sb.Append("</table></div>");
         return sb.ToString();
+    }
+
+    // Column titles shown to the user (clear and short).
+    private static string FriendlyHead(string col)
+    {
+        switch (col.ToLowerInvariant())
+        {
+            case "es_name":       return "ES Name";
+            case "es_phone":      return "ES Phone";
+            case "es_mail":       return "ES Email";
+            case "tent_capacity": return "Tent Capacity";
+            default:              return col.Replace("_", " ");
+        }
     }
 
     private static string CxCell(object v)

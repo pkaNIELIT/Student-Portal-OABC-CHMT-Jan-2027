@@ -282,7 +282,7 @@ public partial class HO_RetotalingRefundProcessing : BasePage
                     SELECT 
                         ot.ID,
                         ISNULL(ot.Reference_Number, '') AS TxReferencenumber,
-                        ISNULL(CAST(ot.PGCode AS NVARCHAR), '') AS Productcode,
+                        ISNULL(CAST(pm.Product_ID AS NVARCHAR), '') AS Productcode,
                         '' AS BankID,
                         '' AS BankReferenceNo,
                         ISNULL(ot.Response_Date, ot.Request_Date) AS Transaction_Date,
@@ -433,8 +433,10 @@ public partial class HO_RetotalingRefundProcessing : BasePage
                             refund.ProductID = pid ?? "";
                             refund.RefundDate = DateTime.Now;
                             refund.TransactionDate = online.ResponseDate ?? date1;
-                            refund.TransactionAmount = Convert.ToInt64(online.Amount * 100);
-                            refund.Refund_Amount = Convert.ToInt64(online.Amount * 100);
+                            // ICICI (E000) already sends amount in paisa; Billdesk/others send in rupees so multiply by 100
+                            bool isICICI = online.ResponseStatusCode == "E000";
+                            refund.TransactionAmount = isICICI ? Convert.ToInt64(online.Amount) : Convert.ToInt64(online.Amount * 100);
+                            refund.Refund_Amount = isICICI ? Convert.ToInt64(online.Amount) : Convert.ToInt64(online.Amount * 100);
                             refund.TransactionID = online.ID;
                             refund.Txt_Ref_No = TxReferencenumber;
 
@@ -469,7 +471,7 @@ public partial class HO_RetotalingRefundProcessing : BasePage
                 string sqlSummary = @"
                     SELECT 
                         COUNT(DISTINCT ot.ID) AS DiscardedCount,
-                        ISNULL(SUM(ISNULL(cpa.Fee_Amount, 0)), 0) AS TotalRefundAmount
+                    ISNULL(SUM(ISNULL(cpa.Fee_Amount, 0)), 0) AS TotalRefundAmount
                     FROM course_postexam_application cpa
                     INNER JOIN Demand_Note dn ON cpa.Demand_Note_ID = dn.ID
                     INNER JOIN online_transaction ot ON dn.ID = ot.Demand_Note_ID
@@ -784,8 +786,8 @@ public partial class HO_RetotalingRefundProcessing : BasePage
                             ot.ID,
                             ISNULL(ot.Response_Date, ISNULL(ot.Request_Date, GETDATE())),
                             GETDATE(),
-                            ISNULL(CAST(ot.Amount * 100 AS BIGINT), 0),
-                            ISNULL(CAST(ot.Amount * 100 AS BIGINT), 0),
+                            CASE WHEN ot.Response_Status_Code = 'E000' THEN ISNULL(CAST(ot.Amount AS BIGINT), 0) ELSE ISNULL(CAST(ot.Amount * 100 AS BIGINT), 0) END,
+                            CASE WHEN ot.Response_Status_Code = 'E000' THEN ISNULL(CAST(ot.Amount AS BIGINT), 0) ELSE ISNULL(CAST(ot.Amount * 100 AS BIGINT), 0) END,
                             ISNULL(ot.Reference_Number, ''),
                             '',
                             ISNULL(pm.Product_ID, ISNULL(CAST(ot.PGCode AS NVARCHAR), '')),
@@ -811,6 +813,28 @@ public partial class HO_RetotalingRefundProcessing : BasePage
                         cmd.Parameters.AddWithValue("@Exam_ID", examId);
                         cmd.Parameters.AddWithValue("@Course_ID", courseId);
                         cmd.ExecuteNonQuery();
+                    }
+
+                    // Count actual distinct online transactions queued for refund (after all steps)
+                    string sqlCountRefunds = @"
+                        SELECT COUNT(DISTINCT ot.ID)
+                        FROM course_postexam_application cpa
+                        INNER JOIN Demand_Note dn ON cpa.Demand_Note_ID = dn.ID
+                        INNER JOIN online_transaction ot ON dn.ID = ot.Demand_Note_ID
+                        INNER JOIN OnlineRefund r ON r.Transation_ID = ot.ID
+                        WHERE cpa.Payment_Status_ID = 2
+                          AND cpa.Application_Status_ID = 11
+                          AND (ot.Response_Status_Code = '0300' OR ot.Response_Status_Code = 'E000' OR ot.Response_Status_Message = 'Success')
+                          AND NOT EXISTS (SELECT 1 FROM Online_Charge_Back_Transaction cb WHERE cb.Ref_1 = ot.ID)
+                          AND (@Exam_ID = 0 OR cpa.Exam_ID = @Exam_ID)
+                          AND (@Course_ID = 0 OR cpa.Course_ID = @Course_ID);";
+
+                    using (SqlCommand cmd = new SqlCommand(sqlCountRefunds, conn, trans))
+                    {
+                        cmd.Parameters.AddWithValue("@Exam_ID", examId);
+                        cmd.Parameters.AddWithValue("@Course_ID", courseId);
+                        object result = cmd.ExecuteScalar();
+                        discardedCount = (result != null && result != DBNull.Value) ? Convert.ToInt32(result) : 0;
                     }
 
                     trans.Commit();

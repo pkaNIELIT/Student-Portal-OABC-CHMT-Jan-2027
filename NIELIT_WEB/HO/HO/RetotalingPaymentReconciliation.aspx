@@ -62,6 +62,12 @@
                     return false;
                 if (!isBlank("<%=txtDateto.ClientID %>", "Date To"))
                     return false;
+                var dtFrom = new Date(document.getElementById("<%=txtDateFrom.ClientID %>").value);
+                var dtTo = new Date(document.getElementById("<%=txtDateto.ClientID %>").value);
+                if (!isNaN(dtFrom) && !isNaN(dtTo) && dtFrom > dtTo) {
+                    alert("'Date From' cannot be greater than 'Date To'. Please enter a valid date range.");
+                    return false;
+                }
             } else {
                 if (!isBlank("<%=fuMISFile.ClientID %>", "Browse File Upload"))
                     return false;

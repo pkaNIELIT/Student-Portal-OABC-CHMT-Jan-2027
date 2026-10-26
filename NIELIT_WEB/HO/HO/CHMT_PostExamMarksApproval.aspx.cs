@@ -444,7 +444,52 @@ public partial class HO_CHMT_PostExamMarksApproval : BasePage
                                             cmdMain.ExecuteNonQuery();
                                         }
 
-                                        // 4. Update the final results table CHMT_OLevel_FinalResult directly from Course_PostExam_Application_Marks_Edit
+                                        // 4a. Save backup of current CHMT_OLevel_FinalResult row BEFORE updating it
+                                        string finalResultHistorySql = @"
+                                            INSERT INTO CHMT_OLevel_FinalResult_Disclosure_History_Before_Edit (
+                                                PostExam_App_ID, EditLog_ID, Action_Type, Snapshot_On,
+                                                Snapshot_By, Snapshot_By_User_ID, Snapshot_By_User_Name,
+                                                exam_paper_id, exam_id, level_code, registration_no, course_id,
+                                                roll_no, module_code, exam_date, module_type, absent_flag,
+                                                project_title, Course_Project_Application_Detail_id,
+                                                marks_objective, marks_descriptive, grace_marks, total_marks,
+                                                grade_code, result, remark, institute_id, exam_centre_id,
+                                                exam_venue_id, umc_identity, umc_flag, umc_decision,
+                                                remarks_cancel, user_id_cancel, entry_date_cancel,
+                                                user_id_result_compile, date_result_compile,
+                                                practical_marks_out_of_100, theory_marks_out_of_100
+                                            )
+                                            SELECT
+                                                editLog.PostExam_App_ID, editLog.ID, 'PRE_MARKS_EDIT_APPROVAL', GETDATE(),
+                                                @ApprovedBy, @ApprovedByUserId, @ApprovedByUserName,
+                                                fr.exam_paper_id, fr.exam_id, fr.level_code, fr.registration_no, fr.course_id,
+                                                fr.roll_no, fr.module_code, fr.exam_date, fr.module_type, fr.absent_flag,
+                                                fr.project_title, fr.Course_Project_Application_Detail_id,
+                                                fr.marks_objective, fr.marks_descriptive, fr.grace_marks, fr.total_marks,
+                                                fr.grade_code, fr.result, fr.remark, fr.institute_id, fr.exam_centre_id,
+                                                fr.exam_venue_id, fr.umc_identity, fr.umc_flag, fr.umc_decision,
+                                                fr.remarks_cancel, fr.user_id_cancel, fr.entry_date_cancel,
+                                                fr.user_id_result_compile, fr.date_result_compile,
+                                                fr.practical_marks_out_of_100, fr.theory_marks_out_of_100
+                                            FROM CHMT_OLevel_FinalResult fr
+                                            INNER JOIN Course_PostExam_Application_Marks_Edit editLog ON editLog.ID = @EditLogID
+                                            INNER JOIN course_postexam_application cpea ON editLog.PostExam_App_ID = cpea.ID
+                                            INNER JOIN Module m ON editLog.Module_ID = m.ID
+                                            WHERE CAST(fr.registration_no AS varchar(20)) = CAST(cpea.Registration_Number AS varchar(20))
+                                              AND fr.exam_id = editLog.Exam_ID
+                                              AND CAST(fr.module_code AS varchar(20)) = CAST(m.Code AS varchar(20))
+                                              AND ISNULL(editLog.Is_Marks_Changed, 0) = 1";
+
+                                        using (SqlCommand cmdFinalHist = new SqlCommand(finalResultHistorySql, conn, trans))
+                                        {
+                                            cmdFinalHist.Parameters.AddWithValue("@ApprovedBy", loginUserNo);
+                                            cmdFinalHist.Parameters.AddWithValue("@ApprovedByUserId", approvedUserId);
+                                            cmdFinalHist.Parameters.AddWithValue("@ApprovedByUserName", approvedUserName);
+                                            cmdFinalHist.Parameters.AddWithValue("@EditLogID", editLogId);
+                                            cmdFinalHist.ExecuteNonQuery();
+                                        }
+
+                                        // 4b. Update the final results table CHMT_OLevel_FinalResult directly from Course_PostExam_Application_Marks_Edit
                                         string updateFinalResultSql = @"
                                         UPDATE fr SET
                                             fr.marks_objective = editLog.New_Marks_Objective,
@@ -457,6 +502,7 @@ public partial class HO_CHMT_PostExamMarksApproval : BasePage
                                             fr.result = CASE WHEN rg.Code = 'F' THEN 'Fail' ELSE 'Pass' END
                                         FROM CHMT_OLevel_FinalResult fr
                                         INNER JOIN Course_PostExam_Application_Marks_Edit editLog ON editLog.ID = @EditLogID
+                                        INNER JOIN course_postexam_application cpea ON editLog.PostExam_App_ID = cpea.ID
                                         INNER JOIN Module m ON editLog.Module_ID = m.ID
                                         LEFT JOIN Result_Grading rg ON rg.ID = editLog.New_Result_Grade_ID
                                         WHERE fr.registration_no = editLog.Registration_Number
@@ -623,7 +669,8 @@ public partial class HO_CHMT_PostExamMarksApproval : BasePage
                             WHEN editLog.Approval_Status_ID = 3 THEN 'Revision Needed'
                             ELSE 'Fresh Application'
                         END AS ApprovalStatusName,
-                        ISNULL(editLog.Remarks, '') AS Remarks
+                        ISNULL(editLog.Remarks, '') AS Remarks,
+                        editLog.Approved_On AS ApprovedOn
                     FROM Course_PostExam_Application_Marks_Edit editLog
                     INNER JOIN Course_Exam_Application_Detail cead ON editLog.Course_Exam_Appl_ID = cead.ID
                     INNER JOIN course_postexam_application cpea ON editLog.PostExam_App_ID = cpea.ID
@@ -703,14 +750,14 @@ public partial class HO_CHMT_PostExamMarksApproval : BasePage
                 metaTable.SpacingAfter = 10f;
                 doc.Add(metaTable);
 
-                PdfPTable table = new PdfPTable(18);
+                PdfPTable table = new PdfPTable(19);
                 table.WidthPercentage = 100;
-                table.SetWidths(new float[] { 3f, 7f, 7f, 9f, 9f, 5f, 5f, 5f, 5f, 5f, 5f, 4f, 5f, 5f, 4f, 4f, 5f, 6f });
+                table.SetWidths(new float[] { 3f, 7f, 7f, 9f, 9f, 5f, 5f, 5f, 5f, 5f, 5f, 4f, 5f, 5f, 4f, 4f, 5f, 6f, 7f });
 
                 string[] headers = {
                     "S.No.", "App No.", "Reg. No.", "Candidate Name", "Module Name",
                     "Old Theory (100)", "New Theory (100)", "Practical (100)", "Old Theory (60%)", "New Theory (60%)",
-                    "Practical (40%)", "Grace", "Old Total", "New Total", "Old Grade", "New Grade", "Changed Status", "Status"
+                    "Practical (40%)", "Grace", "Old Total", "New Total", "Old Grade", "New Grade", "Changed Status", "Status", "Approval Date"
                 };
 
                 BaseColor headerBg = new BaseColor(41, 128, 185);
@@ -745,6 +792,10 @@ public partial class HO_CHMT_PostExamMarksApproval : BasePage
                     table.AddCell(new PdfPCell(new Phrase(row["NewGrade"].ToString(), cellFont)) { HorizontalAlignment = Element.ALIGN_CENTER, Padding = 3 });
                     table.AddCell(new PdfPCell(new Phrase(row["IsChanged"].ToString(), cellFont)) { HorizontalAlignment = Element.ALIGN_CENTER, Padding = 3 });
                     table.AddCell(new PdfPCell(new Phrase(row["ApprovalStatusName"].ToString(), cellFont)) { HorizontalAlignment = Element.ALIGN_CENTER, Padding = 3 });
+                    string approvedOnText = (row["ApprovedOn"] != DBNull.Value && row["ApprovedOn"] != null)
+                        ? Convert.ToDateTime(row["ApprovedOn"]).ToString("dd-MMM-yyyy")
+                        : "--";
+                    table.AddCell(new PdfPCell(new Phrase(approvedOnText, cellFont)) { HorizontalAlignment = Element.ALIGN_CENTER, Padding = 3 });
                     sno++;
                 }
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
@@ -18,6 +18,9 @@ using EConnect.URM;
 /// NEXT visits  : email is already verified (remembered in Exam_Venue_OTP_Log.Email_Verified) and is only shown
 ///                as "verified". Only the SMS step is needed (captcha 2 -> OTP to ES and RC by SMS).
 /// After both are verified the person is sent to ExamSuperintendentAcceptance.aspx.
+///
+/// EMAIL: sent through System.Net.Mail using SmtpHost / SmtpPort / SmtpEmail / SmtpPassword
+///        from web.config &lt;appSettings&gt; (same as the RC dashboard page).
 /// </summary>
 public partial class ExamCentreConsent : System.Web.UI.Page
 {
@@ -25,6 +28,9 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
     // DLT template ID of the OTP SMS. The SMS text sent with this ID MUST be the registered wording (BuildOtpSmsText).
     private const string OtpSmsTemplateId = "1007885424031416341";
+
+    // ---- SMTP: host / port / SmtpEmail / SmtpPassword are read from web.config <appSettings> inside SendOtpEmail ----
+    private const string SmtpFromName = "NIELIT";
 
     private const string ChEmail = "EMAIL";
     private const string ChSms = "SMS";
@@ -413,14 +419,14 @@ public partial class ExamCentreConsent : System.Web.UI.Page
             // ES email  -> ES OTP        RC email -> RC OTP
             if (!string.IsNullOrWhiteSpace(esMail))
                 esEmailSent = SendOtpEmail(esMail, "NIELIT - Consent Form OTP",
-                    "Dear " + esName + ",<br/><br/>Your Email OTP for the Exam Centre Consent form (Venue: " + venueName +
+                    "Dear " + HttpUtility.HtmlEncode(esName) + ",<br/><br/>Your Email OTP for the Exam Centre Consent form (Venue: " + HttpUtility.HtmlEncode(venueName) +
                     ") is: <b>" + otpEs + "</b><br/>It is valid for " + OtpValidMinutes + " minutes.<br/><br/>Regards,<br/>NIELIT");
             else _sendErr += " [ES email is empty]";
 
             if (rcFound && !string.IsNullOrWhiteSpace(rcMail))
                 rcEmailSent = SendOtpEmail(rcMail, "NIELIT - Consent Form OTP (RC)",
-                    "Dear " + rcName + ",<br/><br/>Your Email OTP for the Exam Centre Consent form (Venue: " + venueName +
-                    ", ES: " + esName + ") is: <b>" + otpRc + "</b><br/>It is valid for " + OtpValidMinutes + " minutes.<br/><br/>Regards,<br/>NIELIT");
+                    "Dear " + HttpUtility.HtmlEncode(rcName) + ",<br/><br/>Your Email OTP for the Exam Centre Consent form (Venue: " + HttpUtility.HtmlEncode(venueName) +
+                    ", ES: " + HttpUtility.HtmlEncode(esName) + ") is: <b>" + otpRc + "</b><br/>It is valid for " + OtpValidMinutes + " minutes.<br/><br/>Regards,<br/>NIELIT");
             else _sendErr += rcFound ? " [RC email is empty]" : " [RC user not found for this venue]";
         }
         else
@@ -453,17 +459,7 @@ public partial class ExamCentreConsent : System.Web.UI.Page
             if (rcSmsSent) to.Add("RC (" + MaskMobile(rcMobile) + ")");
         }
 
-        if (to.Count == 0 && Request.Url.IsLoopback)
-        {
-            // LOCALHOST ONLY (never UAT / production): SMS / email cannot be delivered from a developer machine.
-            // The OTPs are already saved in Exam_Venue_OTP_Log above, so show the OTP boxes and let the developer
-            // read the OTP from that table (newest row, OTP_ES or OTP_RC) and enter it.
-            ViewState["Sent_" + channel] = true;
-            SetAwaitingOtp(channel, true);         // captcha disappears, OTP boxes appear
-            Ok(lbl, "Localhost: could not deliver the OTP by " + (isEmail ? "email" : "SMS") +
-                ". Read the OTP from Exam_Venue_OTP_Log (newest row, OTP_ES or OTP_RC) and enter it.");
-        }
-        else if (to.Count == 0)
+        if (to.Count == 0)
         {
             SetAwaitingOtp(channel, false);        // nothing was delivered: keep the captcha, let the person try again
             Fail(lbl, "Could not send the OTP on " + (isEmail ? "email" : "SMS") + ". Please contact your Regional Centre.");
@@ -693,12 +689,48 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
     #region Send email / SMS
 
+    /// <summary>
+    /// Sends an HTML email through SMTP. Host / port / sender mail / app password are read from
+    /// web.config appSettings: SmtpHost, SmtpPort, SmtpEmail, SmtpPassword.
+    /// The real error text goes to _sendErr (trace only, never shown to the user).
+    /// </summary>
     private bool SendOtpEmail(string toEmail, string subject, string body)
     {
         try
         {
-            EConnect.NIELIT.Email mail = new EConnect.NIELIT.Email(subject, body, toEmail);
-            mail.Send();
+            string smtpHost = ConfigurationManager.AppSettings["SmtpHost"];
+            string smtpPortText = ConfigurationManager.AppSettings["SmtpPort"];
+            string smtpEmail = ConfigurationManager.AppSettings["SmtpEmail"];
+            string smtpPassword = ConfigurationManager.AppSettings["SmtpPassword"];
+
+            int smtpPort;
+            if (string.IsNullOrWhiteSpace(smtpHost) || string.IsNullOrWhiteSpace(smtpEmail) ||
+                string.IsNullOrWhiteSpace(smtpPassword) || !int.TryParse(smtpPortText, out smtpPort))
+            {
+                _sendErr += " [Email: SMTP settings missing or invalid in web.config]";
+                return false;
+            }
+
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+
+            using (System.Net.Mail.MailMessage msg = new System.Net.Mail.MailMessage())
+            {
+                msg.From = new System.Net.Mail.MailAddress(smtpEmail, SmtpFromName);
+                msg.To.Add(toEmail);
+                msg.Subject = subject;
+                msg.Body = body;
+                msg.IsBodyHtml = true;
+
+                using (System.Net.Mail.SmtpClient client = new System.Net.Mail.SmtpClient(smtpHost, smtpPort))
+                {
+                    client.EnableSsl = true;
+                    client.DeliveryMethod = System.Net.Mail.SmtpDeliveryMethod.Network;
+                    client.UseDefaultCredentials = false;
+                    client.Credentials = new System.Net.NetworkCredential(smtpEmail, smtpPassword);
+                    client.Timeout = 30000;
+                    client.Send(msg);
+                }
+            }
             return true;
         }
         catch (Exception ex)

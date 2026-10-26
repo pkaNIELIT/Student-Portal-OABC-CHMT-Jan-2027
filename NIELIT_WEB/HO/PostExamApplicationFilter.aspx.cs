@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
@@ -39,7 +39,6 @@ public partial class HO_PostExamApplicationFilter : BasePage
                 BindCourseCategories();
                 BindExamYears();
                 BindExamMonths();
-                BindPaymentStatuses();
             }
         }
         catch (Exception ex)
@@ -207,40 +206,6 @@ public partial class HO_PostExamApplicationFilter : BasePage
         ddlExamMonth.Items.Add(new ListItem("July", "7"));
     }
 
-    private void BindPaymentStatuses()
-    {
-        try
-        {
-            using (SqlConnection conn = new SqlConnection(_connectionString))
-            {
-                string sql = @"SELECT ID, Name
-                               FROM Payment_Status
-                               WHERE ID IN (1, 2, 4)
-                               ORDER BY ID";
-
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    conn.Open();
-                    SqlDataAdapter da = new SqlDataAdapter(cmd);
-                    DataTable dt = new DataTable();
-                    da.Fill(dt);
-
-                    ddlPaymentStatus.DataSource = dt;
-                    ddlPaymentStatus.DataTextField = "Name";
-                    ddlPaymentStatus.DataValueField = "ID";
-                    ddlPaymentStatus.DataBind();
-
-                    ddlPaymentStatus.Items.Insert(0, new ListItem("-- All --", "0"));
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            lblError.Visible = true;
-            lblError.Text = "Error binding payment statuses: " + ex.Message;
-        }
-    }
-
     // ── Dropdown Cascade Events ──────────────────────────────────────────────────
 
     protected void ddlApplicationType_SelectedIndexChanged(object sender, EventArgs e)
@@ -281,10 +246,6 @@ public partial class HO_PostExamApplicationFilter : BasePage
     {
     }
 
-    protected void ddlPaymentStatus_SelectedIndexChanged(object sender, EventArgs e)
-    {
-    }
-
     private bool IsRetotalingSelected()
     {
         return ddlApplicationType.SelectedValue != "0" &&
@@ -305,14 +266,15 @@ public partial class HO_PostExamApplicationFilter : BasePage
             if (!ValidateFilters())
                 return;
 
+            // Payment status is fixed to Paid (2); application status is fixed to 10.
+            // The report page must apply both values in its underlying report query.
             string url = ResolveUrl(string.Format(
-                "~/HO/Rpt/PostExamApplicationReport.aspx?AppTypeId={0}&CourseCatId={1}&CourseId={2}&ExamYear={3}&ExamMonth={4}&PayStatus={5}",
-                ddlApplicationType.SelectedValue,
-                ddlCourseCategory.SelectedValue,
-                ddlCourseName.SelectedValue,
-                ddlExamYear.SelectedValue,
-                ddlExamMonth.SelectedValue,
-                ddlPaymentStatus.SelectedValue));
+                "~/HO/Rpt/PostExamApplicationReport.aspx?AppTypeId={0}&CourseCatId={1}&CourseId={2}&ExamYear={3}&ExamMonth={4}&PayStatus=2&ApplicationStatusId=10",
+                Server.UrlEncode(ddlApplicationType.SelectedValue),
+                Server.UrlEncode(ddlCourseCategory.SelectedValue),
+                Server.UrlEncode(ddlCourseName.SelectedValue),
+                Server.UrlEncode(ddlExamYear.SelectedValue),
+                Server.UrlEncode(ddlExamMonth.SelectedValue)));
 
             string script = string.Format("window.open('{0}', '_blank');", url);
             ScriptManager.RegisterStartupScript(this, this.GetType(), "OpenReportWindow", script, true);

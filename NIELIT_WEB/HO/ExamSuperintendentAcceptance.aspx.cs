@@ -26,14 +26,35 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     private const int AutoSaveSeconds = 15;                       // draft is saved every 15 seconds (allowed range 10-20)
     private const string AcceptancePkColumn = "acceptance_id";    // EDIT: primary key column of dbo.Venue_ES_Acceptance (used only to find the id of the last saved row)
 
+    // ---------------------------------------------------------------------------------------------
+    // SECTION 14 (days) SETTINGS
+    //   1 = CASE 1 (DEFAULT) : user adds / removes days with buttons, minimum 1 day.
+    //   2 = CASE 2           : days are fetched from table E_Date_Sheet using stored procedure USP_GetExamDateSheet.
+    // ---------------------------------------------------------------------------------------------
+    private static readonly int DayCaseMode = 1;
+    private const int DefaultDayCount = 5;   // days shown when a NEW form opens (CASE 1)
+    private const int MinDays = 1;           // minimum 1 day must always remain
+    private const int MaxDays = 15;          // upper safety limit for the Add Day button
+    private const string DateSheetDateColumn = "exam_date";
+
     // telephone rule = up to 14 digits and ONE optional hyphen in between (not first / last).
     private const int PhoneMaxDigits = 14;
     private static readonly Regex PhoneRegex = new Regex(@"^[0-9]+(-[0-9]+)?$", RegexOptions.Compiled);
 
-    // NEW: shape of the auto-saved draft (f = field values by control ID; old drafts may hold a day list - it is ignored)
+    // One row of section 14
+    public class DayRow
+    {
+        public int DayNo { get; set; }
+        public string Label { get; set; }
+        public string Fn { get; set; }
+        public string An { get; set; }
+    }
+
+    // NEW: shape of the auto-saved draft (f = field values by control ID, d = day rows [FN, AN])
     public class DraftPayload
     {
         public Dictionary<string, string> f;
+        public List<List<string>> d;
     }
 
     private class ReqField
@@ -101,8 +122,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                     js.MaxJsonLength = 400000;
                     DraftPayload p = js.Deserialize<DraftPayload>(body);
 
-                    // keep only well-formed keys / short values
-                    DraftPayload clean = new DraftPayload { f = new Dictionary<string, string>() };
+                    // keep only well-formed keys / short values, at most MaxDays day rows
+                    DraftPayload clean = new DraftPayload { f = new Dictionary<string, string>(), d = new List<List<string>>() };
                     if (p != null && p.f != null)
                     {
                         foreach (KeyValuePair<string, string> kv in p.f)
@@ -114,6 +135,17 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                             clean.f[kv.Key] = v;
                         }
                     }
+                    if (p != null && p.d != null)
+                    {
+                        foreach (List<string> row in p.d)
+                        {
+                            if (clean.d.Count >= MaxDays) break;
+                            string fn = row != null && row.Count > 0 ? DigitsOnly(row[0], 4) : "";
+                            string an = row != null && row.Count > 1 ? DigitsOnly(row[1], 4) : "";
+                            clean.d.Add(new List<string> { fn, an });
+                        }
+                    }
+
                     SaveDraft(venueId, js.Serialize(clean));
                     json = "{\"ok\":true,\"t\":\"" + DateTime.Now.ToString("hh:mm:ss tt") + "\"}";
                 }
@@ -199,8 +231,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             txtPostOfficeBooking, txtLandlineNo, txtTopAddress, txtTopCity, txtTopPincode, txtTopMobile, txtTopEmail, ddlTopState, ddlTopDistrict,
             txtBankAcHolderName, txtBankPanNumber, ddlAccountType, txtBankAccountNumber, txtBankName, txtBankBranchName, txtBankIfscCode,
             txtAesName, txtAesDesignation, txtAesMobile, txtAesEmail, txtAesIdCardName, txtAesIdCardNumber,
-            chkUndertaking1, chkUndertaking2, txtUndertakingName, txtUndertakingPlace, txtUndertakingDate,
-            txtMaxCapacity
+            chkUndertaking1, chkUndertaking2, txtUndertakingName, txtUndertakingPlace, txtUndertakingDate
         };
         Dictionary<string, Control> d = new Dictionary<string, Control>();
         foreach (Control c in all) d[c.ID] = c;
@@ -210,11 +241,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     // Gives the browser the list of fields to auto save (control ID -> client ID) and the interval.
     protected void Page_PreRender(object sender, EventArgs e)
     {
-        // Section 14: FN (Candidates) and AN (Candidates) always show the same value as Maximum Capacity
-        string cap = DigitsOnly(txtMaxCapacity.Text, 4);
-        txtFnCandidates.Text = cap;
-        txtAnCandidates.Text = cap;
-
         Dictionary<string, string> v = new Dictionary<string, string>();
         Dictionary<string, string> c = new Dictionary<string, string>();
         foreach (KeyValuePair<string, Control> kv in DraftControls())
@@ -274,6 +300,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             // STATE / DISTRICT drop downs (stored procedures)
             BindAllStates();
 
+            // SECTION 14 - days (switch case)
+            InitDaySection();
+
             // NEW: if this venue already has an auto-saved draft or a submitted form, the form opens prefilled.
             LoadPreviousData(venueId);
         }
@@ -305,7 +334,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         int venueId = Convert.ToInt32(hdnVenueId.Value);
 
-        List<KeyValuePair<string, object>> values = BuildSaveValues(venueId);
+        // Section 14: validation already guarantees that EVERY displayed day has FN and AN,
+        // so only the days the user really filled are stored (day_count + day_wise_capacity).
+        List<DayRow> days = ReadDaysFromGrid();
+        List<KeyValuePair<string, object>> values = BuildSaveValues(venueId, days);
 
         // NEW: user already has a saved form and changed NOTHING -> no new row, just generate the PDF again.
         int savedId;
@@ -349,12 +381,12 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     // Every value sent to USP_InsertExamSuperintendentAcceptance (parameter name WITHOUT '@' -> value).
     // The same list is compared with the last saved row to find out whether anything was edited.
-    private List<KeyValuePair<string, object>> BuildSaveValues(int venueId)
+    private List<KeyValuePair<string, object>> BuildSaveValues(int venueId, List<DayRow> days)
     {
         NormalizeFormValues();
 
         List<KeyValuePair<string, object>> p = new List<KeyValuePair<string, object>>();
-        Action<string, object> add = delegate (string k, object v) { p.Add(new KeyValuePair<string, object>(k, v)); };
+        Action<string, object> add = delegate(string k, object v) { p.Add(new KeyValuePair<string, object>(k, v)); };
 
         add("venue_id", venueId);
 
@@ -441,11 +473,15 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("aes_email", EmptyToDbNull(txtAesEmail.Text));
         add("aes_id_card_name_number", EmptyToDbNull(CombineIdCardDetails(txtAesIdCardName.Text, txtAesIdCardNumber.Text)));
 
-        // Point 14: Venue Capacity - the user types ONLY Maximum Capacity; FN and AN (Candidates) get the SAME value.
-        string maxCap = DigitsOnly(txtMaxCapacity.Text, 4);
-        add("max_capacity", IntOrDbNull(maxCap));
-        add("fn_candidates", IntOrDbNull(maxCap));
-        add("an_candidates", IntOrDbNull(maxCap));
+        // Point 14: days 1 to 5 still go to dayN_fn / dayN_an; ONLY the days really shown / filled are sent (others are NULL).
+        for (int i = 1; i <= 5; i++)
+        {
+            bool hasDay = i <= days.Count;
+            add("day" + i + "_fn", hasDay ? IntOrDbNull(days[i - 1].Fn) : DBNull.Value);
+            add("day" + i + "_an", hasDay ? IntOrDbNull(days[i - 1].An) : DBNull.Value);
+        }
+        add("day_count", days.Count);                                   // the PDF must print exactly this many days
+        add("day_wise_capacity", BuildDayWiseCapacity(days));           // "DAY 1:FN=..,AN=..;DAY 2:..." (any number of days)
 
         // Point 15: both boxes are mandatory, so a saved form always has undertaking_accepted = 1 (the PDF prints both boxes ticked)
         add("undertaking_accepted", chkUndertaking1.Checked && chkUndertaking2.Checked);
@@ -659,8 +695,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         {"txtBankAcHolderName","bank_ac_holder_name"}, {"txtBankPanNumber","bank_pan_number"}, {"ddlAccountType","bank_account_type"},
         {"txtBankAccountNumber","bank_account_number"}, {"txtBankName","bank_name"}, {"txtBankBranchName","bank_branch_name"}, {"txtBankIfscCode","bank_ifsc_code"},
         {"txtAesName","aes_name"}, {"txtAesDesignation","aes_designation"}, {"txtAesMobile","aes_mobile"}, {"txtAesEmail","aes_email"},
-        {"txtUndertakingName","undertaking_name"}, {"txtUndertakingPlace","undertaking_place"}, {"txtUndertakingDate","undertaking_date"},
-        {"txtMaxCapacity","max_capacity"}
+        {"txtUndertakingName","undertaking_name"}, {"txtUndertakingPlace","undertaking_place"}, {"txtUndertakingDate","undertaking_date"}
     };
 
     private string Get(Dictionary<string, string> row, string col)
@@ -710,6 +745,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         ApplyValues(vals, false);
 
+        // 3) section 14 days
+        List<DayRow> days = ParseSavedDays(row);
+        if (days.Count > 0) BindDays(days);
     }
 
     private void ApplyDraft(string json)
@@ -720,6 +758,24 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         if (p == null) return;
 
         if (p.f != null) ApplyValues(p.f, true);
+
+        if (p.d != null && p.d.Count > 0)
+        {
+            List<DayRow> list = new List<DayRow>();
+            foreach (List<string> r in p.d)
+            {
+                if (list.Count >= MaxDays) break;
+                int no = list.Count + 1;
+                list.Add(new DayRow
+                {
+                    DayNo = no,
+                    Label = "DAY " + no,
+                    Fn = r != null && r.Count > 0 ? DigitsOnly(r[0], 4) : "",
+                    An = r != null && r.Count > 1 ? DigitsOnly(r[1], 4) : ""
+                });
+            }
+            if (list.Count > 0) BindDays(list);
+        }
     }
 
     // Puts the values into the controls. withGeo = the values also hold STATE / DISTRICT drop down values (draft).
@@ -805,6 +861,35 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         if (ix < 0) { name = combined; number = ""; return; }
         name = combined.Substring(0, ix).Trim();
         number = combined.Substring(ix + 3).Trim();
+    }
+
+    // "DAY 1:FN=100,AN=80;DAY 2:FN=..,AN=..;"  ->  rows. Old rows without day_wise_capacity fall back to day1..day5.
+    private List<DayRow> ParseSavedDays(Dictionary<string, string> row)
+    {
+        List<DayRow> list = new List<DayRow>();
+        string cap = Get(row, "day_wise_capacity");
+        if (cap != "")
+        {
+            foreach (string part in cap.Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                Match m = Regex.Match(part, @"FN=(\d*),AN=(\d*)");
+                if (!m.Success || list.Count >= MaxDays) continue;
+                int no = list.Count + 1;
+                list.Add(new DayRow { DayNo = no, Label = "DAY " + no, Fn = m.Groups[1].Value, An = m.Groups[2].Value });
+            }
+        }
+        if (list.Count == 0)
+        {
+            for (int i = 1; i <= 5; i++)
+            {
+                string fn = Get(row, "day" + i + "_fn");
+                string an = Get(row, "day" + i + "_an");
+                if (fn == "" && an == "") continue;
+                int no = list.Count + 1;
+                list.Add(new DayRow { DayNo = no, Label = "DAY " + no, Fn = fn, An = an });
+            }
+        }
+        return list;
     }
 
     // true when EVERY value of the form equals the value of the last saved row (nothing was edited)
@@ -1001,6 +1086,146 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     #endregion
 
+    #region Section 14 - dynamic days (switch case)
+
+    private void InitDaySection()
+    {
+        switch (DayCaseMode)
+        {
+            case 1:
+                BindManualDays(DefaultDayCount);
+                pnlDayButtons.Visible = true;
+                break;
+
+            case 2:
+                // TODO: this case still needs to be worked on - see BindDateSheetDays().
+                BindDateSheetDays();
+                break;
+
+            default:
+                BindManualDays(DefaultDayCount);
+                pnlDayButtons.Visible = true;
+                break;
+        }
+    }
+
+    private void BindManualDays(int count)
+    {
+        if (count < MinDays) count = MinDays;
+        List<DayRow> list = new List<DayRow>();
+        for (int i = 1; i <= count; i++)
+            list.Add(new DayRow { DayNo = i, Label = "DAY " + i, Fn = "", An = "" });
+        BindDays(list);
+    }
+
+    // CASE 2 (NOT ACTIVE BY DEFAULT)
+    private void BindDateSheetDays()
+    {
+        DataTable dt = new DataTable();
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand("USP_GetExamDateSheet", conn))
+        {
+            cmd.CommandType = CommandType.StoredProcedure;
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                da.Fill(dt);
+            }
+        }
+
+        if (dt.Rows.Count == 0)
+        {
+            BindManualDays(DefaultDayCount);
+            pnlDayButtons.Visible = true;
+            return;
+        }
+
+        List<DayRow> list = new List<DayRow>();
+        int n = Math.Min(dt.Rows.Count, MaxDays);
+        for (int i = 0; i < n; i++)
+        {
+            string label = "DAY " + (i + 1);
+            if (dt.Columns.Contains(DateSheetDateColumn) && dt.Rows[i][DateSheetDateColumn] != DBNull.Value)
+            {
+                object v = dt.Rows[i][DateSheetDateColumn];
+                label += " (" + (v is DateTime ? ((DateTime)v).ToString("dd-MMM-yyyy") : v.ToString()) + ")";
+            }
+            list.Add(new DayRow { DayNo = i + 1, Label = label, Fn = "", An = "" });
+        }
+        BindDays(list);
+        pnlDayButtons.Visible = false;
+    }
+
+    private void BindDays(List<DayRow> list)
+    {
+        rptDays.DataSource = list;
+        rptDays.DataBind();
+    }
+
+    private List<DayRow> ReadDaysFromGrid()
+    {
+        List<DayRow> list = new List<DayRow>();
+        foreach (RepeaterItem item in rptDays.Items)
+        {
+            if (item.ItemType != ListItemType.Item && item.ItemType != ListItemType.AlternatingItem) continue;
+
+            Label lbl = (Label)item.FindControl("lblDayName");
+            TextBox fn = (TextBox)item.FindControl("txtFn");
+            TextBox an = (TextBox)item.FindControl("txtAn");
+
+            list.Add(new DayRow
+            {
+                DayNo = item.ItemIndex + 1,
+                Label = lbl != null ? lbl.Text : "DAY " + (item.ItemIndex + 1),
+                Fn = fn != null ? fn.Text.Trim() : "",
+                An = an != null ? an.Text.Trim() : ""
+            });
+        }
+        return list;
+    }
+
+    protected void btnAddDay_Click(object sender, EventArgs e)
+    {
+        if (DayCaseMode != 1) return;
+
+        lblDayMessage.Text = "";
+        List<DayRow> days = ReadDaysFromGrid();
+        if (days.Count >= MaxDays)
+        {
+            lblDayMessage.Text = "Maximum " + MaxDays + " days are allowed.";
+            return;
+        }
+
+        int next = days.Count + 1;
+        days.Add(new DayRow { DayNo = next, Label = "DAY " + next, Fn = "", An = "" });
+        BindDays(days);
+    }
+
+    protected void btnRemoveDay_Click(object sender, EventArgs e)
+    {
+        if (DayCaseMode != 1) return;
+
+        lblDayMessage.Text = "";
+        List<DayRow> days = ReadDaysFromGrid();
+        if (days.Count <= MinDays)
+        {
+            lblDayMessage.Text = "Minimum " + MinDays + " day is required.";
+            return;
+        }
+
+        days.RemoveAt(days.Count - 1);
+        BindDays(days);
+    }
+
+    private string BuildDayWiseCapacity(List<DayRow> days)
+    {
+        StringBuilder sb = new StringBuilder();
+        foreach (DayRow d in days)
+            sb.Append("DAY ").Append(d.DayNo).Append(":FN=").Append(d.Fn).Append(",AN=").Append(d.An).Append(";");
+        return sb.ToString();
+    }
+
+    #endregion
+
     #region Validation
 
     private void Req(List<ReqField> list, WebControl control, string label, int maxLength)
@@ -1126,9 +1351,17 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 return r.Label + " cannot exceed " + r.MaxLength + " characters.";
         }
 
-        // Section 14 - Maximum Capacity is required (FN and AN (Candidates) take the same value)
-        if (!IsValidDigitsMax(txtMaxCapacity.Text.Trim(), 4) || txtMaxCapacity.Text.Trim() == "")
-            return "Maximum Capacity in section 14 is required and must be a number (maximum 4 digits).";
+        // Section 14 - every displayed day needs FN and AN (minimum 1 day)
+        List<DayRow> days = ReadDaysFromGrid();
+        if (days.Count < MinDays)
+            return "At least " + MinDays + " day is required in section 14.";
+        foreach (DayRow d in days)
+        {
+            if (!IsValidDigitsMax(d.Fn, 4) || d.Fn == "")
+                return d.Label + " FN candidates is required and must be a number (maximum 4 digits).";
+            if (!IsValidDigitsMax(d.An, 4) || d.An == "")
+                return d.Label + " AN candidates is required and must be a number (maximum 4 digits).";
+        }
 
         // Section 15 - BOTH undertaking checkboxes must be ticked
         if (!chkUndertaking1.Checked || !chkUndertaking2.Checked)

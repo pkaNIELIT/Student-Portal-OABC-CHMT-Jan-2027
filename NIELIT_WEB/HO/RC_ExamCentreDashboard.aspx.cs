@@ -1,7 +1,9 @@
-﻿using EConnect;
+using DocumentFormat.OpenXml.Wordprocessing;
+using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
+using EncryptDecryptPG;
 using System;
 using System.Collections.Generic;
 using System.Configuration;
@@ -11,6 +13,9 @@ using System.Text;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+// The project also references DocumentFormat.OpenXml, which has its own "ListItem" and "TableCell": tell the compiler which ones this page means.
+using ListItem = System.Web.UI.WebControls.ListItem;
+using TableCell = System.Web.UI.WebControls.TableCell;
 
 public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 {
@@ -21,8 +26,14 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     // MUST be the registered OTP wording (see BuildOtpSmsText). Do not send any other text with it.
     private const string SmsTemplateId = "1007885424031416341";
 
+    // ---- SMTP: host / port / SmtpEmail / SmtpPassword are read from web.config <appSettings> inside SendEmail ----
+    private const string SmtpFromName = "NIELIT";
+
     // Collects the real error text from SendEmail / SendSms so it can be shown on the page.
     private string _sendErr = "";
+
+    // Course levels enabled (flag = 1) for the HQ-authorised cycle, e.g. "O Level 'IT', A Level (IT)"
+    private string _levelsText = "";
 
     Int32 loginUserNo = 0;
 
@@ -30,19 +41,20 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     {
         // UAT: use Session
         //if (Session["UserID"] == null) { Response.Redirect("../Index.aspx"); return; }
-        //loginUserNo = Convert.ToInt32(Session["UserID"]);
+        loginUserNo = Convert.ToInt32(Session["UserID"]);
 
-        loginUserNo = 43746; // test only — remove for UAT
-
+        // loginUserNo = 43746; // test only   remove for UAT
+        //  loginUserNo = 43757;
         if (!IsPostBack)
         {
             BindExamYearDropdown();
+            ApplyAuthorizedCycle();
             BindStateDropdown();
             BindExamCentreTypeDropdown();
             BindExamCentreForDropdown();
             phVenuePanel.Visible = false;
             phPrevCentresPanel.Visible = false;
-            string rcCode = GetRcCodeByUserId(loginUserNo);   // ← change to wherever you store it
+            string rcCode = GetRcCodeByUserId(loginUserNo);   // ? change to wherever you store it
             string rcName = GetRegionalCenterName(rcCode);
 
             litRCName.Text = "NIELIT " + (string.IsNullOrEmpty(rcName) ? "RC Login" : rcName);
@@ -56,7 +68,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             else if (lblActiveCityCode != null)
                 cityCode = lblActiveCityCode.Text.Trim();
 
-            if (!string.IsNullOrEmpty(cityCode) && !phPriorityPanel.Visible)
+            if (!string.IsNullOrEmpty(cityCode) && !phPriorityPanel.Visible && !phDeletedPanel.Visible)
             {
                 int m, y;
                 if (TryGetExamSession(out m, out y))
@@ -67,23 +79,134 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             }
         }
     }
+    #region HQ authorised exam cycle
 
-    #region HQ gate: RC may add venues only when HQ has enabled the date sheet (HQ_DatesheetUpload.aspx)
-
-    private const string VenueClosedMsg =
-        "Venue entry is not open for this exam cycle. HQ must upload the date sheet and enable it first.";
-
-    // True when HQ has pressed Enable for this exam month / year
-    private bool IsVenueEntryOpen(int examMonth, int examYear)
+    // Reads HQ_Auth_RC_to_find_Venue_in_Exam_Cycle. Returns true only when exactly ONE row has HQAuthRC = 1.
+    private bool GetAuthorizedCycle(out int month, out int year, out string err)
     {
+        month = 0; year = 0; err = "";
+        DataTable dt = new DataTable();
         using (SqlConnection conn = new SqlConnection(connStr))
-        using (SqlCommand cmd = new SqlCommand("SELECT dbo.fn_RC_Venue_Entry_Open(@m, @y)", conn))
+        using (SqlCommand cmd = new SqlCommand(
+            "SELECT Exam_Month, Exam_Year, HQAuthRC, O, A, B, C FROM dbo.HQ_Auth_RC_to_find_Venue_in_Exam_Cycle", conn))
         {
-            cmd.Parameters.AddWithValue("@m", examMonth);
-            cmd.Parameters.AddWithValue("@y", examYear);
-            conn.Open();
-            return Convert.ToInt32(cmd.ExecuteScalar()) == 1;
+            new SqlDataAdapter(cmd).Fill(dt);
         }
+
+        List<DataRow> authRows = new List<DataRow>();
+        foreach (DataRow r in dt.Rows)
+            if (ToInt(r["HQAuthRC"]) == 1) authRows.Add(r);
+
+        if (authRows.Count > 1)
+        {
+            err = "Configuration error: more than one exam cycle is enabled by HQ (HQAuthRC = 1). Please contact HQ.";
+            return false;
+        }
+        if (authRows.Count == 0)
+        {
+            err = "Please contact HQ to enable the process.";
+            return false;
+        }
+
+        month = ToInt(authRows[0]["Exam_Month"]);
+        year = ToInt(authRows[0]["Exam_Year"]);
+        if (month < 1 || month > 12 || year < 1900)
+        {
+            err = "HQ has enabled an invalid exam month/year. Please contact HQ.";
+            return false;
+        }
+
+        // Levels with flag = 1 for this cycle; names come from CourseLevelDuration.QualFileCourseName
+        DataRow ar = authRows[0];
+        Dictionary<string, string> levelName = GetLevelNames();
+        List<string> lv = new List<string>();
+        if (ToInt(ar["O"]) == 1) lv.Add(levelName["O"]);
+        if (ToInt(ar["A"]) == 1) lv.Add(levelName["A"]);
+        if (ToInt(ar["B"]) == 1) lv.Add(levelName["B"]);
+        if (ToInt(ar["C"]) == 1) lv.Add(levelName["C"]);
+       // if (ToInt(ar["T"]) == 1) lv.Add(levelName["T"]);
+        _levelsText = string.Join(", ", lv.ToArray());
+        return true;
+    }
+
+    // Level letter -> Course_ID in CourseLevelDuration
+    private static readonly Dictionary<string, int> LevelCourseIds = new Dictionary<string, int>
+    {
+        { "O", 1 }, { "A", 2 }, { "B", 3 }, { "C", 4 }
+    };
+
+    // Latest QualFileCourseName (highest ID) for each level, in one query.
+    // If the lookup fails or a course has no row, the old short labels are used, so the page never breaks.
+    private Dictionary<string, string> GetLevelNames()
+    {
+        Dictionary<string, string> names = new Dictionary<string, string>
+        {
+            { "O", "O Level" }, { "A", "A Level" }, { "B", "B Level" }, { "C", "C Level" }
+        };
+        try
+        {
+            Dictionary<int, string> byCourse = new Dictionary<int, string>();
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand(
+                @"SELECT Course_ID, QualFileCourseName
+                  FROM (SELECT Course_ID, QualFileCourseName,
+                               ROW_NUMBER() OVER (PARTITION BY Course_ID ORDER BY ID DESC) AS rn
+                        FROM CourseLevelDuration
+                        WHERE Course_ID IN (1, 2, 3, 4, 1213)) x
+                  WHERE rn = 1", conn))
+            {
+                conn.Open();
+                using (SqlDataReader r = cmd.ExecuteReader())
+                    while (r.Read())
+                        if (!r.IsDBNull(1)) byCourse[Convert.ToInt32(r[0])] = r.GetString(1).Trim();
+            }
+            foreach (KeyValuePair<string, int> kv in LevelCourseIds)
+            {
+                string n;
+                if (byCourse.TryGetValue(kv.Value, out n) && n.Length > 0) names[kv.Key] = n;
+            }
+        }
+        catch { /* keep the fallback labels */ }
+        return names;
+    }
+
+    // Pre-fills + locks the dropdowns, enables/disables the Show button.
+    private void ApplyAuthorizedCycle()
+    {
+        int m, y; string err;
+        bool ok;
+        try { ok = GetAuthorizedCycle(out m, out y, out err); }
+        catch (Exception ex) { ok = false; m = 0; y = 0; err = "Could not read HQ authorisation: " + ex.Message; }
+
+        if (ok)
+        {
+            ListItem mi = ddlExamMonth.Items.FindByValue(m.ToString());
+            if (mi == null) { mi = new ListItem(GetExamCycleLabel(m), m.ToString()); ddlExamMonth.Items.Add(mi); }
+            ddlExamMonth.ClearSelection(); mi.Selected = true;
+
+            ListItem yi = ddlExamYear.Items.FindByValue(y.ToString());
+            if (yi == null) { yi = new ListItem(y.ToString(), y.ToString()); ddlExamYear.Items.Add(yi); }
+            ddlExamYear.ClearSelection(); yi.Selected = true;
+
+            lblCourseLevel.Text = Server.HtmlEncode(_levelsText);
+            lblCycleBanner.Text = "Course Level: <b>" + Server.HtmlEncode(_levelsText) + "</b> &nbsp;|&nbsp; Exam Cycle: <b>"
+                                + GetExamCycleLabel(m) + " " + y + "</b>";
+            lblCycleBanner.Visible = true;
+            lblNoData.Visible = false;
+        }
+        else
+        {
+            lblCourseLevel.Text = "";
+            lblCycleBanner.Visible = false;
+            lblNoData.Text = Server.HtmlEncode(err);
+            lblNoData.ForeColor = System.Drawing.Color.Red;
+            lblNoData.Visible = true;
+            divGrid.Visible = false;  
+        }
+
+        ddlExamMonth.Enabled = false;
+        ddlExamYear.Enabled = false;
+        btnLoad.Enabled = ok;
     }
 
     #endregion
@@ -373,8 +496,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             string sql =
                 @"SELECT ISNULL(LTRIM(RTRIM(venue_code)), '') AS venue_code
                   FROM Exam_Venues
-                  WHERE RC_IsActive = 1
-                    AND exam_month = @exam_month
+                  WHERE exam_month = @exam_month        -- inactive venues (RC_IsActive = 0) keep their code
                     AND exam_year  = @exam_year
                     AND Exam_Centre_ID = @exam_centre_id
                     AND ISNULL(venue_code, '') <> ''";
@@ -454,13 +576,11 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     protected void btnLoad_Click(object sender, EventArgs e)
     {
-        int examMonth = Convert.ToInt32(ddlExamMonth.SelectedValue);
-        int examYear = Convert.ToInt32(ddlExamYear.SelectedValue);
-        if (examMonth == 0 || examYear == 0)
+        // Always re-check HQ authorisation on the server (a disabled button can be bypassed)
+        int examMonth, examYear; string authErr;
+        if (!GetAuthorizedCycle(out examMonth, out examYear, out authErr))
         {
-            lblNoData.Text = "Please select Exam Month and Exam Year.";
-            lblNoData.Visible = true;
-            divGrid.Visible = false;
+            ApplyAuthorizedCycle();      // shows the error + disables Show
             return;
         }
         Session["exam_month"] = examMonth;
@@ -468,16 +588,59 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         phVenuePanel.Visible = false;
         phPrevCentresPanel.Visible = false;
         phPriorityPanel.Visible = false;
+        phDeletedPanel.Visible = false;
         hdnPrefId.Value = "";
         hdnVenueId.Value = "0";
         if (hdnCityCode != null) hdnCityCode.Value = "";
         ClearVenueForm();
         BindCityPreferenceGrid(examMonth, examYear);
+    }
 
-        if (!IsVenueEntryOpen(examMonth, examYear))
+    // Stored procedures that return the centres ENABLED for the selected exam cycle (for one RC)
+    // together with the max applied count per session.
+    private const string SpLastCyclesEnabled = "usp_GetMaxApplied_LastCycles_EnabledCentres";
+    private const string SpCurrentCycleEnabled = "usp_GetMaxApplied_CurrentCycle_EnabledCentres";
+
+    // Defaults for "Per Session (Max)", used only when HQ_Auth_RC_to_find_Venue_in_Exam_Cycle has no row for the month/year.
+    private const string DefaultPerSessionMaxColumns = "A,B,C,O";
+    private const int DefaultPerSessionMaxLastExams = 3;
+
+    /// <summary>
+    /// Reads the settings for the given exam month + year from HQ_Auth_RC_to_find_Venue_in_Exam_Cycle:
+    ///   columns    = the levels whose flag (O, A, B, C, T) is 1, e.g. "O,A,B,C"
+    ///   lastCycles = Last_Cycle_Count
+    /// Row not found -> defaults. Row found but no level flagged -> columns = "" (nothing to count).
+    /// </summary>
+    private void GetPerSessionMaxSettings(int examMonth, int examYear, out string columns, out int lastCycles)
+    {
+        columns = DefaultPerSessionMaxColumns;
+        lastCycles = DefaultPerSessionMaxLastExams;
+
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            @"SELECT TOP 1 O, A, B, C,  Last_Cycle_Count
+              FROM dbo.HQ_Auth_RC_to_find_Venue_in_Exam_Cycle
+              WHERE Exam_Month = @m AND Exam_Year = @y
+              ORDER BY HQAuthRC DESC, Created_ON DESC", conn))
         {
-            lblNoData.Text = VenueClosedMsg;
-            lblNoData.Visible = true;
+            cmd.Parameters.AddWithValue("@m", examMonth);
+            cmd.Parameters.AddWithValue("@y", examYear);
+            conn.Open();
+            using (SqlDataReader r = cmd.ExecuteReader())
+            {
+                if (!r.Read()) return;   // no row for this cycle -> defaults
+
+                List<string> cols = new List<string>();
+                if (ToInt(r["O"]) == 1) cols.Add("O");
+                if (ToInt(r["A"]) == 1) cols.Add("A");
+                if (ToInt(r["B"]) == 1) cols.Add("B");
+                if (ToInt(r["C"]) == 1) cols.Add("C");
+               // if (ToInt(r["T"]) == 1) cols.Add("T");
+                columns = string.Join(",", cols.ToArray());
+
+                int n = r["Last_Cycle_Count"] == DBNull.Value ? 0 : ToInt(r["Last_Cycle_Count"]);
+                lastCycles = n > 0 ? n : DefaultPerSessionMaxLastExams;
+            }
         }
     }
 
@@ -490,10 +653,12 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             lblNoData.Visible = true;
             return;
         }
-        // loginUserNo = Convert.ToInt32(Session["UserID"]);
-        loginUserNo = 43746;
+        loginUserNo = Convert.ToInt32(Session["UserID"]);
+        // loginUserNo = 43746;   // test only   remove for UAT
+        //loginUserNo = 43757;
         string rcCode = GetRcCodeByUserId(loginUserNo);
-        if (string.IsNullOrEmpty(rcCode))
+        int? rcId = GetRegionalCenterId(rcCode);
+        if (string.IsNullOrEmpty(rcCode) || !rcId.HasValue)
         {
             lblNoData.Text = "Regional Centre not set for this user.";
             lblNoData.Visible = true;
@@ -501,32 +666,126 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             return;
         }
 
-        DataTable dt = new DataTable();
-        using (SqlConnection conn = new SqlConnection(connStr))
-        {
-            using (SqlCommand cmd = new SqlCommand("USP_Get_City_Session_Capacity", conn))
-            {
-                cmd.CommandType = CommandType.StoredProcedure;
-                cmd.Parameters.AddWithValue("@RC_Code", rcCode);
-                cmd.Parameters.AddWithValue("@v_Exam_Month", examMonth);
-                cmd.Parameters.AddWithValue("@v_Exam_Year", examYear);
-                SqlDataAdapter da = new SqlDataAdapter(cmd);
-                da.Fill(dt);
-            }
-        }
+        DataTable dt = BuildCityPreferenceTable(rcId.Value, examMonth, examYear);
 
         if (dt.Rows.Count > 0)
         {
             divGrid.Visible = true;
             lblNoData.Visible = false;
+            gvCityPreference.AllowPaging = false;
             gvCityPreference.DataSource = dt;
             gvCityPreference.DataBind();
         }
         else
         {
             divGrid.Visible = false;
-            lblNoData.Text = "No city preference data found for this RC.";
+            lblNoData.Text = "No exam centres are enabled for this RC for the selected exam cycle.";
             lblNoData.Visible = true;
+        }
+    }
+
+    /// <summary>
+    /// One row per exam centre (city) enabled for this RC and exam cycle:
+    /// pref_id, city_id, city_code, city_name, PerSessionMaxLast3, PerSessionMaxCurrent.
+    /// </summary>
+    private DataTable BuildCityPreferenceTable(int regionalCenterId, int examMonth, int examYear)
+    {
+        DataTable dt = new DataTable();
+        dt.Columns.Add("pref_id", typeof(int));
+        dt.Columns.Add("city_id", typeof(int));
+        dt.Columns.Add("city_code", typeof(string));
+        dt.Columns.Add("city_name", typeof(string));
+        dt.Columns.Add("PerSessionMaxLast3", typeof(int));
+        dt.Columns.Add("PerSessionMaxCurrent", typeof(int));
+
+        // Levels (flag = 1) and Last_Cycle_Count for THIS exam month + year
+        string levelColumns; int lastCycles;
+        GetPerSessionMaxSettings(examMonth, examYear, out levelColumns, out lastCycles);
+        gvCityPreference.Columns[1].HeaderText = "Per Session (Max) - Last " + lastCycles + " Exams";
+
+        // No level flagged -> the procedures still list the enabled centres (called with all levels), but counts show 0
+        bool noLevels = levelColumns.Length == 0;
+        string callColumns = noLevels ? DefaultPerSessionMaxColumns : levelColumns;
+
+        Dictionary<int, int> last3 = new Dictionary<int, int>();
+        Dictionary<int, int> current = new Dictionary<int, int>();
+        Dictionary<int, string> codeById = new Dictionary<int, string>();
+        Dictionary<int, string> nameById = new Dictionary<int, string>();
+
+        using (SqlConnection conn = new SqlConnection(connStr))
+        {
+            conn.Open();
+
+            using (SqlCommand cmd = new SqlCommand(SpLastCyclesEnabled, conn))
+            {
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@ExamMonth", examMonth);
+                cmd.Parameters.AddWithValue("@ExamYear", examYear);
+                cmd.Parameters.AddWithValue("@SelectedColumns", callColumns);
+                cmd.Parameters.AddWithValue("@TopCycles", lastCycles);
+                cmd.Parameters.AddWithValue("@RegionalCenterID", regionalCenterId);
+                ReadEnabledCentres(cmd, last3, codeById);
+            }
+
+            using (SqlCommand cmd = new SqlCommand(SpCurrentCycleEnabled, conn))
+            {
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("@ExamMonth", examMonth);
+                cmd.Parameters.AddWithValue("@ExamYear", examYear);
+                cmd.Parameters.AddWithValue("@SelectedColumns", callColumns);
+                cmd.Parameters.AddWithValue("@RegionalCenterID", regionalCenterId);
+                ReadEnabledCentres(cmd, current, codeById);
+            }
+
+            // city names for the grid ("NAME (CODE)")
+            using (SqlCommand cmd = new SqlCommand("SELECT id, Name FROM Exam_Center", conn))
+            using (SqlDataReader r = cmd.ExecuteReader())
+            {
+                while (r.Read())
+                    if (!r.IsDBNull(1)) nameById[Convert.ToInt32(r[0])] = r.GetString(1).Trim().ToUpperInvariant();
+            }
+        }
+
+        // both procedures list the same enabled centres; union is just a safety net
+        HashSet<int> cityIds = new HashSet<int>(last3.Keys);
+        cityIds.UnionWith(current.Keys);
+
+        foreach (int cityId in cityIds)
+        {
+            string code;
+            if (!codeById.TryGetValue(cityId, out code) || string.IsNullOrWhiteSpace(code)) continue;
+            string name;
+            if (!nameById.TryGetValue(cityId, out name)) name = code;
+            int v3, vc;
+
+            DataRow row = dt.NewRow();
+            row["pref_id"] = cityId;                 // grid key; real priority is set later via Set Priority
+            row["city_id"] = cityId;
+            row["city_code"] = code.Trim();
+            row["city_name"] = name;
+            row["PerSessionMaxLast3"] = !noLevels && last3.TryGetValue(cityId, out v3) ? v3 : 0;
+            row["PerSessionMaxCurrent"] = !noLevels && current.TryGetValue(cityId, out vc) ? vc : 0;
+            dt.Rows.Add(row);
+        }
+
+        DataView dv = dt.DefaultView;
+        dv.Sort = "city_name ASC, city_code ASC";
+        return dv.ToTable();
+    }
+
+    // Reads Exam_Center_City_ID / City_Code / Max_Candidate_Applied_Count from the *_EnabledCentres procedures.
+    private static void ReadEnabledCentres(SqlCommand cmd, Dictionary<int, int> counts, Dictionary<int, string> codeById)
+    {
+        using (SqlDataReader r = cmd.ExecuteReader())
+        {
+            while (r.Read())
+            {
+                if (r["Exam_Center_City_ID"] == DBNull.Value) continue;
+                int cityId = Convert.ToInt32(r["Exam_Center_City_ID"]);
+                counts[cityId] = r["Max_Candidate_Applied_Count"] == DBNull.Value
+                    ? 0 : Convert.ToInt32(r["Max_Candidate_Applied_Count"]);
+                if (r["City_Code"] != DBNull.Value) codeById[cityId] = Convert.ToString(r["City_Code"]);
+            }
         }
     }
 
@@ -536,23 +795,16 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         int prefId = Convert.ToInt32(args[0]);
         string cityCode = args[1];
 
-        //loginUserNo = Convert.ToInt32(Session["UserID"]);
-        loginUserNo = 43746;
+        loginUserNo = Convert.ToInt32(Session["UserID"]);
+        //  loginUserNo = 43757;
+        //loginUserNo = 43746;
         string cityName = GetCityNameByCode(cityCode);
         if (e.CommandName == "ToggleVenues")
         {
-            int gm, gy;
-            if (!TryGetExamSession(out gm, out gy) || !IsVenueEntryOpen(gm, gy))
-            {
-                phVenuePanel.Visible = false;
-                lblNoData.Text = VenueClosedMsg;
-                lblNoData.Visible = true;
-                return;
-            }
             hdnPrefId.Value = prefId.ToString();
             hdnVenueId.Value = "0";
             if (hdnCityCode != null) hdnCityCode.Value = cityCode;
-            lblActiveCityCode.Text = cityName;
+            lblActiveCityCode.Text = cityName + " (" + cityCode + ")";
             litFormTitle.Text = "Add Venue";
             ClearVenueForm();
             BindVenues();
@@ -575,6 +827,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             phVenuePanel.Visible = true;
             phPrevCentresPanel.Visible = false;
             phPriorityPanel.Visible = false;
+            phDeletedPanel.Visible = false;
         }
         else if (e.CommandName == "TogglePrevCentres")
         {
@@ -585,11 +838,18 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             phPrevCentresPanel.Visible = true;
             phVenuePanel.Visible = false;
             phPriorityPanel.Visible = false;
+            phDeletedPanel.Visible = false;
         }
         else if (e.CommandName == "SetPriority")
         {
             lblPriorityMsg.Visible = false;
             ShowPriorityPanel(cityCode);
+        }
+        else if (e.CommandName == "DeletedVenues")
+        {
+            hdnPrefId.Value = prefId.ToString();
+            if (hdnCityCode != null) hdnCityCode.Value = cityCode;
+            ShowDeletedPanel(cityCode, "", true);
         }
     }
 
@@ -654,14 +914,14 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                 "SELECT v.venue_id, v.es_name, v.es_phone, v.es_mail, v.venue_name AS centre_name, " +
     "       v.district_name, v.state_id, loc.Name AS state_name, v.Tent_Capacity, " +
     "       v.district_id, v.venue_code, v.pref_id, " +
-    "       v.RC_IsActive, v.Exam_Year AS pdf_year, v.Exam_Month AS pdf_month, " +
-    "       ec.Code AS pdf_city_code, rc.Name AS pdf_rc_name " +
+    "       v.Exam_Year AS pdf_year, v.Exam_Month AS pdf_month, " +
+    "       ec.Code AS pdf_city_code, rc.Name AS pdf_rc_name, " +
+    "       ISNULL(v.Is_Finalized, 0) AS is_finalized " +
     "FROM Exam_Venues v " +
     "LEFT JOIN Location loc ON loc.ID = v.state_id " +
     "LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID " +
     "LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID " +
-    // active AND inactive venues are listed: the Status column shows what a click will do
-    "WHERE v.RC_IsActive IN (0, 1) " +
+    "WHERE v.RC_IsActive = 1 " +               // deleted venues (RC_IsActive = 0) are shown under \"Deleted Venues\", not here
     "  AND v.exam_month = @exam_month " +
     "  AND v.exam_year = @exam_year " +
     "  AND v.Exam_Centre_ID = @exam_centre_id " +
@@ -681,10 +941,17 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         // Show venues in the priority saved by "Set Priority" (no priority yet -> last, by venue_id)
         dt = SortByPriority(dt, cityCode);
 
+        // Priority box of the Add Venue form: allowed 1 .. (venues + 1); empty = last
+        int newMax = dt.Rows.Count + 1;
+        rvPriority.MaximumValue = newMax.ToString();
+        rvPriority.ErrorMessage = "Enter a whole number from 1 to " + newMax + ", or leave it empty to put this venue last.";
+        lblPriHint.Text = "Optional: 1 to " + newMax + ". Empty = last (" + newMax.ToString("00") + ").";
+
         if (dt.Rows.Count > 0)
         {
             gvVenues.Visible = true;
             lblNoVenues.Visible = false;
+            gvVenues.AllowPaging = false;   // a theme skin may turn paging on (PageSize 10) - show every venue
             gvVenues.DataSource = dt;
             gvVenues.DataBind();
         }
@@ -695,7 +962,103 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         }
     }
 
+    //private void BindVenues()
+    //{
+    //    DataTable dt = new DataTable();
+    //    int examMonth, examYear;
+    //    if (!TryGetExamSession(out examMonth, out examYear))
+    //    {
+    //        gvVenues.Visible = false;
+    //        lblNoVenues.Visible = true;
+    //        return;
+    //    }
 
+    //    // City CODE (from hidden)   for Exam_Centre_ID / GenerateVenueCode
+    //    string cityCode = "";
+    //    if (hdnCityCode != null && !string.IsNullOrEmpty(hdnCityCode.Value))
+    //        cityCode = hdnCityCode.Value.Trim();
+
+    //    // Exam CITY NAME   for display + bind filter
+    //    string cityName = "";
+    //    if (!string.IsNullOrEmpty(cityCode))
+    //        cityName = GetCityNameByCode(cityCode);
+    //    if (string.IsNullOrEmpty(cityName) && lblActiveCityCode != null)
+    //        cityName = lblActiveCityCode.Text.Trim();
+
+    //    if (string.IsNullOrEmpty(cityName) && string.IsNullOrEmpty(cityCode))
+    //    {
+    //        gvVenues.Visible = false;
+    //        lblNoVenues.Visible = true;
+    //        return;
+    //    }
+
+    //    int? examCentreId = GetExamCentreId(cityCode);
+
+    //    using (SqlConnection conn = new SqlConnection(connStr))
+    //    {
+    //        string sql =
+    //            @"SELECT v.venue_id, v.es_name, v.es_phone, v.es_mail,
+    //                 v.venue_name AS centre_name,
+    //                 v.district_name, v.state_id, loc.Name AS state_name,
+    //                 v.Tent_Capacity,
+    //                 v.district_id, v.venue_code, v.pref_id,
+    //                  v.City
+    //          FROM Exam_Venues v
+    //          LEFT JOIN Location loc ON loc.ID = v.state_id
+    //          WHERE v.RC_IsActive = 1
+    //            AND v.exam_month = @exam_month
+    //            AND v.exam_year  = @exam_year
+    //            AND (
+    //                  -- preferred: same exam centre
+    //                  (@exam_centre_id IS NOT NULL AND v.Exam_Centre_ID = @exam_centre_id)
+    //                  -- or match saved City name
+    //               OR (@city_name <> '' AND LTRIM(RTRIM(ISNULL(v.City, ''))) = @city_name)
+    //                  -- or match Exam_Center.Name
+    //               OR (@city_name <> '' AND EXISTS (
+    //                      SELECT 1 FROM Exam_Center ec
+    //                      WHERE ec.id = v.Exam_Centre_ID
+    //                        AND LTRIM(RTRIM(ec.Name)) = @city_name))
+    //                  -- fallback: code
+    //               OR (@city_code <> '' AND EXISTS (
+    //                      SELECT 1 FROM Exam_Center ec
+    //                      WHERE ec.id = v.Exam_Centre_ID
+    //                        AND ec.Code = @city_code))
+    //            )
+    //          ORDER BY v.venue_id";
+
+    //        using (SqlCommand cmd = new SqlCommand(sql, conn))
+    //        {
+    //            cmd.Parameters.AddWithValue("@exam_month", examMonth);
+    //            cmd.Parameters.AddWithValue("@exam_year", examYear);
+    //            cmd.Parameters.AddWithValue("@city_name",
+    //                string.IsNullOrEmpty(cityName) ? "" : cityName);
+    //            cmd.Parameters.AddWithValue("@city_code",
+    //                string.IsNullOrEmpty(cityCode) ? "" : cityCode);
+    //            cmd.Parameters.AddWithValue("@exam_centre_id",
+    //                examCentreId.HasValue ? (object)examCentreId.Value : DBNull.Value);
+
+    //            SqlDataAdapter da = new SqlDataAdapter(cmd);
+    //            da.Fill(dt);
+    //        }
+    //    }
+
+    //    // Sort by priority if you use SortByPriority
+    //    if (!string.IsNullOrEmpty(cityCode) && dt.Rows.Count > 0)
+    //        dt = SortByPriority(dt, cityCode);
+
+    //    if (dt.Rows.Count > 0)
+    //    {
+    //        gvVenues.Visible = true;
+    //        lblNoVenues.Visible = false;
+    //        gvVenues.DataSource = dt;
+    //        gvVenues.DataBind();
+    //    }
+    //    else
+    //    {
+    //        gvVenues.Visible = false;
+    //        lblNoVenues.Visible = true;
+    //    }
+    //}
     #region Send consent link (Email to ES + RC, OTP SMS to ES)
 
     private void SendConsentLinkToEsAndRc(int venueId)
@@ -762,11 +1125,11 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         if (!string.IsNullOrWhiteSpace(esMail))
         {
             string esEmailBody =
-                "Dear " + esName + ",<br/><br/>" +
+                "Dear " + HttpUtility.HtmlEncode(esName) + ",<br/><br/>" +
                 "Examination for OABC for the exam cycle " + examCycle +
                 " is going to conduct on time, kindly provide your consent by filling the form given in the link:<br/>" +
                 "<a href='" + consentLink + "'>" + consentLink + "</a><br/><br/>" +
-                "Venue: " + venueName + "<br/><br/>" +
+                "Venue: " + HttpUtility.HtmlEncode(venueName) + "<br/><br/>" +
                 "Regards,<br/>NIELIT";
             emailSent = SendEmail(esMail, "NIELIT OABC Exam Centre Consent - " + examCycle, esEmailBody);
         }
@@ -775,21 +1138,39 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             _sendErr += " [ES email is empty]";
         }
 
-        // ---- SMS to ES: the registered OTP wording with the registered DLT ID ----
-        // The SMS cannot carry the link (the DLT template has no link), so the link goes by email.
+        // ---- SMS with the consent link (ES and RC) ----
+        // Needs a DLT template that contains the link. Put its ID and exact text in web.config:
+        //   <add key="SmsLinkTemplateId" value="..." />
+        //   <add key="SmsLinkText" value="Dear {name}, consent link for NIELIT OABC exam centre {venue}, exam cycle {cycle}: {link}. NIELIT" />
+        // {name} {venue} {cycle} {link} are replaced here. The text must match the DLT template character for character.
+        string smsLinkTemplateId = ConfigurationManager.AppSettings["SmsLinkTemplateId"];
+        string smsLinkText = ConfigurationManager.AppSettings["SmsLinkText"];
+        bool linkSmsReady = !string.IsNullOrWhiteSpace(smsLinkTemplateId) && !string.IsNullOrWhiteSpace(smsLinkText);
+        if (!linkSmsReady)
+            _sendErr += " [SMS link template not set in web.config (SmsLinkTemplateId / SmsLinkText)]";
+
+        // ---- SMS to ES ----
         bool smsEsSent = false;
         if (!string.IsNullOrWhiteSpace(esMobile))
         {
-            try
+            if (linkSmsReady)
             {
-                int otp = Convert.ToInt32(EConnect.CommonFunctions.GenerateRandomNumber(6));
-                Int64 otpRefNo = CreateOtpRecord("ES" + venueId, otp);
-                string smsText = BuildOtpSmsText(esName, otp, otpRefNo);
-                smsEsSent = SendSms(esMobile, smsText);
+                smsEsSent = SendSms(esMobile,
+                    BuildLinkSmsText(smsLinkText, esName, venueName, examCycle, consentLink), smsLinkTemplateId.Trim());
             }
-            catch (Exception ex)
+            else
             {
-                _sendErr += " [OTP: " + ex.Message + "]";
+                // no link template yet: keep the old OTP SMS (it cannot carry the link)
+                try
+                {
+                    int otp = Convert.ToInt32(EConnect.CommonFunctions.GenerateRandomNumber(6));
+                    Int64 otpRefNo = CreateOtpRecord("ES" + venueId, otp);
+                    smsEsSent = SendSms(esMobile, BuildOtpSmsText(esName, otp, otpRefNo));
+                }
+                catch (Exception ex)
+                {
+                    _sendErr += " [OTP: " + ex.Message + "]";
+                }
             }
         }
         else
@@ -813,8 +1194,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         if (rcFound && !string.IsNullOrWhiteSpace(rcMail))
         {
             string rcEmailBody =
-                "Dear " + rcName + ",<br/><br/>" +
-                "Consent link has been sent to ES (" + esName + ") for venue " + venueName +
+                "Dear " + HttpUtility.HtmlEncode(rcName) + ",<br/><br/>" +
+                "Consent link has been sent to ES (" + HttpUtility.HtmlEncode(esName) + ") for venue " + HttpUtility.HtmlEncode(venueName) +
                 ", exam cycle " + examCycle + ".<br/>" +
                 "Consent form link:<br/>" +
                 "<a href='" + consentLink + "'>" + consentLink + "</a><br/><br/>" +
@@ -822,22 +1203,22 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             emailRcSent = SendEmail(rcMail, "NIELIT OABC Exam Centre Consent (RC copy) - " + examCycle, rcEmailBody);
         }
 
-        // RC gets email only (no SMS): the only SMS template available is the login OTP one.
-
-        // ---- Mark as sent ONLY if something was really delivered (drives Send / Resend label) ----
-        if (emailSent || smsEsSent || emailRcSent)
+        // ---- SMS to RC (same link SMS as the ES) ----
+        bool smsRcSent = false;
+        if (rcFound && !string.IsNullOrWhiteSpace(rcMobile))
         {
-            using (SqlConnection conn = new SqlConnection(connStr))
-            using (SqlCommand cmd = new SqlCommand(
-                "UPDATE Exam_Venues SET OTP_GeneratedOn = GETDATE() WHERE Venue_ID = @id", conn))
-            {
-                cmd.Parameters.AddWithValue("@id", venueId);
-                conn.Open();
-                cmd.ExecuteNonQuery();
-            }
+            if (linkSmsReady)
+                smsRcSent = SendSms(rcMobile,
+                    BuildLinkSmsText(smsLinkText, rcName, venueName, examCycle, consentLink), smsLinkTemplateId.Trim());
+        }
+        else
+        {
+            _sendErr += " [RC mobile is empty]";
         }
 
-        ShowSendLinkMessage(emailSent, smsEsSent, emailRcSent, esName, esMail);
+        // (No "sent" flag is stored: Exam_Venues has no OTP_GeneratedOn column.)
+
+        ShowSendLinkMessage(emailSent, smsEsSent, emailRcSent, smsRcSent, esName, esMail);
     }
 
     /// <summary>
@@ -873,7 +1254,13 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         return month == 1 ? "January" : month == 7 ? "July" : month.ToString();
     }
 
-    private void ShowSendLinkMessage(bool emailSent, bool smsEsSent, bool emailRcSent,
+    private static string BuildLinkSmsText(string pattern, string name, string venue, string cycle, string link)
+    {
+        return pattern.Replace("{name}", name ?? "").Replace("{venue}", venue ?? "")
+                      .Replace("{cycle}", cycle ?? "").Replace("{link}", link ?? "");
+    }
+
+    private void ShowSendLinkMessage(bool emailSent, bool smsEsSent, bool emailRcSent, bool smsRcSent,
         string esName, string esMail)
     {
         string msg = "";
@@ -884,15 +1271,16 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         else
             msg += " Email could not be sent to ES (email missing or sending failed).";
 
-        msg += smsEsSent ? " OTP SMS sent to ES." : " SMS could not be sent to ES.";
+        msg += smsEsSent ? " SMS sent to ES." : " SMS could not be sent to ES.";
         msg += emailRcSent ? " Email sent to RC." : " Email could not be sent to RC.";
+        msg += smsRcSent ? " SMS sent to RC." : " SMS could not be sent to RC.";
 
         // Real reasons collected from SendEmail / SendSms
         if (_sendErr.Length > 0)
             msg += " Details:" + _sendErr;
 
         lblSendLinkMsg.Text = Server.HtmlEncode(msg);
-        lblSendLinkMsg.ForeColor = (emailSent || smsEsSent || emailRcSent)
+        lblSendLinkMsg.ForeColor = (emailSent || smsEsSent || emailRcSent || smsRcSent)
             ? System.Drawing.Color.Green
             : System.Drawing.Color.Red;
         lblSendLinkMsg.Visible = true;
@@ -902,8 +1290,39 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     {
         try
         {
-            EConnect.NIELIT.Email mail = new EConnect.NIELIT.Email(subject, body, toEmail);
-            mail.Send();
+            string smtpHost = ConfigurationManager.AppSettings["SmtpHost"];
+            string smtpPortText = ConfigurationManager.AppSettings["SmtpPort"];
+            string smtpEmail = ConfigurationManager.AppSettings["SmtpEmail"];
+            string smtpPassword = ConfigurationManager.AppSettings["SmtpPassword"];
+
+            int smtpPort;
+            if (string.IsNullOrWhiteSpace(smtpHost) || string.IsNullOrWhiteSpace(smtpEmail) ||
+                string.IsNullOrWhiteSpace(smtpPassword) || !int.TryParse(smtpPortText, out smtpPort))
+            {
+                _sendErr += " [Email: SMTP settings missing or invalid in web.config]";
+                return false;
+            }
+
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+
+            using (System.Net.Mail.MailMessage msg = new System.Net.Mail.MailMessage())
+            {
+                msg.From = new System.Net.Mail.MailAddress(smtpEmail, SmtpFromName);
+                msg.To.Add(toEmail);
+                msg.Subject = subject;
+                msg.Body = body;
+                msg.IsBodyHtml = true;
+
+                using (System.Net.Mail.SmtpClient client = new System.Net.Mail.SmtpClient(smtpHost, smtpPort))
+                {
+                    client.EnableSsl = true;
+                    client.DeliveryMethod = System.Net.Mail.SmtpDeliveryMethod.Network;
+                    client.UseDefaultCredentials = false;
+                    client.Credentials = new System.Net.NetworkCredential(smtpEmail, smtpPassword);
+                    client.Timeout = 30000;
+                    client.Send(msg);
+                }
+            }
             return true;
         }
         catch (Exception ex)
@@ -914,6 +1333,11 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     }
 
     private bool SendSms(string mobile, string message)
+    {
+        return SendSms(mobile, message, SmsTemplateId);
+    }
+
+    private bool SendSms(string mobile, string message, string templateId)
     {
         try
         {
@@ -930,7 +1354,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             }
 
             EConnect.NIELIT.SMS sms = new EConnect.NIELIT.SMS(
-                message, digits, SmsTemplateId, SmsServiceType.SignleSMS, false);
+                message, digits, templateId, SmsServiceType.SignleSMS, false);
             int sentCount;
             sms.sendOTPMSG(out sentCount);
 
@@ -997,7 +1421,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     // IMPORTANT: this path rule must stay the same as in HO\ConsentUploadPanel.ascx.cs (TryGetTarget):
     //   <ConsentRootPath>\<Year>\<Month 01-12>\<RC name>\<City code>\<Venue code>\<Venue code>.pdf
-    private const string DefaultConsentRoot = @"\\172.16.60.76\ESConsentForm";
+    private const string DefaultConsentRoot = @"\\172.16.60.76\ES consent form";
 
     private static string ConsentRoot()
     {
@@ -1042,7 +1466,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
               FROM Exam_Venues v
               LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID
               LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID
-              WHERE v.venue_id = @venue_id AND v.RC_IsActive = 1", conn))
+              WHERE v.venue_id = @venue_id", conn))
         {
             cmd.Parameters.AddWithValue("@venue_id", venueId);
             conn.Open();
@@ -1065,6 +1489,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             ok = TryGetConsentPdf(venueId, out path, out name) && System.IO.File.Exists(path);
             if (ok)
             {
+                Session["dl_" + venueId] = "1";   // lets the Submit button show after the next postback
                 HttpResponse r = Response;
                 r.Clear();
                 r.ContentType = "application/pdf";
@@ -1091,101 +1516,622 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     #endregion
 
-    // PDF icon: looks for "pdf" with a common extension in the site's image folder (outside HO).
-    private string _pdfIconUrl;
-    private string PdfIconUrl()
+    #region Grid helpers, Delete / Restore, Send to HQ (Is_Finalized = 2)
+
+    private static int ToInt(object o)
     {
-        if (_pdfIconUrl != null) return _pdfIconUrl;
-        string[] dirs = { "~/image/", "~/Image/", "~/images/", "~/Images/" };
-        string[] exts = { ".png", ".gif", ".jpg", ".jpeg", ".svg", ".ico" };
-        foreach (string d in dirs)
-            foreach (string x in exts)
-                if (System.IO.File.Exists(Server.MapPath(d + "pdf" + x)))
-                    return _pdfIconUrl = ResolveUrl(d + "pdf" + x);
-        return _pdfIconUrl = ResolveUrl("~/image/pdf.png");
+        if (o == null || o == DBNull.Value) return 0;
+        if (o is bool) return (bool)o ? 1 : 0;
+        int n;
+        return int.TryParse(Convert.ToString(o), out n) ? n : 0;
     }
+
+    // Header row -> <thead>; each data cell gets data-label (column name) so the table turns into cards on phones.
+    private static void PrepareGridRow(GridView gv, GridViewRowEventArgs e)
+    {
+        if (e.Row.RowType == DataControlRowType.Header)
+        {
+            e.Row.TableSection = TableRowSection.TableHeader;
+        }
+        else if (e.Row.RowType == DataControlRowType.DataRow)
+        {
+            for (int i = 0; i < e.Row.Cells.Count && i < gv.Columns.Count; i++)
+                e.Row.Cells[i].Attributes["data-label"] = gv.Columns[i].HeaderText;
+        }
+    }
+
+    protected void gvCityPreference_RowDataBound(object sender, GridViewRowEventArgs e)
+    {
+        PrepareGridRow(gvCityPreference, e);
+        if (e.Row.RowType != DataControlRowType.DataRow) return;
+
+        DataRowView drv = e.Row.DataItem as DataRowView;
+        LinkButton btnDeleted = e.Row.FindControl("btnDeleted") as LinkButton;
+        if (drv != null && btnDeleted != null)
+            btnDeleted.Text = "Deleted Venues (" + DeletedCountFor(ToInt(drv["city_id"])) + ")";
+    }
+
+    protected void gvPrevCentres_RowDataBound(object sender, GridViewRowEventArgs e)
+    {
+        PrepareGridRow(gvPrevCentres, e);
+    }
+
+    private void ShowRowMessage(string text, bool ok)
+    {
+        lblSendLinkMsg.Text = Server.HtmlEncode(text);
+        lblSendLinkMsg.ForeColor = ok ? System.Drawing.Color.Green : System.Drawing.Color.Red;
+        lblSendLinkMsg.Visible = true;
+    }
+
+    private bool GetVenueState(int venueId, out int isActive, out int finalized)
+    {
+        isActive = 0; finalized = 0;
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "SELECT RC_IsActive, ISNULL(Is_Finalized, 0) FROM Exam_Venues WHERE Venue_ID = @id", conn))
+        {
+            cmd.Parameters.AddWithValue("@id", venueId);
+            conn.Open();
+            using (SqlDataReader r = cmd.ExecuteReader())
+            {
+                if (!r.Read()) return false;
+                isActive = ToInt(r[0]);
+                finalized = ToInt(r[1]);
+                return true;
+            }
+        }
+    }
+
+    // "HQ Status" button = Send to HQ / Withdraw (Exam_Venues.Is_Finalized):
+    //   0 or 1 (Not sent)  -> Send to HQ -> 2 (Sent, HQ can see it)
+    //   2      (Sent)      -> Withdraw   -> back to 1 if the signed PDF exists, otherwise 0 (Not sent)
+    //   3 / 4  (HO already accepted / finalized) and -3 (HO rejected) -> RC cannot change it here.
+    private bool SendToHq(int venueId, out string msg)
+    {
+        msg = "";
+        int active, fin;
+        if (!GetVenueState(venueId, out active, out fin)) { msg = "Venue not found."; return false; }
+        if (active != 1) { msg = "This venue is deleted. Restore it from Deleted Venues first."; return false; }
+
+        if (fin >= 3) { msg = "HO has already accepted / finalized this venue, so its status cannot be changed."; return false; }
+        if (fin < 0) { msg = "HO rejected the consent form. The ES must upload a new signed PDF first."; return false; }
+
+        int rows;
+        if (fin == 2)
+        {
+            // ---- Sent -> Withdraw ----
+            bool pdfExists = false;
+            try { string pp, pn; pdfExists = TryGetConsentPdf(venueId, out pp, out pn) && System.IO.File.Exists(pp); }
+            catch { pdfExists = false; }
+            int backTo = pdfExists ? 1 : 0;
+
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand(
+                "UPDATE Exam_Venues SET Is_Finalized = @to " +
+                "WHERE Venue_ID = @id AND RC_IsActive = 1 AND ISNULL(Is_Finalized, 0) = 2", conn))
+            {
+                cmd.Parameters.AddWithValue("@to", backTo);
+                cmd.Parameters.AddWithValue("@id", venueId);
+                conn.Open();
+                rows = cmd.ExecuteNonQuery();
+            }
+            if (rows == 0) { msg = "Venue could not be updated (its status changed in the meantime)."; return false; }
+
+            // read the value back: what is really stored in Exam_Venues.Is_Finalized
+            int chkActive, chkFin;
+            GetVenueState(venueId, out chkActive, out chkFin);
+            if (chkFin != backTo)
+            {
+                msg = "The update ran, but Exam_Venues.Is_Finalized now holds " + chkFin + " instead of " + backTo +
+                      ". Check the column (it must be INT): run SQL\\05_Is_Finalized_int.sql.";
+                return false;
+            }
+
+            try { LogVenueAction("RC_HQ_INACTIVE", venueId, "2", backTo.ToString(), "RC made the venue Inactive for HQ view"); } catch { }
+            msg = "Venue withdrawn from HQ. HQ can no longer see it.";
+            return true;
+        }
+
+        // ---- Not sent (0 or 1) -> Send to HQ ----
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "UPDATE Exam_Venues SET Is_Finalized = 2 " +
+            "WHERE Venue_ID = @id AND RC_IsActive = 1 AND ISNULL(Is_Finalized, 0) IN (0, 1)", conn))
+        {
+            cmd.Parameters.AddWithValue("@id", venueId);
+            conn.Open();
+            rows = cmd.ExecuteNonQuery();
+        }
+        if (rows == 0) { msg = "Venue could not be updated (its status changed in the meantime)."; return false; }
+
+        // read the value back: what is really stored in Exam_Venues.Is_Finalized
+        int chkActive2, chkFin2;
+        GetVenueState(venueId, out chkActive2, out chkFin2);
+        if (chkFin2 != 2)
+        {
+            msg = "The update ran, but Exam_Venues.Is_Finalized now holds " + chkFin2 + " instead of 2. " +
+                  "The column is probably still BIT (a BIT cannot hold 2): run SQL\\05_Is_Finalized_int.sql.";
+            return false;
+        }
+
+        try { LogVenueAction("RC_VIEW_BY_HQ", venueId, fin.ToString(), "2", "RC made the venue Active for HQ view"); } catch { }
+        msg = "Venue sent to HQ. HQ can now see it.";
+        return true;
+    }
+
+    // ===================== Delete / Restore venue =====================
+    // Soft delete: only Exam_Venues.RC_IsActive changes (1 = shown, 0 = deleted). Nothing is removed from the table.
+    // The deleted venue keeps its Pref_Id (city code + old priority, e.g. HKEKD03), so Restore can put it back at the same position.
+
+    // Deleted venues per exam centre (city) for the current exam month + year (used on the "Deleted Venues (n)" button).
+    private Dictionary<int, int> _deletedCounts;
+
+    private int DeletedCountFor(int examCentreId)
+    {
+        if (_deletedCounts == null)
+        {
+            _deletedCounts = new Dictionary<int, int>();
+            int m, y;
+            if (TryGetExamSession(out m, out y))
+            {
+                using (SqlConnection conn = new SqlConnection(connStr))
+                using (SqlCommand cmd = new SqlCommand(
+                    "SELECT Exam_Centre_ID, COUNT(*) FROM Exam_Venues " +
+                    "WHERE ISNULL(RC_IsActive, 0) = 0 AND exam_month = @m AND exam_year = @y AND Exam_Centre_ID IS NOT NULL " +
+                    "GROUP BY Exam_Centre_ID", conn))
+                {
+                    cmd.Parameters.AddWithValue("@m", m);
+                    cmd.Parameters.AddWithValue("@y", y);
+                    conn.Open();
+                    using (SqlDataReader r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                            _deletedCounts[ToInt(r[0])] = ToInt(r[1]);
+                    }
+                }
+            }
+        }
+        int n;
+        return _deletedCounts.TryGetValue(examCentreId, out n) ? n : 0;
+    }
+
+    // Updates the "Deleted Venues (n)" text of every city row without re-running the city procedures.
+    private void RefreshDeletedCounts()
+    {
+        _deletedCounts = null;
+        foreach (GridViewRow r in gvCityPreference.Rows)
+        {
+            if (r.RowType != DataControlRowType.DataRow) continue;
+            LinkButton btn = r.FindControl("btnDeleted") as LinkButton;
+            if (btn == null) continue;
+            btn.Text = "Deleted Venues (" + DeletedCountFor(ToInt(gvCityPreference.DataKeys[r.RowIndex].Value)) + ")";
+        }
+    }
+
+    // Loads a venue only if it belongs to this city + exam cycle (the venue id comes from the browser, so it is checked here).
+    private bool LoadVenueForChange(int venueId, string cityCode, out int examCentreId, out int examMonth, out int examYear,
+                                    out int active, out int fin, out string pref, out string msg)
+    {
+        examCentreId = 0; examMonth = 0; examYear = 0; active = 0; fin = 0; pref = ""; msg = "";
+
+        if (venueId <= 0) { msg = "Please select a venue."; return false; }
+        if (!TryGetExamSession(out examMonth, out examYear)) { msg = "Please click Show and select Exam Month / Year first."; return false; }
+
+        int? centre = GetExamCentreId(cityCode);
+        if (!centre.HasValue) { msg = "Exam centre not found for city code: " + cityCode; return false; }
+        examCentreId = centre.Value;
+
+        if (IsSittingFrozen(examMonth, examYear))
+        {
+            msg = "This exam sitting is frozen by HO, so venues cannot be deleted or restored.";
+            return false;
+        }
+
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "SELECT RC_IsActive, ISNULL(Is_Finalized, 0), Pref_Id FROM Exam_Venues " +
+            "WHERE Venue_ID = @id AND Exam_Centre_ID = @centre AND exam_month = @m AND exam_year = @y", conn))
+        {
+            cmd.Parameters.AddWithValue("@id", venueId);
+            cmd.Parameters.AddWithValue("@centre", examCentreId);
+            cmd.Parameters.AddWithValue("@m", examMonth);
+            cmd.Parameters.AddWithValue("@y", examYear);
+            conn.Open();
+            using (SqlDataReader r = cmd.ExecuteReader())
+            {
+                if (!r.Read()) { msg = "Venue not found in this city for the selected exam cycle."; return false; }
+                active = ToInt(r[0]);
+                fin = ToInt(r[1]);
+                pref = r[2] == DBNull.Value ? "" : Convert.ToString(r[2]).Trim();
+            }
+        }
+        return true;
+    }
+
+    // Delete = RC_IsActive 1 -> 0. The remaining venues of the city are renumbered 01, 02, 03 ... (no gap).
+    private bool DeleteVenue(int venueId, string cityCode, out string msg)
+    {
+        int centre, m, y, active, fin; string pref;
+        if (!LoadVenueForChange(venueId, cityCode, out centre, out m, out y, out active, out fin, out pref, out msg)) return false;
+
+        if (active != 1) { msg = "This venue is already deleted."; return false; }
+        if (fin >= 3) { msg = "HO has already accepted / finalized this venue, so it cannot be deleted."; return false; }
+        if (fin == 2) { msg = "This venue is sent to HQ. Withdraw it from HQ first, then delete it."; return false; }
+
+        int rows;
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "UPDATE Exam_Venues SET RC_IsActive = 0 " +
+            "WHERE Venue_ID = @id AND Exam_Centre_ID = @centre AND exam_month = @m AND exam_year = @y " +
+            "  AND RC_IsActive = 1 AND ISNULL(Is_Finalized, 0) < 2", conn))
+        {
+            cmd.Parameters.AddWithValue("@id", venueId);
+            cmd.Parameters.AddWithValue("@centre", centre);
+            cmd.Parameters.AddWithValue("@m", m);
+            cmd.Parameters.AddWithValue("@y", y);
+            conn.Open();
+            rows = cmd.ExecuteNonQuery();
+        }
+        if (rows == 0) { msg = "Venue could not be deleted (its status changed in the meantime)."; return false; }
+
+        try { LogVenueAction("VENUE_INACTIVE", venueId, "1", "0", "RC deleted the venue (moved to Deleted Venues)"); } catch { }
+
+        // close the gap in the priority of the city; the deleted venue keeps its old Pref_Id
+        try { ApplyNewVenuePriority(cityCode, centre, m, y, 0, 0); } catch { }
+
+        msg = "Venue deleted. You can restore it from \"Deleted Venues\" of this city.";
+        return true;
+    }
+
+    // Restore = RC_IsActive 0 -> 1. The venue goes back to its own city and to its old priority number
+    // (taken from its Pref_Id); the other venues of the city are renumbered. No old priority -> last.
+    private bool RestoreVenue(int venueId, string cityCode, out string msg)
+    {
+        int centre, m, y, active, fin; string pref;
+        if (!LoadVenueForChange(venueId, cityCode, out centre, out m, out y, out active, out fin, out pref, out msg)) return false;
+
+        if (active == 1) { msg = "This venue is already active."; return false; }
+
+        int oldPos = ParsePriority(pref, cityCode);
+        int reqPos = oldPos == int.MaxValue ? 0 : oldPos;
+
+        int rows;
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "UPDATE Exam_Venues SET RC_IsActive = 1 " +
+            "WHERE Venue_ID = @id AND Exam_Centre_ID = @centre AND exam_month = @m AND exam_year = @y " +
+            "  AND ISNULL(RC_IsActive, 0) = 0", conn))
+        {
+            cmd.Parameters.AddWithValue("@id", venueId);
+            cmd.Parameters.AddWithValue("@centre", centre);
+            cmd.Parameters.AddWithValue("@m", m);
+            cmd.Parameters.AddWithValue("@y", y);
+            conn.Open();
+            rows = cmd.ExecuteNonQuery();
+        }
+        if (rows == 0) { msg = "Venue could not be restored (its status changed in the meantime)."; return false; }
+
+        try { LogVenueAction("VENUE_ACTIVE", venueId, "0", "1", "RC restored the venue from Deleted Venues"); } catch { }
+
+        int newPos = 0;
+        try { newPos = ApplyNewVenuePriority(cityCode, centre, m, y, venueId, reqPos); } catch { newPos = 0; }
+
+        msg = newPos > 0 ? "Venue restored to priority " + newPos.ToString("00") + "." : "Venue restored.";
+        return true;
+    }
+
+    // Delete button of the popup (the grid icon only opens the popup; the venue id is in hdnDeleteVenueId)
+    protected void btnConfirmDelete_Click(object sender, EventArgs e)
+    {
+        int venueId;
+        int.TryParse(hdnDeleteVenueId.Value, out venueId);
+        hdnDeleteVenueId.Value = "0";
+
+        string cityCode = hdnCityCode != null ? hdnCityCode.Value : lblActiveCityCode.Text.Trim();
+
+        string msg;
+        bool ok = DeleteVenue(venueId, cityCode, out msg);
+
+        // the venue that was open in the Edit form is gone - clear the form
+        if (ok && hdnVenueId.Value == venueId.ToString()) ClearVenueForm();
+
+        BindVenues();
+        SetVenueCodeTextBox(cityCode);
+        RefreshDeletedCounts();
+        phVenuePanel.Visible = true;
+        phDeletedPanel.Visible = false;
+        ShowRowMessage(msg, ok);
+    }
+
+    private void ShowDeletedPanel(string cityCode, string msg, bool ok)
+    {
+        lblDeletedCityCode.Text = GetCityNameByCode(cityCode) + " (" + cityCode + ")";
+        BindDeletedVenues(cityCode);
+        RefreshDeletedCounts();
+
+        if (string.IsNullOrEmpty(msg))
+        {
+            lblDeletedMsg.Visible = false;
+        }
+        else
+        {
+            lblDeletedMsg.Text = Server.HtmlEncode(msg);
+            lblDeletedMsg.ForeColor = ok ? System.Drawing.Color.Green : System.Drawing.Color.Red;
+            lblDeletedMsg.Visible = true;
+        }
+
+        phDeletedPanel.Visible = true;
+        phVenuePanel.Visible = false;
+        phPrevCentresPanel.Visible = false;
+        phPriorityPanel.Visible = false;
+    }
+
+    // Deleted venues of the city, ordered by city and then by their old priority, with Deleted / Active / Total counts.
+    private void BindDeletedVenues(string cityCode)
+    {
+        gvDeleted.AllowPaging = false;
+        lblDeletedSummary.Text = "";
+
+        int m, y;
+        int? centre = string.IsNullOrEmpty(cityCode) ? null : GetExamCentreId(cityCode);
+        if (!TryGetExamSession(out m, out y) || !centre.HasValue)
+        {
+            gvDeleted.Visible = false;
+            lblNoDeleted.Visible = true;
+            return;
+        }
+
+        DataTable dt = new DataTable();
+        int deleted = 0, active = 0;
+        using (SqlConnection conn = new SqlConnection(connStr))
+        {
+            conn.Open();
+
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT v.venue_id, v.venue_code, v.es_name, v.es_phone, v.venue_name AS centre_name, v.Tent_Capacity, v.pref_id, " +
+                "       ISNULL(ec.Name, '') + ' (' + ISNULL(ec.Code, '') + ')' AS city_name " +
+                "FROM Exam_Venues v " +
+                "LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID " +
+                "WHERE ISNULL(v.RC_IsActive, 0) = 0 " +
+                "  AND v.exam_month = @m AND v.exam_year = @y AND v.Exam_Centre_ID = @centre " +
+                "ORDER BY ec.Name, v.venue_id", conn))
+            {
+                cmd.Parameters.AddWithValue("@m", m);
+                cmd.Parameters.AddWithValue("@y", y);
+                cmd.Parameters.AddWithValue("@centre", centre.Value);
+                new SqlDataAdapter(cmd).Fill(dt);
+            }
+
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT SUM(CASE WHEN ISNULL(RC_IsActive, 0) = 0 THEN 1 ELSE 0 END), " +
+                "       SUM(CASE WHEN ISNULL(RC_IsActive, 0) = 1 THEN 1 ELSE 0 END) " +
+                "FROM Exam_Venues WHERE exam_month = @m AND exam_year = @y AND Exam_Centre_ID = @centre", conn))
+            {
+                cmd.Parameters.AddWithValue("@m", m);
+                cmd.Parameters.AddWithValue("@y", y);
+                cmd.Parameters.AddWithValue("@centre", centre.Value);
+                using (SqlDataReader r = cmd.ExecuteReader())
+                {
+                    if (r.Read()) { deleted = ToInt(r[0]); active = ToInt(r[1]); }
+                }
+            }
+        }
+
+        lblDeletedSummary.Text = "Deleted venues: " + deleted + " &nbsp;|&nbsp; Active venues: " + active +
+                                 " &nbsp;|&nbsp; Total: " + (deleted + active);
+
+        if (dt.Rows.Count > 0)
+        {
+            gvDeleted.Visible = true;
+            lblNoDeleted.Visible = false;
+            gvDeleted.DataSource = SortByPriority(dt, cityCode);   // adds pri_text = old priority
+            gvDeleted.DataBind();
+        }
+        else
+        {
+            gvDeleted.Visible = false;
+            lblNoDeleted.Visible = true;
+        }
+    }
+
+    protected void gvDeleted_RowDataBound(object sender, GridViewRowEventArgs e)
+    {
+        PrepareGridRow(gvDeleted, e);
+        if (e.Row.RowType == DataControlRowType.DataRow && string.IsNullOrWhiteSpace(e.Row.Cells[1].Text.Replace("&nbsp;", "")))
+            e.Row.Cells[1].Text = "&ndash;";   // venue had no priority
+    }
+
+    protected void gvDeleted_RowCommand(object sender, GridViewCommandEventArgs e)
+    {
+        if (e.CommandName != "RestoreVenue") return;
+
+        int venueId;
+        if (!int.TryParse(Convert.ToString(e.CommandArgument), out venueId) || venueId <= 0) return;
+
+        string cityCode = hdnCityCode != null ? hdnCityCode.Value : "";
+        string msg;
+        bool ok = RestoreVenue(venueId, cityCode, out msg);
+        ShowDeletedPanel(cityCode, msg, ok);
+    }
+
+    protected void btnCloseDeleted_Click(object sender, EventArgs e)
+    {
+        phDeletedPanel.Visible = false;
+        lblDeletedMsg.Visible = false;
+    }
+
+    // Writes to the same OABC_History table as the priority log. Never blocks the main action.
+    private void LogVenueAction(string actionType, int venueId, string oldVal, string newVal, string remarks)
+    {
+        string rcCode = GetRcCodeByUserId(loginUserNo);
+        int? rcId = GetRegionalCenterId(rcCode);
+        string rcName = GetRegionalCenterName(rcCode);
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            @"INSERT INTO OABC_History
+                (Action_Type, Edit_User_Type, Edit_User_ID, Edit_User_Name, RC_ID, Exam_Centre_ID, Venue_Row_ID,
+                 Exam_Month, Exam_Year, Old_Value, New_Value, Remarks, Created_On)
+              SELECT @action, 'RC', @uid, @uname, @rc, v.Exam_Centre_ID, v.ID, v.Exam_Month, v.Exam_Year,
+                     @old, @new, @rem, GETDATE()
+              FROM Exam_Venues v WHERE v.Venue_ID = @venue", conn))
+        {
+            cmd.Parameters.AddWithValue("@action", actionType);
+            cmd.Parameters.AddWithValue("@uid", loginUserNo);
+            cmd.Parameters.AddWithValue("@uname", string.IsNullOrEmpty(rcName) ? "RC user" : rcName);
+            cmd.Parameters.AddWithValue("@rc", rcId.HasValue ? (object)rcId.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("@old", oldVal);
+            cmd.Parameters.AddWithValue("@new", newVal);
+            cmd.Parameters.AddWithValue("@rem", remarks);
+            cmd.Parameters.AddWithValue("@venue", venueId);
+            conn.Open();
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    #endregion
 
     protected void gvVenues_RowDataBound(object sender, GridViewRowEventArgs e)
     {
+        PrepareGridRow(gvVenues, e);
         if (e.Row.RowType != DataControlRowType.DataRow) return;
 
         DataRowView drv = e.Row.DataItem as DataRowView;
         if (drv == null) return;
 
-        SetDataLabels(gvVenues, e.Row);
+        int venueId = Convert.ToInt32(drv["venue_id"]);
+        int finalized = ToInt(drv["is_finalized"]);   // 0 = not uploaded, 1 = ES uploaded, 2 = sent to HQ, 3 / 4 = HO accepted, -3 = HO rejected
 
-        // STATUS: active venue -> red "Inactive" button; inactive venue -> green "Active" button
-        bool isActive = RowIsActive(drv.Row);
-        LinkButton lnkStatus = e.Row.FindControl("lnkStatus") as LinkButton;
-        if (lnkStatus != null)
+        // Only active venues (RC_IsActive = 1) are listed here; deleted ones are under "Deleted Venues".
+        // Row colour: light green once the venue is sent to HQ (Is_Finalized 2, 3 or 4), otherwise the normal colour.
+        // The colour is also written on each cell itself (inline !important), so the site theme / master page CSS cannot override it.
+        string rowColor = finalized >= 2 ? "#e8f5e9" : "";
+        if (rowColor.Length > 0)
         {
-            lnkStatus.Text = isActive ? "Inactive" : "Active";
-            lnkStatus.CssClass = "btn-status " + (isActive ? "btn-deactivate" : "btn-activate");
-            lnkStatus.ToolTip = isActive ? "This venue is Active. Click to make it Inactive."
-                                         : "This venue is Inactive. Click to make it Active.";
-            lnkStatus.OnClientClick = isActive ? "return confirm('Make this venue Inactive?');"
-                                               : "return confirm('Make this venue Active again?');";
-        }
-        if (!isActive)
-        {
-            e.Row.CssClass = (e.Row.CssClass + " row-inactive").Trim();
-            // Edit and Send are not available while the venue is inactive (shown as a dash)
-            foreach (TableCell cell in e.Row.Cells)
+            e.Row.CssClass = (e.Row.CssClass + " row-sent").Trim();
+            foreach (TableCell tc in e.Row.Cells)
             {
-                bool hide = false;
-                foreach (Control ctl in cell.Controls)
-                {
-                    LinkButton lb = ctl as LinkButton;
-                    if (lb != null && (lb.CommandName == "EditVenue" || lb.CommandName == "SendLink"))
-                    {
-                        lb.Visible = false;
-                        hide = true;
-                    }
-                }
-                if (hide) cell.Controls.Add(new LiteralControl("&ndash;"));
+                string st = tc.Attributes["style"];
+                tc.Attributes["style"] = (string.IsNullOrEmpty(st) ? "" : st.TrimEnd().TrimEnd(';') + ";") +
+                                         "background-color:" + rowColor + " !important;";
             }
         }
 
+        // ---- Delete icon: opens the "Are you sure?" popup. Not allowed once the venue is sent to HQ / accepted by HO. ----
+        ImageButton imgDelete = e.Row.FindControl("imgDelete") as ImageButton;
+        if (imgDelete != null)
+        {
+            string vCode = Convert.ToString(drv["venue_code"]);
+            string vName = Convert.ToString(drv["centre_name"]);
+            string vText = (vCode.Length > 0 && vName.Length > 0) ? vCode + " - " + vName : vCode + vName;
+            imgDelete.OnClientClick = "return openDeleteModal(" + venueId + ", '" + HttpUtility.JavaScriptStringEncode(vText) + "');";
 
+            if (finalized >= 3)
+            {
+                imgDelete.Enabled = false;
+                imgDelete.ToolTip = "HO has already accepted this venue, so it cannot be deleted";
+            }
+            else if (finalized == 2)
+            {
+                imgDelete.Enabled = false;
+                imgDelete.ToolTip = "This venue is sent to HQ. Withdraw it first to delete it";
+            }
+        }
 
-        // "PDF Download" column: link only when this venue has uploaded the signed consent PDF
+        // ---- Edit / Send: always shown ----
+        LinkButton lnkEdit = e.Row.FindControl("lnkEdit") as LinkButton;
+        if (lnkEdit != null) lnkEdit.Visible = true;          // always shown, Active or Inactive
+        LinkButton lnkSendLink = e.Row.FindControl("lnkSendLink") as LinkButton;
+        if (lnkSendLink != null) lnkSendLink.Visible = true;  // always shown, Active or Inactive
+
+        // ---- PDF Download ----
         LinkButton lnkPdf = e.Row.FindControl("lnkPdf") as LinkButton;
-        Label lblPdfNA = e.Row.FindControl("lblPdfNA") as Label;
         ImageButton imgPdf = e.Row.FindControl("imgPdf") as ImageButton;
-        if (lnkPdf != null && lblPdfNA != null && imgPdf != null)
+        Label lblPdfNA = e.Row.FindControl("lblPdfNA") as Label;
+
+        bool hasPdf = false;
         {
             string pdfPath = BuildConsentPdfPath(
                 drv["pdf_year"], drv["pdf_month"], drv["pdf_rc_name"], drv["pdf_city_code"],
-                drv["venue_code"], Convert.ToInt32(drv["venue_id"]));
-            bool hasPdf = false;
+                drv["venue_code"], venueId);
             try
             {
                 if (pdfPath != "" && System.IO.File.Exists(pdfPath))
                 {
                     hasPdf = true;
-                    lnkPdf.ToolTip = "Uploaded on " +
+                    string tip = "Uploaded on " +
                         new System.IO.FileInfo(pdfPath).LastWriteTime.ToString("dd-MMM-yyyy hh:mm tt");
-                    imgPdf.ToolTip = lnkPdf.ToolTip;
+                    if (lnkPdf != null) lnkPdf.ToolTip = tip;
+                    if (imgPdf != null) imgPdf.ToolTip = "Download signed consent PDF - " + tip;
                 }
             }
-            catch { hasPdf = false; }       // storage not reachable -> shown as "Not available"
-            lnkPdf.Visible = hasPdf;
-            imgPdf.Visible = hasPdf;
-            if (hasPdf) imgPdf.ImageUrl = PdfIconUrl();
-            lblPdfNA.Visible = !hasPdf;
+            catch { hasPdf = false; }       // storage not reachable -> "Not available"
+        }
+        if (lnkPdf != null) lnkPdf.Visible = hasPdf;
+        if (imgPdf != null) imgPdf.Visible = hasPdf;
+        if (lblPdfNA != null) lblPdfNA.Visible = !hasPdf;
+
+        // ---- HQ Status: a clear status badge + one action button ----
+        //   Is_Finalized 0 / 1 : "Not sent to HQ"  -> [Send to HQ]
+        //   Is_Finalized 2     : "Sent to HQ"      -> [Withdraw]
+        //   Is_Finalized 3 / 4 : "Accepted by HO"  - locked, no button
+        //   Is_Finalized -3    : "Rejected by HO"  - locked, the ES must upload a new PDF
+        Label lblHqState = e.Row.FindControl("lblHqState") as Label;
+        LinkButton lnkStatus = e.Row.FindControl("lnkStatus") as LinkButton;
+
+        string pillText, pillCss, pillTip;
+        if (finalized >= 3)
+        {
+            pillText = "Accepted by HO"; pillCss = "st-pill-on"; pillTip = "HO has already accepted / finalized this venue";
+        }
+        else if (finalized == 2)
+        {
+            pillText = "Sent to HQ"; pillCss = "st-pill-on"; pillTip = "HQ can see this venue";
+        }
+        else if (finalized < 0)
+        {
+            pillText = "Rejected by HO"; pillCss = "st-pill-off"; pillTip = "HO rejected the consent form. The ES must upload a new signed PDF";
+        }
+        else
+        {
+            pillText = "Not sent to HQ"; pillCss = "st-pill-idle";
+            pillTip = hasPdf ? "Signed PDF received from the ES. Review it, then click Send to HQ" : "Click Send to HQ when this venue is ready";
+        }
+        if (lblHqState != null)
+        {
+            lblHqState.Text = pillText;
+            lblHqState.CssClass = "hq-pill st-pill " + pillCss;
+            lblHqState.ToolTip = pillTip;
         }
 
-        LinkButton lnkSendLink = e.Row.FindControl("lnkSendLink") as LinkButton;
-        if (lnkSendLink != null)
+        if (lnkStatus != null)
         {
-            //lnkSendLink.CssClass = alreadySent ? "lnkSendLink-sent" : "lnkSendLink";
-            //lnkSendLink.Text = alreadySent ? "Resend" : "Send";
+            if (finalized >= 3 || finalized < 0)
+            {
+                lnkStatus.Visible = false;
+            }
+            else if (finalized == 2)
+            {
+                lnkStatus.Text = "Withdraw";
+                lnkStatus.CssClass = "btn-act btn-act-light";
+                lnkStatus.ToolTip = "Take this venue back from HQ";
+                lnkStatus.OnClientClick = "return confirmBusy('Withdraw this venue from HQ? HQ will no longer see it.', 'Updating HQ status, please wait...');";
+            }
+            else
+            {
+                lnkStatus.Text = "Send to HQ";
+                lnkStatus.CssClass = "btn-act";
+                lnkStatus.ToolTip = "Make this venue visible to HQ";
+                lnkStatus.OnClientClick = hasPdf
+                    ? "return confirmBusy('Have you downloaded and reviewed the signed PDF? Click OK to send this venue to HQ.', 'Updating HQ status, please wait...');"
+                    : "return confirmBusy('The signed consent PDF is not uploaded yet. Send this venue to HQ anyway?', 'Updating HQ status, please wait...');";
+            }
         }
     }
 
     protected void gvVenues_RowCommand(object sender, GridViewCommandEventArgs e)
     {
-        if (e.CommandName != "EditVenue" && e.CommandName != "ToggleStatus" && e.CommandName != "SendLink" && e.CommandName != "DownloadPdf")
+        if (e.CommandName != "EditVenue" && e.CommandName != "ViewByHQ" && e.CommandName != "SendLink" &&
+            e.CommandName != "DownloadPdf")
             return;
 
         int rowIndex;
@@ -1204,6 +2150,15 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
         if (e.CommandName == "SendLink")
         {
+            int sendActive, sendFin;
+            GetVenueState(venueId, out sendActive, out sendFin);
+            if (sendActive != 1)
+            {
+                BindVenues();
+                phVenuePanel.Visible = true;
+                ShowRowMessage("The consent link cannot be sent for a deleted venue. Restore it from Deleted Venues first.", false);
+                return;
+            }
             SendConsentLinkToEsAndRc(venueId);
             BindVenues();                 // re-bind so RowDataBound sees the new OTP_GeneratedOn
             phVenuePanel.Visible = true;  // keep the venue panel open after the postback
@@ -1219,7 +2174,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             {
                 string sql =
                     @"SELECT es_name, es_phone, es_mail, venue_name, district_name, state_id, Tent_Capacity,
-                             district_id, venue_code, exam_centre_type_id, exam_centre_for_id
+                             district_id, venue_code, exam_centre_type_id, exam_centre_for_id, pref_id
                       FROM Exam_Venues WHERE venue_id = @venue_id";
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
@@ -1238,6 +2193,11 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                             txtVenueCode.Enabled = false;
                             hdnVenueId.Value = venueId.ToString();
                             litFormTitle.Text = "Edit Venue";
+                            // priority of an existing venue is changed with "Set Priority", so it is only shown here
+                            int curPri = ParsePriority(rdr["pref_id"] == DBNull.Value ? "" : rdr["pref_id"].ToString(),
+                                hdnCityCode != null ? hdnCityCode.Value : "");
+                            txtPriority.Text = curPri == int.MaxValue ? "" : curPri.ToString();
+                            txtPriority.Enabled = false;
 
                             if (rdr["state_id"] != DBNull.Value)
                                 int.TryParse(rdr["state_id"].ToString(), out loadedStateId);
@@ -1274,127 +2234,17 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
             phVenuePanel.Visible = true;
         }
-        else if (e.CommandName == "ToggleStatus")
+        else if (e.CommandName == "ViewByHQ")
         {
-            ToggleVenueStatus(venueId);      // active -> inactive, inactive -> active
+            string toggleMsg;
+            bool toggleOk = SendToHq(venueId, out toggleMsg);
             BindVenues();
             string cityCode = hdnCityCode != null ? hdnCityCode.Value : lblActiveCityCode.Text.Trim();
             SetVenueCodeTextBox(cityCode);
             phVenuePanel.Visible = true;
+            ShowRowMessage(toggleMsg, toggleOk);
         }
     }
-
-    #region Venue status (Active / Inactive) and the card layout labels
-
-    // Flips RC_IsActive of ONE venue.  An inactive venue is NOT made active again when its venue code is now used by
-    // another active venue of the same exam city / month / year (two active venues must never share a code).
-    private void ToggleVenueStatus(int venueId)
-    {
-        bool found = false, isActive = false;
-        int centreId = 0, month = 0, year = 0;
-        string venueCode = "", venueName = "";
-
-        using (SqlConnection conn = new SqlConnection(connStr))
-        {
-            conn.Open();
-            using (SqlCommand cmd = new SqlCommand(
-                "SELECT RC_IsActive, venue_code, venue_name, Exam_Centre_ID, Exam_Month, Exam_Year " +
-                "FROM Exam_Venues WHERE venue_id = @id", conn))
-            {
-                cmd.Parameters.AddWithValue("@id", venueId);
-                using (SqlDataReader r = cmd.ExecuteReader())
-                {
-                    if (r.Read())
-                    {
-                        found = true;
-                        isActive = r["RC_IsActive"] != DBNull.Value && Convert.ToInt32(r["RC_IsActive"]) == 1;
-                        venueCode = r["venue_code"] == DBNull.Value ? "" : r["venue_code"].ToString().Trim();
-                        venueName = r["venue_name"] == DBNull.Value ? "" : r["venue_name"].ToString().Trim();
-                        if (r["Exam_Centre_ID"] != DBNull.Value) int.TryParse(r["Exam_Centre_ID"].ToString(), out centreId);
-                        if (r["Exam_Month"] != DBNull.Value) int.TryParse(r["Exam_Month"].ToString(), out month);
-                        if (r["Exam_Year"] != DBNull.Value) int.TryParse(r["Exam_Year"].ToString(), out year);
-                    }
-                }
-            }
-
-            if (!found)
-            {
-                ShowStatusMessage("Venue not found.", false);
-                return;
-            }
-
-            if (isActive)
-            {
-                using (SqlCommand cmd = new SqlCommand("UPDATE Exam_Venues SET RC_IsActive = 0 WHERE venue_id = @id", conn))
-                {
-                    cmd.Parameters.AddWithValue("@id", venueId);
-                    cmd.ExecuteNonQuery();
-                }
-                ShowStatusMessage("Venue \"" + venueName + "\" is now Inactive.", true);
-                return;
-            }
-
-            if (venueCode != "")
-            {
-                using (SqlCommand cmd = new SqlCommand(
-                    "SELECT COUNT(1) FROM Exam_Venues " +
-                    "WHERE RC_IsActive = 1 AND venue_id <> @id AND ISNULL(Exam_Centre_ID, 0) = @centre " +
-                    "  AND Exam_Month = @m AND Exam_Year = @y AND venue_code = @code", conn))
-                {
-                    cmd.Parameters.AddWithValue("@id", venueId);
-                    cmd.Parameters.AddWithValue("@centre", centreId);
-                    cmd.Parameters.AddWithValue("@m", month);
-                    cmd.Parameters.AddWithValue("@y", year);
-                    cmd.Parameters.AddWithValue("@code", venueCode);
-                    if (Convert.ToInt32(cmd.ExecuteScalar()) > 0)
-                    {
-                        ShowStatusMessage("Venue code " + venueCode + " is already used by another active venue, so this venue cannot be made Active.", false);
-                        return;
-                    }
-                }
-            }
-
-            using (SqlCommand cmd = new SqlCommand("UPDATE Exam_Venues SET RC_IsActive = 1 WHERE venue_id = @id", conn))
-            {
-                cmd.Parameters.AddWithValue("@id", venueId);
-                cmd.ExecuteNonQuery();
-            }
-            ShowStatusMessage("Venue \"" + venueName + "\" is Active again.", true);
-        }
-    }
-
-    private void ShowStatusMessage(string text, bool ok)
-    {
-        lblSendLinkMsg.Text = Server.HtmlEncode(text);
-        lblSendLinkMsg.ForeColor = ok ? System.Drawing.Color.Green : System.Drawing.Color.Red;
-        lblSendLinkMsg.Visible = true;
-    }
-
-    // true when the row is an active venue (a row without the RC_IsActive column counts as active)
-    private static bool RowIsActive(DataRow r)
-    {
-        if (!r.Table.Columns.Contains("RC_IsActive") || r["RC_IsActive"] == DBNull.Value) return true;
-        return Convert.ToInt32(r["RC_IsActive"]) == 1;
-    }
-
-    // Writes the column name into every cell (data-label); the small-screen CSS shows it beside the value.
-    private void SetDataLabels(GridView gv, GridViewRow row)
-    {
-        for (int i = 0; i < row.Cells.Count && i < gv.Columns.Count; i++)
-            row.Cells[i].Attributes["data-label"] = gv.Columns[i].HeaderText;
-    }
-
-    protected void gvCityPreference_RowDataBound(object sender, GridViewRowEventArgs e)
-    {
-        if (e.Row.RowType == DataControlRowType.DataRow) SetDataLabels(gvCityPreference, e.Row);
-    }
-
-    protected void gvPrevCentres_RowDataBound(object sender, GridViewRowEventArgs e)
-    {
-        if (e.Row.RowType == DataControlRowType.DataRow) SetDataLabels(gvPrevCentres, e.Row);
-    }
-
-    #endregion
 
     private void BindPreviousCentres()
     {
@@ -1411,9 +2261,9 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         using (SqlConnection conn = new SqlConnection(connStr))
         {
             string sql =
-                "SELECT v.venue_id, v.es_name, v.es_phone, v.es_mail, " +
-                "       v.venue_name AS centre_name, v.district_name, loc.Name AS state_name, " +
-                "       CAST(v.exam_month AS VARCHAR(2)) + '-' + CAST(v.exam_year AS VARCHAR(4)) AS exam_cycle " +
+                "SELECT venue_id, es_name, es_phone, es_mail, " +
+                "       venue_name AS centre_name, district_name, loc.Name AS state_name, " +
+                "       CAST(exam_month AS VARCHAR(2)) + '-' + CAST(exam_year AS VARCHAR(4)) AS exam_cycle " +
                 "FROM Exam_Venues v " +
                 "LEFT JOIN Location loc ON loc.ID = v.state_id " +
                 "WHERE v.RC_IsActive = 1 " +
@@ -1442,6 +2292,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         {
             gvPrevCentres.Visible = true;
             lblNoPrevCentres.Visible = false;
+            gvPrevCentres.AllowPaging = false;
             gvPrevCentres.DataSource = dt;
             gvPrevCentres.DataBind();
         }
@@ -1531,6 +2382,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         hdnPrefId.Value = prefId.ToString();
         hdnVenueId.Value = "0";
         litFormTitle.Text = "Add Venue";
+        txtPriority.Text = "";
+        txtPriority.Enabled = true;
         SetVenueCodeTextBox(lblPrevCityCode.Text.Trim());
         BindVenues();
         phPrevCentresPanel.Visible = false;
@@ -1539,6 +2392,12 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     protected void btnSaveVenue_Click(object sender, EventArgs e)
     {
+        if (!Page.IsValid)
+        {
+            BindVenues();
+            phVenuePanel.Visible = true;
+            return;
+        }
         int prefId;
         if (!int.TryParse(hdnPrefId.Value, out prefId)) return;
 
@@ -1569,16 +2428,9 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         Session["exam_month"] = examMonth;
         Session["exam_year"] = examYear;
 
-        loginUserNo = 43746; // UAT: Convert.ToInt32(Session["UserID"]);
-
-        // HQ gate: no add / edit unless HQ has enabled venue entry for this cycle
-        if (!IsVenueEntryOpen(examMonth, examYear))
-        {
-            lblNoData.Text = VenueClosedMsg;
-            lblNoData.Visible = true;
-            phVenuePanel.Visible = false;
-            return;
-        }
+        //loginUserNo = 43746; 
+        Convert.ToInt32(Session["UserID"]);
+        //loginUserNo = 43757;
         int createdBy = loginUserNo;
 
         // **** FIX: code from hidden, name from label / lookup ****
@@ -1607,6 +2459,31 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             lblNoData.Visible = true;
             phVenuePanel.Visible = true;
             return;
+        }
+
+        // ---- Priority typed by the RC (new venue only). Empty = last priority. ----
+        int reqPriority = 0;
+        if (venueId == 0)
+        {
+            string priText = txtPriority.Text.Trim();
+            if (priText.Length > 0)
+            {
+                int maxPos = GetPriorityVenues(cityCode, examMonth, examYear).Rows.Count + 1;
+                string priErr = "";
+                if (!int.TryParse(priText, out reqPriority) || reqPriority < 1)
+                    priErr = "Priority must be a whole number of 1 or more. Leave it empty to put the venue last.";
+                else if (reqPriority > maxPos)
+                    priErr = "Priority can be from 1 to " + maxPos + ". Leave it empty to put the venue last.";
+                else if (IsSittingFrozen(examMonth, examYear))
+                    priErr = "This exam sitting is frozen by HO, so a priority cannot be set. Leave the Priority box empty.";
+                if (priErr.Length > 0)
+                {
+                    BindVenues();
+                    phVenuePanel.Visible = true;
+                    ShowRowMessage(priErr, false);
+                    return;
+                }
+            }
         }
 
         string rcCode = GetRcCodeByUserId(loginUserNo);
@@ -1672,13 +2549,13 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                     sql = @"INSERT INTO Exam_Venues
                 (venue_id, pref_id, es_name, es_phone, es_mail, venue_name, district_name, district_id, state_id,
                  Tent_Capacity, venue_code, exam_centre_type_id, exam_centre_for_id,
-                 exam_month, exam_year, RC_IsActive, created_by, Exam_Centre_ID, Rc_ID, City)
+                 exam_month, exam_year, RC_IsActive, created_by, Exam_Centre_ID, Rc_ID, City, Is_Finalized)
                 VALUES
                 (
                     (SELECT ISNULL(MAX(venue_id), 0) + 1 FROM Exam_Venues WITH (UPDLOCK, HOLDLOCK)),
                     @pref_id, @es_name, @es_phone, @es_mail, @centre_name, @district_name, @district_id, @state_id,
                     @capacity, @venue_code, @exam_centre_type_id, @exam_centre_for_id,
-                    @exam_month, @exam_year, 1, @created_by, @exam_centre_id, @regional_center_id, @city
+                    @exam_month, @exam_year, 1, @created_by, @exam_centre_id, @regional_center_id, @city, 0
                 )";
                 }
 
@@ -1762,6 +2639,14 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             }
         }
 
+        // Place the new venue at the typed priority (empty = last) and renumber the other venues of this city.
+        int finalPriority = 0;
+        if (venueId == 0 && venueIdForLink > 0)
+        {
+            try { finalPriority = ApplyNewVenuePriority(cityCode, examCentreId.Value, examMonth, examYear, venueIdForLink, reqPriority); }
+            catch { finalPriority = 0; }
+        }
+
         string token = EncryptDecrypt.EncryptString(venueIdForLink.ToString());
         string urlToken = HttpUtility.UrlEncode(token);
         string consentLink = Request.Url.GetLeftPart(UriPartial.Authority)
@@ -1784,6 +2669,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         BindVenues();
         BindCityPreferenceGrid(examMonth, examYear);
         phVenuePanel.Visible = true;
+        if (finalPriority > 0)
+            ShowRowMessage("Venue saved. Priority " + finalPriority.ToString("00") + " is set.", true);
     }
 
     #region Venue priority (Exam_Venues.Pref_Id = city code + 2-digit priority, e.g. HKEKD01)
@@ -1806,8 +2693,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         foreach (DataRow dr in dt.Rows) rows.Add(dr);
         rows.Sort(delegate (DataRow x, DataRow y)
         {
-            bool ax = RowIsActive(x), ay = RowIsActive(y);       // inactive venues go last
-            if (ax != ay) return ax ? -1 : 1;
             int px = ParsePriority(Convert.ToString(x["pref_id"]), cityCode);
             int py = ParsePriority(Convert.ToString(y["pref_id"]), cityCode);
             if (px != py) return px.CompareTo(py);
@@ -1825,6 +2710,71 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             res.Rows.Add(nr);
         }
         return res;
+    }
+
+    // Puts the new (or restored) venue at position reqPos (0 or too big = last) among the active venues of the city
+    // and renumbers all of them: Pref_Id = city code + 2-digit priority. Returns the final position (0 = nothing done).
+    // newVenueId = 0: nobody is moved, the active venues are just renumbered 01, 02, 03 ... (used after a delete).
+    private int ApplyNewVenuePriority(string cityCode, int examCentreId, int examMonth, int examYear, int newVenueId, int reqPos)
+    {
+        if (IsSittingFrozen(examMonth, examYear)) return 0;
+
+        DataTable dt = GetPriorityVenues(cityCode, examMonth, examYear);   // active venues of this city + sitting
+        List<DataRow> rows = new List<DataRow>();
+        foreach (DataRow dr in dt.Rows) rows.Add(dr);
+        rows.Sort(delegate (DataRow x, DataRow y)
+        {
+            int px = ParsePriority(Convert.ToString(x["pref_id"]), cityCode);
+            int py = ParsePriority(Convert.ToString(y["pref_id"]), cityCode);
+            if (px != py) return px.CompareTo(py);
+            return Convert.ToInt32(x["venue_id"]).CompareTo(Convert.ToInt32(y["venue_id"]));
+        });
+
+        int index = rows.Count - 1;
+        if (newVenueId > 0)
+        {
+            DataRow newRow = null;
+            foreach (DataRow r in rows)
+                if (Convert.ToInt32(r["venue_id"]) == newVenueId) { newRow = r; break; }
+            if (newRow == null) return 0;
+
+            rows.Remove(newRow);
+            index = (reqPos < 1 || reqPos > rows.Count + 1) ? rows.Count : reqPos - 1;   // empty -> last
+            rows.Insert(index, newRow);
+        }
+
+        List<string[]> changes = new List<string[]>();   // venueId, old, new
+        using (SqlConnection conn = new SqlConnection(connStr))
+        {
+            conn.Open();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                string oldPref = Convert.ToString(rows[i]["pref_id"]).Trim();
+                string newPref = cityCode + (i + 1).ToString("00");
+                if (string.Equals(oldPref, newPref, StringComparison.OrdinalIgnoreCase)) continue;
+
+                using (SqlCommand cmd = new SqlCommand(
+                    "UPDATE Exam_Venues SET Pref_Id = @pref " +
+                    "WHERE venue_id = @venue_id AND Exam_Centre_ID = @centre " +
+                    "  AND exam_month = @m AND exam_year = @y AND RC_IsActive = 1", conn))
+                {
+                    cmd.Parameters.AddWithValue("@pref", newPref);
+                    cmd.Parameters.AddWithValue("@venue_id", Convert.ToInt32(rows[i]["venue_id"]));
+                    cmd.Parameters.AddWithValue("@centre", examCentreId);
+                    cmd.Parameters.AddWithValue("@m", examMonth);
+                    cmd.Parameters.AddWithValue("@y", examYear);
+                    if (cmd.ExecuteNonQuery() > 0)
+                        changes.Add(new string[] { Convert.ToString(rows[i]["venue_id"]), oldPref.Length == 0 ? "-" : oldPref, newPref });
+                }
+            }
+        }
+
+        foreach (string[] ch in changes)
+        {
+            try { LogPriorityHistory(int.Parse(ch[0]), ch[1], ch[2], examCentreId, examMonth, examYear); }
+            catch { /* history must never block saving */ }
+        }
+        return index + 1;
     }
 
     // Same rule as the HO page: frozen when OABC_History has a FREEZE_CONFIRM row for the sitting.
@@ -1902,6 +2852,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         phPriorityPanel.Visible = true;
         phVenuePanel.Visible = false;
         phPrevCentresPanel.Visible = false;
+        phDeletedPanel.Visible = false;
     }
 
     private string BuildPriorityTable(DataTable dt, string cityCode, bool readOnly)
@@ -2097,6 +3048,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         txtEsMail.Text = "";
         txtCentreName.Text = "";
         txtCapacity.Text = "";
+        txtPriority.Text = "";
+        txtPriority.Enabled = true;
         hdnVenueId.Value = "0";
         litFormTitle.Text = "Add Venue";
 

@@ -1,9 +1,10 @@
-﻿<%@ Page Language="C#" AutoEventWireup="true" CodeFile="RC_ExamCentreDashboard.aspx.cs"
-    Inherits="RC_ExamCentreDashboard" MasterPageFile="~/MasterPages/MyInfo.master" Debug="true" %>
+<%@ Page Language="C#" AutoEventWireup="true" CodeFile="RC_ExamCentreDashboard.aspx.cs"
+    Inherits="RC_ExamCentreDashboard" MasterPageFile="~/MasterPages/MyInfo.master" Debug="false" %>
 
 <%@ Register Src="../UserControl/BreadCrumb.ascx" TagName="BreadCrumb" TagPrefix="uc1" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
     Exam Centre Identification &mdash;<asp:Literal ID="litRCName" runat="server" />
@@ -16,30 +17,123 @@
 <asp:Content ID="Content5" ContentPlaceHolderID="cphContents" runat="Server">
 
     <script type="text/javascript" language="javascript">
-        function copyConsentLink(btn) {
+        // ---- consent-link popup ----
+        function getConsentBox() {
             var boxes = document.querySelectorAll("input[id$='txtConsentLink']");
-            if (boxes.length === 0) return;
-            var input = boxes[0];
-            input.select();
-            input.setSelectionRange(0, 99999);
-            navigator.clipboard.writeText(input.value).then(function () {
-                var statusLabels = document.querySelectorAll("span[id$='lblCopyStatus']");
-                if (statusLabels.length > 0) { statusLabels[0].style.display = 'block'; }
-            });
+            return boxes.length > 0 ? boxes[0] : null;
         }
+        function showConsentToast(text) {
+            var t = document.createElement('div');
+            t.textContent = text;
+            t.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:10001;' +
+                'background:#2e7d32;color:#fff;padding:10px 22px;border-radius:4px;font:bold 13px Arial,sans-serif;' +
+                'box-shadow:0 4px 14px rgba(0,0,0,.3);';
+            document.body.appendChild(t);
+            setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2200);
+        }
+        // Copy Link: copies the URL to the clipboard, then the popup closes.
+        function copyConsentLink(btn) {
+            var input = getConsentBox();
+            if (!input) return;
+            var url = input.value;
+
+            function done() { closeConsentModal(); showConsentToast('Link copied to clipboard.'); }
+            function fallback() {
+                // older browsers / plain http (navigator.clipboard needs https)
+                input.removeAttribute('readonly');
+                input.focus();
+                input.select();
+                input.setSelectionRange(0, 99999);
+                var ok = false;
+                try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+                input.setAttribute('readonly', 'readonly');
+                if (ok) done(); else alert('Could not copy automatically. Please select the link and press Ctrl+C.');
+            }
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(url).then(done, fallback);
+            } else {
+                fallback();
+            }
+        }
+        // Open Link: opens the consent form link in a new tab.
+        function openConsentLink() {
+            var input = getConsentBox();
+            if (!input || !input.value) return;
+            window.open(input.value, '_blank', 'noopener');
+        }
+        // Show the popup: it is moved to <body> (so no parent element can push it away from the screen)
+        // and the page scrolls to the top, so the person sees it straight after "Save Venue".
         function showConsentModal() {
-            document.getElementById('consentOverlay').style.display = 'block';
+            var o = document.getElementById('consentOverlay');
+            if (!o) return;
+            if (o.parentNode !== document.body) document.body.appendChild(o);
+            window.scrollTo(0, 0);
+            o.style.display = 'block';
         }
+        // Loader while the e-mail / SMS is being sent (the page reloads when the postback finishes)
+        function showLoader(text) {
+            var o = document.getElementById('sendLoader');
+            if (!o) return;
+            var t = document.getElementById('sendLoaderText');
+            if (t && text) t.innerHTML = text;
+            o.style.display = 'block';
+        }
+        function confirmSend() {
+            if (!confirm('Send consent link by Email and SMS?')) return false;
+            showLoader('Sending email and SMS, please wait...');
+            return true;
+        }
+        // confirm() first, loader only if the RC says OK
+        function confirmBusy(question, loaderText) {
+            if (!confirm(question)) return false;
+            showLoader(loaderText);
+            return true;
+        }
+        // Back button can bring the page back from cache with the loader still on - hide it
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted) { var o = document.getElementById('sendLoader'); if (o) o.style.display = 'none'; }
+        });
+
+        // ---- delete venue popup ----
+        // The grid delete icon only opens this popup (returns false = no postback).
+        // "Delete" in the popup clicks the hidden server button btnConfirmDelete.
+        function openDeleteModal(venueId, venueText) {
+            var h = document.querySelector("input[id$='hdnDeleteVenueId']");
+            if (h) h.value = venueId;
+            var n = document.getElementById('delVenueName');
+            if (n) n.textContent = venueText || '';
+            var o = document.getElementById('deleteOverlay');
+            if (!o) return false;
+            if (o.parentNode !== document.body) document.body.appendChild(o);
+            o.style.display = 'block';
+            return false;
+        }
+        function closeDeleteModal() {
+            var o = document.getElementById('deleteOverlay');
+            if (o) o.style.display = 'none';
+        }
+        function confirmDeleteVenue() {
+            var b = document.querySelector("input[id$='btnConfirmDelete']");
+            if (!b) return;
+            closeDeleteModal();
+            showLoader('Deleting venue, please wait...');
+            b.click();
+        }
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') closeDeleteModal();
+        });
         function closeConsentModal() {
-            document.getElementById('consentOverlay').style.display = 'none';
+            var o = document.getElementById('consentOverlay');
+            if (o) o.style.display = 'none';
         }
-        window.onload = function () {
+        window.addEventListener('load', function () {
             var flagBoxes = document.querySelectorAll("input[id$='hdnShowConsentPopup']");
             if (flagBoxes.length > 0 && flagBoxes[0].value === '1') {
                 showConsentModal();
                 flagBoxes[0].value = '0';
             }
-        };
+        });
     </script>
 
     <style type="text/css">
@@ -54,7 +148,7 @@
         /* ---- reset: the site theme can float / widen caption labels; keep them in normal flow ---- */
         .rcx span, .rcx label { float: none !important; }
         .rcx .rc-panel-title span, .rcx .rc-form-title span, .rcx .field > span,
-        .rcx [id$="lblActiveCityCode"], .rcx [id$="lblPrevCityCode"], .rcx [id$="lblPriorityCity"] { width: auto !important; }
+        .rcx [id$="lblActiveCityCode"], .rcx [id$="lblPrevCityCode"], .rcx [id$="lblPriorityCity"], .rcx [id$="lblDeletedCityCode"] { width: auto !important; }
         .rcx .rc-panel-title, .rcx .rc-form-title { display: flow-root; clear: both; }
         .rcx .rc-filter, .rcx .rc-form-grid { clear: both; }
         .rcx .table-scroll { display: block; clear: both; width: 100%; max-width: 100%; }
@@ -81,7 +175,7 @@
 
         /* ---- messages ---- */
         .rcx [id$="lblSendLinkMsg"], .rcx [id$="lblNoData"], .rcx [id$="lblNoVenues"],
-        .rcx [id$="lblNoPrevCentres"], .rcx [id$="lblPriorityMsg"] {
+        .rcx [id$="lblNoPrevCentres"], .rcx [id$="lblPriorityMsg"], .rcx [id$="lblDeletedMsg"], .rcx [id$="lblNoDeleted"], .rcx [id$="lblDeletedSummary"] {
             display: block; margin: 8px 0; padding: 9px 12px; background: #eef3f7; border: 1px solid #cdd8e2; border-left: 4px solid #2a5d86; }
 
         /* ---- grids / tables ---- */
@@ -102,7 +196,7 @@
         .rcx .t-city table.sample2, .rcx .t-prev table.sample2 { min-width: 520px; }
         .rcx .t-venues .col-center { text-align: center; }
         .rcx .t-venues .col-left { text-align: left; }
-        .rcx .t-city td, .rcx .t-venues td:nth-child(n+10) { text-align: center; }
+        .rcx .t-city td, .rcx .t-venues td:nth-child(n+8), .rcx .t-del td:nth-child(n+7) { text-align: center; }
 
         /* ---- action links inside grids = small pill buttons ---- */
         .rcx .t-venues td a, .rcx .t-prev td a, .rcx .t-city td a {
@@ -132,25 +226,20 @@
         .rcx .t-city td a[id$="btnSetPriority"], .rcx .t-city td a[id$="btnSetPriority"]:hover {
             color: #fff !important; border-color: #1b5e63; text-shadow: 0 1px 0 rgba(0,0,0,.35);
             background: linear-gradient(#3b9aa0, #1f6f76); }
-        .rcx .t-venues td a[id$="lnkSendLink"] { border-color: #2e7d32; color: #2e7d32; }
-        .rcx .t-venues td a[id$="lnkSendLink"]:hover { background: #2e7d32; color: #fff; }
-        .rcx .t-venues td a.lnkSendLink-sent { border-color: #c62828; color: #c62828; }
-        .rcx .t-venues td a.lnkSendLink-sent:hover { background: #c62828; color: #fff; }
+        /* Deleted Venues: maroon */
+        .rcx .t-city td a[id$="btnDeleted"], .rcx .t-city td a[id$="btnDeleted"]:hover {
+            color: #fff !important; border-color: #7f1d1d; text-shadow: 0 1px 0 rgba(0,0,0,.35);
+            background: linear-gradient(#d86a6a, #a32626); }
 
-        /* ---- STATUS button: red "Inactive" (venue is active) / green "Active" (venue is inactive) ---- */
-        .rcx .t-venues td a.btn-status {
-            display: inline-block; min-width: 72px; padding: 5px 12px; border: 1px solid transparent; border-radius: 4px;
-            text-align: center; font-size: 11.5px; font-weight: bold; line-height: 1.2; white-space: nowrap; cursor: pointer;
-            color: #fff !important; text-shadow: 0 1px 0 rgba(0,0,0,.35); box-shadow: 0 1px 2px rgba(0,0,0,.28);
-            transition: filter .12s ease, transform .08s ease, box-shadow .08s ease; }
-        .rcx .t-venues td a.btn-status:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 3px 6px rgba(0,0,0,.30); }
-        .rcx .t-venues td a.btn-status:active { transform: translateY(0); box-shadow: inset 0 2px 3px rgba(0,0,0,.35); }
-        .rcx .t-venues td a.btn-deactivate, .rcx .t-venues td a.btn-deactivate:hover { border-color: #8f1d16; background: linear-gradient(#e2574c, #b3261e); }
-        .rcx .t-venues td a.btn-activate,   .rcx .t-venues td a.btn-activate:hover   { border-color: #1e6a24; background: linear-gradient(#4fb35a, #2e7d32); }
-        /* an inactive venue row is greyed out */
-        .rcx table.sample2 tr.row-inactive td { background: #f1f1f1 !important; color: #7a7a7a !important; }
-        .rcx table.sample2 tr.row-inactive .pdf-na { opacity: .7; }
-        .rcx .pri-wrap { overflow-x: auto; }
+        /* ---- Edit / Send / Send to HQ / Restore = same look as the Show button ---- */
+        .rcx .t-venues td a.btn-act, .rcx .t-del td a.btn-act {
+            display: inline-block; min-width: 66px; margin: 3px 0; padding: 6px 14px; border: 1px solid #0e3556; border-radius: 3px;
+            font-size: 12.5px; font-weight: bold; line-height: 1.2; text-align: center; text-decoration: none; white-space: nowrap; cursor: pointer;
+            color: #fff !important; text-shadow: 0 1px 0 rgba(0,0,0,.35); background: linear-gradient(#8fb4d3, #2a5d86); }
+        .rcx .t-venues td a.btn-act:hover, .rcx .t-del td a.btn-act:hover { background: linear-gradient(#7aa6c9, #1f4d75); color: #fff !important; }
+        .rcx .t-venues td a.btn-act:active, .rcx .t-del td a.btn-act:active { box-shadow: inset 0 2px 3px rgba(0,0,0,.35); }
+        .rcx .t-venues td a.btn-act-light { color: #14344f !important; text-shadow: none; border-color: #9aaebf; background: linear-gradient(#f7fafc, #d3dde6); }
+        .rcx .t-venues td a.btn-act-light:hover { color: #14344f !important; background: linear-gradient(#ffffff, #c5d3df); }
 
         /* ---- PDF column ---- */
         .pdf-cell { display: inline-block; white-space: nowrap; }
@@ -187,6 +276,34 @@
 
         /* ---- consent-link popup ---- */
         #consentOverlay > div { border-top: 4px solid #2a5d86; box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+        /* the popup is moved to <body> when shown, so it is styled here and not through .rcx */
+        #consentOverlay { overflow-y: auto; }
+        #consentOverlay input[type="button"] {
+            padding: 7px 18px; border: 1px solid #0e3556; border-radius: 3px; cursor: pointer; font-size: 13px; font-weight: bold;
+            color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.35); background: linear-gradient(#8fb4d3, #2a5d86); }
+        #consentOverlay input[type="button"]:hover { background: linear-gradient(#7aa6c9, #1f4d75); }
+        #consentOverlay input[value="Close"] { color: #14344f; text-shadow: none; border-color: #9aaebf; background: linear-gradient(#f7fafc, #d3dde6); }
+        /* link box: fixed inside the popup (the theme skin "txt756" made it 756px wide and pushed it outside) */
+        #consentOverlay input.consent-url {
+            display: block; width: 100%; max-width: 100%; box-sizing: border-box; margin: 0;
+            padding: 7px 8px; border: 1px solid #9aaebf; border-radius: 3px; background: #f4f8fb; color: #12304d;
+            font: 12px Arial, Helvetica, sans-serif; text-overflow: ellipsis; }
+        #consentOverlay .rc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+        /* ---- delete-venue popup (moved to <body> when shown, so styled by id) ---- */
+        #deleteOverlay { overflow-y: auto; font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #1c2b39; }
+        #deleteOverlay .del-box { background: #fff; max-width: 440px; width: 90%; margin: 80px auto 0; padding: 20px; border-radius: 4px;
+                                  border-top: 4px solid #b71c1c; box-shadow: 0 8px 30px rgba(0,0,0,.3); box-sizing: border-box; }
+        #deleteOverlay .del-title { font-size: 15px; font-weight: bold; color: #8e1414; margin-bottom: 10px; }
+        #deleteOverlay .del-name { margin: 10px 0; padding: 8px 10px; background: #f4f8fb; border: 1px solid #cdd8e2; font-weight: bold; color: #12304d; word-wrap: break-word; }
+        #deleteOverlay .del-note { margin: 0 0 4px; color: #5b6b7a; font-size: 12px; }
+        #deleteOverlay .del-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+        #deleteOverlay input[type="button"] {
+            padding: 7px 18px; border: 1px solid #9aaebf; border-radius: 3px; cursor: pointer; font-size: 13px; font-weight: bold;
+            color: #14344f; background: linear-gradient(#f7fafc, #d3dde6); }
+        #deleteOverlay input[type="button"]:hover { background: linear-gradient(#ffffff, #c5d3df); }
+        #deleteOverlay input.btn-danger { color: #fff; border-color: #8e1414; text-shadow: 0 1px 0 rgba(0,0,0,.35); background: linear-gradient(#e25555, #b71c1c); }
+        #deleteOverlay input.btn-danger:hover { background: linear-gradient(#d94444, #9f1717); }
 
         /* ---- venue priority (drag & drop / swap) ---- */
         .pri-hint { margin: 8px 0; color: #555; }
@@ -216,39 +333,109 @@
             .rc-actions input { flex: 1 1 45%; }
             .rc-steps li { flex: 1 1 100%; }
         }
-        /* ---- small screens: every table row becomes a card, the column name is shown beside each value ---- */
-        @media (max-width: 760px) {
-            .rcx .rc-stack { overflow-x: visible; border: 0; background: transparent; }
-            .rcx .rc-stack table.sample2 { min-width: 0 !important; background: transparent; }
-            .rcx .rc-stack table.sample2, .rcx .rc-stack table.sample2 tbody,
-            .rcx .rc-stack table.sample2 tr, .rcx .rc-stack table.sample2 td { display: block; width: 100% !important; }
-            .rcx .rc-stack table.sample2 tr:first-child { display: none; }          /* header row: the label is repeated inside each cell */
-            .rcx .rc-stack table.sample2 tr { margin: 0 0 12px; border: 1px solid #9aaebf; border-radius: 4px; overflow: hidden;
-                                              background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-            .rcx .rc-stack table.sample2 td { display: flex; align-items: center; justify-content: space-between; gap: 10px;
-                                              min-width: 0 !important; padding: 8px 10px; font-size: 12.5px;
-                                              text-align: right !important; border: 0; border-bottom: 1px solid #e1e9f0; }
-            .rcx .rc-stack table.sample2 td:last-child { border-bottom: 0; }
-            .rcx .rc-stack table.sample2 td:before { content: attr(data-label); flex: 0 0 40%; text-align: left; font-weight: bold; color: #14344f; }
-            .rcx .t-venues td:nth-child(5) { word-break: normal; overflow-wrap: anywhere; }
-            .rcx .t-venues td a, .rcx .t-venues td a.btn-status { white-space: nowrap; }
-            .rcx .rc-stack.t-city table.sample2 td:last-child { display: block; padding: 8px 10px; text-align: center !important; }
-            .rcx .rc-stack.t-city table.sample2 td:last-child:before { display: block; margin-bottom: 6px; text-align: left; }
-            .rcx .rc-panel-title { margin-top: 12px; }
+        /* ---- status pill + Active / Inactive buttons ---- */
+        .st-pill { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 10.5px; font-weight: bold; }
+        .st-pill-on  { background: #e3f4e4; color: #1f6b24; border: 1px solid #a9d6ac; }
+        .st-pill-off { background: #fde7e7; color: #a11b1b; border: 1px solid #efb1b1; }
+        .rcx .t-venues td a.btn-st {
+            display: block; width: 100%; max-width: 92px; margin: 5px auto 0; padding: 5px 8px; border-radius: 4px;
+            font-size: 11.5px; font-weight: bold; text-align: center; text-decoration: none; white-space: nowrap;
+            color: #fff !important; text-shadow: 0 1px 0 rgba(0,0,0,.3); box-shadow: 0 1px 2px rgba(0,0,0,.28);
+            transition: filter .12s ease, transform .08s ease; }
+        .rcx .t-venues td a.btn-st:hover { filter: brightness(1.1); transform: translateY(-1px); color: #fff !important; }
+        .rcx .t-venues td a.btn-st-off { background: linear-gradient(#e25555, #b71c1c); border: 1px solid #8e1414; }
+        .rcx .t-venues td a.btn-st-on  { background: linear-gradient(#4caf50, #2e7d32); border: 1px solid #1f5a22; }
+        .rcx .t-venues td a.btn-st-grey { background: linear-gradient(#a3a3a3, #6b6b6b); border: 1px solid #505050; }
+        .rcx table.sample2 tr.row-sent td { background: #e8f5e9 !important; }
+        .rcx table.sample2 tr.row-off td { background: #e4e4e4 !important; color: #6f6f6f; }
+        .rcx .t-venues td a.btn-edit { }
+
+        /* ---- HQ status pill (above the Send to HQ / Withdraw button) ---- */
+        .rcx .t-venues .hq-pill { display: block; width: -moz-fit-content; width: fit-content; margin: 0 auto 4px; padding: 2px 9px;
+                                  border-radius: 10px; font-size: 11px; font-weight: bold; white-space: nowrap; }
+        .st-pill-idle { background: #fff4d6; color: #8a5a00; border: 1px solid #e6c84f; }
+
+        /* ---- delete icon ---- */
+        .rcx input.del-icon { width: 22px; height: 22px; vertical-align: middle; border: 0; padding: 0; background: none; cursor: pointer; }
+        .rcx input.del-icon:hover { filter: brightness(.85); transform: scale(1.1); }
+        .rcx input.del-icon[disabled] { opacity: .3; cursor: not-allowed; filter: grayscale(1); transform: none; }
+
+        /* ---- Submit (final) button + Submitted badge ---- */
+        .rcx .t-venues td a.btn-submit {
+            display: block; width: 100%; max-width: 92px; margin: 5px auto 0; padding: 5px 8px; border-radius: 4px;
+            font-size: 11.5px; font-weight: bold; text-align: center; text-decoration: none;
+            color: #fff !important; border: 1px solid #0e3556; background: linear-gradient(#3a6f9c, #153b5c);
+            box-shadow: 0 1px 2px rgba(0,0,0,.28); }
+        .rcx .t-venues td a.btn-submit:hover { filter: brightness(1.12); color: #fff !important; }
+        .pdf-done { display: block; margin-top: 4px; padding: 2px 8px; border: 1px solid #a9d6ac; border-radius: 10px;
+                    background: #e3f4e4; color: #1f6b24 !important; font-size: 11px; font-weight: bold; }
+
+        /* ---- phones / small tablets: every table row becomes a card, column name shown beside each value ---- */
+        @media (max-width: 768px) {
+            .rcx .table-scroll { overflow-x: visible; border: 0; background: transparent; }
+            .rcx table.sample2:not(.pri-table) { min-width: 0 !important; display: block; width: 100% !important; background: transparent; }
+            .rcx table.sample2:not(.pri-table) thead { display: none; }
+            .rcx table.sample2:not(.pri-table) tbody { display: block; }
+            .rcx table.sample2:not(.pri-table) tr { display: block; margin: 0 0 12px; border: 1px solid #9aaebf; border-radius: 4px;
+                                                     overflow: hidden; background: #fff; }
+            .rcx table.sample2:not(.pri-table) td { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+                width: 100% !important; min-width: 0 !important; padding: 8px 10px !important; border: 0; border-bottom: 1px solid #dde6ee;
+                text-align: right !important; font-size: 12.5px !important; word-break: normal !important; }
+            .rcx table.sample2:not(.pri-table) td:last-child { border-bottom: 0; }
+            .rcx table.sample2:not(.pri-table) td:before { content: attr(data-label); flex: 0 0 38%; text-align: left;
+                font-weight: bold; color: #14344f; }
+            .rcx table.sample2:not(.pri-table) td > * { max-width: 62%; }
+            .rcx .t-venues td a.btn-st, .rcx .t-venues td a.btn-submit, .rcx .t-venues td a.btn-act, .rcx .t-del td a.btn-act { margin: 0 0 0 auto; max-width: 140px; }
+            .rcx .t-city td:last-child { width: 100% !important; flex-direction: column; align-items: stretch; }
+            .rcx .t-city td:last-child:before { flex: none; }
+            .rcx .t-city td a { max-width: none; margin: 4px 0; }
+            .rcx .t-city td > * { max-width: 100%; }
+            .rcx table.pri-table { display: block; overflow-x: auto; }
         }
+
+        /* ---- send loader ---- */
+        #sendLoader { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                      background: rgba(18,48,77,.55); z-index: 10000; }
+        #sendLoader .box { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #fff;
+                           padding: 24px 32px; border-radius: 6px; border-top: 4px solid #2a5d86; text-align: center;
+                           box-shadow: 0 8px 30px rgba(0,0,0,.35); font-weight: bold; color: #14344f; max-width: 90%; }
+        #sendLoader .spin { width: 42px; height: 42px; margin: 0 auto 12px; border: 5px solid #d3dde6;
+                            border-top-color: #2a5d86; border-radius: 50%; animation: rcspin .9s linear infinite; }
+        @keyframes rcspin { to { transform: rotate(360deg); } }
+
+        /* ---- View by HQ button states ---- */
+        .rcx .t-venues td a.btn-st.aspNetDisabled { opacity: .55; cursor: not-allowed; pointer-events: none; }
+        .rcx .t-venues td a.btn-st.btn-st-done { opacity: 1; cursor: default; }
+
+        .rcx .pri-field-hint { display: block; margin-top: 3px; font-size: 11.5px; color: #5c7690; }
+        /* Course Level / Exam Cycle banner: asp:Label renders as an inline <span>, so a long text wrapped
+           over the next block and overlapped it. Force it to a full-width block in normal flow. */
+        .rcx .cycle-banner, .rcx span.cycle-banner {
+            display: block !important; position: static !important; float: none !important; clear: both;
+            width: 100% !important; height: auto !important; min-height: 0 !important; max-width: 100%;
+            margin: 0 0 12px; padding: 10px 14px; overflow: visible; white-space: normal; word-wrap: break-word;
+            line-height: 1.5; background: #fff7d6; border: 1px solid #e6c84f;
+            border-left: 5px solid #c88a00; border-radius: 3px; color: #14344f; font-size: 13.5px; font-weight: bold; }
+        .rcx .cycle-banner b { color: #8a1c1c; }
     </style>
 
     <div class="rcx">
 
-    <ul class="rc-steps">
+   <%-- <ul class="rc-steps">
         <li>Choose Exam Month and Exam Year, then click Show</li>
         <li>Click View / Add Venues for your city</li>
-        <li>Fill in the venue details and click Save Venue</li>
+        <li>Fill in the venue details (enter a Priority number, or leave it empty to put the venue last) and click Save Venue</li>
         <li>Click Send to email the consent link and OTP to the ES</li>
-        <li>When the ES has uploaded the signed form, download it from PDF Download</li>
-    </ul>
+        <li>When the ES has uploaded the signed form, download and review it from PDF Download, then click View by HQ (Inactive) to send it to HQ</li>
+    </ul>--%>
+
+    <asp:Label ID="lblCycleBanner" runat="server" CssClass="cycle-banner" Visible="false" />
 
     <div class="rc-filter">
+        <div class="field" style="display:none">
+            <asp:Label ID="LabelCourseLevel" runat="server" SkinID="CaptionLabel" Text="Course Level" Font-Bold="true" />
+            <asp:Label ID="lblCourseLevel" runat="server" ForeColor="#1f4e79" Font-Bold="true" />
+        </div>
         <div class="field">
             <asp:Label ID="LabelExamMonth" runat="server" SkinID="CaptionLabel" Text="Exam Month" Font-Bold="true" />
             <asp:DropDownList ID="ddlExamMonth" runat="server">
@@ -264,26 +451,26 @@
             </asp:DropDownList>
         </div>
         <div class="field">
-            <asp:Button ID="btnLoad" runat="server" Text="Show" OnClick="btnLoad_Click" CausesValidation="false" />
+            <asp:Button ID="btnLoad" runat="server" Text="Show" OnClick="btnLoad_Click" CausesValidation="false" OnClientClick="showLoader('Loading, please wait...');" />
         </div>
     </div>
 
     <asp:Label ID="lblNoData" runat="server" SkinID="CaptionLabel" Text="No city preference data found for this RC." Visible="false" />
 
-    <div id="divGrid" runat="server" class="table-scroll rc-stack t-city">
-        <asp:GridView ID="gvCityPreference" runat="server" AutoGenerateColumns="false"
+    <div id="divGrid" runat="server" class="table-scroll t-city">
+        <asp:GridView ID="gvCityPreference" runat="server" AutoGenerateColumns="false" AllowPaging="false"
             CssClass="sample2 gv-city" Width="100%" DataKeyNames="pref_id"
             OnRowCommand="gvCityPreference_RowCommand"
             OnRowDataBound="gvCityPreference_RowDataBound">
             <Columns>
                 <asp:TemplateField HeaderText="City Code">
-                   <%-- <ItemTemplate>
-                        <%# Eval("city_code") %>&nbsp;(<%# Eval("city_name") %>)
-                    </ItemTemplate>--%>
+                    <ItemTemplate>
+                        <%# Eval("city_name") %>&nbsp;(<%# Eval("city_code") %>)
+                    </ItemTemplate>
 
-                     <ItemTemplate>
+                    <%-- <ItemTemplate>
     <%# Eval("city_name") %>
- </ItemTemplate>
+ </ItemTemplate>--%>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Per Session (Max) - Last 3 Exams">
                     <ItemTemplate>
@@ -300,15 +487,19 @@
                         <asp:LinkButton ID="btnToggle" runat="server"
                             CommandName="ToggleVenues"
                             CommandArgument='<%# Eval("pref_id").ToString() + "|" + Eval("city_code").ToString() %>'
-                            Text="View / Add Venues" CausesValidation="false" /><br />
+                            Text="View / Add Venues" CausesValidation="false" OnClientClick="showLoader('Loading venues, please wait...');" /><br />
                         <asp:LinkButton ID="btnPrevCentres" runat="server"
                             CommandName="TogglePrevCentres"
                             CommandArgument='<%# Eval("pref_id").ToString() + "|" + Eval("city_code").ToString() %>'
-                            Text="Previous Venues" CausesValidation ="false" /><br />
+                            Text="Previous Venues" CausesValidation ="false" OnClientClick="showLoader('Loading previous venues, please wait...');" /><br />
                         <asp:LinkButton ID="btnSetPriority" runat="server"
                             CommandName="SetPriority"
                             CommandArgument='<%# Eval("pref_id").ToString() + "|" + Eval("city_code").ToString() %>'
-                            Text="Set Priority" CausesValidation="false" />
+                            Text="Set Priority" CausesValidation="false" OnClientClick="showLoader('Loading priority, please wait...');" /><br />
+                        <asp:LinkButton ID="btnDeleted" runat="server"
+                            CommandName="DeletedVenues"
+                            CommandArgument='<%# Eval("pref_id").ToString() + "|" + Eval("city_code").ToString() %>'
+                            Text="Deleted Venues (0)" CausesValidation="false" OnClientClick="showLoader('Loading deleted venues, please wait...');" />
                     </ItemTemplate>
                 </asp:TemplateField>
             </Columns>
@@ -320,8 +511,8 @@
         <div class="rc-panel-title"><asp:Label ID="Label3" runat="server" SkinID="CaptionLabel" Text="Previous Venues &mdash; City Code:" />
                     <asp:Label ID="lblPrevCityCode" runat="server" SkinID="CaptionLabel" /></div>
 
-        <div class="table-scroll rc-stack t-prev">
-        <asp:GridView ID="gvPrevCentres" runat="server" AutoGenerateColumns="false"
+        <div class="table-scroll t-prev">
+        <asp:GridView ID="gvPrevCentres" runat="server" AutoGenerateColumns="false" AllowPaging="false"
             CssClass="sample2 gv-prev" Width="100%" DataKeyNames="venue_id"
             OnRowCommand="gvPrevCentres_RowCommand"
             OnRowDataBound="gvPrevCentres_RowDataBound">
@@ -339,7 +530,7 @@
                     <ItemTemplate>
                         <asp:LinkButton ID="lnkUseCentre" runat="server"
                             CommandName="UsePrevCentre" CommandArgument='<%# Eval("venue_id") %>'
-                            Text="Add Venue" CausesValidation ="false" />
+                            Text="Add Venue" CausesValidation ="false" OnClientClick="showLoader('Loading venue details, please wait...');" />
                     </ItemTemplate>
                 </asp:TemplateField>
             </Columns>
@@ -361,7 +552,48 @@
         <asp:Literal ID="litPriorityTable" runat="server" />
         <div class="rc-actions">
             <asp:Button ID="btnClosePriority" runat="server" Text="Close" OnClick="btnClosePriority_Click" CausesValidation="false" />
-            <asp:Button ID="btnSavePriority" runat="server" Text="Save Priority" OnClick="btnSavePriority_Click" CausesValidation="false" />
+            <asp:Button ID="btnSavePriority" runat="server" Text="Save Priority" OnClick="btnSavePriority_Click" CausesValidation="false" OnClientClick="showLoader('Saving priority, please wait...');" />
+        </div>
+    </asp:Panel>
+
+    <asp:Panel ID="phDeletedPanel" runat="server" Visible="false">
+        <br />
+        <div class="rc-panel-title"><asp:Label ID="Label17" runat="server" SkinID="CaptionLabel" Text="Deleted Venues &mdash; Exam City:" />
+                    <asp:Label ID="lblDeletedCityCode" runat="server" SkinID="CaptionLabel" /></div>
+
+        <asp:Label ID="lblDeletedSummary" runat="server" SkinID="CaptionLabel" Font-Bold="true" />
+        <asp:Label ID="lblDeletedMsg" runat="server" SkinID="CaptionLabel" Font-Bold="true" Visible="false" />
+
+        <div class="table-scroll t-del">
+        <asp:GridView ID="gvDeleted" runat="server" AutoGenerateColumns="false" AllowPaging="false"
+            CssClass="sample2 gv-deleted" Width="100%" DataKeyNames="venue_id"
+            OnRowCommand="gvDeleted_RowCommand"
+            OnRowDataBound="gvDeleted_RowDataBound">
+            <Columns>
+                <asp:BoundField HeaderText="City" DataField="city_name" />
+                <asp:BoundField HeaderText="Old Priority" DataField="pri_text" />
+                <asp:BoundField HeaderText="Venue Code" DataField="venue_code" />
+                <asp:BoundField HeaderText="ES Name" DataField="es_name" />
+                <asp:BoundField HeaderText="Phone" DataField="es_phone" />
+                <asp:BoundField HeaderText="Venue Name" DataField="centre_name" />
+                <asp:BoundField HeaderText="Tentative Capacity By RC" DataField="Tent_Capacity" />
+                <asp:TemplateField HeaderText="Restore">
+                    <ItemTemplate>
+                        <asp:ImageButton ID="lnkRestore" runat="server"
+                            ImageUrl="~/images/restore.png" CssClass="del-icon"
+                            AlternateText="Restore" ToolTip="Restore this venue"
+                            CommandName="RestoreVenue" CommandArgument='<%# Eval("venue_id") %>'
+                            CausesValidation="false"
+                            OnClientClick="return confirmBusy('Restore this venue? It will go back to its old city and priority.', 'Restoring venue, please wait...');" />
+                    </ItemTemplate>
+                </asp:TemplateField>
+            </Columns>
+        </asp:GridView>
+        </div>
+        <asp:Label ID="lblNoDeleted" runat="server" SkinID="CaptionLabel" Text="No deleted venues for this city." Visible="false" />
+
+        <div class="rc-actions">
+            <asp:Button ID="btnCloseDeleted" runat="server" Text="Close" OnClick="btnCloseDeleted_Click" CausesValidation="false" />
         </div>
     </asp:Panel>
 
@@ -376,8 +608,8 @@
         <asp:HiddenField ID="hdnCityCode" runat="server" />
         <asp:Label ID="lblSendLinkMsg" runat="server" SkinID="CaptionLabel"
     Font-Bold="true" Visible="false" />
-  <div class="table-scroll rc-stack t-venues">
-  <asp:GridView ID="gvVenues" runat="server" AutoGenerateColumns="false"
+  <div class="table-scroll t-venues">
+  <asp:GridView ID="gvVenues" runat="server" AutoGenerateColumns="false" AllowPaging="false"
     CssClass="sample2 gv-venues" Width="100%" DataKeyNames="venue_id"
     OnRowCommand="gvVenues_RowCommand"
     OnRowDataBound="gvVenues_RowDataBound">
@@ -416,52 +648,66 @@
             ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
             ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
 
+  
+
         <asp:BoundField HeaderText="Tentative Capacity By RC" DataField="Tent_Capacity"
             ItemStyle-Width="6%" HeaderStyle-Width="6%"
             ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
 
-        <asp:ButtonField ButtonType="Link" Text="Edit" CommandName="EditVenue"
-            HeaderText="Edit"
-            ItemStyle-Width="5%" HeaderStyle-Width="5%"
-            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
-            ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
-
-        <%-- STATUS: active venue = red "Inactive" button, inactive venue = green "Active" button (text / colour set in gvVenues_RowDataBound) --%>
-        <asp:TemplateField HeaderText="Status"
-            ItemStyle-Width="8%" HeaderStyle-Width="8%"
+        <asp:TemplateField HeaderText="Edit"
+            ItemStyle-Width="6%" HeaderStyle-Width="6%"
             ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
             <ItemTemplate>
-                <asp:LinkButton ID="lnkStatus" runat="server" Text="Inactive" CssClass="btn-status btn-deactivate"
-                    CommandName="ToggleStatus" CommandArgument='<%# Container.DataItemIndex %>' CausesValidation="false" />
+                <asp:LinkButton ID="lnkEdit" runat="server" Text="Edit" CssClass="btn-act"
+                    CommandName="EditVenue" CommandArgument='<%# Container.DataItemIndex %>'
+                    CausesValidation="false" OnClientClick="showLoader('Loading venue details, please wait...');" />
             </ItemTemplate>
         </asp:TemplateField>
 
-        <asp:TemplateField HeaderText="Send"
+        <%-- HQ Status: one clear status badge + one action button.
+             Is_Finalized 0 / 1 = "Not sent to HQ"  -> button [Send to HQ]  (sets 2)
+             Is_Finalized 2     = "Sent to HQ"      -> button [Withdraw]    (sets 1, or 0 without PDF)
+             Is_Finalized 3 / 4 = "Accepted by HO"  (locked, no button)
+             Is_Finalized -3    = "Rejected by HO"  (locked, ES must upload a new PDF) --%>
+        <asp:TemplateField HeaderText="HQ Status"
+            ItemStyle-Width="10%" HeaderStyle-Width="10%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
+            ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
+            <ItemTemplate>
+                <asp:Label ID="lblHqState" runat="server" CssClass="hq-pill st-pill" />
+                <asp:LinkButton ID="lnkStatus" runat="server"
+                    CommandName="ViewByHQ" CommandArgument='<%# Container.DataItemIndex %>'
+                    CausesValidation="false" />
+            </ItemTemplate>
+        </asp:TemplateField>
+
+        <asp:TemplateField HeaderText="Send Link"
             ItemStyle-Width="6%" HeaderStyle-Width="6%"
             ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
             <ItemTemplate>
                 <asp:LinkButton ID="lnkSendLink" runat="server"
                     Text="Send"
-                    CssClass="lnkSendLink"
+                    CssClass="lnkSendLink btn-act"
                     CommandName="SendLink"
                     CommandArgument='<%# Container.DataItemIndex %>'
                     CausesValidation="false"
-                    OnClientClick="return confirm('Send consent link by Email and SMS?');" />
+                    OnClientClick="return confirmSend();" />
             </ItemTemplate>
         </asp:TemplateField>
 
-        <%-- Signed consent PDF uploaded by the ES: PDF icon + "Download" when uploaded, otherwise "Not available" --%>
+        <%-- Signed consent PDF uploaded by the ES (Is_Finalized = 1).
+             RC downloads it, then the Submit button appears; Submit sets Is_Finalized = 2. --%>
         <asp:TemplateField HeaderText="PDF Download"
-            ItemStyle-Width="9%" HeaderStyle-Width="9%"
+            ItemStyle-Width="10%" HeaderStyle-Width="10%"
             ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
             <ItemTemplate>
                 <span class="pdf-cell">
                     <asp:ImageButton ID="imgPdf" runat="server"
-                        ImageUrl="~/image/pdf.png" CssClass="pdf-icon"
+                        ImageUrl="~/images/pdf.jpg" CssClass="pdf-icon"
                         AlternateText="PDF" ToolTip="Download signed consent PDF"
                         CommandName="DownloadPdf"
                         CommandArgument='<%# Container.DataItemIndex %>'
@@ -472,6 +718,20 @@
                         CausesValidation="false" Visible="false" />
                 </span>
                 <asp:Label ID="lblPdfNA" runat="server" Text="Not available" CssClass="pdf-na" />
+            </ItemTemplate>
+        </asp:TemplateField>
+
+        <%-- Delete: the icon only opens the "Are you sure?" popup (OnClientClick is set in RowDataBound).
+             Delete in the popup sets Exam_Venues.RC_IsActive = 0; the venue moves to "Deleted Venues" and can be restored. --%>
+        <asp:TemplateField HeaderText="Delete"
+            ItemStyle-Width="5%" HeaderStyle-Width="5%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
+            ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
+            <ItemTemplate>
+                <asp:ImageButton ID="imgDelete" runat="server"
+                    ImageUrl="~/images/delete.png" CssClass="del-icon"
+                    AlternateText="Delete" ToolTip="Delete this venue"
+                    CausesValidation="false" />
             </ItemTemplate>
         </asp:TemplateField>
 
@@ -521,7 +781,8 @@
             <div class="field">
                 <asp:Label ID="Label9" runat="server" SkinID="CaptionLabel" Text="State &lt;b class='mandatory'&gt;*&lt;/b&gt;" />
                 <asp:DropDownList ID="ddlState" runat="server"
-                    AutoPostBack="true" OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
+                    AutoPostBack="true" OnSelectedIndexChanged="ddlState_SelectedIndexChanged"
+                    onchange="showLoader('Loading districts, please wait...');">
                     <asp:ListItem Text="-- Select --" Value="0" />
                 </asp:DropDownList>
                 <asp:RequiredFieldValidator ID="rfvState" runat="server" ControlToValidate="ddlState"
@@ -549,6 +810,17 @@
             <div class="field">
                 <asp:Label ID="Label12" runat="server" SkinID="CaptionLabel" Text="Venue Code" />
                 <asp:TextBox ID="txtVenueCode" runat="server" MaxLength="200" SkinID="txt248" Enabled="false" />
+            </div>
+
+            <div class="field">
+                <asp:Label ID="Label16" runat="server" SkinID="CaptionLabel" Text="Priority" />
+                <asp:TextBox ID="txtPriority" runat="server" MaxLength="3" SkinID="txt248"
+                    onkeypress="return event.charCode >= 48 &amp;&amp; event.charCode &lt;= 57;" />
+                <asp:Label ID="lblPriHint" runat="server" CssClass="pri-field-hint" />
+                <asp:RangeValidator ID="rvPriority" runat="server" ControlToValidate="txtPriority"
+                    Type="Integer" MinimumValue="1" MaximumValue="999"
+                    ErrorMessage="Enter a whole number of 1 or more, or leave it empty to put this venue last."
+                    CssClass="error" Display="Dynamic" ValidationGroup="VenueForm" />
             </div>
 
             <div class="field">
@@ -584,7 +856,8 @@
 
         <div class="rc-actions">
             <asp:Button ID="btnCancelVenue" runat="server" Text="Close" OnClick="btnCancelVenue_Click" CausesValidation="false" />
-            <asp:Button ID="btnSaveVenue" runat="server" Text="Save Venue" OnClick="btnSaveVenue_Click" ValidationGroup="VenueForm" />
+            <asp:Button ID="btnSaveVenue" runat="server" Text="Save Venue" OnClick="btnSaveVenue_Click" ValidationGroup="VenueForm"
+                OnClientClick="if (typeof(Page_ClientValidate) === 'function') { if (!Page_ClientValidate('VenueForm')) return false; } showLoader('Saving venue, please wait...');" />
         </div>
     </asp:Panel>
 
@@ -694,15 +967,37 @@
         })();
     </script>
 
+    <%-- Delete venue: the popup's Delete button clicks this hidden server button (venue id is in hdnDeleteVenueId) --%>
+    <asp:HiddenField ID="hdnDeleteVenueId" runat="server" Value="0" />
+    <asp:Button ID="btnConfirmDelete" runat="server" Text="Delete" OnClick="btnConfirmDelete_Click" CausesValidation="false" style="display:none" />
+
+    <div id="deleteOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.45); z-index:9999;">
+        <div class="del-box">
+            <div class="del-title">Delete Venue</div>
+            <div>Are you sure you want to delete this venue?</div>
+            <div class="del-name" id="delVenueName"></div>
+            <div class="del-note">It will move to <b>Deleted Venues</b> of this city. You can restore it later and it will come back to the same city and the same priority.</div>
+            <div class="del-actions">
+                <input type="button" value="Close" onclick="closeDeleteModal();" />
+                <input type="button" value="Delete" class="btn-danger" onclick="confirmDeleteVenue();" />
+            </div>
+        </div>
+    </div>
+
+    <div id="sendLoader">
+        <div class="box"><div class="spin"></div><div id="sendLoaderText">Please wait...</div></div>
+    </div>
+
     <div id="consentOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.45); z-index:9999;">
-        <div style="background:#fff; max-width:460px; width:90%; margin:100px auto; padding:20px; border-radius:4px;">
+        <div style="background:#fff; max-width:460px; width:90%; margin:60px auto 0; padding:20px; border-radius:4px;">
             <asp:Label ID="Label10" runat="server" SkinID="CaptionLabel" Text="Venue Saved" Font-Bold="true" /><br /><br />
             <asp:Label ID="Label11" runat="server" SkinID="CaptionLabel" Text="Copy this consent form link and send it to the concerned ES:" /><br /><br />
-            <asp:TextBox ID="txtConsentLink" runat="server" ReadOnly="true" SkinID="txt756" Width="70%" />
-            <input type="button" value="Copy Link" onclick="copyConsentLink(this);" />
-            <br />
+            <asp:TextBox ID="txtConsentLink" runat="server" ReadOnly="true" EnableTheming="false" CssClass="consent-url" />
+            <br /><br />
             <asp:Label ID="lblCopyStatus" runat="server" SkinID="CaptionLabel" Text="Link copied to clipboard." Visible="false" />
-            <div class="rc-actions">
+            <div class="rc-actions" style="justify-content:flex-start;">
+                <input type="button" value="Copy Link" onclick="copyConsentLink(this);" />
+                <input type="button" value="Open Link" onclick="openConsentLink();" />
                 <input type="button" value="Close" onclick="closeConsentModal();" />
             </div>
         </div>

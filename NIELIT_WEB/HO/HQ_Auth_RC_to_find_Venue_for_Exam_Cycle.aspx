@@ -62,7 +62,7 @@
     NavigateUrl="~/download/HQ_Complete_User_Manual.pdf">PDF Link</asp:HyperLink>.
     </div>
 
-    <%-- 2. Courses (Course_ID 1, 2, 3, 4).
+    <%-- 2. Courses (Course_ID 1, 2, 3, 4, 1213).
             No earlier entry for the cycle  : all ticked and locked.
             Earlier entry exists            : HQ can tick / untick (set in code-behind). --%>
     <table class="levels">
@@ -71,12 +71,14 @@
             <th>PG Diploma in IOT</th>
             <th>B Level</th>
             <th>C Level Test</th>
+            <th>CHM-T<br />(Computer Hardware Maintenance-Technician)</th>
         </tr>
         <tr>
             <td><asp:CheckBox ID="chkLevelO" runat="server" Checked="true" Enabled="false" /></td>
             <td><asp:CheckBox ID="chkLevelA" runat="server" Checked="true" Enabled="false" /></td>
             <td><asp:CheckBox ID="chkLevelB" runat="server" Checked="true" Enabled="false" /></td>
             <td><asp:CheckBox ID="chkLevelC" runat="server" Checked="true" Enabled="false" /></td>
+            <td><asp:CheckBox ID="chkLevelT" runat="server" Checked="true" Enabled="false" /></td>
         </tr>
     </table>
 
@@ -132,7 +134,8 @@
         { code: 'O', name: 'IT Course',         id: '<%= chkLevelO.ClientID %>' },
         { code: 'A', name: 'PG Diploma in IOT', id: '<%= chkLevelA.ClientID %>' },
         { code: 'B', name: 'B Level',           id: '<%= chkLevelB.ClientID %>' },
-        { code: 'C', name: 'C Level Test',      id: '<%= chkLevelC.ClientID %>' }
+        { code: 'C', name: 'C Level Test',      id: '<%= chkLevelC.ClientID %>' },
+        { code: 'T', name: 'CHM-T',             id: '<%= chkLevelT.ClientID %>' }
     ];
 
     function showCaution() {

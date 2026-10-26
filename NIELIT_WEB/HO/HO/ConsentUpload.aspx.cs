@@ -28,6 +28,9 @@ public partial class ConsentUpload : System.Web.UI.Page
 
             hdnVenueId.Value = venueId.ToString();
 
+            // NEW: link back to the form (it opens prefilled with the last submitted data)
+            hlEdit.NavigateUrl = ResolveUrl("~/HO/ExamSuperintendentAcceptance.aspx") + "?v=" + HttpUtility.UrlEncode(token);
+
             int acceptanceId;
             if (int.TryParse(Request.QueryString["id"], out acceptanceId) && acceptanceId > 0)
             {
@@ -42,10 +45,14 @@ public partial class ConsentUpload : System.Web.UI.Page
                         HttpUtility.HtmlAttributeEncode(pdfUrl) +
                         "\" style=\"display:none;width:0;height:0;border:0;\"></iframe>";
 
+                    // NEW: nothing was edited -> no new row was saved, the PDF was made from the last saved data
+                    if (Request.QueryString["same"] == "1")
+                        lblInfo.Text = "No changes were made, so your last saved details were used to generate the PDF again.";
+
                     ClientScript.RegisterStartupScript(
                         GetType(),
                         "removeDownloadFlag",
-                        "history.replaceState(null, '', window.location.pathname + window.location.search.replace(/[&?]dl=1/, ''));",
+                        "history.replaceState(null, '', window.location.pathname + window.location.search.replace(/[&?](dl|same)=1/g, ''));",
                         true);
                 }
             }

@@ -158,7 +158,8 @@ public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page 
                         bool la = Convert.ToBoolean(a["Level_A"]);
                         bool lb = Convert.ToBoolean(a["Level_B"]);
                         bool lc = Convert.ToBoolean(a["Level_C"]);
-                        if (!(lo || la || lb || lc)) lo = la = lb = lc = true;   // safety
+                        bool lt = Convert.ToBoolean(a["Level_T"]);
+                        if (!(lo || la || lb || lc || lt)) lo = la = lb = lc = lt = true;   // safety
 
                         using (SqlCommand cmd = new SqlCommand("usp_HQ_Set_Approval", conn, tx))
                         {
@@ -171,6 +172,7 @@ public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page 
                             cmd.Parameters.AddWithValue("@Level_A", la);
                             cmd.Parameters.AddWithValue("@Level_B", lb);
                             cmd.Parameters.AddWithValue("@Level_C", lc);
+                            cmd.Parameters.AddWithValue("@Level_T", lt);
                             cmd.Parameters.AddWithValue("@User_No", loginUserNo);
                             cmd.Parameters.AddWithValue("@Log_Change", false);         // Is_Change / Change_Date untouched, no history row here
                             cmd.ExecuteNonQuery();

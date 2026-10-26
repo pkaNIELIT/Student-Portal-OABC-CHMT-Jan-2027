@@ -36,7 +36,7 @@
         }
 
         .oabc-wrap {
-            max-width: 1180px;
+            max-width: 1700px;
             margin: 0 auto;
             padding: 0 20px 60px;
         }
@@ -621,10 +621,29 @@
            VENUE TABLE
            ========================================================= */
 
+        /* The table sits inside a scroll box: if the screen is narrow the
+           table scrolls sideways INSIDE the card instead of spilling out. */
+        .tbl-scroll {
+            width: 100%;
+            overflow-x: auto;
+            margin-top: 10px;
+            border: 1px solid #cfe1f2;
+            border-radius: 4px;
+            background: #ffffff;
+            -webkit-overflow-scrolling: touch;
+        }
+
         table.venue-table {
             width: 100%;
+            min-width: 1250px;          /* keeps every column readable */
+            font-size: 12px;
             border-collapse: collapse;
-            margin-top: 10px;
+            table-layout: auto;
+            margin: 0;
+        }
+
+        table.venue-table.consent-table {
+            min-width: 1100px;
         }
 
         table.venue-table th {
@@ -634,36 +653,26 @@
             color: #154a75;
             background: #eaf2fa;
             border: 1px solid #cfe1f2;
-            padding: 7px 8px;
+            padding: 8px 6px;
+            white-space: nowrap;        /* headers never break in the middle */
+            vertical-align: middle;
         }
 
         table.venue-table td {
-            padding: 7px 8px;
+            padding: 7px 6px;
             border: 1px solid #e3ecf3;
-            vertical-align: top;
+            vertical-align: middle;
             color: #1c2e3f;
-            word-break: break-word;   /* long e-mails wrap instead of pushing the table out */
+            line-height: 1.35;
+            overflow-wrap: normal;
+            word-break: normal;         /* no more letter-by-letter breaking */
         }
-        table.venue-table th:last-child,
-table.venue-table td:last-child {
-    width: 120px;          /* change this number to make the column wider or narrower */
-    min-width: 120px;
-     /* keeps "Finalized" on one line */
-}
-        table.venue-table th:nth-child(5),
-table.venue-table td:nth-child(5) {
-    width: 100px;           
-    min-width: 80px;
-  
-}
 
-            /*table.venue-table th:nth-child(9),
-            table.venue-table td:nth-child(9) {
-                width: 170px;*/ /* change this number to make ES Phone wider or narrower */
-                /*min-width: 170px;
-                word-break: break-word
-            }*/
-     
+        /* zebra rows */
+        table.venue-table tr:nth-child(even) td {
+            background: #fffdf6;
+        }
+
         table.venue-table tr:hover td {
             background: #f0f6fb;
         }
@@ -673,10 +682,33 @@ table.venue-table td:nth-child(5) {
             background: #fbeaea;
         }
 
-        td.level-cell {
-            white-space: normal;      /* level ticks wrap, so Finalized stays inside the card */
-            min-width: 150px;
-    
+        /* ---- column widths (by meaning, not by position) ---- */
+        table.venue-table .c-num      { width: 36px;  text-align: center; white-space: nowrap; }
+        table.venue-table .c-pri      { width: 60px;  text-align: center; white-space: nowrap; }
+        table.venue-table .c-venue_id { width: 60px;  white-space: nowrap; }
+        table.venue-table .c-es_name  { min-width: 70px; }
+        table.venue-table .c-es_phone { min-width: 95px; white-space: nowrap; }
+        table.venue-table .c-es_mail  { min-width: 150px; max-width: 190px; overflow-wrap: anywhere; word-break: break-word; }
+        table.venue-table .c-venue_name { min-width: 90px; }
+        table.venue-table .c-district_name { min-width: 80px; }
+        table.venue-table .c-tent_capacity,
+        table.venue-table .c-final_capacity { width: 70px; text-align: center; white-space: nowrap; }
+        table.venue-table .c-address  { min-width: 100px; max-width: 200px; }
+        table.venue-table td.level-cell { min-width: 140px; width: 140px; }
+        table.venue-table .c-fin      { width: 100px; white-space: nowrap; }
+        table.venue-table .cx-cell    { min-width: 110px; }
+
+        /* Levels: 3 + 2 tidy grid instead of ragged wrapping */
+        td.level-cell .lvl-grid {
+            display: grid;
+            grid-template-columns: repeat(3, auto);
+            gap: 5px 8px;
+            justify-content: start;
+        }
+
+        td.level-cell .lvl-grid .chk-label {
+            margin: 0;
+            white-space: nowrap;
         }
 
         .chk-label {
@@ -901,9 +933,7 @@ table.venue-table td:nth-child(5) {
             }
 
             table.venue-table {
-                display: block;
-                overflow-x: auto;
-                white-space: nowrap;
+                min-width: 1300px;
             }
         }
 
