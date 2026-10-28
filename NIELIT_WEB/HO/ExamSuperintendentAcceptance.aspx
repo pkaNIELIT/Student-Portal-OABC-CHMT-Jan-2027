@@ -4,7 +4,6 @@
 <%@ Register Src="~/HO/ConsentUploadPanel.ascx" TagPrefix="uc" TagName="ConsentUploadPanel" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
-    <%-- MOBILE: without this tag phones show a tiny zoomed-out desktop page. If MyInfo.master already has it, delete this line. --%>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <style type="text/css">
         .form-section-header {
@@ -222,72 +221,71 @@
             background-color: #f2f2f2;
         }
 
-        /* ===== MOBILE LAYOUT FIX FOR THE MASTER PAGE (added) =====
-           The master page is NOT changed. It uses fixed-width tables (1000px / 758px / 225px), so they are
-           found here by their width attributes and made fluid below 1010px. Desktop is not touched. */
-        @media (max-width: 1010px) {
-            table[width="1000px;"], table[width="1000px"] { width: 100% !important; max-width: 100% !important; }
-            table[width="1000px"], table[width="1000px"] > tbody, table[width="1000px"] > tbody > tr {
-                display: block; width: 100% !important;
-            }
-            td[width="5px"], td[width="7px"], td[width="5"] { display: none !important; }
-            td[width="758px"] { display: block; width: 100% !important; box-sizing: border-box; padding: 0 10px; }
-            td[bgcolor="#c7dded"] { display: block; width: 100% !important; min-height: 0 !important; box-sizing: border-box; padding: 0 10px; }
-        }
-        /* ================= MOBILE / RESPONSIVE (added) =================
-           Fixed pixel widths set on the server controls (Width="507px") are inline styles, so they are
-           overridden here with !important. Nothing in the code-behind has to change. */
-        .form-table input[type="text"]:not(.geo4),
-        .form-table input[type="email"]:not(.geo4),
-        .form-table select:not(.geo4),
-        .form-table textarea {
-            width: 100% !important;
-            max-width: 100%;
-        }
-        .form-table td { word-wrap: break-word; }
-        img { max-width: 100%; height: auto; }
+        /* =====================================================================
+           MOBILE / SMALL SCREEN LAYOUT (phones & small tablets)
+           Desktop (wider than 768px) is NOT affected by anything below.
+           ===================================================================== */
+        @media screen and (max-width: 768px) {
+            h2 { font-size: 18px; line-height: 1.3; }
+            h4 { font-size: 14px; }
 
-        /* tablets and phones */
-        @media (max-width: 768px) {
-            h2 { font-size: 1.15rem !important; line-height: 1.3; }
-            h4 { font-size: 0.95rem !important; }
+            .autosave-status { float: none; display: block; margin: 6px 0; }
 
-            /* table rows become stacked blocks: label on top, field below */
+            .form-section-header { font-size: 13px; padding: 8px 10px; line-height: 1.4; }
+
+            /* every row becomes: label on top, field underneath (full width) */
             .form-table, .form-table tbody, .form-table tr, .form-table td {
                 display: block;
                 width: 100% !important;
                 box-sizing: border-box;
-                margin-left: 0 !important;
                 height: auto !important;
+            }
+            .form-table td {
+                margin-left: 0 !important;
+                word-wrap: break-word;
+                overflow-wrap: break-word;
             }
             .form-table td.field-label,
-            .form-table td[class^="auto-style"] {
-                border-bottom: 0;
-                padding-bottom: 4px;
+            .form-table td.auto-style1, .form-table td.auto-style3, .form-table td.auto-style5,
+            .form-table td.auto-style6, .form-table td.auto-style7, .form-table td.auto-style8 {
+                border-bottom: none;
             }
-            .form-table tr { margin-bottom: 8px; }
+            .form-table tr { margin-bottom: 10px; }
 
-            /* single-line boxes had Height="65px" for desktop - normal height on phones */
-            .form-table input[type="text"], .form-table input[type="email"], .form-table select {
-                height: auto !important;
+            /* overrides the fixed pixel Width / Height set on the server controls */
+            .form-table input[type="text"],
+            .form-table input[type="email"],
+            .form-table select,
+            .form-table textarea {
+                width: 100% !important;
+                max-width: 100% !important;
+                box-sizing: border-box;
+                font-size: 16px;            /* stops iOS auto-zoom on focus */
                 min-height: 40px;
+                margin: 0 0 6px 0 !important;
             }
-            /* 16px stops iPhones from zooming the page when a field is tapped */
-            .form-table input, .form-table select, .form-table textarea { font-size: 16px !important; }
+            .form-table input[type="text"],
+            .form-table input[type="email"] { height: auto !important; }
+            .form-table textarea { min-height: 80px; }
 
-            /* CITY | STATE | DISTRICT | PINCODE: one under the other */
-            .form-table .geo4 { width: 100% !important; display: block !important; margin: 0 0 8px 0; }
+            /* CITY | STATE | DISTRICT | PINCODE: one below the other */
+            .form-table .geo4 {
+                display: block !important;
+                width: 100% !important;
+                margin: 0 0 8px 0 !important;
+            }
 
-            /* the days table (section 14) */
+            /* undertaking check-boxes: keep long text readable */
+            .form-table input[type="checkbox"] { margin-right: 6px; }
+
+            /* day table (section 14) stays a table but fits the screen */
+            .day-table { width: 100% !important; }
             .day-table th, .day-table td { padding: 4px; font-size: 13px; }
-            .day-table input[type="text"] { width: 100% !important; max-width: 70px; min-height: 36px; font-size: 16px; }
+            .day-table input[type="text"] { width: 100% !important; max-width: 80px; font-size: 16px; box-sizing: border-box; }
+            .btn-day { padding: 10px 14px; margin: 8px 2px 0 2px; }
 
-            .autosave-status { float: none; display: block; margin-bottom: 6px; }
-            .form-section-header { font-size: 13px; }
-
-            /* big, easy to tap buttons */
-            .btn-submit, .btn-day { width: 100%; margin: 8px 0 0 0; padding: 12px; font-size: 15px; }
-            .btn-day { width: 48%; }
+            /* buttons full width, easy to tap */
+            .btn-submit { display: block; width: 100%; margin: 10px 0 0 0; padding: 12px; font-size: 16px; }
         }
     </style>
     <script type="text/javascript">
@@ -792,11 +790,11 @@
             IN CASE WHERE THE EXAMINATION SUPERINTENDENT <b>DOES NOT BELONG TO THE SAME ORGANIZATION / INSTITUTE,</b> 
                 WHERE EXAMINATION ARE TO BE CONDUCTED, THEN A PERMISSION LETTER OR A NO OBJECTION CERTIFICATE (NOC) 
             MUST BE OBTAINED FROM THE COMPETENT AUTHORITY OF THE ORGANIZATION / INSTITUTE WHERE EXAMINATION 
-            WILL BE SCHEDULED.<br /><br />
-            IN THAT CASE, ADVANCE AMOUNT AND FINAL SETTLEMENT SHALL BE DONE WITH BANK DETAILS OF EXAM. <br /><br />
-            SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED BELOW AT POINT 11. <br /><br />HOWEVER PAYMENT IN 
-            RESPECT OF CENTRE CHARGES WILL BE SETTLED IN FAVOR OF EXAM. <br /><br />CENTRE ACCOUNT ONLY AND THEREFORE 
-            BANK DETAILS OF EXAM. <br /><br />CENTRE IS TO BE FURNISHED IN CLAIM FORM WHILE SUBMITTING THE FINAL CLAIM 
+            WILL BE SCHEDULED.
+            IN THAT CASE, ADVANCE AMOUNT AND FINAL SETTLEMENT SHALL BE DONE WITH BANK DETAILS OF EXAM. 
+            SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED BELOW AT POINT 11. HOWEVER PAYMENT IN 
+            RESPECT OF CENTRE CHARGES WILL BE SETTLED IN FAVOR OF EXAM. CENTRE ACCOUNT ONLY AND THEREFORE 
+            BANK DETAILS OF EXAM. CENTRE IS TO BE FURNISHED IN CLAIM FORM WHILE SUBMITTING THE FINAL CLAIM 
             AFTER CONDUCT OF THE EXAMINATION.
             </td>
         </tr>

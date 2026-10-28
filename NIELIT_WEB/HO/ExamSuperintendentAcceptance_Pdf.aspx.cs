@@ -1,5 +1,4 @@
 using System;
-using System;
 using System.Data;
 using System.Data.SqlClient;
 using System.Configuration;
@@ -11,6 +10,11 @@ using iTextSharp.text.pdf;
 
 public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 {
+    // Look & feel taken from the web form (ExamSuperintendentAcceptance.aspx): navy section bars, grey label cells (#f2f2f2),
+    // thin grey (#999) cell borders and the light-yellow (#fffde7) highlight rows.
+    private static readonly BaseColor BorderGray = new BaseColor(153, 153, 153);
+    private static readonly BaseColor YellowBg = new BaseColor(255, 253, 231);
+
     private readonly string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
 
     protected void Page_Load(object sender, EventArgs e)
@@ -88,8 +92,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         PdfWriter.GetInstance(doc, Response.OutputStream);
         doc.Open();
 
-        Font fontTitle = new Font(Font.FontFamily.HELVETICA, 11, Font.BOLD);
-        Font fontSubtitle = new Font(Font.FontFamily.HELVETICA, 9, Font.BOLD);
+        Font fontTitle = new Font(Font.FontFamily.HELVETICA, 12, Font.BOLD);
+        Font fontSubtitle = new Font(Font.FontFamily.HELVETICA, 10, Font.BOLD);
         Font fontSectionHeader = new Font(Font.FontFamily.HELVETICA, 8, Font.BOLD, BaseColor.WHITE);
         Font fontLabel = new Font(Font.FontFamily.HELVETICA, 8, Font.BOLD);
         Font fontValue = new Font(Font.FontFamily.HELVETICA, 8, Font.NORMAL);
@@ -101,24 +105,30 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         BaseColor lightGray = new BaseColor(242, 242, 242);
         BaseColor noteBg = new BaseColor(255, 253, 231);
 
-        // ===== TITLE =====
-        Paragraph pAnnexure = new Paragraph("ANNEXURE 13", fontAnnexure);
-        pAnnexure.Alignment = Element.ALIGN_RIGHT;
-        doc.Add(pAnnexure);
-
-        Paragraph pTitle = new Paragraph("PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES)", fontTitle);
+        // ===== TITLE (same two heading lines as the form) =====
+        Paragraph pTitle = new Paragraph("ANNEXURE 13 \u2013 PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES)", fontTitle);
         pTitle.Alignment = Element.ALIGN_CENTER;
-        pTitle.SpacingBefore = 2;
         doc.Add(pTitle);
 
         Paragraph pSubtitle = new Paragraph("NIELIT O/A (IT) LEVEL & CHMT - O LEVEL EXAMINATION", fontSubtitle);
         pSubtitle.Alignment = Element.ALIGN_CENTER;
-        pSubtitle.SpacingAfter = 8;
+        pSubtitle.SpacingBefore = 3;
+        pSubtitle.SpacingAfter = 6;
         doc.Add(pSubtitle);
 
         // ===== CITY NAME & CENTRE CODE =====
         AddBlueHeader(doc, "CITY NAME & CENTRE CODE", navy, fontSectionHeader);
-        AddRow(doc, "CITY NAME & CENTRE CODE", V(row, "city_name_centre_code"), fontLabel, fontValue, lightGray);
+        // The record stores "CITY - CODE" in one column; the form shows them as 2 separate fields, so split them again here.
+        string cityCentre = V(row, "city_name_centre_code");
+        string cityNameOnly = cityCentre, centreCodeOnly = "";
+        int cityCentreSep = cityCentre.LastIndexOf(" - ", StringComparison.Ordinal);
+        if (cityCentreSep >= 0)
+        {
+            cityNameOnly = cityCentre.Substring(0, cityCentreSep).Trim();
+            centreCodeOnly = cityCentre.Substring(cityCentreSep + 3).Trim();
+        }
+        AddRow(doc, "CITY NAME", cityNameOnly, fontLabel, fontValue, lightGray);
+        AddRow(doc, "CENTRE CODE", centreCodeOnly, fontLabel, fontValue, lightGray);
 
         // ===== 1–3. ES DETAILS =====
         AddBlueHeader(doc, "1 TO 3. EXAMINATION SUPERINTENDENT (ES) DETAILS", navy, fontSectionHeader);
@@ -129,30 +139,15 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         AddRow(doc, "3. NAME OF IDENTITY CARD AND MOBILE NUMBER OF ES",
             Combine(V(row, "es_id_card_name"), V(row, "es_mobile")), fontLabel, fontValue, lightGray);
 
-        // ===== 4–5. COMMUNICATION ADDRESS =====
-        //AddBlueHeader(doc, "4 AND 5. NIELIT REGIONAL CENTRE / COMMUNICATION ADDRESS", navy, fontSectionHeader);
-        //AddRow(doc, "4. NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE",
-        //V(row, "nielit_rc_name_comm"), fontLabel, fontValue, lightGray);
-        //AddRow(doc, "5. EXAM CENTER NAME", V(row, "comm_org_name"), fontLabel, fontValue, lightGray);
-        //AddRow(doc, "COMPLETE ADDRESS (WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED)",
-        //    Combine(V(row, "comm_address1"), V(row, "comm_address2")), fontLabel, fontValue, lightGray);
-        //AddRow(doc, "PERMANENT LAND MARK", V(row, "comm_landmark"), fontLabel, fontValue, lightGray);
-
-        //string statusText = V(row, "venue_status");
-        //if (statusText == "Others" && !string.IsNullOrEmpty(V(row, "venue_status_others_spec")))
-        //    statusText += " (" + V(row, "venue_status_others_spec") + ")";
-        //AddRow(doc, "STATUS OF VENUE", statusText, fontLabel, fontValue, lightGray);
-        //AddCityState(doc, V(row, "comm_city"), V(row, "comm_state"), V(row, "comm_district"), V(row, "comm_pincode"), fontLabel, fontValue, lightGray);
-
         // ===== 4. NAME OF NIELIT REGIONAL CENTRE =====
         AddBlueHeader(doc, "4. NAME OF NIELIT REGIONAL CENTRE", navy, fontSectionHeader);
-        AddRow(doc, "4. NAME OF NIELIT REGIONAL CENTRE/SCHOOL/COLLEGE/INSTITUTE",
+        AddRow(doc, "4. NAME OF NIELIT REGIONAL CENTRE",
             V(row, "nielit_rc_name_comm"), fontLabel, fontValue, lightGray);
 
         // ===== 5. COMMUNICATION ADDRESS (WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED) =====
         AddBlueHeader(doc, "5. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)", navy, fontSectionHeader);
         AddRow(doc, "EXAM CENTER NAME", V(row, "comm_org_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "COMPLETE ADDRESS (WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED)",
+        AddRow(doc, "COMPLETE ADDRESS",
             Combine(V(row, "comm_address1"), V(row, "comm_address2")), fontLabel, fontValue, lightGray);
         AddRow(doc, "PERMANENT LAND MARK", V(row, "comm_landmark"), fontLabel, fontValue, lightGray);
 
@@ -163,16 +158,17 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         AddCityState(doc, V(row, "comm_city"), V(row, "comm_state"), V(row, "comm_district"), V(row, "comm_pincode"), fontLabel, fontValue, lightGray);
 
         // ===== 6. VENUE ADDRESS =====
-        AddBlueHeader(doc, "6. COMPLETE ADDRESS OF VENUE WHERE THE EXAMINATION WOULD BE HELD", navy, fontSectionHeader);
+        AddBlueHeader(doc, "6. DETAILS OF VENUE WHERE THE EXAMINATION WOULD BE HELD (PERMANENT DETAILS)", navy, fontSectionHeader);
+        AddSameAsSection5(doc, row, fontLabel, fontSmall, YellowBg);
         AddRow(doc, "EXAM CENTER NAME", V(row, "venue_org_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "COMPLETE ADDRESS OF VENUE WHERE THE EXAMINATION WOULD BE HELD",
+        AddRow(doc, "COMPLETE ADDRESS",
             Combine(V(row, "venue_address1"), V(row, "venue_address2")), fontLabel, fontValue, lightGray);
         AddRow(doc, "PERMANENT LAND MARK", V(row, "venue_landmark"), fontLabel, fontValue, lightGray);
         AddCityState(doc, V(row, "venue_city"), V(row, "venue_state"), V(row, "venue_district"), V(row, "venue_pincode"), fontLabel, fontValue, lightGray);
 
         // ===== 7. TELEPHONE =====
         AddBlueHeader(doc, "7. TELEPHONE NUMBERS (WITH STD CODE)", navy, fontSectionHeader);
-        AddRow(doc, "OFFICE", V(row, "tel_office"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "OFFICE (TELEPHONE NUMBER)", V(row, "tel_office"), fontLabel, fontValue, lightGray);
         AddRow(doc, "MOBILE", V(row, "tel_mobile"), fontLabel, fontValue, lightGray);
         AddRow(doc, "ALTERNATE MOBILE", V(row, "tel_alt_mobile"), fontLabel, fontValue, lightGray);
         AddRow(doc, "EMAIL", V(row, "tel_email"), fontLabel, fontValue, lightGray);
@@ -245,19 +241,20 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         cellNote.AddElement(n6);
 
         cellNote.Padding = 8;
+        cellNote.BorderColor = BorderGray;
         cellNote.BackgroundColor = noteBg;
         tblNote.AddCell(cellNote);
         doc.Add(tblNote);
 
         // ===== 12. BANK =====
         AddBlueHeader(doc, "12. PROVIDE COMPLETE DETAILS FOR ELECTRONIC TRANSFER OF FUND (CORE BANKING SYSTEM) ALONG WITH A COPY OF CANCELLED CHEQUE OR COPY OF PASSBOOK OF EXAMINATION SUPERINTENDENT (ES).", navy, fontSectionHeader);
-        AddRow(doc, "(I) NAME OF A/C HOLDER:", V(row, "bank_ac_holder_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "(II) PAN CARD NUMBER:", V(row, "bank_pan_number"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "(II) ACCOUNT TYPE (SB/CURRENT):", V(row, "bank_account_type"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "(III) ACCOUNT NUMBER:", V(row, "bank_account_number"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "(IV) NAME OF THE BANK:", V(row, "bank_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "(V) BRANCH NAME:", V(row, "bank_branch_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "(VI) IFSC CODE:", V(row, "bank_ifsc_code"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "(I) NAME OF A/C HOLDER", V(row, "bank_ac_holder_name"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "(II) PAN CARD NUMBER", V(row, "bank_pan_number"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "(II) ACCOUNT TYPE (SB/CURRENT)", V(row, "bank_account_type"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "(III) ACCOUNT NUMBER", V(row, "bank_account_number"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "(IV) NAME OF THE BANK", V(row, "bank_name"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "(V) BRANCH NAME", V(row, "bank_branch_name"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "(VI) IFSC CODE", V(row, "bank_ifsc_code"), fontLabel, fontValue, lightGray);
 
         // ===== 13. AES =====
         AddBlueHeader(doc, "13. NAME OF THE ASSISTANT EXAMINATION SUPERINTENDENT (AES) WHO WILL BE LOOKING AFTER EXAMINATION IN THE ABSENCE OF THE EXAMINATION SUPERINTENDENT.", navy, fontSectionHeader);
@@ -265,7 +262,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         AddRow(doc, "DESIGNATION", V(row, "aes_designation"), fontLabel, fontValue, lightGray);
         AddRow(doc, "MOBILE", V(row, "aes_mobile"), fontLabel, fontValue, lightGray);
         AddRow(doc, "EMAIL", V(row, "aes_email"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ID CARD NAME & NUMBER", V(row, "aes_id_card_name_number"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "ID CARD NAME & ID CARD NUMBER", V(row, "aes_id_card_name_number"), fontLabel, fontValue, lightGray);
 
         // ===== 14. CAPACITY =====
         AddBlueHeader(doc, "14. MAXIMUM NUMBER OF CANDIDATES WHICH CAN BE ACCOMMODATED EACH DAY (SESSION WISE COMPULSORY)", navy, fontSectionHeader);
@@ -301,11 +298,13 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     {
         PdfPTable tbl = new PdfPTable(1);
         tbl.WidthPercentage = 100;
-        tbl.SpacingBefore = 5;
         PdfPCell cell = new PdfPCell(new Phrase(text, font));
         cell.BackgroundColor = bg;
         cell.Padding = 5;
         cell.Border = Rectangle.BOX;
+        cell.BorderColor = bg;
+        tbl.SpacingBefore = 8;
+        tbl.SpacingAfter = 3;
         tbl.AddCell(cell);
         doc.Add(tbl);
     }
@@ -314,43 +313,84 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     {
         PdfPTable tbl = new PdfPTable(2);
         tbl.WidthPercentage = 100;
-        tbl.SetWidths(new float[] { 35, 65 });
+        tbl.SetWidths(new float[] { 30, 70 });
 
         PdfPCell cL = new PdfPCell(new Phrase(label, fontLabel));
         cL.BackgroundColor = gray;
         cL.Padding = 4;
+        cL.BorderColor = BorderGray;
         tbl.AddCell(cL);
 
         PdfPCell cV = new PdfPCell(new Phrase(value ?? "", fontValue));
         cV.Padding = 4;
+        cV.BorderColor = BorderGray;
         tbl.AddCell(cV);
 
         doc.Add(tbl);
     }
 
+    // Same layout as the form: ONE label "CITY | STATE | DISTRICT | PINCODE" followed by the 4 values side by side.
     private void AddCityState(Document doc, string city, string state, string district, string pin,
         Font fontLabel, Font fontValue, BaseColor gray)
     {
-        PdfPTable tbl = new PdfPTable(8);
+        PdfPTable tbl = new PdfPTable(5);
         tbl.WidthPercentage = 100;
-        tbl.SetWidths(new float[] { 7, 18, 8, 18, 10, 18, 9, 12 });
+        tbl.SetWidths(new float[] { 30, 17.5f, 17.5f, 17.5f, 17.5f });
 
-        tbl.AddCell(Cell("CITY", fontLabel, true, gray));
+        tbl.AddCell(Cell("CITY | STATE | DISTRICT | PINCODE", fontLabel, true, gray));
         tbl.AddCell(Cell(city, fontValue, false, gray));
-        tbl.AddCell(Cell("STATE", fontLabel, true, gray));
         tbl.AddCell(Cell(state, fontValue, false, gray));
-        tbl.AddCell(Cell("DISTRICT", fontLabel, true, gray));
         tbl.AddCell(Cell(district, fontValue, false, gray));
-        tbl.AddCell(Cell("PINCODE", fontLabel, true, gray));
         tbl.AddCell(Cell(pin, fontValue, false, gray));
 
         doc.Add(tbl);
+    }
+
+    // Section 6 "SAME AS SECTION 5" row (light-yellow, ticked when the venue details are a copy of section 5).
+    private void AddSameAsSection5(Document doc, DataRow row, Font fontLabel, Font fontSmall, BaseColor yellow)
+    {
+        bool same =
+            V(row, "venue_org_name") != "" && V(row, "venue_address1") != "" &&
+            Eq(V(row, "venue_org_name"), V(row, "comm_org_name")) &&
+            Eq(Combine(V(row, "venue_address1"), V(row, "venue_address2")), Combine(V(row, "comm_address1"), V(row, "comm_address2"))) &&
+            Eq(V(row, "venue_landmark"), V(row, "comm_landmark")) &&
+            Eq(V(row, "venue_city"), V(row, "comm_city")) &&
+            Eq(V(row, "venue_state"), V(row, "comm_state")) &&
+            Eq(V(row, "venue_district"), V(row, "comm_district")) &&
+            Eq(V(row, "venue_pincode"), V(row, "comm_pincode"));
+
+        PdfPTable tbl = new PdfPTable(2);
+        tbl.WidthPercentage = 100;
+        tbl.SetWidths(new float[] { 30, 70 });
+
+        PdfPCell cL = new PdfPCell(new Phrase("SAME AS SECTION 5", fontLabel));
+        cL.BackgroundColor = yellow;
+        cL.Padding = 4;
+        cL.BorderColor = BorderGray;
+        tbl.AddCell(cL);
+
+        PdfPCell cV = new PdfPCell();
+        cV.BackgroundColor = yellow;
+        cV.Padding = 4;
+        cV.BorderColor = BorderGray;
+        Font fontBold = new Font(fontSmall);
+        fontBold.SetStyle(Font.BOLD);
+        cV.AddElement(UndertakingPoint("VENUE NAME AND ADDRESS IS THE SAME AS THE COMMUNICATION ADDRESS GIVEN IN SECTION 5 (COPY ALL DETAILS)", fontBold, same));
+        tbl.AddCell(cV);
+
+        doc.Add(tbl);
+    }
+
+    private static bool Eq(string a, string b)
+    {
+        return string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     private PdfPCell Cell(string text, Font font, bool isLabel, BaseColor gray)
     {
         PdfPCell c = new PdfPCell(new Phrase(text ?? "", font));
         c.Padding = 4;
+        c.BorderColor = BorderGray;
         if (isLabel) c.BackgroundColor = gray;
         return c;
     }
@@ -397,19 +437,19 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         foreach (string h in heads)
         {
             PdfPCell c = new PdfPCell(new Phrase(h, fontLabel));
-            c.BackgroundColor = bg; c.Padding = 3; c.HorizontalAlignment = Element.ALIGN_CENTER;
+            c.BackgroundColor = bg; c.Padding = 3; c.HorizontalAlignment = Element.ALIGN_CENTER; c.BorderColor = BorderGray;
             tbl.AddCell(c);
         }
 
         for (int i = 0; i < days.Count; i++)
         {
             PdfPCell cd = new PdfPCell(new Phrase("DAY " + (i + 1), fontLabel));
-            cd.BackgroundColor = bg; cd.Padding = 3; cd.HorizontalAlignment = Element.ALIGN_CENTER;
+            cd.BackgroundColor = bg; cd.Padding = 3; cd.HorizontalAlignment = Element.ALIGN_CENTER; cd.BorderColor = BorderGray;
             tbl.AddCell(cd);
             for (int k = 0; k < 2; k++)
             {
                 PdfPCell c = new PdfPCell(new Phrase(days[i][k], fontValue));
-                c.Padding = 3; c.HorizontalAlignment = Element.ALIGN_CENTER;
+                c.Padding = 3; c.HorizontalAlignment = Element.ALIGN_CENTER; c.BorderColor = BorderGray;
                 tbl.AddCell(c);
             }
         }
@@ -460,7 +500,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         tbl.WidthPercentage = 100;
         PdfPCell cell = new PdfPCell();
         cell.Padding = 8;
-        cell.BorderColor = BaseColor.BLACK;
+        cell.BorderColor = BorderGray;
 
         PdfPTable pt1 = UndertakingPoint("I DO NOT HAVE ANY PERSONAL INTEREST IN ANY INSTITUTE(S) OR STUDENT(S) CONNECTED WITH NIELIT EXAMINATIONS TO BE HELD IN THE CURRENT EXAMINATION CYCLE. IN THE EVENT OF HAVING ANY PERSONAL INTEREST, IN ANY INSTITUTE(S) OR STUDENT(S), CONNECTED WITH THE EXAMINATION, I SHALL INFORM NIELIT AND FORTHWITH NOT SERVE WITH THE SAID EXAMINATION.", fontBody, ticked);
         pt1.SpacingAfter = 8f;
@@ -485,7 +525,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         // Signature box + Name / Place / Date
         PdfPTable tblSign = new PdfPTable(2);
         tblSign.WidthPercentage = 100;
-        tblSign.SetWidths(new float[] { 25, 75 });
+        tblSign.SetWidths(new float[] { 17, 83 });
         tblSign.SpacingBefore = 4;
 
         string[] labels = { "SIGNATURE", "NAME", "PLACE", "DATE" };
@@ -498,11 +538,13 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             cL.BackgroundColor = gray;
             cL.Padding = 5;
             cL.MinimumHeight = heights[i];
+            cL.BorderColor = BorderGray;
             cL.VerticalAlignment = Element.ALIGN_MIDDLE;
             tblSign.AddCell(cL);
 
             PdfPCell cV = new PdfPCell(new Phrase(values[i], fontValue));
             cV.Padding = 5;
+            cV.BorderColor = BorderGray;
             cV.MinimumHeight = heights[i];
             tblSign.AddCell(cV);
         }
