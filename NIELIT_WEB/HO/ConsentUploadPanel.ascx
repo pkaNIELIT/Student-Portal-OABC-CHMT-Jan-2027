@@ -10,6 +10,12 @@
     .cup-hint { font-size: 12px; color: #55606b; margin-top: 4px; }
     .cup-msg-ok { color: #1e7e34; font-weight: 600; display: block; margin-top: 6px; }
     .cup-msg-err { color: #c0392b; font-weight: 600; display: block; margin-top: 6px; }
+    /* MOBILE (added) */
+    @media (max-width: 768px) {
+        .cup-box { padding: 12px; }
+        .cup-actions input[type="file"] { display: block; width: 100%; max-width: 100%; margin-bottom: 10px; font-size: 16px; }
+        .cup-actions .cup-btn { display: block; width: 100%; margin: 0 0 8px 0; padding: 12px; font-size: 15px; }
+    }
 </style>
 <div class="cup-box">
     <div class="cup-title">Signed Consent Form (PDF)</div>

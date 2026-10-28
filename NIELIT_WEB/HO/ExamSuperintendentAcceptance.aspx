@@ -4,6 +4,8 @@
 <%@ Register Src="~/HO/ConsentUploadPanel.ascx" TagPrefix="uc" TagName="ConsentUploadPanel" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
+    <%-- MOBILE: without this tag phones show a tiny zoomed-out desktop page. If MyInfo.master already has it, delete this line. --%>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <style type="text/css">
         .form-section-header {
             background-color: #003366;
@@ -218,6 +220,74 @@
             font-weight: bold;
             width: 17%;
             background-color: #f2f2f2;
+        }
+
+        /* ===== MOBILE LAYOUT FIX FOR THE MASTER PAGE (added) =====
+           The master page is NOT changed. It uses fixed-width tables (1000px / 758px / 225px), so they are
+           found here by their width attributes and made fluid below 1010px. Desktop is not touched. */
+        @media (max-width: 1010px) {
+            table[width="1000px;"], table[width="1000px"] { width: 100% !important; max-width: 100% !important; }
+            table[width="1000px"], table[width="1000px"] > tbody, table[width="1000px"] > tbody > tr {
+                display: block; width: 100% !important;
+            }
+            td[width="5px"], td[width="7px"], td[width="5"] { display: none !important; }
+            td[width="758px"] { display: block; width: 100% !important; box-sizing: border-box; padding: 0 10px; }
+            td[bgcolor="#c7dded"] { display: block; width: 100% !important; min-height: 0 !important; box-sizing: border-box; padding: 0 10px; }
+        }
+        /* ================= MOBILE / RESPONSIVE (added) =================
+           Fixed pixel widths set on the server controls (Width="507px") are inline styles, so they are
+           overridden here with !important. Nothing in the code-behind has to change. */
+        .form-table input[type="text"]:not(.geo4),
+        .form-table input[type="email"]:not(.geo4),
+        .form-table select:not(.geo4),
+        .form-table textarea {
+            width: 100% !important;
+            max-width: 100%;
+        }
+        .form-table td { word-wrap: break-word; }
+        img { max-width: 100%; height: auto; }
+
+        /* tablets and phones */
+        @media (max-width: 768px) {
+            h2 { font-size: 1.15rem !important; line-height: 1.3; }
+            h4 { font-size: 0.95rem !important; }
+
+            /* table rows become stacked blocks: label on top, field below */
+            .form-table, .form-table tbody, .form-table tr, .form-table td {
+                display: block;
+                width: 100% !important;
+                box-sizing: border-box;
+                margin-left: 0 !important;
+                height: auto !important;
+            }
+            .form-table td.field-label,
+            .form-table td[class^="auto-style"] {
+                border-bottom: 0;
+                padding-bottom: 4px;
+            }
+            .form-table tr { margin-bottom: 8px; }
+
+            /* single-line boxes had Height="65px" for desktop - normal height on phones */
+            .form-table input[type="text"], .form-table input[type="email"], .form-table select {
+                height: auto !important;
+                min-height: 40px;
+            }
+            /* 16px stops iPhones from zooming the page when a field is tapped */
+            .form-table input, .form-table select, .form-table textarea { font-size: 16px !important; }
+
+            /* CITY | STATE | DISTRICT | PINCODE: one under the other */
+            .form-table .geo4 { width: 100% !important; display: block !important; margin: 0 0 8px 0; }
+
+            /* the days table (section 14) */
+            .day-table th, .day-table td { padding: 4px; font-size: 13px; }
+            .day-table input[type="text"] { width: 100% !important; max-width: 70px; min-height: 36px; font-size: 16px; }
+
+            .autosave-status { float: none; display: block; margin-bottom: 6px; }
+            .form-section-header { font-size: 13px; }
+
+            /* big, easy to tap buttons */
+            .btn-submit, .btn-day { width: 100%; margin: 8px 0 0 0; padding: 12px; font-size: 15px; }
+            .btn-day { width: 48%; }
         }
     </style>
     <script type="text/javascript">

@@ -152,13 +152,16 @@
         .otp-block h6 { color: #0b3d66; font-weight: 700; margin-bottom: 10px; }
         .verified-box { background: #e9f7ee; border: 1px solid #b7e1c6; border-left: 4px solid #1e7e34; color: #14532d;
                         border-radius: 8px; padding: 10px 16px; font-weight: 600; }
-        .captcha-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+        .captcha-row { display: flex; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+        .captcha-row > * { margin-right: 10px; margin-bottom: 4px; }
         .captcha-row img { border: 1px solid #d7dce1; border-radius: 4px; background: #fff; height: 40px; }
         .captcha-input { max-width: 170px; letter-spacing: 0.1em; }
         .msg-ok { color: #1e7e34; font-weight: 600; display: block; margin-top: 8px; }
         .msg-err { color: #c0392b; font-weight: 600; display: block; margin-top: 8px; }
         /* ===== OTP digit boxes ===== */
-        .otp-boxes { display: flex; gap: 8px; flex-wrap: nowrap; }
+        .otp-boxes { display: flex; flex-wrap: nowrap; }
+        .otp-boxes .otp-digit { margin-right: 8px; }
+        .otp-boxes .otp-digit:last-child { margin-right: 0; }
         .otp-digit { width: 44px; height: 52px; text-align: center; font-size: 1.4rem; font-weight: 700;
                      border: 1px solid #b8c4cf; border-radius: 6px; padding: 0; background: #fff; color: #0b3d66; }
         .otp-digit:focus { outline: none; border-color: #0b3d66; box-shadow: 0 0 0 3px rgba(11,61,102,0.18); }
@@ -166,9 +169,22 @@
         .link-resend { display: inline-block; margin-top: 10px; font-size: 0.9rem; }
 
         @media (max-width: 576px) {
-            .consent-header, .consent-intro, .consent-body { padding-left: 18px; padding-right: 18px; }
+            .consent-wrap { margin: 0 auto 30px; }
+            .consent-header { border-radius: 0; padding-top: 20px; padding-bottom: 20px; }
+            .consent-body { border-radius: 0; }
+            .consent-header, .consent-intro, .consent-body { padding-left: 16px; padding-right: 16px; }
+            fieldset.form-section { padding: 14px 12px 10px; }
             .captcha-input { max-width: 100%; }
             .otp-digit { width: 38px; height: 46px; }
+            .otp-boxes .otp-digit { margin-right: 6px; }
+            /* 16px stops iPhones from zooming the page when a field is tapped */
+            .form-control, .form-select, input.form-control { font-size: 16px; }
+            .btn-nielit { width: 100%; }
+            .otp-block { padding: 12px; }
+        }
+        @media (max-width: 360px) {
+            .otp-digit { width: 34px; height: 44px; font-size: 1.2rem; }
+            .otp-boxes .otp-digit { margin-right: 4px; }
         }
 
         /* ===== loader ===== */
