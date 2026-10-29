@@ -380,7 +380,7 @@
 
                 <%-- ================= 2. MOBILE ================= --%>
                 <div class="otp-block">
-                    <h6>2. Mobile (SMS) verification</h6>
+                    <h6><asp:Literal ID="litMobileTitle" runat="server" Text="2. Mobile (SMS) verification" /></h6>
 
                     <asp:Panel ID="pnlMobileDone" runat="server" Visible="false">
                         <div class="verified-box">&#10004; Mobile verified successfully.</div>
@@ -390,7 +390,7 @@
 
                         <%-- STEP 1: captcha -> Send OTP.  Hidden as soon as the OTP is sent; shown again after a wrong OTP. --%>
                         <asp:Panel ID="pnlMobileCaptcha" runat="server">
-                            <div class="form-text mb-2">Enter the captcha and click the button.OTP is sent by SMS, and from your next visit also by email, to the Exam Superintendent (ES) and the Regional Centre (RC).</div>
+                            <div class="form-text mb-2"><asp:Literal ID="litMobileHelp" runat="server" /></div>
                             <div class="captcha-row">
                                 <asp:Image ID="imgCaptchaSms" runat="server" AlternateText="Captcha" />
                                 <a href="#" onclick="return refreshCaptcha('<%= imgCaptchaSms.ClientID %>', 2);">Refresh</a>
@@ -406,7 +406,7 @@
 
                         <%-- STEP 2: OTP sent -> one box per digit --%>
                         <asp:Panel ID="pnlMobileEntry" runat="server" Visible="false">
-                            <label class="form-label">Enter SMS OTP <span class="required-mark">*</span></label>
+                            <label class="form-label"><asp:Literal ID="litMobileEntryLabel" runat="server" Text="Enter SMS OTP" /> <span class="required-mark">*</span></label>
                             <div id="otpMobileBoxes" class="otp-boxes" data-len="<%= OtpLength %>"
                                  data-hidden="<%= hdnMobileOtp.ClientID %>" data-button="<%= btnVerifyMobile.ClientID %>"></div>
                             <span id="otpMobileBoxesErr" class="otp-err"></span>

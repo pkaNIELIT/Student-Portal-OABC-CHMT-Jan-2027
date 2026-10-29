@@ -16,7 +16,13 @@ using EConnect.URM;
 ///                MOBILE -> captcha 2 -> 2 different OTPs (ES, RC) by SMS      = 4 different OTPs
 ///                The person opening the link (ES or RC) enters the OTP meant for him on each channel.
 /// NEXT visits  : email is already verified (remembered in Exam_Venue_OTP_Log.Email_Verified) and is only shown
-///                as "verified". Only the SMS step is needed (captcha 2 -> OTP to ES and RC by SMS).
+///                as "verified". One captcha -> TWO different OTPs:
+///                  ES gets OTP-A on his EMAIL and on his SMS (same number on both)
+///                  RC gets OTP-B on his EMAIL and on his SMS (same number on both)
+///                (4 messages, 2 OTPs, OTP-A is never equal to OTP-B). Whoever types his own OTP is verified.
+/// LOCALHOST    : SMS (and often e-mail) cannot be sent from a developer machine. When the page is opened on localhost the
+///                OTP boxes appear after the captcha is valid even if nothing could be delivered - read the OTP from
+///                Exam_Venue_OTP_Log (OTP_ES / OTP_RC of the newest row) and type it.
 /// After both are verified the person is sent to ExamSuperintendentAcceptance.aspx.
 ///
 /// EMAIL: sent through System.Net.Mail using SmtpHost / SmtpPort / SmtpEmail / SmtpPassword
@@ -31,15 +37,6 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
     // ---- SMTP: host / port / SmtpEmail / SmtpPassword are read from web.config <appSettings> inside SendOtpEmail ----
     private const string SmtpFromName = "NIELIT";
-
-    // =====================================================================================================
-    // DEVELOPMENT SWITCH
-    // true  = the OTP check (captcha + email OTP + SMS OTP) is SKIPPED. Opening a valid venue link goes straight to
-    //         ExamSuperintendentAcceptance.aspx. Nothing is sent and nothing is written to Exam_Venue_OTP_Log.
-    // false = normal behaviour (full email + SMS verification).
-    // !!! MUST BE SET TO false BEFORE THE PAGE GOES LIVE !!!
-    // =====================================================================================================
-    private const bool SkipOtpForDevelopment = true;
 
     private const string ChEmail = "EMAIL";
     private const string ChSms = "SMS";
@@ -94,19 +91,13 @@ public partial class ExamCentreConsent : System.Web.UI.Page
         if (!LoadVenueAndRcContact(venueId))
             return;
 
-        // DEVELOPMENT: skip email + SMS verification and open the form directly.
-        if (SkipOtpForDevelopment)
-        {
-            Session[EmailKey(venueId)] = true;
-            Session[MobileKey(venueId)] = true;
-            Session["OtpLogId"] = 0;               // no OTP log row exists in this mode
-            Session["OtpVerifiedBy"] = "DEV";
-            TryProceed(venueId);                   // sets VerifiedVenueId / VerifiedCentreCode and redirects to the form
-            return;
-        }
-
         // Email is verified only ONCE (remembered in the database); mobile is verified on every visit.
-        if (IsEmailVerifiedInDb(venueId))
+        // A venue whose email was verified in an EARLIER visit is a "repeat visit": it gets 2 OTPs: one for the ES
+        // (same number on his email + SMS) and a different one for the RC (same number on his email + SMS). The flag lives in ViewState so it stays for the postbacks of this visit
+        // (verifying the email just now, in this visit, does not make it a repeat visit).
+        bool repeatVisit = IsEmailVerifiedInDb(venueId);
+        ViewState["RepeatVisit"] = repeatVisit;
+        if (repeatVisit)
             Session[EmailKey(venueId)] = true;
     }
 
@@ -133,6 +124,15 @@ public partial class ExamCentreConsent : System.Web.UI.Page
         pnlMobileCaptcha.Visible = !smsAwaitingOtp;
         pnlMobileEntry.Visible = smsAwaitingOtp;
 
+        // texts of the mobile block: first visit = SMS only, repeat visit = one OTP per person on email + SMS
+        bool repeat = IsRepeatVisit();
+        litMobileTitle.Text = repeat ? "2. OTP verification (email and SMS)" : "2. Mobile (SMS) verification";
+        litMobileHelp.Text = repeat
+            ? "Enter the captcha and click the button. The Exam Superintendent (ES) gets one OTP and the Regional Centre (RC) gets a different OTP; each person receives his own OTP on both email and SMS."
+            : "Enter the captcha and click the button. A separate OTP is sent by SMS to the Exam Superintendent (ES) and to the Regional Centre (RC).";
+        litMobileEntryLabel.Text = repeat ? "Enter OTP" : "Enter SMS OTP";
+        btnVerifyMobile.Text = repeat ? "Verify OTP" : "Verify SMS OTP";
+
         // a fresh captcha picture on every page load (the handler stores the new answer in the session)
         long r = DateTime.Now.Ticks;
         imgCaptchaEmail.ImageUrl = "Captcha.ashx?type=1&r=" + r;
@@ -145,6 +145,20 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
     private static string EmailKey(int venueId) { return "CC_EmailOk_" + venueId; }
     private static string MobileKey(int venueId) { return "CC_MobileOk_" + venueId; }
+
+    // true = the email of this venue was verified in an earlier visit -> one shared OTP on email + SMS
+    private bool IsRepeatVisit()
+    {
+        object o = ViewState["RepeatVisit"];
+        return o != null && (bool)o;
+    }
+
+    // true = the page is opened on the developer machine (localhost): SMS / e-mail are not expected to be delivered there
+    private bool IsLocalTest()
+    {
+        try { return Request.IsLocal; }
+        catch { return false; }
+    }
 
     private bool SessionFlag(string key)
     {
@@ -410,11 +424,28 @@ public partial class ExamCentreConsent : System.Web.UI.Page
         int rcUserNo;
         bool rcFound = GetRcContact(rcId, out rcUserNo, out rcName, out rcMobile, out rcMail);
 
-        // ---- two DIFFERENT OTPs for this channel, also different from the other channel's latest two ----
-        List<string> avoid = GetLatestOtps(venueId, isEmail ? ChSms : ChEmail);
-        string otpEs = GenerateOtp(avoid);
-        avoid.Add(otpEs);
-        string otpRc = GenerateOtp(avoid);
+        // repeat visit (email already verified earlier, this is the mobile step): ES gets ONE OTP on his email AND SMS,
+        // RC gets a DIFFERENT OTP on his email AND SMS (2 OTPs, 4 messages).
+        // First visit: two DIFFERENT OTPs per channel (as before, 4 OTPs).
+        bool sharedOtp = !isEmail && IsRepeatVisit();      // true = this send goes to email AND SMS
+
+        string otpEs, otpRc;
+        if (sharedOtp)
+        {
+            List<string> avoidShared = GetLatestOtps(venueId, ChSms);
+            avoidShared.AddRange(GetLatestOtps(venueId, ChEmail));
+            otpEs = GenerateOtp(avoidShared);
+            avoidShared.Add(otpEs);
+            otpRc = GenerateOtp(avoidShared);              // always different from the ES OTP
+        }
+        else
+        {
+            // two DIFFERENT OTPs for this channel, also different from the other channel's latest two
+            List<string> avoid = GetLatestOtps(venueId, isEmail ? ChSms : ChEmail);
+            otpEs = GenerateOtp(avoid);
+            avoid.Add(otpEs);
+            otpRc = GenerateOtp(avoid);
+        }
 
         bool isResend = ViewState["Sent_" + channel] != null;
 
@@ -459,6 +490,22 @@ public partial class ExamCentreConsent : System.Web.UI.Page
             if (rcFound && !string.IsNullOrWhiteSpace(rcMobile))
                 rcSmsSent = SendOtpSms(rcMobile, BuildOtpSmsText(rcName, otpRc, otpRef));
             else _sendErr += rcFound ? " [RC mobile is empty]" : " [RC user not found for this venue]";
+
+            // repeat visit: the ES OTP is also e-mailed to the ES, the RC OTP is also e-mailed to the RC
+            if (sharedOtp)
+            {
+                if (!string.IsNullOrWhiteSpace(esMail))
+                    esEmailSent = SendOtpEmail(esMail, "NIELIT - Consent Form OTP",
+                        "Dear " + HttpUtility.HtmlEncode(esName) + ",<br/><br/>Your OTP for the Exam Centre Consent form (Venue: " + HttpUtility.HtmlEncode(venueName) +
+                        ") is: <b>" + otpEs + "</b><br/>It is valid for " + OtpValidMinutes + " minutes.<br/><br/>Regards,<br/>NIELIT");
+                else _sendErr += " [ES email is empty]";
+
+                if (rcFound && !string.IsNullOrWhiteSpace(rcMail))
+                    rcEmailSent = SendOtpEmail(rcMail, "NIELIT - Consent Form OTP (RC)",
+                        "Dear " + HttpUtility.HtmlEncode(rcName) + ",<br/><br/>Your OTP for the Exam Centre Consent form (Venue: " + HttpUtility.HtmlEncode(venueName) +
+                        ", ES: " + HttpUtility.HtmlEncode(esName) + ") is: <b>" + otpRc + "</b><br/>It is valid for " + OtpValidMinutes + " minutes.<br/><br/>Regards,<br/>NIELIT");
+                else _sendErr += rcFound ? " [RC email is empty]" : " [RC user not found for this venue]";
+            }
         }
 
         UpdateOtpLogDelivery(logId, esEmailSent, esSmsSent, rcEmailSent, rcSmsSent);
@@ -477,19 +524,39 @@ public partial class ExamCentreConsent : System.Web.UI.Page
         {
             if (esSmsSent) to.Add("ES (" + MaskMobile(esMobile) + ")");
             if (rcSmsSent) to.Add("RC (" + MaskMobile(rcMobile) + ")");
+            if (sharedOtp)
+            {
+                if (esEmailSent) to.Add("ES email (" + MaskEmail(esMail) + ")");
+                if (rcEmailSent) to.Add("RC email (" + MaskEmail(rcMail) + ")");
+            }
         }
 
         if (to.Count == 0)
         {
-            SetAwaitingOtp(channel, false);        // nothing was delivered: keep the captcha, let the person try again
-            Fail(lbl, "Could not send the OTP on " + (isEmail ? "email" : "SMS") + ". Please contact your Regional Centre.");
+            if (IsLocalTest())
+            {
+                // localhost: nothing is delivered from a developer machine. The OTP is in the database, so open the
+                // OTP boxes anyway (the captcha was already checked) and tell the tester where to read it.
+                ViewState["Sent_" + channel] = true;
+                SetAwaitingOtp(channel, true);
+                Ok(lbl, "LOCAL TEST: the OTP could not be sent from localhost. It is saved in Exam_Venue_OTP_Log (Log_ID " + logId +
+                        "): read OTP_ES / OTP_RC there and type it below. Valid for " + OtpValidMinutes + " minutes.");
+            }
+            else
+            {
+                SetAwaitingOtp(channel, false);        // nothing was delivered: keep the captcha, let the person try again
+                Fail(lbl, "Could not send the OTP on " + (isEmail ? "email" : "SMS") + ". Please contact your Regional Centre.");
+            }
         }
         else
         {
             ViewState["Sent_" + channel] = true;
             SetAwaitingOtp(channel, true);         // captcha disappears, OTP boxes appear
-            Ok(lbl, (isResend ? "OTP resent" : "OTP sent") + " by " + (isEmail ? "email" : "SMS") + " to " +
-                string.Join(" and ", to.ToArray()) + ". Each person receives a different OTP and must enter his own. Valid for " + OtpValidMinutes + " minutes.");
+            string who = sharedOtp
+                ? " The ES and the RC each received their own OTP (same on email and SMS); enter your OTP below."
+                : " Each person receives a different OTP and must enter his own.";
+            Ok(lbl, (isResend ? "OTP resent" : "OTP sent") + " by " + (sharedOtp ? "email and SMS" : (isEmail ? "email" : "SMS")) + " to " +
+                string.Join(" and ", to.ToArray()) + "." + who + " Valid for " + OtpValidMinutes + " minutes.");
         }
     }
 
@@ -918,6 +985,7 @@ public partial class ExamCentreConsent : System.Web.UI.Page
             if (DateTime.Now.Subtract(genOn).TotalMinutes > OtpValidMinutes) return "";
             if (wrong >= MaxWrongAttempts) return "LOCKED";
 
+            // ES and RC always have DIFFERENT OTPs (first and repeat visits), so the number tells who typed it.
             string by = "";
             if (dbEs != "" && string.Equals(entered, dbEs, StringComparison.Ordinal)) by = "ES";
             else if (dbRc != "" && string.Equals(entered, dbRc, StringComparison.Ordinal)) by = "RC";

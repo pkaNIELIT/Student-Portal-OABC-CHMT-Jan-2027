@@ -91,6 +91,28 @@ public partial class OABC_finalized_venue : BasePage
         set { ViewState["ConsentCenter"] = value; }
     }
 
+    // City (exam center) whose capacity "Report" is switched on (0 = none). Replaces the normal venue table of that city.
+    private int ReportCenter
+    {
+        get { object o = ViewState["ReportCenter"]; return o == null ? 0 : (int)o; }
+        set { ViewState["ReportCenter"] = value; }
+    }
+
+    // Levels ticked by the HO user in the report ("O,A,B,C,T"). null = not chosen yet -> default from
+    // HQ_Auth_RC_to_find_Venue_in_Exam_Cycle (all levels when no row).
+    private string ReportLevelSel
+    {
+        get { return (string)ViewState["ReportLevelSel"]; }
+        set { ViewState["ReportLevelSel"] = value; }
+    }
+
+    // Regional Center whose city-wise capacity report is switched on (0 = none).
+    private int RcReport
+    {
+        get { object o = ViewState["RcReport"]; return o == null ? 0 : (int)o; }
+        set { ViewState["RcReport"] = value; }
+    }
+
     // True while the "are you sure" freeze box is on screen (nothing is saved until Confirm)
     private bool FreezePending
     {
@@ -110,9 +132,11 @@ public partial class OABC_finalized_venue : BasePage
     private string _frozenBy = "";
     private DateTime _frozenOn = DateTime.MinValue;
 
-    // Query window: Jan/July only, last 10 years through the current year
+    // Query window: Jan/July only, from 2017 up to FutureYears years AHEAD of today.
+    // (Before, the list stopped at the current year, so the coming exam year - e.g. 2027 - could not be selected.)
     private const int MinYear = 2017;
-    private static int MaxYear { get { return DateTime.Now.Year; } }
+    private const int FutureYears = 2;
+    private static int MaxYear { get { return DateTime.Now.Year + FutureYears; } }
 
     // Exposed for the .aspx intro text ("... 2017 onward")
     public static string MinYearText { get { return MinYear.ToString(); } }
@@ -166,6 +190,17 @@ public partial class OABC_finalized_venue : BasePage
                     SaveAccess();
                 }
 
+                // Capacity report: level tick boxes (O, A, B, C, CHMT) -> passed to the procedure
+                if (!string.IsNullOrEmpty(Request.Form["rpApplyLevels"]))
+                {
+                    List<string> sel = new List<string>();
+                    foreach (string lv in new string[] { "O", "A", "B", "C", "T" })
+                        if (Request.Form["rpLvl_" + lv] != null) sel.Add(lv);
+
+                    if (sel.Count == 0) ShowMessage("Tick at least one level (O, A, B, C or CHMT) for the report.", "error");
+                    else ReportLevelSel = string.Join(",", sel.ToArray());
+                }
+
                 // Signed consent PDF: Accept / Reject save the decision; View / Download stream the file
                 // (the request ends there, so the page is not redrawn).
                 HandleConsentDecision();
@@ -191,14 +226,14 @@ public partial class OABC_finalized_venue : BasePage
         ddlMonth.Items.Add(new ListItem("January", "1"));
         ddlMonth.Items.Add(new ListItem("July", "7"));
 
-        // 10-year window: MinYear (2017) through the current year
+        // MinYear (2017) through next years (current year + FutureYears), so 2027 etc. can be chosen
         for (int y = MinYear; y <= MaxYear; y++)
         {
             ddlYear.Items.Add(new ListItem(y.ToString(), y.ToString()));
         }
 
         ddlMonth.SelectedValue = DateTime.Now.Month <= 6 ? "1" : "7";
-        ddlYear.SelectedValue = MaxYear.ToString();
+        ddlYear.SelectedValue = DateTime.Now.Year.ToString();   // default = this year (list now also has the coming years)
     }
 
     // After "Confirm all frozen" the page redirects to itself as a normal GET (?m=7&y=2018).
@@ -236,6 +271,9 @@ public partial class OABC_finalized_venue : BasePage
             SelectedCenter = 0;
             PriorityCenter = 0;
             ConsentCenter = 0;
+            ReportCenter = 0;
+            RcReport = 0;
+            ReportLevelSel = null;   // new sitting -> levels come from the HQ setting again
             FreezePending = false;
             _frozenState = -1;   // sitting changed - re-read its freeze status
 
@@ -356,6 +394,22 @@ public partial class OABC_finalized_venue : BasePage
                 SelectedCenter = 0;
                 PriorityCenter = 0;
                 ConsentCenter = 0;
+                ReportCenter = 0;
+                RcReport = 0;
+
+                BindRC();
+            }
+            else if (e.CommandName == "RcReport")
+            {
+                int rcId = Convert.ToInt32(e.CommandArgument);
+
+                // City-wise capacity report of this RC. Click again to close it.
+                RcReport = (RcReport == rcId) ? 0 : rcId;
+                SelectedRC = rcId;
+                SelectedCenter = 0;
+                PriorityCenter = 0;
+                ConsentCenter = 0;
+                ReportCenter = 0;
 
                 BindRC();
             }
@@ -392,6 +446,13 @@ public partial class OABC_finalized_venue : BasePage
         CurrentRcNo = e.Item.ItemIndex + 1;   // used by the 1.1 / 1.2 numbering in the .aspx
 
         _crumbRC = Convert.ToString(row["Name"]) + " (" + Convert.ToString(row["Code"]) + ")";
+
+        // "Capacity Report (all cities)" of this RC
+        bool rcRep = rcId == RcReport;
+        LinkButton btnRcRep = (LinkButton)e.Item.FindControl("btnRcReport");
+        btnRcRep.Text = rcRep ? "Close Capacity Report" : "Capacity Report (all cities)";
+        btnRcRep.CssClass = rcRep ? "pri-btn pri-btn-on" : "pri-btn";
+        ((Literal)e.Item.FindControl("litRcReport")).Text = rcRep ? BuildRcReport(rcId) : "";
 
         DataTable dtCenter = GetCenters(rcId);
         Repeater rptCenter = (Repeater)e.Item.FindControl("rptCenter");
@@ -463,6 +524,7 @@ public partial class OABC_finalized_venue : BasePage
                 SelectedCenter = (SelectedCenter == centerId) ? 0 : centerId;
                 PriorityCenter = 0;
                 ConsentCenter = 0;
+                ReportCenter = 0;
 
                 BindRC();
             }
@@ -473,6 +535,19 @@ public partial class OABC_finalized_venue : BasePage
                 // Click again to switch priority mode off. The city's venues are opened automatically.
                 PriorityCenter = (PriorityCenter == centerId) ? 0 : centerId;
                 ConsentCenter = 0;
+                ReportCenter = 0;
+                SelectedCenter = centerId;
+
+                BindRC();
+            }
+            else if (e.CommandName == "Report")
+            {
+                int centerId = Convert.ToInt32(e.CommandArgument);
+
+                // Capacity report of this city. Click again to close it. The city is opened automatically.
+                ReportCenter = (ReportCenter == centerId) ? 0 : centerId;
+                ConsentCenter = 0;
+                PriorityCenter = 0;
                 SelectedCenter = centerId;
 
                 BindRC();
@@ -484,6 +559,7 @@ public partial class OABC_finalized_venue : BasePage
                 // Click again to close the consent list. The city's venues are opened automatically.
                 ConsentCenter = (ConsentCenter == centerId) ? 0 : centerId;
                 PriorityCenter = 0;
+                ReportCenter = 0;
                 SelectedCenter = centerId;
 
                 BindRC();
@@ -519,7 +595,13 @@ public partial class OABC_finalized_venue : BasePage
         btnCons.CssClass = consentMode ? "pri-btn pri-btn-on" : "pri-btn";
 
         // "Set Priority" button of this city (hidden when the sitting is frozen)
-        bool priMode = centerId == PriorityCenter && !IsFrozen() && !consentMode;
+        // "Report" button of this city (always shown, before Consent Form)
+        bool reportMode = centerId == ReportCenter && !consentMode;
+        LinkButton btnRep = (LinkButton)e.Item.FindControl("btnReport");
+        btnRep.Text = reportMode ? "Close Report" : "Report";
+        btnRep.CssClass = reportMode ? "pri-btn pri-btn-on" : "pri-btn";
+
+        bool priMode = centerId == PriorityCenter && !IsFrozen() && !consentMode && !reportMode;
         LinkButton btnPri = (LinkButton)e.Item.FindControl("btnSetPri");
         btnPri.Visible = !IsFrozen();
         btnPri.Text = priMode ? "Close Priority" : "Set Priority";
@@ -532,6 +614,16 @@ public partial class OABC_finalized_venue : BasePage
         _crumbCenter = Convert.ToString(row["Name"]) + " (" + Convert.ToString(row["Code"]) + ")";
 
         DataTable dtVenue = GetVenues(centerId);
+
+        if (reportMode)
+        {
+            // shown even when the city has no venues yet (capacity 0 against the candidates who applied)
+            e.Item.FindControl("pnlNoVenue").Visible = false;
+            e.Item.FindControl("pnlVenueList").Visible = true;
+            ((Literal)e.Item.FindControl("litVenueTable")).Text =
+                BuildCityReport(dtVenue, centerId, Convert.ToString(row["Name"]), Convert.ToString(row["Code"]));
+            return;
+        }
 
         if (dtVenue == null || dtVenue.Rows.Count == 0)
         {
@@ -1670,16 +1762,570 @@ public partial class OABC_finalized_venue : BasePage
         return sb.ToString();
     }
 
+
+    // ============================================================
+    // CAPACITY REPORT
+    //   Total capacity of a city  = SUM of Exam_Venues.Final_Capacity of its active venues (chosen month / year).
+    //   Candidate choice count    = Max_Candidate_Applied_Count from usp_GetMaxApplied_CurrentCycle_EnabledCentres:
+    //                               the highest number of candidates who applied for this city in ONE session
+    //                               (exam date + session) of the chosen sitting. A venue seats one session at a time,
+    //                               so this is the number the city's capacity has to cover.
+    //   Status (filled automatically): Fulfilled when capacity >= candidate choice count, else Shortfall.
+    //   Levels counted (O, A, B, C, T) = the flags set for that month / year in HQ_Auth_RC_to_find_Venue_in_Exam_Cycle
+    //   (all levels when there is no such row).
+    // ============================================================
+
+    private class CityDemand
+    {
+        public int Count;
+        public DateTime? Date;
+        public int Session;
+    }
+
+    private class CityCap
+    {
+        public int Venues;
+        public int WithFinal;
+        public long Final;
+    }
+
+    private string _reportLevels = "";       // "O,A,B,C"  (passed to the procedure)
+    private string _reportLevelsText = "";   // "O, A, B, C"  (shown)
+    private string _reportErr = "";
+    private int _reportDemandRc = -1;
+    private Dictionary<int, CityDemand> _reportDemand = null;
+
+    private const string ReportStyle =
+        "<style type=\"text/css\">" +
+        ".rp-kpis{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 12px}" +
+        ".rp-kpi{flex:1 1 150px;border:1px solid #c5d5e2;border-radius:4px;padding:8px 12px;background:#f4f8fb}" +
+        ".rp-kpi span{display:block;font-size:11.5px;color:#5c7690}" +
+        ".rp-kpi b{font-size:18px;color:#14344f}" +
+        ".rp-note{margin:6px 0 10px;font-size:12px;color:#5c7690}" +
+        ".rp-err{margin:6px 0 10px;padding:7px 10px;border:1px solid #e3a29c;background:#fbe3e1;color:#8f1d16;font-size:12px}" +
+        ".rp-total td{font-weight:bold;background:#eef3f7}" +
+        ".rp-num{text-align:right}" +
+        ".rp-sub{margin:10px 0 4px;font-weight:bold;font-size:12.5px;color:#14344f}" +
+        ".rp-lv{display:inline-block;margin:0 3px 2px 0;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:bold;background:#e6eef6;color:#1f4d75;border:1px solid #b7cbe0}" +
+        "</style>";
+
+    private static bool FlagOn(object o)
+    {
+        string s = Txt(o).Trim();
+        return s == "1" || s.Equals("True", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // "120" / "120.0" -> 120. Empty or not a number -> false (= capacity not entered).
+    private static bool ParseCap(object v, out long n)
+    {
+        n = 0;
+        string t = Txt(v).Trim();
+        if (t.Length == 0) return false;
+        decimal d;
+        if (!decimal.TryParse(t, System.Globalization.NumberStyles.Any,
+                              System.Globalization.CultureInfo.InvariantCulture, out d)) return false;
+        n = (long)Math.Round(d, 0);
+        return true;
+    }
+
+    private void LoadReportLevels()
+    {
+        if (_reportLevels.Length > 0) return;
+
+        string chosen = ReportLevelSel;
+        if (!string.IsNullOrEmpty(chosen))
+        {
+            _reportLevels = chosen;
+            _reportLevelsText = _reportLevels.Replace(",", ", ").Replace("T", "CHMT");
+            return;
+        }
+
+        List<string> c = new List<string>();
+        try
+        {
+            DataTable dt = Query(@"
+                SELECT TOP 1 O, A, B, C, T
+                FROM dbo.HQ_Auth_RC_to_find_Venue_in_Exam_Cycle
+                WHERE Exam_Month = @m AND Exam_Year = @y
+                ORDER BY HQAuthRC DESC, Created_ON DESC;",
+                new SqlParameter("@m", LoadedMonth),
+                new SqlParameter("@y", LoadedYear));
+
+            if (dt != null && dt.Rows.Count > 0)
+            {
+                DataRow r = dt.Rows[0];
+                if (FlagOn(r["O"])) c.Add("O");
+                if (FlagOn(r["A"])) c.Add("A");
+                if (FlagOn(r["B"])) c.Add("B");
+                if (FlagOn(r["C"])) c.Add("C");
+                if (FlagOn(r["T"])) c.Add("T");
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("LoadReportLevels: " + ex.Message);
+        }
+
+        if (c.Count == 0) { c.Add("O"); c.Add("A"); c.Add("B"); c.Add("C"); c.Add("T"); }   // no row / nothing flagged -> all levels
+
+        _reportLevels = string.Join(",", c.ToArray());
+        _reportLevelsText = _reportLevels.Replace(",", ", ").Replace("T", "CHMT");
+    }
+
+    // Candidate choice count per city (key = Exam_Center_City_ID) for one Regional Center. Read once per request.
+    private Dictionary<int, CityDemand> GetDemand(int rcId)
+    {
+        if (_reportDemand != null && _reportDemandRc == rcId) return _reportDemand;
+
+        LoadReportLevels();
+        Dictionary<int, CityDemand> map = new Dictionary<int, CityDemand>();
+        try
+        {
+            DataTable dt = DbUtility.GetDataTable(
+                "usp_GetMaxApplied_CurrentCycle_EnabledCentres",
+                new EConnect.Connections.SqlCon(),
+                new SqlParameter[]
+                {
+                    new SqlParameter("@ExamMonth", LoadedMonth),
+                    new SqlParameter("@ExamYear", LoadedYear),
+                    new SqlParameter("@SelectedColumns", _reportLevels),
+                    new SqlParameter("@RegionalCenterID", rcId)
+                },
+                CommandType.StoredProcedure,
+                false);
+
+            if (dt != null)
+            {
+                foreach (DataRow r in dt.Rows)
+                {
+                    if (r["Exam_Center_City_ID"] == DBNull.Value) continue;
+                    CityDemand d = new CityDemand();
+                    d.Count = r["Max_Candidate_Applied_Count"] == DBNull.Value ? 0 : Convert.ToInt32(r["Max_Candidate_Applied_Count"]);
+                    if (dt.Columns.Contains("Max_From_Exam_date") && r["Max_From_Exam_date"] != DBNull.Value)
+                        d.Date = Convert.ToDateTime(r["Max_From_Exam_date"]);
+                    if (dt.Columns.Contains("Max_From_Session") && r["Max_From_Session"] != DBNull.Value)
+                        d.Session = Convert.ToInt32(r["Max_From_Session"]);
+                    map[Convert.ToInt32(r["Exam_Center_City_ID"])] = d;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _reportErr = "Candidate counts could not be read: " + ex.Message;
+        }
+
+        _reportDemand = map;
+        _reportDemandRc = rcId;
+        return map;
+    }
+
+    // Venues + Final / Tentative capacity per city of one RC (active venues of the chosen month / year).
+    private Dictionary<int, CityCap> GetRcCapacity(int rcId)
+    {
+        Dictionary<int, CityCap> map = new Dictionary<int, CityCap>();
+        DataTable dt = Query(@"
+            SELECT ev.Exam_Centre_ID,
+                   COUNT(*)                                                       AS Venues,
+                   SUM(CASE WHEN TRY_CONVERT(decimal(18,0), ev.Final_Capacity) IS NOT NULL THEN 1 ELSE 0 END) AS With_Final,
+                   SUM(ISNULL(TRY_CONVERT(decimal(18,0), ev.Final_Capacity), 0))  AS Final_Cap
+            FROM Exam_Venues ev
+            INNER JOIN Exam_Center ec ON ec.ID = ev.Exam_Centre_ID
+            WHERE ec.Regional_Center_ID = @RCID
+              AND ev.Exam_Month = @Month
+              AND ev.Exam_Year = @Year
+              AND ISNULL(ev.RC_IsActive, 1) = 1
+            GROUP BY ev.Exam_Centre_ID;",
+            new SqlParameter("@RCID", rcId),
+            new SqlParameter("@Month", LoadedMonth),
+            new SqlParameter("@Year", LoadedYear));
+
+        if (dt != null)
+        {
+            foreach (DataRow r in dt.Rows)
+            {
+                CityCap c = new CityCap();
+                c.Venues = Convert.ToInt32(r["Venues"]);
+                c.WithFinal = Convert.ToInt32(r["With_Final"]);
+                c.Final = Convert.ToInt64(r["Final_Cap"]);
+                map[Convert.ToInt32(r["Exam_Centre_ID"])] = c;
+            }
+        }
+        return map;
+    }
+
+    // Fills the status automatically from capacity vs candidates.
+    private static void CapacityVerdict(long capacity, long demand, bool capacityEntered,
+                                        out string css, out string text, out string diff)
+    {
+        if (demand <= 0)
+        {
+            css = "cx-wait"; text = "No applicants yet"; diff = capacity > 0 ? "+" + capacity.ToString("N0") : "0";
+            return;
+        }
+        if (!capacityEntered || capacity <= 0)
+        {
+            css = "cx-no"; text = "Capacity not entered"; diff = "-" + demand.ToString("N0");
+            return;
+        }
+        if (capacity >= demand)
+        {
+            css = "cx-ok"; text = "Fulfilled"; diff = capacity == demand ? "0" : "+" + (capacity - demand).ToString("N0");
+            return;
+        }
+        css = "cx-no"; text = "Shortfall"; diff = "-" + (demand - capacity).ToString("N0");
+    }
+
+    private static string CoverageText(long capacity, long demand)
+    {
+        if (demand <= 0) return "&ndash;";
+        return Math.Round(capacity * 100.0 / demand, 0).ToString("N0") + "%";
+    }
+
+    private static string Badge(string css, string text)
+    {
+        return "<span class=\"cx-badge " + css + "\">" + HttpUtility.HtmlEncode(text) + "</span>";
+    }
+
+    private static string PeakText(CityDemand d)
+    {
+        if (d == null || d.Count <= 0) return "&ndash;";
+        string s = d.Date.HasValue ? d.Date.Value.ToString("dd-MMM-yyyy") : "";
+        if (d.Session > 0) s += (s.Length > 0 ? ", " : "") + "Session " + d.Session;
+        return s.Length == 0 ? "&ndash;" : HttpUtility.HtmlEncode(s);
+    }
+
+    private string ReportNote()
+    {
+        string html = "";
+        if (_reportErr.Length > 0) html += "<div class=\"rp-err\">" + HttpUtility.HtmlEncode(_reportErr) + "</div>";
+        html += "<div class=\"rp-note\">Sitting: <b>" + HttpUtility.HtmlEncode(PeriodText()) + "</b> &nbsp;|&nbsp; Levels counted: <b>O, A, B, C</b><br />" +
+                "Venue-wise, session-wise report (procedure <b>sp_Venue_Capacity_Report</b>). Candidates are counted from the e_fm table by first-choice city " +
+                "and level, then distributed over the city's venues in <b>priority order (Pref_Id)</b>: the first venue is filled up to its <b>Final Capacity</b> " +
+                "(per exam date + session) with candidates of the levels it conducts, then the next venue, and so on. " +
+                "<b>Fulfilled</b> = Total Candidate is within the Final Capacity. " +
+                "Rows marked <b>UNALLOCATED</b> are candidates for whom no venue of the city has the level and a free seat.<br />" +
+                "<b>Levels</b> = the Finalized Level of the venue (Exam_Venues). A venue conducts only those levels, so the other level columns show a dash.</div>";
+        return html;
+    }
+
+    private static string Kpi(string label, string valueHtml)
+    {
+        return "<div class=\"rp-kpi\"><span>" + HttpUtility.HtmlEncode(label) + "</span><b>" + valueHtml + "</b></div>";
+    }
+
+    // ---- Report data: dbo.sp_Venue_Capacity_Report (database doeacc_exam) ----
+    // centreId = 0 -> all cities of the Regional Center.
+    private DataTable GetVenueSessionReport(int rcId, int centreId)
+    {
+        return GetVenueSessionReport(rcId, centreId, false);
+    }
+
+    // summary = true -> one row per city with DISTINCT candidates by level (O/A/B/C)
+    private DataTable GetVenueSessionReport(int rcId, int centreId, bool summary)
+    {
+        try
+        {
+            return DbUtility.GetDataTable(
+                "doeacc_exam.dbo.sp_Venue_Capacity_Report",
+                new EConnect.Connections.SqlCon(),
+                new SqlParameter[]
+                {
+                    new SqlParameter("@Exam_Month", LoadedMonth),
+                    new SqlParameter("@Exam_Year", LoadedYear),
+                    new SqlParameter("@Rc_ID", rcId),
+                    new SqlParameter("@Exam_Centre_ID", centreId > 0 ? (object)centreId : DBNull.Value),
+                    new SqlParameter("@Summary", summary ? 1 : 0)
+                },
+                CommandType.StoredProcedure,
+                false);
+        }
+        catch (Exception ex)
+        {
+            _reportErr = "Report could not be read: " + ex.Message;
+            return null;
+        }
+    }
+
+    private static long Num(DataRow r, string col)
+    {
+        if (!r.Table.Columns.Contains(col) || r[col] == DBNull.Value) return 0;
+        return Convert.ToInt64(r[col]);
+    }
+
+    private static string Str(DataRow r, string col)
+    {
+        if (!r.Table.Columns.Contains(col) || r[col] == DBNull.Value) return "";
+        return Convert.ToString(r[col]);
+    }
+
+    // ---- Finalized levels of the venues (Exam_Venues.Finalized_Level) ----
+    // Venue_Code -> "OAB" / "AB" ...   and   city (Exam_Centre_ID) -> union of the levels of all its venues.
+    private class VenueLevelInfo
+    {
+        public Dictionary<string, string> ByVenue = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<int, string> ByCity = new Dictionary<int, string>();
+    }
+
+    private VenueLevelInfo GetVenueLevels(int rcId, int centreId)
+    {
+        VenueLevelInfo info = new VenueLevelInfo();
+        try
+        {
+            DataTable dt = Query(@"
+                SELECT ev.Exam_Centre_ID, ev.Venue_Code, ev.Finalized_Level
+                FROM Exam_Venues ev
+                INNER JOIN Exam_Center ec ON ec.ID = ev.Exam_Centre_ID
+                WHERE ec.Regional_Center_ID = @RCID
+                  AND (@CentreID = 0 OR ev.Exam_Centre_ID = @CentreID)
+                  AND ev.Exam_Month = @Month
+                  AND ev.Exam_Year = @Year
+                  AND ISNULL(ev.RC_IsActive, 1) = 1;",
+                new SqlParameter("@RCID", rcId),
+                new SqlParameter("@CentreID", centreId),
+                new SqlParameter("@Month", LoadedMonth),
+                new SqlParameter("@Year", LoadedYear));
+
+            if (dt != null)
+            {
+                foreach (DataRow r in dt.Rows)
+                {
+                    string lv = Txt(r["Finalized_Level"]).Trim().ToUpperInvariant();
+                    string code = Txt(r["Venue_Code"]).Trim();
+                    if (code.Length > 0) info.ByVenue[code] = lv;
+
+                    int cid = Convert.ToInt32(r["Exam_Centre_ID"]);
+                    string u;
+                    info.ByCity.TryGetValue(cid, out u);
+                    u = u ?? "";
+                    foreach (char ch in lv) if (u.IndexOf(ch) < 0) u += ch;
+                    info.ByCity[cid] = u;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _reportErr = "Venue levels could not be read: " + ex.Message;
+        }
+        return info;
+    }
+
+    private static bool HasLevel(string levels, string letter)
+    {
+        return (levels ?? "").IndexOf(letter, StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    // "OAB" -> badges O A B ; "" -> "not set"
+    private static string LevelBadges(string levels)
+    {
+        StringBuilder sb = new StringBuilder();
+        foreach (string l in new string[] { "O", "A", "B", "C" })
+            if (HasLevel(levels, l)) sb.Append("<span class=\"rp-lv\">" + l + "</span>");
+        if (HasLevel(levels, "T")) sb.Append("<span class=\"rp-lv\">CHMT</span>");
+        return sb.Length == 0 ? "<span class=\"cx-na\">not set</span>" : sb.ToString();
+    }
+
+    // ---- City-wise candidate count per level, taken from the rows of sp_Venue_Capacity_Report ----
+    // A candidate belongs to a city when cntr_cd1 = the city code (not yet given a venue / leftover)
+    // OR cntr_cd1 = the Venue_Code of one of that city's venues (already allotted).
+    // Only candidates whose exam_dt is in the chosen month / year are counted.
+    private class CityLevelCount
+    {
+        public int CityID;
+        public string Name = "";
+        public string Code = "";
+        public long[] AtCity = new long[4];    // O, A, B, C  with cntr_cd1 = city code
+        public long[] AtVenue = new long[4];   // O, A, B, C  with cntr_cd1 = venue code
+    }
+
+    private static int LevelIndex(string lvl)
+    {
+        switch ((lvl ?? "").Trim().ToUpperInvariant())
+        {
+            case "O": return 0;
+            case "A": return 1;
+            case "B": return 2;
+            case "C": return 3;
+        }
+        return -1;
+    }
+
+    private string BuildCityLevelSummary(VenueLevelInfo vl, DataTable sum)
+    {
+        if (sum == null || sum.Rows.Count == 0) return "";
+
+        string[] letters = new string[] { "O", "A", "B", "C" };
+        StringBuilder sb = new StringBuilder();
+        sb.Append("<div class=\"rp-sub\">Candidates by level (distinct candidates who filled the form, first-choice city)</div>");
+        sb.Append("<div class=\"tbl-scroll\"><table class=\"venue-table\"><tr><th class=\"c-num\">#</th><th>City</th><th>Code</th>" +
+                  "<th>Venues</th><th>Seats per session</th><th>Levels conducted by its venues</th>" +
+                  "<th>O</th><th>A</th><th>B</th><th>C</th><th>Total</th><th>Given a venue</th><th>Unallocated</th></tr>");
+
+        int n = 0;
+        long gTot = 0, gLeft = 0, gVen = 0, gCap = 0;
+        foreach (DataRow r in sum.Rows)
+        {
+            long tot = Num(r, "Total_Candidates"), left = Num(r, "Left_Candidates");
+            long ven = Num(r, "Venue_Count"), cap = Num(r, "Total_Capacity");
+            if (tot == 0 && ven == 0) continue;     // city with nothing to show
+
+            n++;
+            gTot += tot; gLeft += left; gVen += ven; gCap += cap;
+
+            int cid = Convert.ToInt32(r["Exam_Centre_ID"]);
+            string lv;
+            vl.ByCity.TryGetValue(cid, out lv);
+            lv = lv ?? "";
+
+            sb.Append("<tr><td class=\"c-num\">" + n + "</td><td>" + CxCell(Str(r, "City")) + "</td><td><b>" + CxCell(Str(r, "City_Code")) + "</b></td>");
+            sb.Append("<td class=\"rp-num\">" + ven.ToString("N0") + "</td><td class=\"rp-num\">" + cap.ToString("N0") + "</td>");
+            sb.Append("<td>" + LevelBadges(lv) + "</td>");
+            for (int i = 0; i < 4; i++)
+            {
+                long v = Num(r, letters[i]);
+                if (v > 0 && !HasLevel(lv, letters[i]))
+                    sb.Append("<td class=\"rp-num\"><span class=\"cx-badge cx-no\" title=\"No venue of this city is finalized for level " +
+                              letters[i] + "\">" + v.ToString("N0") + "</span></td>");
+                else
+                    sb.Append("<td class=\"rp-num\">" + v.ToString("N0") + "</td>");
+            }
+            sb.Append("<td class=\"rp-num\"><b>" + tot.ToString("N0") + "</b></td>");
+            sb.Append("<td class=\"rp-num\">" + (tot - left).ToString("N0") + "</td>");
+            sb.Append("<td class=\"rp-num\">" + left.ToString("N0") + "</td></tr>");
+        }
+
+        if (n == 0) return "";
+        if (n > 1)
+            sb.Append("<tr class=\"rp-total\"><td></td><td colspan=\"2\">All cities</td><td class=\"rp-num\">" + gVen.ToString("N0") +
+                      "</td><td class=\"rp-num\">" + gCap.ToString("N0") + "</td><td colspan=\"5\"></td><td class=\"rp-num\">" + gTot.ToString("N0") +
+                      "</td><td class=\"rp-num\">" + (gTot - gLeft).ToString("N0") + "</td><td class=\"rp-num\">" + gLeft.ToString("N0") + "</td></tr>");
+
+        sb.Append("</table></div>");
+        sb.Append("<div class=\"rp-note\">Each candidate is counted once per level (not once per paper). " +
+                  "A red count means candidates applied for a level that none of the city's venues is finalized for.</div>");
+        return sb.ToString();
+    }
+
+    // O / A / B / C cell of one report row: shows the count only when the venue conducts that level.
+    private static string LevelCell(long v, string venueLevels, bool levelsKnown, string letter, ref int hidden)
+    {
+        if (!levelsKnown || HasLevel(venueLevels, letter))
+            return "<td class=\"rp-num\">" + v.ToString("N0") + "</td>";
+
+        if (v > 0) hidden++;   // candidates sit at a venue that is not finalized for this level
+        return "<td class=\"rp-num\"><span class=\"cx-na\" title=\"This venue does not conduct level " + letter + "\">&ndash;</span></td>";
+    }
+
+    // Venue / date / session table. showCity = true for the all-cities report of an RC.
+    private string BuildSessionReport(DataTable dt, bool showCity, string title, int rcId, int centreId)
+    {
+        // levels of every venue + city-wise O/A/B/C counts are read first, so any error shows in the note
+        VenueLevelInfo vl = GetVenueLevels(rcId, centreId);
+        string citySummary = BuildCityLevelSummary(vl, GetVenueSessionReport(rcId, centreId, true));
+
+        StringBuilder sb = new StringBuilder();
+        sb.Append(ConsentStyle);
+        sb.Append(ReportStyle);
+        sb.Append("<div class=\"swap-box\"><b>Capacity report &mdash; " + HttpUtility.HtmlEncode(title) + "</b></div>");
+        sb.Append(ReportNote());
+        sb.Append(citySummary);
+
+        if (dt == null) return sb.ToString();
+
+        StringBuilder body = new StringBuilder();
+        int n = 0, okCount = 0, noCount = 0;
+        long sumCand = 0, sumLeft = 0, sumO = 0, sumA = 0, sumB = 0, sumC = 0;
+        int hiddenMismatch = 0;
+
+        foreach (DataRow r in dt.Rows)
+        {
+            n++;
+            string venueCode = Str(r, "Venue_Code");
+            bool unalloc = venueCode == "UNALLOCATED";
+            long cap = Num(r, "Final_Capacity");
+            long tot = Num(r, "Total_Candidate");
+            long o = Num(r, "O"), a = Num(r, "A"), b = Num(r, "B"), c = Num(r, "C");
+            bool ok = Str(r, "Status") == "Fulfilled";
+
+            sumCand += tot; sumO += o; sumA += a; sumB += b; sumC += c;
+            if (unalloc) sumLeft += tot;
+            if (ok) okCount++; else noCount++;
+
+            // Levels this venue is finalized for (Exam_Venues.Finalized_Level). UNALLOCATED rows show every level.
+            string venueLevels = "";
+            bool levelsKnown = !unalloc && vl.ByVenue.TryGetValue(venueCode.Trim(), out venueLevels);
+
+            string dateText = "&ndash;";
+            if (r["Exam_Date"] != DBNull.Value)
+                dateText = Convert.ToDateTime(r["Exam_Date"]).ToString("dd-MMM-yyyy");
+
+            body.Append(unalloc ? "<tr class=\"inactive-row\">" : "<tr>");
+            body.Append("<td class=\"c-num\">" + n + "</td>");
+            if (showCity) body.Append("<td>" + CxCell(Str(r, "City")) + "</td>");
+            body.Append("<td><b>" + CxCell(venueCode) + "</b></td>");
+            body.Append("<td>" + CxCell(Str(r, "Venue_Name")) + "</td>");
+            body.Append("<td>" + (levelsKnown ? LevelBadges(venueLevels) : "<span class=\"cx-na\">&ndash;</span>") + "</td>");
+            body.Append("<td>" + dateText + "</td>");
+            body.Append("<td>" + CxCell(Str(r, "Session")) + "</td>");
+            body.Append("<td class=\"rp-num\"><b>" + cap.ToString("N0") + "</b></td>");
+            body.Append("<td class=\"rp-num\"><b>" + tot.ToString("N0") + "</b></td>");
+            body.Append(LevelCell(o, venueLevels, levelsKnown, "O", ref hiddenMismatch));
+            body.Append(LevelCell(a, venueLevels, levelsKnown, "A", ref hiddenMismatch));
+            body.Append(LevelCell(b, venueLevels, levelsKnown, "B", ref hiddenMismatch));
+            body.Append(LevelCell(c, venueLevels, levelsKnown, "C", ref hiddenMismatch));
+            body.Append("<td>" + Badge(ok ? "cx-ok" : "cx-no", ok ? "Fulfilled" : "Not Fulfilled") + "</td>");
+            body.Append("</tr>");
+        }
+
+        sb.Append("<div class=\"rp-kpis\">");
+        sb.Append(Kpi("Rows (venue / date / session)", n.ToString("N0")));
+        sb.Append(Kpi("Fulfilled", okCount.ToString("N0")));
+        sb.Append(Kpi("Not Fulfilled", noCount.ToString("N0")));
+        sb.Append(Kpi("Unallocated candidates (all sessions)", sumLeft.ToString("N0")));
+        sb.Append("</div>");
+
+        if (n == 0)
+        {
+            sb.Append("<div class=\"empty-note\">No venues or candidates found for this selection.</div>");
+            return sb.ToString();
+        }
+
+        sb.Append("<div class=\"tbl-scroll\"><table class=\"venue-table\"><tr><th class=\"c-num\">#</th>");
+        if (showCity) sb.Append("<th>City</th>");
+        sb.Append("<th>Venue Code</th><th>Venue Name</th><th>Levels</th><th>Exam Date</th><th>Session</th>" +
+                  "<th>Final Capacity</th><th>Total Candidate</th><th>O</th><th>A</th><th>B</th><th>C</th><th>Status</th></tr>");
+        sb.Append(body.ToString());
+        sb.Append("</table></div>");
+
+        if (hiddenMismatch > 0)
+            sb.Append("<div class=\"rp-err\">" + hiddenMismatch + " cell(s) hold candidates of a level that the venue is NOT finalized for " +
+                      "(hidden above). Re-run the allocation so candidates are placed only in venues that conduct their level.</div>");
+        return sb.ToString();
+    }
+
+    // ---- one city ----
+    private string BuildCityReport(DataTable dtVenue, int centerId, string cityName, string cityCode)
+    {
+        DataTable dt = GetVenueSessionReport(SelectedRC, centerId);
+        return BuildSessionReport(dt, false, cityName + " (" + cityCode + ")", SelectedRC, centerId);
+    }
+
+    // ---- one RC: every city ----
+    private string BuildRcReport(int rcId)
+    {
+        DataTable dt = GetVenueSessionReport(rcId, 0);
+        return BuildSessionReport(dt, true, "all cities of " + _crumbRC, rcId, 0);
+    }
+
     // Column titles shown to the user (clear and short).
     private static string FriendlyHead(string col)
     {
         switch (col.ToLowerInvariant())
         {
-            case "es_name":       return "ES Name";
-            case "es_phone":      return "ES Phone";
-            case "es_mail":       return "ES Email";
+            case "es_name": return "ES Name";
+            case "es_phone": return "ES Phone";
+            case "es_mail": return "ES Email";
             case "tent_capacity": return "Tent Capacity";
-            default:              return col.Replace("_", " ");
+            default: return col.Replace("_", " ");
         }
     }
 

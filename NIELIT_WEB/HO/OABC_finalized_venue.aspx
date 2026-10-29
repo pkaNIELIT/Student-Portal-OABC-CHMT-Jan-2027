@@ -1385,6 +1385,21 @@
                                 CssClass="rc-body"
                                 Visible="false">
 
+                                <div style="margin:0 0 10px;">
+                                    <asp:LinkButton
+                                        ID="btnRcReport"
+                                        runat="server"
+                                        CssClass="pri-btn"
+                                        CommandName="RcReport"
+                                        CommandArgument='<%# Eval("ID") %>'
+                                        CausesValidation="false"
+                                        Text="Capacity Report (all cities)" />
+                                </div>
+
+                                <asp:Literal
+                                    ID="litRcReport"
+                                    runat="server" />
+
                                 <asp:Repeater
                                     ID="rptCenter"
                                     runat="server"
@@ -1425,6 +1440,17 @@
 
 
                                                 <span class="meta">
+                                                    <asp:LinkButton
+    ID="btnReport"
+    runat="server"
+    CssClass="pri-btn"
+    CommandName="Report"
+    CommandArgument='<%# Eval("ID") %>'
+    CausesValidation="false"
+    Text="Report" />
+
+&nbsp;&nbsp;
+
                                                     <asp:LinkButton
     ID="btnConsent"
     runat="server"
@@ -1528,108 +1554,108 @@
              The database is written by "Save levels, priority & finalize".
              ========================================================= -->
         <script type="text/javascript">
-        (function () {
-            var dragRow = null;
+            (function () {
+                var dragRow = null;
 
-            function pad(n) { return n < 10 ? '0' + n : '' + n; }
-            function rowsOf(table) { return Array.prototype.slice.call(table.querySelectorAll('tr.drag-row')); }
+                function pad(n) { return n < 10 ? '0' + n : '' + n; }
+                function rowsOf(table) { return Array.prototype.slice.call(table.querySelectorAll('tr.drag-row')); }
 
-            // Renumber 1..n, write hidden values, colour rows.
-            // Same position as on load -> no colour. Moved by you -> red. Shifted -> amber.
-            function refresh(table) {
-                var rows = rowsOf(table);
-                for (var i = 0; i < rows.length; i++) {
-                    var r = rows[i], pos = i + 1;
-                    var orig = parseInt(r.getAttribute('data-orig'), 10);
-                    r.querySelector('.pri-num').textContent = pad(pos);
-                    r.querySelector('input.pri-new').value = pos;
-                    r.querySelector('td.rownum').textContent = pos;
-                    r.classList.remove('pri-mover', 'pri-moved');
-                    if (pos === orig) {
-                        r.removeAttribute('data-mover');
-                    } else if (r.getAttribute('data-mover') === '1') {
-                        r.classList.add('pri-mover');
-                    } else {
-                        r.classList.add('pri-moved');
+                // Renumber 1..n, write hidden values, colour rows.
+                // Same position as on load -> no colour. Moved by you -> red. Shifted -> amber.
+                function refresh(table) {
+                    var rows = rowsOf(table);
+                    for (var i = 0; i < rows.length; i++) {
+                        var r = rows[i], pos = i + 1;
+                        var orig = parseInt(r.getAttribute('data-orig'), 10);
+                        r.querySelector('.pri-num').textContent = pad(pos);
+                        r.querySelector('input.pri-new').value = pos;
+                        r.querySelector('td.rownum').textContent = pos;
+                        r.classList.remove('pri-mover', 'pri-moved');
+                        if (pos === orig) {
+                            r.removeAttribute('data-mover');
+                        } else if (r.getAttribute('data-mover') === '1') {
+                            r.classList.add('pri-mover');
+                        } else {
+                            r.classList.add('pri-moved');
+                        }
                     }
                 }
-            }
 
-            function clearTargets(table) {
-                var t = table.querySelectorAll('.drop-target');
-                for (var i = 0; i < t.length; i++) t[i].classList.remove('drop-target');
-            }
-
-            document.addEventListener('dragstart', function (e) {
-                var tr = e.target.closest ? e.target.closest('tr.drag-row') : null;
-                if (!tr) return;
-                dragRow = tr;
-                tr.classList.add('dragging');
-                if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'venue'); } catch (x) { } }
-            });
-
-            document.addEventListener('dragover', function (e) {
-                if (!dragRow) return;
-                var tr = e.target.closest ? e.target.closest('tr.drag-row') : null;
-                if (!tr || tr.parentNode !== dragRow.parentNode) return;
-                e.preventDefault();
-                var table = tr.closest('table');
-                clearTargets(table);
-                if (tr !== dragRow) tr.classList.add('drop-target');
-            });
-
-            document.addEventListener('drop', function (e) {
-                if (!dragRow) return;
-                var tr = e.target.closest ? e.target.closest('tr.drag-row') : null;
-                if (!tr || tr === dragRow || tr.parentNode !== dragRow.parentNode) return;
-                e.preventDefault();
-                var table = tr.closest('table');
-                var rows = rowsOf(table);
-                // dragged up -> take the target's place; dragged down -> go after the target
-                if (rows.indexOf(dragRow) > rows.indexOf(tr)) tr.parentNode.insertBefore(dragRow, tr);
-                else tr.parentNode.insertBefore(dragRow, tr.nextSibling);
-                dragRow.setAttribute('data-mover', '1');
-                clearTargets(table);
-                refresh(table);
-            });
-
-            document.addEventListener('dragend', function () {
-                if (!dragRow) return;
-                var table = dragRow.closest('table');
-                dragRow.classList.remove('dragging');
-                if (table) clearTargets(table);
-                dragRow = null;
-            });
-
-            // Swap box: priority number A <-> priority number B
-            document.addEventListener('click', function (e) {
-                var btn = e.target.closest ? e.target.closest('.swap-btn') : null;
-                if (!btn) return;
-                var box = btn.closest('.swap-box');
-                var table = box.parentNode.querySelector('table.pri-table');
-                var rows = rowsOf(table);
-                var a = parseInt(box.querySelector('.swap-a').value, 10);
-                var b = parseInt(box.querySelector('.swap-b').value, 10);
-                if (!(a >= 1 && a <= rows.length && b >= 1 && b <= rows.length) || a === b) {
-                    alert('Enter two different priority numbers between 1 and ' + rows.length + '.');
-                    return;
+                function clearTargets(table) {
+                    var t = table.querySelectorAll('.drop-target');
+                    for (var i = 0; i < t.length; i++) t[i].classList.remove('drop-target');
                 }
-                var ra = rows[a - 1], rb = rows[b - 1];
-                var marker = document.createElement('tr');
-                ra.parentNode.insertBefore(marker, ra);
-                rb.parentNode.insertBefore(ra, rb);
-                marker.parentNode.insertBefore(rb, marker);
-                marker.parentNode.removeChild(marker);
-                ra.setAttribute('data-mover', '1');
-                rb.setAttribute('data-mover', '1');
-                refresh(table);
-            });
 
-            // Enter inside the swap boxes must not submit the form
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter' && e.target.closest && e.target.closest('.swap-box')) e.preventDefault();
-            });
-        })();
+                document.addEventListener('dragstart', function (e) {
+                    var tr = e.target.closest ? e.target.closest('tr.drag-row') : null;
+                    if (!tr) return;
+                    dragRow = tr;
+                    tr.classList.add('dragging');
+                    if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'venue'); } catch (x) { } }
+                });
+
+                document.addEventListener('dragover', function (e) {
+                    if (!dragRow) return;
+                    var tr = e.target.closest ? e.target.closest('tr.drag-row') : null;
+                    if (!tr || tr.parentNode !== dragRow.parentNode) return;
+                    e.preventDefault();
+                    var table = tr.closest('table');
+                    clearTargets(table);
+                    if (tr !== dragRow) tr.classList.add('drop-target');
+                });
+
+                document.addEventListener('drop', function (e) {
+                    if (!dragRow) return;
+                    var tr = e.target.closest ? e.target.closest('tr.drag-row') : null;
+                    if (!tr || tr === dragRow || tr.parentNode !== dragRow.parentNode) return;
+                    e.preventDefault();
+                    var table = tr.closest('table');
+                    var rows = rowsOf(table);
+                    // dragged up -> take the target's place; dragged down -> go after the target
+                    if (rows.indexOf(dragRow) > rows.indexOf(tr)) tr.parentNode.insertBefore(dragRow, tr);
+                    else tr.parentNode.insertBefore(dragRow, tr.nextSibling);
+                    dragRow.setAttribute('data-mover', '1');
+                    clearTargets(table);
+                    refresh(table);
+                });
+
+                document.addEventListener('dragend', function () {
+                    if (!dragRow) return;
+                    var table = dragRow.closest('table');
+                    dragRow.classList.remove('dragging');
+                    if (table) clearTargets(table);
+                    dragRow = null;
+                });
+
+                // Swap box: priority number A <-> priority number B
+                document.addEventListener('click', function (e) {
+                    var btn = e.target.closest ? e.target.closest('.swap-btn') : null;
+                    if (!btn) return;
+                    var box = btn.closest('.swap-box');
+                    var table = box.parentNode.querySelector('table.pri-table');
+                    var rows = rowsOf(table);
+                    var a = parseInt(box.querySelector('.swap-a').value, 10);
+                    var b = parseInt(box.querySelector('.swap-b').value, 10);
+                    if (!(a >= 1 && a <= rows.length && b >= 1 && b <= rows.length) || a === b) {
+                        alert('Enter two different priority numbers between 1 and ' + rows.length + '.');
+                        return;
+                    }
+                    var ra = rows[a - 1], rb = rows[b - 1];
+                    var marker = document.createElement('tr');
+                    ra.parentNode.insertBefore(marker, ra);
+                    rb.parentNode.insertBefore(ra, rb);
+                    marker.parentNode.insertBefore(rb, marker);
+                    marker.parentNode.removeChild(marker);
+                    ra.setAttribute('data-mover', '1');
+                    rb.setAttribute('data-mover', '1');
+                    refresh(table);
+                });
+
+                // Enter inside the swap boxes must not submit the form
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' && e.target.closest && e.target.closest('.swap-box')) e.preventDefault();
+                });
+            })();
         </script>
 
     </form>
