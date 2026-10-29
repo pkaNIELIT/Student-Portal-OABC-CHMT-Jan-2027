@@ -11,9 +11,10 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 {
     private readonly string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
 
-    // Section 15: the PDF is signed on paper, so the two undertaking boxes are printed EMPTY (to be ticked by hand),
-    // exactly as before. Set to true to print a tick in both boxes when the saved form has undertaking_accepted = 1.
-    private static readonly bool PrintUndertakingTicked = false;
+    // Section 15: true = both undertaking boxes are printed TICKED when the saved form has undertaking_accepted = 1
+    // (the form cannot be submitted without accepting both points). false = boxes are printed empty and the line
+    // "PLEASE TICK BOTH UNDERTAKING POINTS MANUALLY." is added, to be ticked by hand after printing.
+    private static readonly bool PrintUndertakingTicked = true;
 
     protected void Page_Load(object sender, EventArgs e)
     {
@@ -385,17 +386,45 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         doc.Add(tbl);
     }
 
-    // Checkbox drawn with ZapfDingbats: hollow square (to tick by hand) or a tick mark
+    // Draws a small square check box in a table cell and, when ticked, a check mark inside it.
+    private class CheckBoxEvent : IPdfPCellEvent
+    {
+        private readonly bool ticked;
+        public CheckBoxEvent(bool ticked) { this.ticked = ticked; }
+
+        public void CellLayout(PdfPCell cell, Rectangle position, PdfContentByte[] canvases)
+        {
+            PdfContentByte cb = canvases[PdfPTable.LINECANVAS];
+            float size = 8f;
+            float x = position.Left + 2f;
+            float y = position.Top - 2f - size;
+
+            cb.SaveState();
+            cb.SetColorStroke(BaseColor.BLACK);
+            cb.SetLineWidth(0.7f);
+            cb.Rectangle(x, y, size, size);
+            cb.Stroke();
+            if (ticked)
+            {
+                cb.SetLineWidth(1.4f);
+                cb.MoveTo(x + 1.6f, y + size * 0.48f);
+                cb.LineTo(x + size * 0.40f, y + 1.7f);
+                cb.LineTo(x + size - 1.2f, y + size - 1.6f);
+                cb.Stroke();
+            }
+            cb.RestoreState();
+        }
+    }
+
     private PdfPTable UndertakingPoint(string text, Font font, bool ticked)
     {
         PdfPTable t = new PdfPTable(2);
         t.WidthPercentage = 100;
         t.SetWidths(new float[] { 4f, 96f });
 
-        Font fontBox = new Font(Font.FontFamily.ZAPFDINGBATS, 9);
-        PdfPCell cBox = new PdfPCell(new Phrase(ticked ? "4" : "o", fontBox));   // "4" = check mark, "o" = hollow square
+        PdfPCell cBox = new PdfPCell(new Phrase(" ", font));
         cBox.Border = Rectangle.NO_BORDER;
-        cBox.PaddingTop = 1f;
+        cBox.CellEvent = new CheckBoxEvent(ticked);
         t.AddCell(cBox);
 
         PdfPCell cText = new PdfPCell(new Phrase(text, font));
@@ -436,33 +465,31 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         tbl.AddCell(cell);
         doc.Add(tbl);
 
-        // Signature / Name / Place / Date : compact 2 x 2 grid, every label cell and every value cell has the SAME size
-        //   SIGNATURE | (box) | NAME  | (value)
-        //   PLACE     | (box) | DATE  | (value)
-        // Change SignRowHeight to make the 4 boxes taller / shorter (all four always stay equal).
-        const float SignRowHeight = 34f;
-
-        PdfPTable tblSign = new PdfPTable(4);
+        // Signature box + Name / Place / Date (original table look: grey label cell + bordered box).
+        // The 4 rows together are 89 pt high = the height the old SIGNATURE (45) + NAME (22) + PLACE (22) rows used,
+        // so all four fit in the space of the first three. Change the numbers below to make a box bigger / smaller.
+        PdfPTable tblSign = new PdfPTable(2);
         tblSign.WidthPercentage = 100;
-        tblSign.SetWidths(new float[] { 15, 35, 15, 35 });
+        tblSign.SetWidths(new float[] { 25, 75 });
         tblSign.SpacingBefore = 4;
         tblSign.KeepTogether = true;      // the 4 boxes are never split over two pages
 
         string[] labels = { "SIGNATURE", "NAME", "PLACE", "DATE" };
         string[] values = { "", V(row, "undertaking_name"), V(row, "undertaking_place"), V(row, "undertaking_date") };
+        float[] heights = { 29f, 20f, 20f, 20f };   // total 89 pt
 
         for (int i = 0; i < labels.Length; i++)
         {
             PdfPCell cL = new PdfPCell(new Phrase(labels[i], fontLabel));
             cL.BackgroundColor = gray;
-            cL.Padding = 5;
-            cL.MinimumHeight = SignRowHeight;
+            cL.Padding = 4;
+            cL.MinimumHeight = heights[i];
             cL.VerticalAlignment = Element.ALIGN_MIDDLE;
             tblSign.AddCell(cL);
 
             PdfPCell cV = new PdfPCell(new Phrase(values[i], fontValue));
-            cV.Padding = 5;
-            cV.MinimumHeight = SignRowHeight;
+            cV.Padding = 4;
+            cV.MinimumHeight = heights[i];
             cV.VerticalAlignment = Element.ALIGN_MIDDLE;
             tblSign.AddCell(cV);
         }
