@@ -32,6 +32,15 @@ public partial class ExamCentreConsent : System.Web.UI.Page
     // ---- SMTP: host / port / SmtpEmail / SmtpPassword are read from web.config <appSettings> inside SendOtpEmail ----
     private const string SmtpFromName = "NIELIT";
 
+    // =====================================================================================================
+    // DEVELOPMENT SWITCH
+    // true  = the OTP check (captcha + email OTP + SMS OTP) is SKIPPED. Opening a valid venue link goes straight to
+    //         ExamSuperintendentAcceptance.aspx. Nothing is sent and nothing is written to Exam_Venue_OTP_Log.
+    // false = normal behaviour (full email + SMS verification).
+    // !!! MUST BE SET TO false BEFORE THE PAGE GOES LIVE !!!
+    // =====================================================================================================
+    private const bool SkipOtpForDevelopment = true;
+
     private const string ChEmail = "EMAIL";
     private const string ChSms = "SMS";
 
@@ -84,6 +93,17 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
         if (!LoadVenueAndRcContact(venueId))
             return;
+
+        // DEVELOPMENT: skip email + SMS verification and open the form directly.
+        if (SkipOtpForDevelopment)
+        {
+            Session[EmailKey(venueId)] = true;
+            Session[MobileKey(venueId)] = true;
+            Session["OtpLogId"] = 0;               // no OTP log row exists in this mode
+            Session["OtpVerifiedBy"] = "DEV";
+            TryProceed(venueId);                   // sets VerifiedVenueId / VerifiedCentreCode and redirects to the form
+            return;
+        }
 
         // Email is verified only ONCE (remembered in the database); mobile is verified on every visit.
         if (IsEmailVerifiedInDb(venueId))

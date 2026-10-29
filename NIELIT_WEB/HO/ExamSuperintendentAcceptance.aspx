@@ -6,6 +6,13 @@
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <style type="text/css">
+        /* =====================================================================
+           ANNEXURE 13 FORM - RESPONSIVE LAYOUT
+           Desktop / laptop : label column + field column (table look, as before)
+           Tablet           : same table, CITY|STATE|DISTRICT|PINCODE in 2 columns
+           Phone (<= 768px) : every row = label on top, field below, full width
+           No fixed pixel widths are used any more: every box fills its column.
+           ===================================================================== */
         .form-section-header {
             background-color: #003366;
             color: #ffffff;
@@ -14,19 +21,22 @@
             margin-top: 18px;
             margin-bottom: 10px;
             font-size: 14px;
+            line-height: 1.4;
         }
 
         .form-table {
             width: 100%;
             border-collapse: collapse;
             margin-bottom: 10px;
+            table-layout: fixed;
         }
 
             .form-table td {
                 border: 1px solid #999;
                 padding: 6px 8px;
                 vertical-align: top;
-                margin-left: 80px;
+                word-wrap: break-word;
+                overflow-wrap: break-word;
             }
 
         .field-label {
@@ -35,26 +45,47 @@
             background-color: #f2f2f2;
         }
 
+        /* every input fills its column (max 640px so it never looks stretched on very wide screens) */
         .form-table input[type="text"],
         .form-table input[type="email"],
         .form-table select,
         .form-table textarea {
-            padding: 4px;
+            display: block;
+            width: 100%;
+            max-width: 640px;
+            min-height: 34px;
+            padding: 6px 8px;
+            margin: 0 0 6px 0;
             border: 1px solid #ccc;
             box-sizing: border-box;
+            font-size: 14px;
         }
 
-        .day-table th,
-        .day-table td {
-            border: 1px solid #999;
-            padding: 6px;
-            text-align: center;
-        }
+        .form-table input[readonly], .form-table textarea[readonly] { background-color: #eeeeee; }
+        .form-table select[disabled] { background-color: #eeeeee; color: #333; }
+        .form-table input.tall-input { min-height: 90px; }
 
-        .day-table input[type="text"] {
-            width: 60px;
-            text-align: center;
+        /* CITY | STATE | DISTRICT | PINCODE : 4 columns on desktop, 2 on tablet, 1 on very small phones */
+        .form-table .geo-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
         }
+        .form-table .geo-grid input[type="text"],
+        .form-table .geo-grid select {
+            max-width: none;
+            margin: 0;
+        }
+        /* RC with ONE state -> the dropdown is hidden, the read-only state box is shown instead (one state column only) */
+        .form-table select.state-hidden { display: none !important; }
+
+        /* Section 14 : venue capacity */
+        .cap-table { border-collapse: collapse; width: 100%; }
+        .cap-table th, .cap-table td { border: 1px solid #999; padding: 8px; text-align: center; }
+        .cap-table th { background-color: #f2f2f2; }
+        .cap-table input[type="text"] { width: 100%; max-width: 120px; box-sizing: border-box; height: 32px; text-align: center; font-size: 15px; }
+        .cap-table input[type="text"].cap-readonly { background-color: #eef1f5; color: #003366; font-weight: bold; cursor: default; }
+        .cap-note { margin: 6px 0; padding: 8px 10px; background-color: #fffde7; border: 1px solid #e0d98a; font-weight: bold; color: #333; }
 
         .btn-submit {
             background-color: #003366;
@@ -63,83 +94,40 @@
             border: none;
             font-weight: bold;
             cursor: pointer;
-            margin-top: 15px;
+            margin: 15px 4px 0 4px;
         }
+            .btn-submit:hover { background-color: #00509e; }
 
-            .btn-submit:hover {
-                background-color: #00509e;
-            }
+        .required { color: red; }
+        .address-line { margin-top: 0px; }
+        .autosave-status { font-size: 12px; color: #555; float: right; }
+        .same-as-row { background-color: #fffde7; font-weight: bold; }
 
-        .required {
-            color: red;
-        }
-
-        .address-line {
-            margin-top: 0px;
-        }
-
-        .auto-style1 {
-            font-weight: bold;
-            width: 27%;
-            background-color: #f2f2f2;
-            height: 58px;
-        }
-
-        .auto-style2 {
-            height: 58px;
-        }
-
+        /* ---- field icons (shown only while the box is empty) ---- */
         .field-icon {
             background-repeat: no-repeat;
             background-position: 8px center;
             background-size: 18px 18px !important;
             padding-left: 32px !important;
         }
+            .field-icon.has-value { background-image: none !important; }
 
-            .field-icon.has-value {
-                background-image: none !important;
-            }
-
-        .icon-id-card {
-            background-image: url("../images/id-card.png");
-        }
-
-        .icon-id-number {
-            background-image: url("../images/id-number.png");
-        }
-
-        .icon-phone {
-            background-image: url("../images/phone.png");
-        }
-
-        .icon-landline {
-            background-image: url("../images/landline.png");
-        }
-
-        .icon-city {
-            background-image: url("../images/city.png");
-        }
-
-        .icon-state {
-            background-image: url("../images/state.png");
-        }
-
-        .icon-pincode {
-            background-image: url("../images/pincode.png");
-        }
-
-        .icon-email {
-            background-image: url("../images/email.png");
-        }
+        .icon-id-card { background-image: url("../images/id-card.png"); }
+        .icon-id-number { background-image: url("../images/id-number.png"); }
+        .icon-phone { background-image: url("../images/phone.png"); }
+        .icon-landline { background-image: url("../images/landline.png"); }
+        .icon-city { background-image: url("../images/city.png"); }
+        .icon-state { background-image: url("../images/state.png"); }
+        .icon-pincode { background-image: url("../images/pincode.png"); }
+        .icon-email { background-image: url("../images/email.png"); }
         /* Hardened icon rules: higher specificity + !important so master-page CSS cannot override them */
         .form-table input.field-icon {
             background-repeat: no-repeat !important;
             background-position: 8px center !important;
             background-size: 18px 18px !important;
             padding-left: 32px !important;
-            margin-left: 0px;
         }
-        .form-table input.field-icon.has-value { background-image: none !important; padding-left: 4px !important; }
+        .form-table input.field-icon.has-value { background-image: none !important; padding-left: 8px !important; }
         .form-table input.icon-id-card:not(.has-value)  { background-image: url("../images/id-card.png") !important; }
         .form-table input.icon-id-number:not(.has-value){ background-image: url("../images/id-number.png") !important; }
         .form-table input.icon-phone:not(.has-value)    { background-image: url("../images/phone.png") !important; }
@@ -148,149 +136,65 @@
         .form-table input.icon-state:not(.has-value)    { background-image: url("../images/state.png") !important; }
         .form-table input.icon-pincode:not(.has-value)  { background-image: url("../images/pincode.png") !important; }
         .form-table input.icon-email:not(.has-value)    { background-image: url("../images/email.png") !important; }
-        /* ---- New: 4-column CITY | STATE | DISTRICT | PINCODE row, locked fields, day buttons ---- */
-        .form-table .geo4 {
-            width: 23% !important;
-            display: inline-block !important;
-            vertical-align: top;
-            margin-right: 1%;
+
+        /* ---------- TABLET / SMALL LAPTOP ---------- */
+        @media screen and (max-width: 1100px) {
+            .form-table .geo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
 
-        .form-table input[readonly], .form-table textarea[readonly] {
-            background-color: #eeeeee;
-        }
-
-        .form-table select[disabled] {
-            background-color: #eeeeee;
-            color: #333;
-        }
-
-        /* NEW: RC with ONE state -> the dropdown is hidden (the read-only state box is shown), so only ONE state column is visible.
-           (!important is needed because .geo4 above forces display:inline-block !important) */
-        .form-table select.state-hidden { display: none !important; }
-
-        .autosave-status { font-size: 12px; color: #555; float: right; }
-
-        .same-as-row {
-            background-color: #fffde7;
-            font-weight: bold;
-        }
-        .day-table { border-collapse: collapse; }
-        .day-table td.day-name { font-weight: bold; background-color: #f2f2f2; }
-        .btn-day {
-            background-color: #003366;
-            color: #fff;
-            padding: 6px 18px;
-            border: none;
-            font-weight: bold;
-            cursor: pointer;
-            margin: 8px 4px 0 4px;
-        }
-        .btn-day:hover { background-color: #00509e; }
-        .auto-style3 {
-            font-weight: bold;
-            width: 30%;
-            background-color: #f2f2f2;
-            height: 129px;
-        }
-
-        .auto-style4 {
-            height: 129px;
-        }
-
-        .auto-style5 {
-            font-weight: bold;
-            width: 47%;
-            background-color: #f2f2f2;
-        }
-
-        .auto-style6 {
-            font-weight: bold;
-            width: 27%;
-            background-color: #f2f2f2;
-        }
-
-        .auto-style7 {
-            font-weight: bold;
-            width: 29%;
-            background-color: #f2f2f2;
-        }
-        .auto-style8 {
-            font-weight: bold;
-            width: 17%;
-            background-color: #f2f2f2;
-        }
-
-        /* =====================================================================
-           MOBILE / SMALL SCREEN LAYOUT (phones & small tablets)
-           Desktop (wider than 768px) is NOT affected by anything below.
-           ===================================================================== */
+        /* ---------- PHONES & SMALL TABLETS ---------- */
         @media screen and (max-width: 768px) {
             h2 { font-size: 18px; line-height: 1.3; }
             h4 { font-size: 14px; }
 
             .autosave-status { float: none; display: block; margin: 6px 0; }
-
-            .form-section-header { font-size: 13px; padding: 8px 10px; line-height: 1.4; }
+            .form-section-header { font-size: 13px; padding: 8px 10px; }
 
             /* every row becomes: label on top, field underneath (full width) */
+            .form-table { table-layout: auto; }
             .form-table, .form-table tbody, .form-table tr, .form-table td {
                 display: block;
                 width: 100% !important;
                 box-sizing: border-box;
-                height: auto !important;
-            }
-            .form-table td {
-                margin-left: 0 !important;
-                word-wrap: break-word;
-                overflow-wrap: break-word;
-            }
-            .form-table td.field-label,
-            .form-table td.auto-style1, .form-table td.auto-style3, .form-table td.auto-style5,
-            .form-table td.auto-style6, .form-table td.auto-style7, .form-table td.auto-style8 {
-                border-bottom: none;
             }
             .form-table tr { margin-bottom: 10px; }
+            .form-table td.field-label { border-bottom: none; }
 
-            /* overrides the fixed pixel Width / Height set on the server controls */
             .form-table input[type="text"],
             .form-table input[type="email"],
             .form-table select,
             .form-table textarea {
-                width: 100% !important;
-                max-width: 100% !important;
-                box-sizing: border-box;
-                font-size: 16px;            /* stops iOS auto-zoom on focus */
-                min-height: 40px;
-                margin: 0 0 6px 0 !important;
+                max-width: 100%;
+                min-height: 42px;
+                font-size: 16px;           /* stops iOS auto-zoom on focus */
             }
-            .form-table input[type="text"],
-            .form-table input[type="email"] { height: auto !important; }
-            .form-table textarea { min-height: 80px; }
+            .form-table .geo-grid { gap: 6px; }
 
-            /* CITY | STATE | DISTRICT | PINCODE: one below the other */
-            .form-table .geo4 {
-                display: block !important;
-                width: 100% !important;
-                margin: 0 0 8px 0 !important;
-            }
-
-            /* undertaking check-boxes: keep long text readable */
             .form-table input[type="checkbox"] { margin-right: 6px; }
 
-            /* day table (section 14) stays a table but fits the screen */
-            .day-table { width: 100% !important; }
-            .day-table th, .day-table td { padding: 4px; font-size: 13px; }
-            .day-table input[type="text"] { width: 100% !important; max-width: 80px; font-size: 16px; box-sizing: border-box; }
-            .btn-day { padding: 10px 14px; margin: 8px 2px 0 2px; }
+            .cap-table th, .cap-table td { padding: 6px 4px; font-size: 12px; }
+            .cap-table input[type="text"] { max-width: 100%; font-size: 16px; }
 
             /* buttons full width, easy to tap */
             .btn-submit { display: block; width: 100%; margin: 10px 0 0 0; padding: 12px; font-size: 16px; }
+        }
+
+        @media screen and (max-width: 420px) {
+            .form-table .geo-grid { grid-template-columns: minmax(0, 1fr); }
         }
     </style>
     <script type="text/javascript">
         // Client-side helpers: numeric fields digits only, alphanumeric fields free from special characters,
         // placeholders/icons remain visible only when the field is empty.
+        // Section 14: the value typed in "Maximum Capacity" is shown as-is in FN (Candidates) and AN (Candidates).
+        function mirrorCapacity(input) {
+            keepDigitsOnly(input, 4);
+            var fn = document.getElementById(input.id.replace('txtMaxCapacity', 'txtFnCandidates'));
+            var an = document.getElementById(input.id.replace('txtMaxCapacity', 'txtAnCandidates'));
+            if (fn) fn.value = input.value;
+            if (an) an.value = input.value;
+        }
+
         function keepDigitsOnly(input, maxLength) {
             input.value = input.value.replace(/\D/g, '').substring(0, maxLength);
             updateFieldSymbol(input);
@@ -356,18 +260,18 @@
     <div class="form-section-header">CITY NAME &amp; CENTRE CODE</div>
     <table class="form-table">
         <tr>
-            <td class="auto-style5">CITY NAME <span class="required">*</span></td>
+            <td class="field-label">CITY NAME <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtCityName" runat="server" MaxLength="100" ReadOnly="true" CssClass="field-icon icon-city" Width="496px"></asp:TextBox>
+                <asp:TextBox ID="txtCityName" runat="server" MaxLength="100" ReadOnly="true" CssClass="field-icon icon-city"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCityName" runat="server" ControlToValidate="txtCityName"
                     ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="auto-style5">CENTRE CODE <span class="required">*</span></td>
+            <td class="field-label">CENTRE CODE <span class="required">*</span></td>
             <td>
                 <%-- Centre code is 5 characters (Exam_Center.Code, same code the RC dashboard shows). --%>
-                <asp:TextBox ID="txtCentreCode" runat="server" MaxLength="5" ReadOnly="true" CssClass="field-icon icon-id-number" Width="496px"></asp:TextBox>
+                <asp:TextBox ID="txtCentreCode" runat="server" MaxLength="5" ReadOnly="true" CssClass="field-icon icon-id-number"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCentreCode" runat="server" ControlToValidate="txtCentreCode"
                     ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
@@ -377,35 +281,35 @@
     <div class="form-section-header">1 TO 3. EXAMINATION SUPERINTENDENT (ES) DETAILS</div>
     <table class="form-table">
         <tr>
-            <td class="auto-style6">1. NAME OF REGIONAL CENTER <span class="required">*</span></td>
+            <td class="field-label">1. NAME OF REGIONAL CENTER <span class="required">*</span></td>
             <td>
                 <%-- Prefilled (read-only) from the saved venue record: "NIELIT " + Regional Center name. Same way as CITY NAME & CENTRE CODE. --%>
-                <asp:TextBox ID="txtRcName" runat="server" MaxLength="150" ReadOnly="true" Width="517px"></asp:TextBox>
+                <asp:TextBox ID="txtRcName" runat="server" MaxLength="150" ReadOnly="true"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvRcName" runat="server" ControlToValidate="txtRcName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="auto-style1">2. DESIGNATION <span class="required">*</span></td>
-            <td class="auto-style2">
+            <td class="field-label">2. DESIGNATION <span class="required">*</span></td>
+            <td>
                 <%-- DESIGNATION: maximum 50 characters (spaces are counted). --%>
-                <asp:TextBox ID="txtEsDesignation" runat="server" MaxLength="50" Width="519px"></asp:TextBox>
+                <asp:TextBox ID="txtEsDesignation" runat="server" MaxLength="50"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvEsDesig" runat="server" ControlToValidate="txtEsDesignation" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="auto-style6">3. NAME OF IDENTITY CARD AND MOBILE NUMBER OF ES <span class="required">*</span></td>
+            <td class="field-label">3. NAME OF IDENTITY CARD AND MOBILE NUMBER OF ES <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtEsIdCardName" runat="server" MaxLength="50" placeholder="Type of ID Card like Aadhaar, PAN, etc."
-                    CssClass="field-icon icon-id-card" OnTextChanged="txtEsIdCardName_TextChanged" Width="489px"></asp:TextBox>
+                    CssClass="field-icon icon-id-card" OnTextChanged="txtEsIdCardName_TextChanged"></asp:TextBox>
                 <asp:TextBox ID="txtEsIdCardNumber" runat="server" MaxLength="30" placeholder="ID Card Number"
-                    CssClass="address-line field-icon icon-id-number" onkeyup="keepAlphaNumeric(this, 30);" onchange="keepAlphaNumeric(this, 30);" Width="488px"></asp:TextBox>
+                    CssClass="address-line field-icon icon-id-number" onkeyup="keepAlphaNumeric(this, 30);" onchange="keepAlphaNumeric(this, 30);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvEsIdCardName" runat="server" ControlToValidate="txtEsIdCardName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RequiredFieldValidator ID="rfvEsIdCardNumber" runat="server" ControlToValidate="txtEsIdCardNumber" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <%-- ES mobile: prefilled (read-only) from the saved venue record --%>
                 <asp:RequiredFieldValidator ID="rfvEsMobile" runat="server" ControlToValidate="txtEsMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revEsMobile" runat="server" ControlToValidate="txtEsMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 <asp:TextBox ID="txtEsMobile" runat="server" MaxLength="10" ReadOnly="true" placeholder="10-digit Mobile Number"
-                    CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" Width="489px"></asp:TextBox>
+                    CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
             </td>
         </tr>
     </table>
@@ -413,9 +317,9 @@
     <div class="form-section-header">4. NAME OF NIELIT REGIONAL CENTRE</div>
     <table class="form-table">
         <tr>
-            <td class="auto-style7">4. NAME OF NIELIT REGIONAL CENTRE <span class="required">*</span></td>
+            <td class="field-label">4. NAME OF NIELIT REGIONAL CENTRE <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtNielitRcNameComm" runat="server" MaxLength="250" Height="31px" Width="521px"></asp:TextBox>
+                <asp:TextBox ID="txtNielitRcNameComm" runat="server" MaxLength="250"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvNielitRcNameComm" runat="server" ControlToValidate="txtNielitRcNameComm" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
@@ -424,28 +328,33 @@
     <div class="form-section-header">5. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)</div>
     <table class="form-table">
         <tr>
-            <td class="auto-style3">EXAM CENTER NAME <span class="required">*</span></td>   
-            <td class="auto-style4">
+            <td class="field-label">EXAM CENTER NAME <span class="required">*</span></td>   
+            <td>
                 <%-- NEW: Organization name, maximum 100 characters. --%>
-                <asp:TextBox ID="txtCommOrgName" runat="server" MaxLength="100" Height="49px" Width="513px"></asp:TextBox>
+                <asp:TextBox ID="txtCommOrgName" runat="server" MaxLength="100"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommOrgName" runat="server" ControlToValidate="txtCommOrgName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">COMPLETE ADDRESS <span class="required">*</span></td>  
+            <td class="field-label">ADDRESS LINE 1 <span class="required">*</span></td>
             <td>
-                <%-- Only ONE address field now (was 3 address lines + ADDRESS1/ADDRESS2 repeat rows). --%>
-                <asp:TextBox ID="txtCommAddress" runat="server" MaxLength="300" TextMode="MultiLine" Rows="3" Height="100px" OnTextChanged="txtCommAddress_TextChanged" Width="507px"></asp:TextBox>
+                <asp:TextBox ID="txtCommAddress" runat="server" MaxLength="250" placeholder="Address Line 1" OnTextChanged="txtCommAddress_TextChanged"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommAddress" runat="server" ControlToValidate="txtCommAddress" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
-
+        </tr>
+        <%-- Address Line 2 is optional (not every address needs a second line) --%>
+        <tr>
+            <td class="field-label">ADDRESS LINE 2</td>
+            <td>
+                <asp:TextBox ID="txtCommAddress2" runat="server" MaxLength="250" placeholder="Address Line 2 (optional)"></asp:TextBox>
+            </td>
         </tr>
 
         <%-- NEW: PERMANENT LAND MARK in section 5 (same as section 6). --%>
         <tr>
             <td class="field-label">PERMANENT LAND MARK <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtCommLandmark" runat="server" MaxLength="200" placeholder="Landmark" Width="507px" Height="65px"></asp:TextBox>
+                <asp:TextBox ID="txtCommLandmark" runat="server" MaxLength="250" placeholder="Landmark"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommLandmark" runat="server" ControlToValidate="txtCommLandmark" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
@@ -453,7 +362,7 @@
             <td class="field-label">
                 STATUS OF VENUE <span class="required">*</span></td>
             <td>
-                <asp:DropDownList ID="ddlVenueStatus" runat="server" OnSelectedIndexChanged="ddlVenueStatus_SelectedIndexChanged" Width="507px">
+                <asp:DropDownList ID="ddlVenueStatus" runat="server" OnSelectedIndexChanged="ddlVenueStatus_SelectedIndexChanged">
                     <asp:ListItem Text="-- Select --" Value=""></asp:ListItem>
                     <asp:ListItem Text="Govt." Value="Govt."></asp:ListItem>
                     <asp:ListItem Text="Semi-Govt." Value="Semi-Govt."></asp:ListItem>
@@ -468,6 +377,7 @@
         <tr>
             <td class="field-label">CITY | STATE | DISTRICT | PINCODE<span class="required"> *</span></td>
             <td>
+                <div class="geo-grid">
                 <%-- CITY: free text. ENTER ANYTHING. MAX LENGTH IS 100. --%>
                 <asp:TextBox ID="txtCommCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: DROP DOWN. Filled in code-behind from stored procedure USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
@@ -481,6 +391,7 @@
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
                 <asp:TextBox ID="txtCommPincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="geo4 field-icon icon-pincode"
                     onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
+                </div>
                 <div>
                     <asp:RequiredFieldValidator ID="rfvCommCity" runat="server" ControlToValidate="txtCommCity" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RequiredFieldValidator ID="rfvCommState" runat="server" ControlToValidate="ddlCommState" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
@@ -507,28 +418,36 @@
             <td class="field-label">EXAM CENTER NAME <span class="required">*</span></td>   
             <td>
                 <%-- NEW: Organization name, maximum 100 characters. --%>
-                <asp:TextBox ID="txtVenueOrgName" runat="server" MaxLength="100" Width="507px" Height="65px"></asp:TextBox>
+                <asp:TextBox ID="txtVenueOrgName" runat="server" MaxLength="100"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvVenueOrgName" runat="server" ControlToValidate="txtVenueOrgName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">COMPLETE ADDRESS <span class="required">*</span></td>   
+            <td class="field-label">ADDRESS LINE 1 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtVenueAddress" runat="server" MaxLength="300" TextMode="MultiLine" Rows="3" Width="507px" Height="100px"></asp:TextBox>
+                <asp:TextBox ID="txtVenueAddress" runat="server" MaxLength="250" placeholder="Address Line 1"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvVenueAddress" runat="server" ControlToValidate="txtVenueAddress" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+            </td>
+        </tr>
+        <%-- Address Line 2 is optional (not every address needs a second line) --%>
+        <tr>
+            <td class="field-label">ADDRESS LINE 2</td>
+            <td>
+                <asp:TextBox ID="txtVenueAddress2" runat="server" MaxLength="250" placeholder="Address Line 2 (optional)"></asp:TextBox>
             </td>
         </tr>
         <tr>
             <td class="field-label">PERMANENT LAND MARK <span class="required">*</span></td>
             <td>
                 <%-- CHANGED: section 5 now also has PERMANENT LAND MARK, so it is copied and locked together with the rest when "Same as section 5" is ticked. --%>
-                <asp:TextBox ID="txtVenueLandmark" runat="server" MaxLength="200" placeholder="Landmark" Width="507px" Height="65px"></asp:TextBox>
+                <asp:TextBox ID="txtVenueLandmark" runat="server" MaxLength="250" placeholder="Landmark"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvVenueLandmark" runat="server" ControlToValidate="txtVenueLandmark" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
             <td class="field-label">CITY | STATE | DISTRICT | PINCODE<span class="required"> *</span></td>
             <td>
+                <div class="geo-grid">
                 <%-- CITY: free text. ENTER ANYTHING. MAX LENGTH IS 100. --%>
                 <asp:TextBox ID="txtVenueCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: DROP DOWN. Filled in code-behind from stored procedure USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
@@ -542,6 +461,7 @@
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
                 <asp:TextBox ID="txtVenuePincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="geo4 field-icon icon-pincode"
                     onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
+                </div>
                 <div>
                     <asp:RequiredFieldValidator ID="rfvVenueCity" runat="server" ControlToValidate="txtVenueCity" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RequiredFieldValidator ID="rfvVenueState" runat="server" ControlToValidate="ddlVenueState" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
@@ -559,7 +479,7 @@
             <td class="field-label">OFFICE (TELEPHONE NUMBER) <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtTelOffice" runat="server" MaxLength="15" placeholder="Telephone Number" CssClass="field-icon icon-landline"
-                    onkeyup="keepPhone(this);" onchange="keepPhone(this);" Width="472px"></asp:TextBox>
+                    onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTelOffice" runat="server" ControlToValidate="txtTelOffice" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
                 <asp:RegularExpressionValidator ID="revPhTelOffice" runat="server" ControlToValidate="txtTelOffice" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
@@ -570,7 +490,7 @@
             <td>
                 <%-- Prefilled (read-only) from the saved venue record, same way as CITY NAME & CENTRE CODE. --%>
                 <asp:TextBox ID="txtTelMobile" runat="server" MaxLength="10" ReadOnly="true" placeholder="10-digit Mobile Number" CssClass="field-icon icon-phone"
-                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" Width="472px"></asp:TextBox>
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTelMobile" runat="server" ControlToValidate="txtTelMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revTelMobile" runat="server" ControlToValidate="txtTelMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
@@ -579,7 +499,7 @@
             <td class="field-label">ALTERNATE MOBILE <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtTelAltMobile" runat="server" MaxLength="10" placeholder="10-digit Alternate Mobile" CssClass="field-icon icon-phone"
-                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" Width="472px"></asp:TextBox>
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTelAltMobile" runat="server" ControlToValidate="txtTelAltMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revTelAltMobile" runat="server" ControlToValidate="txtTelAltMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
@@ -588,7 +508,7 @@
             <td class="field-label">EMAIL <span class="required">*</span></td>
             <td>
                 <%-- Prefilled (read-only) from the saved venue record, same way as CITY NAME & CENTRE CODE. --%>
-                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" ReadOnly="true" placeholder="Email Address" CssClass="field-icon icon-email" Width="472px"></asp:TextBox>
+                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" ReadOnly="true" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTelEmail" runat="server" ControlToValidate="txtTelEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revTelEmail" runat="server" ControlToValidate="txtTelEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
@@ -596,7 +516,7 @@
         <tr>
             <td class="field-label">ALTERNATE EMAIL <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" placeholder="Alternate Email Address" CssClass="field-icon icon-email" Width="472px"></asp:TextBox>
+                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" placeholder="Alternate Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
@@ -606,15 +526,23 @@
     <div class="form-section-header">8. DETAILS OF DISTRICT MAGISTRATE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">ADDRESS <span class="required">*</span></td>
+            <td class="field-label">ADDRESS LINE 1 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtDmOfficeAddress" runat="server" MaxLength="400" TextMode="MultiLine" Rows="2" Height="100px" Width="506px"></asp:TextBox>
+                <asp:TextBox ID="txtDmOfficeAddress" runat="server" MaxLength="250" placeholder="Address Line 1"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvDmOfficeAddress" runat="server" ControlToValidate="txtDmOfficeAddress" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+            </td>
+        </tr>
+        <%-- Address Line 2 is optional (not every address needs a second line) --%>
+        <tr>
+            <td class="field-label">ADDRESS LINE 2</td>
+            <td>
+                <asp:TextBox ID="txtDmAddress2" runat="server" MaxLength="250" placeholder="Address Line 2 (optional)"></asp:TextBox>
             </td>
         </tr>
         <tr>
             <td class="field-label">CITY | STATE | DISTRICT | PINCODE<span class="required"> *</span></td>
             <td>
+                <div class="geo-grid">
                 <%-- CITY: free text. ENTER ANYTHING. MAX LENGTH IS 100. --%>
                 <asp:TextBox ID="txtDmCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: DROP DOWN. Filled in code-behind from stored procedure USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
@@ -628,6 +556,7 @@
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
                 <asp:TextBox ID="txtDmPincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="geo4 field-icon icon-pincode"
                     onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
+                </div>
                 <div>
                     <asp:RequiredFieldValidator ID="rfvDmCity" runat="server" ControlToValidate="txtDmCity" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RequiredFieldValidator ID="rfvDmState" runat="server" ControlToValidate="ddlDmState" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
@@ -641,7 +570,7 @@
             <td class="field-label">CONTACT NUMBER <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtDmContact" runat="server" MaxLength="15" placeholder="Contact Number" CssClass="field-icon icon-phone"
-                    onkeyup="keepPhone(this);" onchange="keepPhone(this);" Width="468px"></asp:TextBox>
+                    onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvDmContact" runat="server" ControlToValidate="txtDmContact" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
                 <asp:RegularExpressionValidator ID="revPhDmContact" runat="server" ControlToValidate="txtDmContact" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
@@ -650,7 +579,7 @@
         <tr>
             <td class="field-label">EMAIL ID <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtDmEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email" Width="470px"></asp:TextBox>
+                <asp:TextBox ID="txtDmEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvDmEmail" runat="server" ControlToValidate="txtDmEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revDmEmail" runat="server" ControlToValidate="txtDmEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
@@ -660,15 +589,23 @@
     <div class="form-section-header">9. DETAILS OF NEAREST POLICE STATION UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">ADDRESS <span class="required">*</span></td>
+            <td class="field-label">ADDRESS LINE 1 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtPoliceAddress" runat="server" MaxLength="400" TextMode="MultiLine" Rows="2" Height="100px" Width="508px"></asp:TextBox>
+                <asp:TextBox ID="txtPoliceAddress" runat="server" MaxLength="250" placeholder="Address Line 1"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvPoliceAddress" runat="server" ControlToValidate="txtPoliceAddress" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+            </td>
+        </tr>
+        <%-- Address Line 2 is optional (not every address needs a second line) --%>
+        <tr>
+            <td class="field-label">ADDRESS LINE 2</td>
+            <td>
+                <asp:TextBox ID="txtPoliceAddress2" runat="server" MaxLength="250" placeholder="Address Line 2 (optional)"></asp:TextBox>
             </td>
         </tr>
         <tr>
             <td class="field-label">CITY | STATE | DISTRICT | PINCODE<span class="required"> *</span></td>
             <td>
+                <div class="geo-grid">
                 <%-- CITY: free text. ENTER ANYTHING. MAX LENGTH IS 100. --%>
                 <asp:TextBox ID="txtPoliceCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: DROP DOWN. Filled in code-behind from stored procedure USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
@@ -682,6 +619,7 @@
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
                 <asp:TextBox ID="txtPolicePincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="geo4 field-icon icon-pincode"
                     onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
+                </div>
                 <div>
                     <asp:RequiredFieldValidator ID="rfvPoliceCity" runat="server" ControlToValidate="txtPoliceCity" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RequiredFieldValidator ID="rfvPoliceState" runat="server" ControlToValidate="ddlPoliceState" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
@@ -695,7 +633,7 @@
             <td class="field-label">CONTACT NUMBER <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtPoliceContact" runat="server" MaxLength="15" placeholder="Contact Number" CssClass="field-icon icon-phone"
-                    onkeyup="keepPhone(this);" onchange="keepPhone(this);" Width="486px"></asp:TextBox>
+                    onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvPoliceContact" runat="server" ControlToValidate="txtPoliceContact" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
                 <asp:RegularExpressionValidator ID="revPhPoliceContact" runat="server" ControlToValidate="txtPoliceContact" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
@@ -704,7 +642,7 @@
         <tr>
             <td class="field-label">EMAIL ID <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email" Width="485px"></asp:TextBox>
+                <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
@@ -716,7 +654,7 @@
         <tr>
             <td class="field-label">BOOKING OFFICE <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtPostOfficeBooking" runat="server" MaxLength="300" Width="500px"></asp:TextBox>
+                <asp:TextBox ID="txtPostOfficeBooking" runat="server" MaxLength="300"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvPostOfficeBooking" runat="server" ControlToValidate="txtPostOfficeBooking" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
@@ -724,22 +662,30 @@
             <td class="field-label">TELEPHONE NO. (LANDLINE) <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="15" placeholder="Telephone Number" CssClass="field-icon icon-landline"
-                    onkeyup="keepPhone(this);" onchange="keepPhone(this);" Width="474px"></asp:TextBox>
+                    onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvLandlineNo" runat="server" ControlToValidate="txtLandlineNo" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
                 <asp:RegularExpressionValidator ID="revPhLandlineNo" runat="server" ControlToValidate="txtLandlineNo" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">ADDRESS <span class="required">*</span></td>
+            <td class="field-label">ADDRESS LINE 1 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTopAddress" runat="server" MaxLength="400" TextMode="MultiLine" Rows="2" Height="98px" Width="502px"></asp:TextBox>
+                <asp:TextBox ID="txtTopAddress" runat="server" MaxLength="250" placeholder="Address Line 1"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTopAddress" runat="server" ControlToValidate="txtTopAddress" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+            </td>
+        </tr>
+        <%-- Address Line 2 is optional (not every address needs a second line) --%>
+        <tr>
+            <td class="field-label">ADDRESS LINE 2</td>
+            <td>
+                <asp:TextBox ID="txtTopAddress2" runat="server" MaxLength="250" placeholder="Address Line 2 (optional)"></asp:TextBox>
             </td>
         </tr>
         <tr>
             <td class="field-label">CITY | STATE | DISTRICT | PINCODE<span class="required"> *</span></td>
             <td>
+                <div class="geo-grid">
                 <%-- CITY: free text. ENTER ANYTHING. MAX LENGTH IS 100. --%>
                 <asp:TextBox ID="txtTopCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: DROP DOWN. Filled in code-behind from stored procedure USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
@@ -753,6 +699,7 @@
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
                 <asp:TextBox ID="txtTopPincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="geo4 field-icon icon-pincode"
                     onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
+                </div>
                 <div>
                     <asp:RequiredFieldValidator ID="rfvTopCity" runat="server" ControlToValidate="txtTopCity" ErrorMessage="City is required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RequiredFieldValidator ID="rfvTopState" runat="server" ControlToValidate="ddlTopState" InitialValue="" ErrorMessage="State is required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
@@ -766,7 +713,7 @@
             <td class="field-label">MOBILE / CONTACT NUMBER <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtTopMobile" runat="server" MaxLength="15" placeholder="Contact Number" CssClass="field-icon icon-phone"
-                    onkeyup="keepPhone(this);" onchange="keepPhone(this);" Width="474px"></asp:TextBox>
+                    onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTopMobile" runat="server" ControlToValidate="txtTopMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
                 <asp:RegularExpressionValidator ID="revPhTopMobile" runat="server" ControlToValidate="txtTopMobile" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
@@ -775,9 +722,8 @@
         <tr>
             <td class="field-label">EMAIL ID <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTopEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email" Width="474px"></asp:TextBox>
+                <asp:TextBox ID="txtTopEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTopEmail" runat="server" ControlToValidate="txtTopEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTopEmail" runat="server" ControlToValidate="txtTopEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
     </table>
@@ -786,7 +732,7 @@
 <div class="form-section-header">11. NOTE</div>
 <table class="form-table">
         <tr>
-        <td style="padding: 12px; line-height: 1.7; background-color: #fffde7; text-transform: uppercase;">
+        <td style="padding: 12px; line-height: 1; background-color: #fffde7; text-transform: uppercase;">
             IN CASE WHERE THE EXAMINATION SUPERINTENDENT <b>DOES NOT BELONG TO THE SAME ORGANIZATION / INSTITUTE,</b> 
                 WHERE EXAMINATION ARE TO BE CONDUCTED, THEN A PERMISSION LETTER OR A NO OBJECTION CERTIFICATE (NOC) 
             MUST BE OBTAINED FROM THE COMPETENT AUTHORITY OF THE ORGANIZATION / INSTITUTE WHERE EXAMINATION 
@@ -805,7 +751,7 @@
         <tr>
             <td class="field-label">(I) NAME OF A/C HOLDER <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtBankAcHolderName" runat="server" MaxLength="200" Width="502px"></asp:TextBox>
+                <asp:TextBox ID="txtBankAcHolderName" runat="server" MaxLength="200"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvBankAcHolder" runat="server" ControlToValidate="txtBankAcHolderName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
@@ -813,7 +759,7 @@
             <td class="field-label">(II) PAN CARD NUMBER <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtBankPanNumber" runat="server" MaxLength="10" Style="text-transform: uppercase;"
-                    onkeyup="keepAlphaNumeric(this, 10);" onchange="keepAlphaNumeric(this, 10);" Width="500px"></asp:TextBox>
+                    onkeyup="keepAlphaNumeric(this, 10);" onchange="keepAlphaNumeric(this, 10);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvPanRequired" runat="server" ControlToValidate="txtBankPanNumber" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revPan" runat="server" ControlToValidate="txtBankPanNumber" ValidationExpression="^[A-Z]{5}[0-9]{4}[A-Z]{1}$" ErrorMessage="Enter Valid PAN Card Number(e.g. AAAAA0000A)" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
@@ -821,7 +767,7 @@
         <tr>
             <td class="field-label">(II) ACCOUNT TYPE (SB/CURRENT) <span class="required">*</span></td>
             <td>
-                <asp:DropDownList ID="ddlAccountType" runat="server" Width="511px">
+                <asp:DropDownList ID="ddlAccountType" runat="server">
                     <asp:ListItem Text="-- Select --" Value=""></asp:ListItem>
                     <asp:ListItem Text="SB" Value="SB"></asp:ListItem>
                     <asp:ListItem Text="CURRENT" Value="CURRENT"></asp:ListItem>
@@ -832,21 +778,21 @@
         <tr>
             <td class="field-label">(III) ACCOUNT NUMBER <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtBankAccountNumber" runat="server" MaxLength="30" Width="502px"></asp:TextBox>
+                <asp:TextBox ID="txtBankAccountNumber" runat="server" MaxLength="30"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvAccNo" runat="server" ControlToValidate="txtBankAccountNumber" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
             <td class="field-label">(IV) NAME OF THE BANK <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtBankName" runat="server" MaxLength="150" Width="501px"></asp:TextBox>
+                <asp:TextBox ID="txtBankName" runat="server" MaxLength="150"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvBankName" runat="server" ControlToValidate="txtBankName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
             <td class="field-label">(V) BRANCH NAME <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtBankBranchName" runat="server" MaxLength="200" Width="502px"></asp:TextBox>
+                <asp:TextBox ID="txtBankBranchName" runat="server" MaxLength="200"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvBankBranchName" runat="server" ControlToValidate="txtBankBranchName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
@@ -855,7 +801,7 @@
             <td>
                 <%-- IFSC (Indian Financial System Code) in India is exactly 11 characters long. --%>
                 <asp:TextBox ID="txtBankIfscCode" runat="server" MaxLength="11" Style="text-transform: uppercase;"
-                    onkeyup="keepAlphaNumeric(this, 11);" onchange="keepAlphaNumeric(this, 11);" Width="500px"></asp:TextBox>
+                    onkeyup="keepAlphaNumeric(this, 11);" onchange="keepAlphaNumeric(this, 11);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvIfscRequired" runat="server" ControlToValidate="txtBankIfscCode" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revIfsc" runat="server" ControlToValidate="txtBankIfscCode" ValidationExpression="^[A-Z]{4}0[A-Z0-9]{6}$" ErrorMessage="Enter Valid IFSC Code (exactly 11 characters)" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
@@ -867,14 +813,14 @@
         <tr>
             <td class="field-label">NAME <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtAesName" runat="server" MaxLength="150" Width="488px"></asp:TextBox>
+                <asp:TextBox ID="txtAesName" runat="server" MaxLength="150"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvAesName" runat="server" ControlToValidate="txtAesName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
             <td class="field-label">DESIGNATION <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtAesDesignation" runat="server" MaxLength="150" Width="487px"></asp:TextBox>
+                <asp:TextBox ID="txtAesDesignation" runat="server" MaxLength="150"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvAesDesignation" runat="server" ControlToValidate="txtAesDesignation" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
@@ -882,7 +828,7 @@
             <td class="field-label">MOBILE <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtAesMobile" runat="server" MaxLength="10" placeholder="10-digit Mobile Number" CssClass="field-icon icon-phone"
-                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" Width="460px"></asp:TextBox>
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvAesMobile" runat="server" ControlToValidate="txtAesMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revAesMobile" runat="server" ControlToValidate="txtAesMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
@@ -890,7 +836,7 @@
         <tr>
             <td class="field-label">EMAIL <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email" Width="462px"></asp:TextBox>
+                <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvAesEmail" runat="server" ControlToValidate="txtAesEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revAesEmail" runat="server" ControlToValidate="txtAesEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
@@ -900,61 +846,41 @@
             <td>
                 <%-- Now 2 separate boxes (same as section 3): ID card name + ID card number. --%>
                 <asp:TextBox ID="txtAesIdCardName" runat="server" MaxLength="50" placeholder="Type of ID Card like Aadhaar, PAN, etc."
-                    CssClass="field-icon icon-id-card" Width="466px"></asp:TextBox>
+                    CssClass="field-icon icon-id-card"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvAesIdCardName" runat="server" ControlToValidate="txtAesIdCardName" ErrorMessage="ID CARD NAME IS REQUIRED" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RequiredFieldValidator ID="rfvAesIdCardNumber" runat="server" ControlToValidate="txtAesIdCardNumber" ErrorMessage="ID CARD NUMBER IS REQUIRED" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:TextBox ID="txtAesIdCardNumber" runat="server" MaxLength="30" placeholder="ID Card Number"
-                    CssClass="address-line field-icon icon-id-number" onkeyup="keepAlphaNumeric(this, 30);" onchange="keepAlphaNumeric(this, 30);" Width="467px"></asp:TextBox>
+                    CssClass="address-line field-icon icon-id-number" onkeyup="keepAlphaNumeric(this, 30);" onchange="keepAlphaNumeric(this, 30);"></asp:TextBox>
             </td>
         </tr>
     </table>
 
     <div class="form-section-header">14. MAXIMUM NUMBER OF CANDIDATES WHICH CAN BE ACCOMMODATED EACH DAY (SESSION WISE COMPULSORY)</div>
-    <%--
-        SECTION 14 - DYNAMIC DAYS (works like a switch case, see DayCaseMode in the code-behind)
-        CASE 1 (DEFAULT / ACTIVE): the user adds or removes days with the buttons below. Minimum 1 day is always kept.
-        CASE 2 (NOT ACTIVE YET)  : days come from table E_Date_Sheet through stored procedure USP_GetExamDateSheet.
-                                   The Add/Remove buttons are hidden in this case.
-        TODO: Case 2 needs to be worked on / finished (see BindDateSheetDays in the code-behind).
-    --%>
-    <asp:Repeater ID="rptDays" runat="server">
-        <HeaderTemplate>
-            <table class="day-table" style="width: 100%;">
-                <tr>
-                    <th>DAY</th>
-                    <th>FN (CANDIDATES)</th>
-                    <th>AN (CANDIDATES)</th>
-                </tr>
-        </HeaderTemplate>
-        <ItemTemplate>
-            <tr>
-                <td class="day-name">
-                    <asp:Label ID="lblDayName" runat="server" Text='<%# Eval("Label") %>'></asp:Label></td>
-                <td>
-                    <asp:TextBox ID="txtFn" runat="server" MaxLength="4" Text='<%# Eval("Fn") %>'
-                        onkeyup="keepDigitsOnly(this, 4);" onchange="keepDigitsOnly(this, 4);"></asp:TextBox>
-                    <asp:RequiredFieldValidator ID="rfvFn" runat="server" ControlToValidate="txtFn"
-                        ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                </td>
-                <td>
-                    <asp:TextBox ID="txtAn" runat="server" MaxLength="4" Text='<%# Eval("An") %>'
-                        onkeyup="keepDigitsOnly(this, 4);" onchange="keepDigitsOnly(this, 4);"></asp:TextBox>
-                    <asp:RequiredFieldValidator ID="rfvAn" runat="server" ControlToValidate="txtAn"
-                        ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                </td>
-            </tr>
-        </ItemTemplate>
-        <FooterTemplate>
-            </table>
-        </FooterTemplate>
-    </asp:Repeater>
-
-    <asp:Panel ID="pnlDayButtons" runat="server" Style="text-align: center;">
-        <asp:Button ID="btnAddDay" runat="server" Text="+ Add Day" CssClass="btn-day" CausesValidation="false" OnClick="btnAddDay_Click" />
-        <asp:Button ID="btnRemoveDay" runat="server" Text="- Remove Day" CssClass="btn-day" CausesValidation="false" OnClick="btnRemoveDay_Click" />
-        <br />
-        <asp:Label ID="lblDayMessage" runat="server" ForeColor="Red" Font-Bold="true"></asp:Label>
-    </asp:Panel>
+    <div class="cap-note">VENUE CAPACITY : ADD DAYS IN A SESSION</div>
+    <table class="cap-table">
+        <tr>
+            <th>MAXIMUM CAPACITY</th>
+            <th>FN (CANDIDATES)</th>
+            <th>AN (CANDIDATES)</th>
+        </tr>
+        <tr>
+            <td>
+                <%-- ONLY this box is typed by the user --%>
+                <asp:TextBox ID="txtMaxCapacity" runat="server" MaxLength="4" placeholder="Max. Capacity"
+                    onkeyup="mirrorCapacity(this);" onchange="mirrorCapacity(this);"></asp:TextBox>
+                <br />
+                <asp:RequiredFieldValidator ID="rfvMaxCapacity" runat="server" ControlToValidate="txtMaxCapacity"
+                    ErrorMessage="MAXIMUM CAPACITY IS REQUIRED" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+            </td>
+            <td>
+                <%-- shown only: same value as Maximum Capacity (server also re-sets it, the browser value is never trusted) --%>
+                <asp:TextBox ID="txtFnCandidates" runat="server" MaxLength="4" ReadOnly="true" CssClass="cap-readonly" TabIndex="-1"></asp:TextBox>
+            </td>
+            <td>
+                <asp:TextBox ID="txtAnCandidates" runat="server" MaxLength="4" ReadOnly="true" CssClass="cap-readonly" TabIndex="-1"></asp:TextBox>
+            </td>
+        </tr>
+    </table>
 
     <div class="form-section-header">15. UNDERTAKING</div>
     <table class="form-table">
@@ -981,38 +907,38 @@
 
         <!-- Signature Box (for print / physical sign) -->
         <tr>
-            <td class="auto-style8">SIGNATURE</td>
+            <td class="field-label">SIGNATURE</td>
             <td>
                 <!--
                 <div style="border: 2px solid #333; width: 320px; height: 100px; background-color: #fff; margin-bottom: 8px; margin-left: 0px;">
                     <!-- Empty box – user can sign here when form is printed -->
                 <!--</div>-->
                 <span style="font-size: 12px; color: #555;"></span>
-                <asp:TextBox ID="TextBox1" runat="server" MaxLength="200" Width="507px" Height="182px"></asp:TextBox>
+                <asp:TextBox ID="TextBox1" runat="server" MaxLength="200" CssClass="tall-input"></asp:TextBox>
             </td>
         </tr>
 
         <!-- Name (non-mandatory) -->
         <tr>
-            <td class="auto-style8">NAME</td>
+            <td class="field-label">NAME</td>
             <td>
-                <asp:TextBox ID="txtUndertakingName" runat="server" MaxLength="200" Width="507px" Height="65px"></asp:TextBox>
+                <asp:TextBox ID="txtUndertakingName" runat="server" MaxLength="200"></asp:TextBox>
             </td>
         </tr>
 
         <!-- Place (non-mandatory) -->
         <tr>
-            <td class="auto-style8">PLACE</td>
+            <td class="field-label">PLACE</td>
             <td>
-                <asp:TextBox ID="txtUndertakingPlace" runat="server" MaxLength="100" Width="507px" Height="65px"></asp:TextBox>
+                <asp:TextBox ID="txtUndertakingPlace" runat="server" MaxLength="100"></asp:TextBox>
             </td>
         </tr>
 
         <!-- Date (non-mandatory) -->
         <tr>
-            <td class="auto-style8">DATE</td>
+            <td class="field-label">DATE</td>
             <td>
-                <asp:TextBox ID="txtUndertakingDate" runat="server" MaxLength="100" Width="507px" Height="65px" placeholder="dd/mm/yyyy" OnTextChanged="txtUndertakingDate_TextChanged"></asp:TextBox>
+                <asp:TextBox ID="txtUndertakingDate" runat="server" MaxLength="100" placeholder="dd/mm/yyyy" OnTextChanged="txtUndertakingDate_TextChanged"></asp:TextBox>
             </td>
         </tr>
     </table>
@@ -1038,6 +964,7 @@
             var pairs = [
                 ['<%= txtCommOrgName.ClientID %>', '<%= txtVenueOrgName.ClientID %>'],
                 ['<%= txtCommAddress.ClientID %>', '<%= txtVenueAddress.ClientID %>'],
+                ['<%= txtCommAddress2.ClientID %>', '<%= txtVenueAddress2.ClientID %>'],
                 ['<%= txtCommLandmark.ClientID %>', '<%= txtVenueLandmark.ClientID %>'],   // CHANGED: landmark is mirrored too
                 ['<%= txtCommCity.ClientID %>', '<%= txtVenueCity.ClientID %>'],
                 ['<%= txtCommPincode.ClientID %>', '<%= txtVenuePincode.ClientID %>']
@@ -1067,9 +994,6 @@
                 var o = { f: {}, d: [] }, k, el;
                 for (k in ASF.v) { el = document.getElementById(ASF.v[k]); if (el) o.f[k] = el.value; }
                 for (k in ASF.c) { el = document.getElementById(ASF.c[k]); if (el) o.f[k] = el.checked ? '1' : '0'; }
-                var fn = document.querySelectorAll('input[id$="_txtFn"]');
-                var an = document.querySelectorAll('input[id$="_txtAn"]');
-                for (var i = 0; i < fn.length; i++) o.d.push([fn[i].value, an[i] ? an[i].value : '']);
                 return JSON.stringify(o);
             }
 
