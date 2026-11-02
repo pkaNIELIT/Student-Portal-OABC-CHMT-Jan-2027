@@ -281,11 +281,11 @@
     <div class="form-section-header">1 TO 3. EXAMINATION SUPERINTENDENT (ES) DETAILS</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">1. NAME OF REGIONAL CENTER <span class="required">*</span></td>
+            <td class="field-label">1. NAME OF EXAMINATION SUPERINTENDENT <span class="required">*</span></td>
             <td>
-                <%-- Prefilled (read-only) from the saved venue record: "NIELIT " + Regional Center name. Same way as CITY NAME & CENTRE CODE. --%>
-                <asp:TextBox ID="txtRcName" runat="server" MaxLength="150" ReadOnly="true"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvRcName" runat="server" ControlToValidate="txtRcName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <%-- CHANGED: typed by the user (no longer taken from the backend). Maximum 100 characters. Saved in Venue_ES_Acceptance.exam_superintendent_name --%>
+                <asp:TextBox ID="txtEsName" runat="server" MaxLength="100" placeholder="Name of Examination Superintendent"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvEsName" runat="server" ControlToValidate="txtEsName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
@@ -314,10 +314,70 @@
         </tr>
     </table>
 
-    <div class="form-section-header">4. NAME OF NIELIT REGIONAL CENTRE</div>
+    <div class="form-section-header">4. TELEPHONE NUMBERS (WITH STD CODE)</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">4. NAME OF NIELIT REGIONAL CENTRE <span class="required">*</span></td>
+            <td class="field-label">OFFICE (TELEPHONE NUMBER) <span class="required">*</span></td>
+            <td>
+                <asp:TextBox ID="txtTelOffice" runat="server" MaxLength="15" placeholder="Telephone Number" CssClass="field-icon icon-landline"
+                    onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelOffice" runat="server" ControlToValidate="txtTelOffice" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
+                <asp:RegularExpressionValidator ID="revPhTelOffice" runat="server" ControlToValidate="txtTelOffice" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+            </td>
+        </tr>
+        <tr>
+            <td class="field-label">MOBILE <span class="required">*</span></td>
+            <td>
+                <%-- Prefilled (read-only) from the saved venue record, same way as CITY NAME & CENTRE CODE. --%>
+                <asp:TextBox ID="txtTelMobile" runat="server" MaxLength="10" ReadOnly="true" placeholder="10-digit Mobile Number" CssClass="field-icon icon-phone"
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelMobile" runat="server" ControlToValidate="txtTelMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revTelMobile" runat="server" ControlToValidate="txtTelMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+            </td>
+        </tr>
+        <tr>
+            <td class="field-label">ALTERNATE MOBILE <span class="required">*</span></td>
+            <td>
+                <asp:TextBox ID="txtTelAltMobile" runat="server" MaxLength="10" placeholder="10-digit Alternate Mobile" CssClass="field-icon icon-phone"
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelAltMobile" runat="server" ControlToValidate="txtTelAltMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revTelAltMobile" runat="server" ControlToValidate="txtTelAltMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+            </td>
+        </tr>
+        <tr>
+            <td class="field-label">WHATSAPP NUMBER <span class="required">*</span></td>
+            <td>
+                <%-- NEW: same rule as every mobile number - exactly 10 digits. Saved in Venue_ES_Acceptance.tel_whatsapp --%>
+                <asp:TextBox ID="txtTelWhatsapp" runat="server" MaxLength="10" placeholder="10-digit WhatsApp Number" CssClass="field-icon icon-phone"
+                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelWhatsapp" runat="server" ControlToValidate="txtTelWhatsapp" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revTelWhatsapp" runat="server" ControlToValidate="txtTelWhatsapp" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit WhatsApp number" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+            </td>
+        </tr>
+        <tr>
+            <td class="field-label">EMAIL <span class="required">*</span></td>
+            <td>
+                <%-- Prefilled (read-only) from the saved venue record, same way as CITY NAME & CENTRE CODE. --%>
+                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" ReadOnly="true" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelEmail" runat="server" ControlToValidate="txtTelEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revTelEmail" runat="server" ControlToValidate="txtTelEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+            </td>
+        </tr>
+        <tr>
+            <td class="field-label">ALTERNATE EMAIL <span class="required">*</span></td>
+            <td>
+                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" placeholder="Alternate Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+            </td>
+        </tr>
+    </table>
+
+    <div class="form-section-header">5. NAME OF NIELIT REGIONAL CENTRE</div>
+    <table class="form-table">
+        <tr>
+            <td class="field-label">5. NAME OF NIELIT REGIONAL CENTRE <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtNielitRcNameComm" runat="server" MaxLength="250"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvNielitRcNameComm" runat="server" ControlToValidate="txtNielitRcNameComm" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
@@ -325,7 +385,7 @@
         </tr>
     </table>
 
-    <div class="form-section-header">5. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)</div>
+    <div class="form-section-header">6. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)</div>
     <table class="form-table">
         <tr>
             <td class="field-label">EXAM CENTER NAME <span class="required">*</span></td>   
@@ -403,15 +463,15 @@
         </tr>
     </table>
 
-    <div class="form-section-header">6. DETAILS OF VENUE WHERE THE EXAMINATION WOULD BE HELD (PERMANENT DETAILS)</div>
+    <div class="form-section-header">7. DETAILS OF VENUE WHERE THE EXAMINATION WOULD BE HELD (PERMANENT DETAILS)</div>
     <table class="form-table">
         <tr>
-            <td class="field-label same-as-row">SAME AS SECTION 5</td>
+            <td class="field-label same-as-row">SAME AS SECTION 6</td>
             <td class="same-as-row">
-                <%-- Ticking this copies ORGANIZATION NAME, ADDRESS, CITY, STATE, DISTRICT and PINCODE from section 5 into section 6 and makes them non-editable. --%>
+                <%-- Ticking this copies ORGANIZATION NAME, ADDRESS, CITY, STATE, DISTRICT and PINCODE from section 6 into section 7 and makes them non-editable. --%>
                 <asp:CheckBox ID="chkSameAsComm" runat="server" AutoPostBack="true" CausesValidation="false"
                     OnCheckedChanged="chkSameAsComm_CheckedChanged"
-                    Text=" Venue NAME AND ADDRESS IS THE SAME AS THE COMMUNICATION ADDRESS GIVEN IN SECTION 5 (COPY ALL DETAILS)" />
+                    Text=" Venue NAME AND ADDRESS IS THE SAME AS THE COMMUNICATION ADDRESS GIVEN IN SECTION 6 (COPY ALL DETAILS)" />
             </td>
         </tr>
         <tr>
@@ -469,56 +529,6 @@
                     <asp:RequiredFieldValidator ID="rfvVenuePincode" runat="server" ControlToValidate="txtVenuePincode" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RegularExpressionValidator ID="revVenuePincode" runat="server" ControlToValidate="txtVenuePincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 </div>
-            </td>
-        </tr>
-    </table>
-
-    <div class="form-section-header">7. TELEPHONE NUMBERS (WITH STD CODE)</div>
-    <table class="form-table">
-        <tr>
-            <td class="field-label">OFFICE (TELEPHONE NUMBER) <span class="required">*</span></td>
-            <td>
-                <asp:TextBox ID="txtTelOffice" runat="server" MaxLength="15" placeholder="Telephone Number" CssClass="field-icon icon-landline"
-                    onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelOffice" runat="server" ControlToValidate="txtTelOffice" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
-                <asp:RegularExpressionValidator ID="revPhTelOffice" runat="server" ControlToValidate="txtTelOffice" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">MOBILE <span class="required">*</span></td>
-            <td>
-                <%-- Prefilled (read-only) from the saved venue record, same way as CITY NAME & CENTRE CODE. --%>
-                <asp:TextBox ID="txtTelMobile" runat="server" MaxLength="10" ReadOnly="true" placeholder="10-digit Mobile Number" CssClass="field-icon icon-phone"
-                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelMobile" runat="server" ControlToValidate="txtTelMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTelMobile" runat="server" ControlToValidate="txtTelMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">ALTERNATE MOBILE <span class="required">*</span></td>
-            <td>
-                <asp:TextBox ID="txtTelAltMobile" runat="server" MaxLength="10" placeholder="10-digit Alternate Mobile" CssClass="field-icon icon-phone"
-                    onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelAltMobile" runat="server" ControlToValidate="txtTelAltMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTelAltMobile" runat="server" ControlToValidate="txtTelAltMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">EMAIL <span class="required">*</span></td>
-            <td>
-                <%-- Prefilled (read-only) from the saved venue record, same way as CITY NAME & CENTRE CODE. --%>
-                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" ReadOnly="true" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelEmail" runat="server" ControlToValidate="txtTelEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTelEmail" runat="server" ControlToValidate="txtTelEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">ALTERNATE EMAIL <span class="required">*</span></td>
-            <td>
-                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" placeholder="Alternate Email Address" CssClass="field-icon icon-email"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
     </table>
