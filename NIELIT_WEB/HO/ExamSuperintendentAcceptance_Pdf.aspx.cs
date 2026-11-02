@@ -129,31 +129,31 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         AddRow(doc, "CITY NAME", cityName, fontLabel, fontValue, lightGray);
         AddRow(doc, "CENTRE CODE", centreCode, fontLabel, fontValue, lightGray);
 
-        // ===== 1-3. ES DETAILS =====
-        AddBlueHeader(doc, "1 TO 3. EXAMINATION SUPERINTENDENT (ES) DETAILS", navy, fontSectionHeader);
+        // ===== 1. NIELIT REGIONAL CENTRE =====
+        AddBlueHeader(doc, "1. NAME OF NIELIT REGIONAL CENTRE", navy, fontSectionHeader);
+        AddRow(doc, "1. NAME OF NIELIT REGIONAL CENTRE", V(row, "nielit_rc_name_comm"), fontLabel, fontValue, lightGray);
+
+        // ===== 2-4. ES DETAILS =====
+        AddBlueHeader(doc, "2 TO 4. EXAMINATION SUPERINTENDENT (ES) DETAILS", navy, fontSectionHeader);
         // CHANGED: typed by the user (new column exam_superintendent_name); older saved forms fall back to the stored ES name
         string esNameShown = V(row, "exam_superintendent_name");
         if (esNameShown == "") esNameShown = V(row, "es_name");
-        AddRow(doc, "1. NAME OF EXAMINATION SUPERINTENDENT", esNameShown, fontLabel, fontValue, lightGray);
-        AddRow(doc, "2. DESIGNATION", V(row, "es_designation"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "2. NAME OF EXAMINATION SUPERINTENDENT", esNameShown, fontLabel, fontValue, lightGray);
+        AddRow(doc, "3. DESIGNATION", V(row, "es_designation"), fontLabel, fontValue, lightGray);
         string esIdName, esIdNo;
         SplitLast(V(row, "es_id_card_name"), out esIdName, out esIdNo);
-        AddRow(doc, "3. NAME OF IDENTITY CARD AND MOBILE NUMBER OF ES",
+        AddRow(doc, "4. NAME OF IDENTITY CARD AND MOBILE NUMBER OF ES",
             Lines(Tag("ID CARD NAME", esIdName), Tag("ID CARD NUMBER", esIdNo), Tag("MOBILE", V(row, "es_mobile"))),
             fontLabel, fontValue, lightGray);
 
-        // ===== 4. TELEPHONE =====
-        AddBlueHeader(doc, "4. TELEPHONE NUMBERS (WITH STD CODE)", navy, fontSectionHeader);
+        // ===== 5. TELEPHONE =====
+        AddBlueHeader(doc, "5. TELEPHONE NUMBERS (WITH STD CODE)", navy, fontSectionHeader);
         AddRow(doc, "OFFICE (TELEPHONE NUMBER)", V(row, "tel_office"), fontLabel, fontValue, lightGray);
         AddRow(doc, "MOBILE", V(row, "tel_mobile"), fontLabel, fontValue, lightGray);
         AddRow(doc, "ALTERNATE MOBILE", V(row, "tel_alt_mobile"), fontLabel, fontValue, lightGray);
         AddRow(doc, "WHATSAPP NUMBER", V(row, "tel_whatsapp"), fontLabel, fontValue, lightGray);
         AddRow(doc, "EMAIL", V(row, "tel_email"), fontLabel, fontValue, lightGray);
         AddRow(doc, "ALTERNATE EMAIL", V(row, "tel_alt_email"), fontLabel, fontValue, lightGray);
-
-        // ===== 5. NIELIT REGIONAL CENTRE =====
-        AddBlueHeader(doc, "5. NAME OF NIELIT REGIONAL CENTRE", navy, fontSectionHeader);
-        AddRow(doc, "5. NAME OF NIELIT REGIONAL CENTRE", V(row, "nielit_rc_name_comm"), fontLabel, fontValue, lightGray);
 
         // ===== 6. COMMUNICATION ADDRESS =====
         AddBlueHeader(doc, "6. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)", navy, fontSectionHeader);
@@ -167,6 +167,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             statusText += " (" + V(row, "venue_status_others_spec") + ")";
         AddRow(doc, "STATUS OF VENUE", statusText, fontLabel, fontValue, lightGray);
         AddGeo(doc, V(row, "comm_city"), V(row, "comm_state"), V(row, "comm_district"), V(row, "comm_pincode"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "DESIGNATION", V(row, "comm_designation"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "EMAIL ID", V(row, "comm_email"), fontLabel, fontValue, lightGray);
 
         // ===== 7. VENUE WHERE THE EXAMINATION WOULD BE HELD =====
         AddBlueHeader(doc, "7. DETAILS OF VENUE WHERE THE EXAMINATION WOULD BE HELD (PERMANENT DETAILS)", navy, fontSectionHeader);
@@ -175,6 +177,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         AddRow(doc, "ADDRESS LINE 2", V(row, "venue_address2"), fontLabel, fontValue, lightGray);
         AddRow(doc, "PERMANENT LAND MARK", V(row, "venue_landmark"), fontLabel, fontValue, lightGray);
         AddGeo(doc, V(row, "venue_city"), V(row, "venue_state"), V(row, "venue_district"), V(row, "venue_pincode"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "DESIGNATION", V(row, "venue_designation"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "EMAIL ID", V(row, "venue_email"), fontLabel, fontValue, lightGray);
 
         // ===== 8. DISTRICT MAGISTRATE =====
         AddBlueHeader(doc, "8. DETAILS OF DISTRICT MAGISTRATE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", navy, fontSectionHeader);
@@ -218,7 +222,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             "MUST BE OBTAINED FROM THE COMPETENT AUTHORITY OF THE ORGANIZATION / INSTITUTE WHERE EXAMINATION " +
             "WILL BE SCHEDULED. " +
             "IN THAT CASE, ADVANCE AMOUNT AND FINAL SETTLEMENT SHALL BE DONE WITH BANK DETAILS OF EXAM. " +
-            "SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED BELOW AT POINT 11. " +
+            "SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED AT POINT 11. " +
             "HOWEVER PAYMENT IN RESPECT OF CENTRE CHARGES WILL BE SETTLED IN FAVOR OF EXAM. CENTRE ACCOUNT ONLY " +
             "AND THEREFORE BANK DETAILS OF EXAM. CENTRE IS TO BE FURNISHED IN CLAIM FORM WHILE SUBMITTING THE " +
             "FINAL CLAIM AFTER CONDUCT OF THE EXAMINATION.", fontSmall));

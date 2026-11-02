@@ -78,6 +78,30 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         set { ViewState["EsNameFromVenue"] = value; }
     }
 
+    // Every email / phone / mobile / telephone box the user types has a "re-enter" box; both must match to be accepted.
+    // (ES mobile, mobile and email of point 5 are read-only values from the venue record, so they have no re-enter box.)
+    private Control[][] ConfirmPairs()
+    {
+        return new Control[][]
+        {
+            new Control[]{ txtTelOffice, txtTelOfficeConfirm },
+            new Control[]{ txtTelAltMobile, txtTelAltMobileConfirm },
+            new Control[]{ txtTelWhatsapp, txtTelWhatsappConfirm },
+            new Control[]{ txtTelAltEmail, txtTelAltEmailConfirm },
+            new Control[]{ txtCommEmail, txtCommEmailConfirm },
+            new Control[]{ txtVenueEmail, txtVenueEmailConfirm },
+            new Control[]{ txtDmContact, txtDmContactConfirm },
+            new Control[]{ txtDmEmail, txtDmEmailConfirm },
+            new Control[]{ txtPoliceContact, txtPoliceContactConfirm },
+            new Control[]{ txtPoliceEmail, txtPoliceEmailConfirm },
+            new Control[]{ txtLandlineNo, txtLandlineNoConfirm },
+            new Control[]{ txtTopMobile, txtTopMobileConfirm },
+            new Control[]{ txtTopEmail, txtTopEmailConfirm },
+            new Control[]{ txtAesMobile, txtAesMobileConfirm },
+            new Control[]{ txtAesEmail, txtAesEmailConfirm }
+        };
+    }
+
     // true when the RC has exactly ONE state (state is prefilled, shown in ONE read-only box, no dropdown)
     private bool SingleState
     {
@@ -224,7 +248,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         Control[] all = new Control[]
         {
-            txtEsName, txtEsDesignation, txtEsIdCardName, txtEsIdCardNumber, txtNielitRcNameComm,
+            txtEsName, txtEsDesignation, txtCommDesignation, txtCommEmail, txtVenueDesignation, txtVenueEmail, txtEsIdCardName, txtEsIdCardNumber, txtNielitRcNameComm,
             txtCommOrgName, txtCommAddress, txtCommAddress2, txtCommLandmark, txtCommCity, txtCommPincode, ddlVenueStatus, ddlCommState, ddlCommDistrict,
             chkSameAsComm,
             txtVenueOrgName, txtVenueAddress, txtVenueAddress2, txtVenueLandmark, txtVenueCity, txtVenuePincode, ddlVenueState, ddlVenueDistrict,
@@ -239,6 +263,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         };
         Dictionary<string, Control> d = new Dictionary<string, Control>();
         foreach (Control c in all) d[c.ID] = c;
+        foreach (Control[] pr in ConfirmPairs()) d[pr[1].ID] = pr[1];   // re-enter boxes are auto-saved too
         return d;
     }
 
@@ -303,6 +328,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
             // STATE / DISTRICT drop downs (stored procedures)
             BindAllStates();
+
+            // CHANGED: "Same as section 6" is ticked by default -> section 7 starts as a locked copy of section 6.
+            if (chkSameAsComm.Checked) SetVenueLock(true);
 
             // SECTION 14 – single capacity (no multi-day repeater)
             // Capacity fields start empty; prefilled from draft / last save in LoadPreviousData.
@@ -403,7 +431,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("es_id_card_name", EmptyToDbNull(CombineIdCardDetails(txtEsIdCardName.Text, txtEsIdCardNumber.Text)));
         add("es_mobile", EmptyToDbNull(txtEsMobile.Text));
 
-        // Point 5 (was 4)
+        // Point 1 (was 5)
         add("nielit_rc_name_comm", EmptyToDbNull(txtNielitRcNameComm.Text));
 
 
@@ -412,6 +440,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("comm_address1", EmptyToDbNull(txtCommAddress.Text));      // Address Line 1
         add("comm_address2", EmptyToDbNull(txtCommAddress2.Text));     // Address Line 2
         add("comm_landmark", EmptyToDbNull(txtCommLandmark.Text));
+        add("comm_designation", EmptyToDbNull(txtCommDesignation.Text));   // NEW
+        add("comm_email", EmptyToDbNull(txtCommEmail.Text));               // NEW
         add("venue_status", EmptyToDbNull(ddlVenueStatus.SelectedValue));
         add("comm_city", EmptyToDbNull(txtCommCity.Text));
         add("comm_state", EmptyToDbNull(SelText(ddlCommState)));
@@ -423,12 +453,14 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("venue_address1", EmptyToDbNull(txtVenueAddress.Text));    // Address Line 1
         add("venue_address2", EmptyToDbNull(txtVenueAddress2.Text));   // Address Line 2
         add("venue_landmark", EmptyToDbNull(txtVenueLandmark.Text));
+        add("venue_designation", EmptyToDbNull(txtVenueDesignation.Text)); // NEW
+        add("venue_email", EmptyToDbNull(txtVenueEmail.Text));             // NEW
         add("venue_city", EmptyToDbNull(txtVenueCity.Text));
         add("venue_state", EmptyToDbNull(SelText(ddlVenueState)));
         add("venue_district", EmptyToDbNull(SelText(ddlVenueDistrict)));
         add("venue_pincode", EmptyToDbNull(txtVenuePincode.Text));
 
-        // Point 4 (was 7)
+        // Point 5 (telephone)
         add("tel_office", EmptyToDbNull(txtTelOffice.Text));
         add("tel_mobile", EmptyToDbNull(txtTelMobile.Text));
         add("tel_alt_mobile", EmptyToDbNull(txtTelAltMobile.Text));
@@ -707,7 +739,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     private static readonly string[,] SavedMap = new string[,]
     {
         {"txtEsName","exam_superintendent_name"}, {"txtEsDesignation","es_designation"}, {"txtNielitRcNameComm","nielit_rc_name_comm"},
-        {"txtCommOrgName","comm_org_name"}, {"txtCommAddress","comm_address1"}, {"txtCommAddress2","comm_address2"}, {"txtCommLandmark","comm_landmark"},
+        {"txtCommOrgName","comm_org_name"}, {"txtCommAddress","comm_address1"}, {"txtCommAddress2","comm_address2"}, {"txtCommLandmark","comm_landmark"}, {"txtCommDesignation","comm_designation"}, {"txtCommEmail","comm_email"}, {"txtVenueDesignation","venue_designation"}, {"txtVenueEmail","venue_email"},
         {"ddlVenueStatus","venue_status"}, {"txtCommCity","comm_city"}, {"txtCommPincode","comm_pincode"},
         {"txtVenueOrgName","venue_org_name"}, {"txtVenueAddress","venue_address1"}, {"txtVenueAddress2","venue_address2"}, {"txtVenueLandmark","venue_landmark"},
         {"txtVenueCity","venue_city"}, {"txtVenuePincode","venue_pincode"},
@@ -767,7 +799,17 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         vals["chkUndertaking1"] = accepted ? "1" : "0";
         vals["chkUndertaking2"] = accepted ? "1" : "0";
 
+        // "Same as section 6" is ticked only when the saved section 7 is identical to the saved section 6
+        string[,] same = { {"comm_org_name","venue_org_name"}, {"comm_address1","venue_address1"}, {"comm_address2","venue_address2"},
+            {"comm_landmark","venue_landmark"}, {"comm_city","venue_city"}, {"comm_state","venue_state"}, {"comm_district","venue_district"},
+            {"comm_pincode","venue_pincode"}, {"comm_designation","venue_designation"}, {"comm_email","venue_email"} };
+        bool isSame = true;
+        for (int s = 0; s < same.GetLength(0); s++)
+            if (!string.Equals(Get(row, same[s, 0]), Get(row, same[s, 1]), StringComparison.OrdinalIgnoreCase)) { isSame = false; break; }
+        chkSameAsComm.Checked = isSame;
+
         ApplyValues(vals, false);
+        FillConfirmBoxes();   // a saved value was already confirmed once
 
         // 3) section 14 – single capacity (prefer max_capacity / fn_candidates; fall back to day_wise_capacity)
         string maxCap = Get(row, "max_capacity");
@@ -784,6 +826,12 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             }
         }
         ApplyCapacityToForm(maxCap, fnCap, anCap);
+    }
+
+    private void FillConfirmBoxes()
+    {
+        foreach (Control[] pr in ConfirmPairs())
+            ((TextBox)pr[1]).Text = ((TextBox)pr[0]).Text;
     }
 
     private void ApplyDraft(string json)
@@ -852,12 +900,14 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             }
         }
 
-        // "Same as section 5": section 6 is a copy of section 5 and is locked again
+        // "Same as section 6": section 7 is a copy of section 6 and is locked; when unticked it stays editable
         if (chkSameAsComm.Checked)
         {
             CopyCommToVenue();
             SetVenueLock(true);
         }
+        else
+            SetVenueLock(false);
     }
 
     private bool IsGeoDropDown(DropDownList d)
@@ -1081,7 +1131,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     #endregion
 
-    #region Section 6 - "Same as section 5"
+    #region Section 7 - "Same as section 6"
 
     protected void chkSameAsComm_CheckedChanged(object sender, EventArgs e)
     {
@@ -1104,6 +1154,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         txtVenueLandmark.Text = txtCommLandmark.Text;
         txtVenueCity.Text = txtCommCity.Text;
         txtVenuePincode.Text = txtCommPincode.Text;
+        txtVenueDesignation.Text = txtCommDesignation.Text;
+        txtVenueEmail.Text = txtCommEmail.Text;
+        txtVenueEmailConfirm.Text = txtCommEmailConfirm.Text;
 
         SelectByValue(ddlVenueState, ddlCommState.SelectedValue);
         BindDistricts(ddlVenueDistrict, ddlVenueState.SelectedValue);
@@ -1118,6 +1171,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         txtVenueLandmark.ReadOnly = locked;
         txtVenueCity.ReadOnly = locked;
         txtVenuePincode.ReadOnly = locked;
+        txtVenueDesignation.ReadOnly = locked;
+        txtVenueEmail.ReadOnly = locked;
+        txtVenueEmailConfirm.ReadOnly = locked;
         ddlVenueState.Enabled = !locked;
         ddlVenueDistrict.Enabled = !locked;
     }
@@ -1204,14 +1260,14 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtCityName, "City Name", 100);
         Req(req, txtCentreCode, "Centre Code", 5);
 
-        // Section 1 to 3
+        // Point 2 to 4 (ES details)
         Req(req, txtEsName, "Name of Examination Superintendent", 100);
         Req(req, txtEsDesignation, "Designation", 50);                         // max 50 characters (spaces counted)
         Req(req, txtEsIdCardName, "ES Identity Card Name", 50);
         Req(req, txtEsIdCardNumber, "ES Identity Card Number", 30);
         Req(req, txtEsMobile, "ES Mobile Number", 10);
 
-        // Section 4 (was 7)
+        // Point 5 (telephone)
         Req(req, txtTelOffice, "Office (Telephone Number)", 15);
         Req(req, txtTelMobile, "Mobile", 10);
         Req(req, txtTelAltMobile, "Alternate Mobile", 10);
@@ -1220,7 +1276,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtTelAltEmail, "Alternate Email", 150);
 
 
-        // Section 5 (was 4)
+        // Point 1 (NIELIT Regional Centre) - listed here, form shows it first
         Req(req, txtNielitRcNameComm, "Name of NIELIT Regional Centre/School/College/Institute", 250);
 
         // Section 6 (was 5)
@@ -1233,6 +1289,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, ddlCommState, "Section 6 State", 0);
         Req(req, ddlCommDistrict, "Section 6 District", 0);
         Req(req, txtCommPincode, "Section 6 Pincode", 6);
+        Req(req, txtCommDesignation, "Section 6 Designation", 100);
+        Req(req, txtCommEmail, "Section 6 Email ID", 150);
 
         // Section 7 (was 6)
         Req(req, txtVenueOrgName, "Section 7 Organization Name", 100);
@@ -1243,6 +1301,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, ddlVenueState, "Section 7 State", 0);
         Req(req, ddlVenueDistrict, "Section 7 District", 0);
         Req(req, txtVenuePincode, "Section 7 Pincode", 6);
+        Req(req, txtVenueDesignation, "Section 7 Designation", 100);
+        Req(req, txtVenueEmail, "Section 7 Email ID", 150);
 
         // Section 8
         Req(req, txtDmOfficeAddress, "Section 8 Address Line 1", 250);
@@ -1370,6 +1430,25 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         if (!IsValidPhone(txtTopMobile.Text))
             return "Post Office Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
+
+        // Email of section 6 / 7
+        if (!IsValidEmail(txtCommEmail.Text))
+            return "Section 6 Email ID must contain @ in the middle.";
+        if (!IsValidEmail(txtVenueEmail.Text))
+            return "Section 7 Email ID must contain @ in the middle.";
+
+        // NEW: every email / phone / mobile / telephone must be re-entered and both entries must match
+        string[] confirmLabels = { "Office Telephone", "Alternate Mobile", "WhatsApp Number", "Alternate Email", "Section 6 Email ID", "Section 7 Email ID",
+            "District Magistrate Contact Number", "District Magistrate Email", "Police Contact Number", "Police Email",
+            "Landline Number", "Post Office Contact Number", "Post Office Email", "AES Mobile", "AES Email" };
+        Control[][] cp = ConfirmPairs();
+        for (int q = 0; q < cp.Length; q++)
+        {
+            string first = ((TextBox)cp[q][0]).Text.Trim();
+            string again = ((TextBox)cp[q][1]).Text.Trim();
+            if (again == "") return confirmLabels[q] + ": please re-enter it in the confirm box.";
+            if (!string.Equals(first, again, StringComparison.Ordinal)) return confirmLabels[q] + ": the two entries do not match.";
+        }
 
         // 4. PAN Card - 10 characters in the format AAAAA9999A
         if (!Regex.IsMatch(txtBankPanNumber.Text.Trim(), "^[A-Z]{5}[0-9]{4}[A-Z]{1}$"))
@@ -1529,6 +1608,14 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         txtTelMobile.Text = DigitsOnly(txtTelMobile.Text, 10);
         txtTelAltMobile.Text = DigitsOnly(txtTelAltMobile.Text, 10);
         txtTelWhatsapp.Text = DigitsOnly(txtTelWhatsapp.Text, 10);
+        txtTelWhatsappConfirm.Text = DigitsOnly(txtTelWhatsappConfirm.Text, 10);
+        txtTelAltMobileConfirm.Text = DigitsOnly(txtTelAltMobileConfirm.Text, 10);
+        txtAesMobileConfirm.Text = DigitsOnly(txtAesMobileConfirm.Text, 10);
+        txtTelOfficeConfirm.Text = PhoneClean(txtTelOfficeConfirm.Text);
+        txtLandlineNoConfirm.Text = PhoneClean(txtLandlineNoConfirm.Text);
+        txtDmContactConfirm.Text = PhoneClean(txtDmContactConfirm.Text);
+        txtPoliceContactConfirm.Text = PhoneClean(txtPoliceContactConfirm.Text);
+        txtTopMobileConfirm.Text = PhoneClean(txtTopMobileConfirm.Text);
         txtAesMobile.Text = DigitsOnly(txtAesMobile.Text, 10);
         txtCommPincode.Text = DigitsOnly(txtCommPincode.Text, 6);
         txtVenuePincode.Text = DigitsOnly(txtVenuePincode.Text, 6);

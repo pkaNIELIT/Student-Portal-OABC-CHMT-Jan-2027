@@ -278,10 +278,21 @@
         </tr>
     </table>
 
-    <div class="form-section-header">1 TO 3. EXAMINATION SUPERINTENDENT (ES) DETAILS</div>
+    <div class="form-section-header">1. NAME OF NIELIT REGIONAL CENTRE</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">1. NAME OF EXAMINATION SUPERINTENDENT <span class="required">*</span></td>
+            <td class="field-label">1. NAME OF NIELIT REGIONAL CENTRE <span class="required">*</span></td>
+            <td>
+                <asp:TextBox ID="txtNielitRcNameComm" runat="server" MaxLength="250"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvNielitRcNameComm" runat="server" ControlToValidate="txtNielitRcNameComm" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+            </td>
+        </tr>
+    </table>
+
+    <div class="form-section-header">2 TO 4. EXAMINATION SUPERINTENDENT (ES) DETAILS</div>
+    <table class="form-table">
+        <tr>
+            <td class="field-label">2. NAME OF EXAMINATION SUPERINTENDENT <span class="required">*</span></td>
             <td>
                 <%-- CHANGED: typed by the user (no longer taken from the backend). Maximum 100 characters. Saved in Venue_ES_Acceptance.exam_superintendent_name --%>
                 <asp:TextBox ID="txtEsName" runat="server" MaxLength="100" placeholder="Name of Examination Superintendent"></asp:TextBox>
@@ -289,7 +300,7 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">2. DESIGNATION <span class="required">*</span></td>
+            <td class="field-label">3. DESIGNATION <span class="required">*</span></td>
             <td>
                 <%-- DESIGNATION: maximum 50 characters (spaces are counted). --%>
                 <asp:TextBox ID="txtEsDesignation" runat="server" MaxLength="50"></asp:TextBox>
@@ -297,7 +308,7 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">3. NAME OF IDENTITY CARD AND MOBILE NUMBER OF ES <span class="required">*</span></td>
+            <td class="field-label">4. NAME OF IDENTITY CARD AND MOBILE NUMBER OF ES <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtEsIdCardName" runat="server" MaxLength="50" placeholder="Type of ID Card like Aadhaar, PAN, etc."
                     CssClass="field-icon icon-id-card" OnTextChanged="txtEsIdCardName_TextChanged"></asp:TextBox>
@@ -314,7 +325,7 @@
         </tr>
     </table>
 
-    <div class="form-section-header">4. TELEPHONE NUMBERS (WITH STD CODE)</div>
+    <div class="form-section-header">5. TELEPHONE NUMBERS (WITH STD CODE)</div>
     <table class="form-table">
         <tr>
             <td class="field-label">OFFICE (TELEPHONE NUMBER) <span class="required">*</span></td>
@@ -324,6 +335,10 @@
                 <asp:RequiredFieldValidator ID="rfvTelOffice" runat="server" ControlToValidate="txtTelOffice" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
                 <asp:RegularExpressionValidator ID="revPhTelOffice" runat="server" ControlToValidate="txtTelOffice" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtTelOfficeConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-landline" onkeyup="keepPhone(this);" onchange="keepPhone(this);"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelOfficeConfirm" runat="server" ControlToValidate="txtTelOfficeConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpTelOfficeConfirm" runat="server" ControlToValidate="txtTelOfficeConfirm" ControlToCompare="txtTelOffice" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
@@ -343,6 +358,10 @@
                     onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTelAltMobile" runat="server" ControlToValidate="txtTelAltMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revTelAltMobile" runat="server" ControlToValidate="txtTelAltMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtTelAltMobileConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelAltMobileConfirm" runat="server" ControlToValidate="txtTelAltMobileConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpTelAltMobileConfirm" runat="server" ControlToValidate="txtTelAltMobileConfirm" ControlToCompare="txtTelAltMobile" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
@@ -353,6 +372,10 @@
                     onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTelWhatsapp" runat="server" ControlToValidate="txtTelWhatsapp" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revTelWhatsapp" runat="server" ControlToValidate="txtTelWhatsapp" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit WhatsApp number" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtTelWhatsappConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelWhatsappConfirm" runat="server" ControlToValidate="txtTelWhatsappConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpTelWhatsappConfirm" runat="server" ControlToValidate="txtTelWhatsappConfirm" ControlToCompare="txtTelWhatsapp" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
@@ -370,17 +393,10 @@
                 <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" placeholder="Alternate Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-            </td>
-        </tr>
-    </table>
-
-    <div class="form-section-header">5. NAME OF NIELIT REGIONAL CENTRE</div>
-    <table class="form-table">
-        <tr>
-            <td class="field-label">5. NAME OF NIELIT REGIONAL CENTRE <span class="required">*</span></td>
-            <td>
-                <asp:TextBox ID="txtNielitRcNameComm" runat="server" MaxLength="250"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvNielitRcNameComm" runat="server" ControlToValidate="txtNielitRcNameComm" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtTelAltEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelAltEmailConfirm" runat="server" ControlToValidate="txtTelAltEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpTelAltEmailConfirm" runat="server" ControlToValidate="txtTelAltEmailConfirm" ControlToCompare="txtTelAltEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
     </table>
@@ -424,6 +440,7 @@
             <td>
                 <asp:DropDownList ID="ddlVenueStatus" runat="server" OnSelectedIndexChanged="ddlVenueStatus_SelectedIndexChanged">
                     <asp:ListItem Text="-- Select --" Value=""></asp:ListItem>
+                    <asp:ListItem Text="NIELIT Regional Center" Value="NIELIT Regional Center"></asp:ListItem>
                     <asp:ListItem Text="Govt." Value="Govt."></asp:ListItem>
                     <asp:ListItem Text="Semi-Govt." Value="Semi-Govt."></asp:ListItem>
                     <asp:ListItem Text="Aided" Value="Aided"></asp:ListItem>
@@ -461,6 +478,25 @@
                 </div>
             </td>
         </tr>
+        <tr>
+            <td class="field-label">DESIGNATION <span class="required">*</span></td>
+            <td>
+                <asp:TextBox ID="txtCommDesignation" runat="server" MaxLength="100" placeholder="Designation"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvCommDesignation" runat="server" ControlToValidate="txtCommDesignation" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+            </td>
+        </tr>
+        <tr>
+            <td class="field-label">EMAIL ID <span class="required">*</span></td>
+            <td>
+                <asp:TextBox ID="txtCommEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvCommEmail" runat="server" ControlToValidate="txtCommEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revCommEmail" runat="server" ControlToValidate="txtCommEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtCommEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvCommEmailConfirm" runat="server" ControlToValidate="txtCommEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpCommEmailConfirm" runat="server" ControlToValidate="txtCommEmailConfirm" ControlToCompare="txtCommEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+            </td>
+        </tr>
     </table>
 
     <div class="form-section-header">7. DETAILS OF VENUE WHERE THE EXAMINATION WOULD BE HELD (PERMANENT DETAILS)</div>
@@ -468,8 +504,8 @@
         <tr>
             <td class="field-label same-as-row">SAME AS SECTION 6</td>
             <td class="same-as-row">
-                <%-- Ticking this copies ORGANIZATION NAME, ADDRESS, CITY, STATE, DISTRICT and PINCODE from section 6 into section 7 and makes them non-editable. --%>
-                <asp:CheckBox ID="chkSameAsComm" runat="server" AutoPostBack="true" CausesValidation="false"
+                <%-- CHANGED: ticked by default (section 7 = copy of section 6, locked). Untick it to edit section 7. Ticking this copies ORGANIZATION NAME, ADDRESS, CITY, STATE, DISTRICT and PINCODE from section 6 into section 7 and makes them non-editable. --%>
+                <asp:CheckBox ID="chkSameAsComm" runat="server" Checked="true" AutoPostBack="true" CausesValidation="false"
                     OnCheckedChanged="chkSameAsComm_CheckedChanged"
                     Text=" Venue NAME AND ADDRESS IS THE SAME AS THE COMMUNICATION ADDRESS GIVEN IN SECTION 6 (COPY ALL DETAILS)" />
             </td>
@@ -531,6 +567,25 @@
                 </div>
             </td>
         </tr>
+        <tr>
+            <td class="field-label">DESIGNATION <span class="required">*</span></td>
+            <td>
+                <asp:TextBox ID="txtVenueDesignation" runat="server" MaxLength="100" placeholder="Designation"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvVenueDesignation" runat="server" ControlToValidate="txtVenueDesignation" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+            </td>
+        </tr>
+        <tr>
+            <td class="field-label">EMAIL ID <span class="required">*</span></td>
+            <td>
+                <asp:TextBox ID="txtVenueEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvVenueEmail" runat="server" ControlToValidate="txtVenueEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revVenueEmail" runat="server" ControlToValidate="txtVenueEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtVenueEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvVenueEmailConfirm" runat="server" ControlToValidate="txtVenueEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpVenueEmailConfirm" runat="server" ControlToValidate="txtVenueEmailConfirm" ControlToCompare="txtVenueEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+            </td>
+        </tr>
     </table>
 
     <div class="form-section-header">8. DETAILS OF DISTRICT MAGISTRATE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS</div>
@@ -584,6 +639,10 @@
                 <asp:RequiredFieldValidator ID="rfvDmContact" runat="server" ControlToValidate="txtDmContact" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
                 <asp:RegularExpressionValidator ID="revPhDmContact" runat="server" ControlToValidate="txtDmContact" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtDmContactConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvDmContactConfirm" runat="server" ControlToValidate="txtDmContactConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpDmContactConfirm" runat="server" ControlToValidate="txtDmContactConfirm" ControlToCompare="txtDmContact" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
@@ -592,6 +651,10 @@
                 <asp:TextBox ID="txtDmEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvDmEmail" runat="server" ControlToValidate="txtDmEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revDmEmail" runat="server" ControlToValidate="txtDmEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtDmEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvDmEmailConfirm" runat="server" ControlToValidate="txtDmEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpDmEmailConfirm" runat="server" ControlToValidate="txtDmEmailConfirm" ControlToCompare="txtDmEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
     </table>
@@ -647,6 +710,10 @@
                 <asp:RequiredFieldValidator ID="rfvPoliceContact" runat="server" ControlToValidate="txtPoliceContact" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
                 <asp:RegularExpressionValidator ID="revPhPoliceContact" runat="server" ControlToValidate="txtPoliceContact" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtPoliceContactConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvPoliceContactConfirm" runat="server" ControlToValidate="txtPoliceContactConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpPoliceContactConfirm" runat="server" ControlToValidate="txtPoliceContactConfirm" ControlToCompare="txtPoliceContact" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
@@ -655,6 +722,10 @@
                 <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtPoliceEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvPoliceEmailConfirm" runat="server" ControlToValidate="txtPoliceEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpPoliceEmailConfirm" runat="server" ControlToValidate="txtPoliceEmailConfirm" ControlToCompare="txtPoliceEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
     </table>
@@ -676,6 +747,10 @@
                 <asp:RequiredFieldValidator ID="rfvLandlineNo" runat="server" ControlToValidate="txtLandlineNo" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
                 <asp:RegularExpressionValidator ID="revPhLandlineNo" runat="server" ControlToValidate="txtLandlineNo" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtLandlineNoConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-landline" onkeyup="keepPhone(this);" onchange="keepPhone(this);"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvLandlineNoConfirm" runat="server" ControlToValidate="txtLandlineNoConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpLandlineNoConfirm" runat="server" ControlToValidate="txtLandlineNoConfirm" ControlToCompare="txtLandlineNo" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
@@ -727,6 +802,10 @@
                 <asp:RequiredFieldValidator ID="rfvTopMobile" runat="server" ControlToValidate="txtTopMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <%-- CHANGED: telephone = up to 14 digits and ONE hyphen in between (hyphen optional). --%>
                 <asp:RegularExpressionValidator ID="revPhTopMobile" runat="server" ControlToValidate="txtTopMobile" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtTopMobileConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTopMobileConfirm" runat="server" ControlToValidate="txtTopMobileConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpTopMobileConfirm" runat="server" ControlToValidate="txtTopMobileConfirm" ControlToCompare="txtTopMobile" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
@@ -734,6 +813,10 @@
             <td>
                 <asp:TextBox ID="txtTopEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTopEmail" runat="server" ControlToValidate="txtTopEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtTopEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTopEmailConfirm" runat="server" ControlToValidate="txtTopEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpTopEmailConfirm" runat="server" ControlToValidate="txtTopEmailConfirm" ControlToCompare="txtTopEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
     </table>
@@ -748,7 +831,7 @@
             MUST BE OBTAINED FROM THE COMPETENT AUTHORITY OF THE ORGANIZATION / INSTITUTE WHERE EXAMINATION 
             WILL BE SCHEDULED.
             IN THAT CASE, ADVANCE AMOUNT AND FINAL SETTLEMENT SHALL BE DONE WITH BANK DETAILS OF EXAM. 
-            SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED BELOW AT POINT 11. HOWEVER PAYMENT IN 
+            SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED AT POINT 11. HOWEVER PAYMENT IN 
             RESPECT OF CENTRE CHARGES WILL BE SETTLED IN FAVOR OF EXAM. CENTRE ACCOUNT ONLY AND THEREFORE 
             BANK DETAILS OF EXAM. CENTRE IS TO BE FURNISHED IN CLAIM FORM WHILE SUBMITTING THE FINAL CLAIM 
             AFTER CONDUCT OF THE EXAMINATION.
@@ -841,6 +924,10 @@
                     onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvAesMobile" runat="server" ControlToValidate="txtAesMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revAesMobile" runat="server" ControlToValidate="txtAesMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtAesMobileConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesMobileConfirm" runat="server" ControlToValidate="txtAesMobileConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpAesMobileConfirm" runat="server" ControlToValidate="txtAesMobileConfirm" ControlToCompare="txtAesMobile" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
@@ -849,6 +936,10 @@
                 <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvAesEmail" runat="server" ControlToValidate="txtAesEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revAesEmail" runat="server" ControlToValidate="txtAesEmail" ValidationExpression="^(?=[^@\s]+@[^@\s]+$)(?=.*\.)[^\s.].*[^\s.]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtAesEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
+                    onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesEmailConfirm" runat="server" ControlToValidate="txtAesEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpAesEmailConfirm" runat="server" ControlToValidate="txtAesEmailConfirm" ControlToCompare="txtAesEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
@@ -967,7 +1058,7 @@
                 && document.getElementById('<%= chkUndertaking2.ClientID %>').checked;
         }
 
-        // Section 6 "Same as section 5": while the box is ticked, typing in section 5 is mirrored live into section 6.
+        // Section 7 "Same as section 6": while the box is ticked, typing in section 6 is mirrored live into section 7.
         // (The server copies the values again on submit, so the saved data is always in sync.)
         (function () {
             var chk = document.getElementById('<%= chkSameAsComm.ClientID %>');
@@ -977,7 +1068,10 @@
                 ['<%= txtCommAddress2.ClientID %>', '<%= txtVenueAddress2.ClientID %>'],
                 ['<%= txtCommLandmark.ClientID %>', '<%= txtVenueLandmark.ClientID %>'],   // CHANGED: landmark is mirrored too
                 ['<%= txtCommCity.ClientID %>', '<%= txtVenueCity.ClientID %>'],
-                ['<%= txtCommPincode.ClientID %>', '<%= txtVenuePincode.ClientID %>']
+                ['<%= txtCommPincode.ClientID %>', '<%= txtVenuePincode.ClientID %>'],
+                ['<%= txtCommDesignation.ClientID %>', '<%= txtVenueDesignation.ClientID %>'],
+                ['<%= txtCommEmail.ClientID %>', '<%= txtVenueEmail.ClientID %>'],
+                ['<%= txtCommEmailConfirm.ClientID %>', '<%= txtVenueEmailConfirm.ClientID %>']
             ];
             function hook(srcId, dstId) {
                 var src = document.getElementById(srcId), dst = document.getElementById(dstId);
