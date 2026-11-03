@@ -251,11 +251,7 @@
     <h4 style="text-align: center;">NIELIT O/A (IT) LEVEL &amp; CHMT - O LEVEL EXAMINATION</h4>
 
     <%-- Signed consent form: hidden until "Submit and Generate PDF" was clicked once; then Upload, or Replace + Download --%>
-    <uc:ConsentUploadPanel ID="ucConsentUpload" runat="server" />
 
-    <span id="autosaveStatus" class="autosave-status">Draft is saved automatically every 15 seconds.</span>
-    <asp:Label ID="lblMessage" runat="server" Font-Bold="true" ForeColor="Green"></asp:Label>
-    <asp:HiddenField ID="hdnVenueId" runat="server" />
     <%-- NOTE POINT 1: Every field of this form is MANDATORY, except SIGNATURE, NAME, PLACE and DATE of section 15. --%>
     <%-- CHANGED: CITY NAME and CENTRE CODE are now 2 SEPARATE read-only fields, both prefilled from the RC dashboard record. --%>
     <div class="form-section-header">CITY NAME &amp; CENTRE CODE</div>
@@ -391,7 +387,7 @@
         <tr>
             <td class="field-label">ALTERNATE EMAIL <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" placeholder="Alternate Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Alternate Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 <%-- NEW: Alternate Email must be different from Email (not case sensitive). Checked in the browser and again on the server. --%>
@@ -514,7 +510,7 @@
 <tr>
             <td class="field-label">EMAIL ID <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtCommEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:TextBox ID="txtCommEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommEmail" runat="server" ControlToValidate="txtCommEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revCommEmail" runat="server" ControlToValidate="txtCommEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 <asp:TextBox ID="txtCommEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
@@ -625,7 +621,7 @@
 <tr>
             <td class="field-label">EMAIL ID <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtVenueEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:TextBox ID="txtVenueEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvVenueEmail" runat="server" ControlToValidate="txtVenueEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revVenueEmail" runat="server" ControlToValidate="txtVenueEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 <asp:TextBox ID="txtVenueEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
@@ -696,7 +692,7 @@
         <tr>
             <td class="field-label">EMAIL ID <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtDmEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:TextBox ID="txtDmEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvDmEmail" runat="server" ControlToValidate="txtDmEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revDmEmail" runat="server" ControlToValidate="txtDmEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 <asp:TextBox ID="txtDmEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
@@ -767,7 +763,7 @@
         <tr>
             <td class="field-label">EMAIL ID <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 <asp:TextBox ID="txtPoliceEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
@@ -859,7 +855,7 @@
         <tr>
             <td class="field-label">EMAIL ID <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTopEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:TextBox ID="txtTopEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvTopEmail" runat="server" ControlToValidate="txtTopEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revTopEmail" runat="server" ControlToValidate="txtTopEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 <asp:TextBox ID="txtTopEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
@@ -982,7 +978,7 @@
         <tr>
             <td class="field-label">EMAIL <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvAesEmail" runat="server" ControlToValidate="txtAesEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revAesEmail" runat="server" ControlToValidate="txtAesEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 <asp:TextBox ID="txtAesEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email"
@@ -1143,6 +1139,38 @@
                 src.addEventListener('change', copy);
             }
             for (var i = 0; i < pairs.length; i++) hook(pairs[i][0], pairs[i][1]);
+        })();
+    </script>
+
+    <script type="text/javascript">
+        // EMAIL AUTOFILL RULE (all email fields):
+        //  - EMAIL / ALTERNATE EMAIL boxes: autocomplete="email" lets the user pick a saved email from the browser.
+        //  - "Re-enter" boxes: the user must type the email again. If the browser fills the box from a saved entry
+        //    (suggestion list / autofill), the value is removed again. Typing is untouched; paste/drop are already blocked.
+        (function () {
+            var confirmIds = [
+                '<%= txtTelAltEmailConfirm.ClientID %>',
+                '<%= txtCommEmailConfirm.ClientID %>',
+                '<%= txtVenueEmailConfirm.ClientID %>',
+                '<%= txtDmEmailConfirm.ClientID %>',
+                '<%= txtPoliceEmailConfirm.ClientID %>',
+                '<%= txtTopEmailConfirm.ClientID %>',
+                '<%= txtAesEmailConfirm.ClientID %>'
+            ];
+            function isFill(e) {
+                if (e.inputType === 'insertReplacementText') return true;                       // chosen from the suggestion list
+                return (typeof InputEvent !== 'undefined') && !(e instanceof InputEvent);        // browser autofill = plain 'input' event
+            }
+            function guard(el) {
+                el.setAttribute('autocomplete', 'off');
+                el.addEventListener('input', function (e) {
+                    if (isFill(e)) { el.value = ''; if (typeof updateFieldSymbol === 'function') updateFieldSymbol(el); }
+                });
+            }
+            for (var i = 0; i < confirmIds.length; i++) {
+                var el = document.getElementById(confirmIds[i]);
+                if (el) guard(el);
+            }
         })();
     </script>
 
