@@ -16,6 +16,20 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     // "PLEASE TICK BOTH UNDERTAKING POINTS MANUALLY." is added, to be ticked by hand after printing.
     private static readonly bool PrintUndertakingTicked = true;
 
+    // ---- PDF spacing (the whole form has to fit in 2 A4 pages) ----
+    // CellPad      : space inside every table cell (was 4)
+    // CellLeading  : line height as a multiple of the font size (iText default for a cell is 1.5; 1.15 = tight but readable)
+    // HeaderPad    : space inside the blue section headers (was 5)
+    // HeaderGap    : space above each blue section header (was 5)
+    private const float CellPad = 2f;
+    private const float CellLeading = 1.15f;
+    private const float HeaderPad = 2.5f;
+    private const float HeaderGap = 3f;
+    // Point 11 (NOTE): line height of the note text (was 1.4 = "a little more space between lines")
+    private const float NoteLeading = 1.6f;
+    // Point 15: space between the two undertaking points (was 4)
+    private const float UndertakingGap = 1.5f;
+
     protected void Page_Load(object sender, EventArgs e)
     {
         string idParam = Request.QueryString["id"];
@@ -91,7 +105,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         Response.Buffer = true;
         Response.ClearContent();
 
-        Document doc = new Document(PageSize.A4, 30, 30, 35, 30);
+        Document doc = new Document(PageSize.A4, 30, 30, 28, 25);
         PdfWriter.GetInstance(doc, Response.OutputStream);
         doc.Open();
 
@@ -119,7 +133,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
         Paragraph pSubtitle = new Paragraph("NIELIT O/A (IT) LEVEL & CHMT - O LEVEL EXAMINATION", fontSubtitle);
         pSubtitle.Alignment = Element.ALIGN_CENTER;
-        pSubtitle.SpacingAfter = 8;
+        pSubtitle.SpacingAfter = 5;
         doc.Add(pSubtitle);
 
         // ===== CITY NAME & CENTRE CODE (2 separate fields on the form; stored together as "CITY - CODE") =====
@@ -167,7 +181,9 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             statusText += " (" + V(row, "venue_status_others_spec") + ")";
         AddRow(doc, "STATUS OF VENUE", statusText, fontLabel, fontValue, lightGray);
         AddGeo(doc, V(row, "comm_city"), V(row, "comm_state"), V(row, "comm_district"), V(row, "comm_pincode"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "NAME OF EXAMINATION SUPERINTENDENT (ES)", V(row, "comm_es_name"), fontLabel, fontValue, lightGray);
         AddRow(doc, "DESIGNATION", V(row, "comm_designation"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "PHONE", V(row, "comm_phone"), fontLabel, fontValue, lightGray);
         AddRow(doc, "EMAIL ID", V(row, "comm_email"), fontLabel, fontValue, lightGray);
 
         // ===== 7. VENUE WHERE THE EXAMINATION WOULD BE HELD =====
@@ -177,7 +193,9 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         AddRow(doc, "ADDRESS LINE 2", V(row, "venue_address2"), fontLabel, fontValue, lightGray);
         AddRow(doc, "PERMANENT LAND MARK", V(row, "venue_landmark"), fontLabel, fontValue, lightGray);
         AddGeo(doc, V(row, "venue_city"), V(row, "venue_state"), V(row, "venue_district"), V(row, "venue_pincode"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "NAME OF EXAMINATION SUPERINTENDENT (ES)", V(row, "venue_es_name"), fontLabel, fontValue, lightGray);
         AddRow(doc, "DESIGNATION", V(row, "venue_designation"), fontLabel, fontValue, lightGray);
+        AddRow(doc, "PHONE", V(row, "venue_phone"), fontLabel, fontValue, lightGray);
         AddRow(doc, "EMAIL ID", V(row, "venue_email"), fontLabel, fontValue, lightGray);
 
         // ===== 8. DISTRICT MAGISTRATE =====
@@ -222,13 +240,13 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             "MUST BE OBTAINED FROM THE COMPETENT AUTHORITY OF THE ORGANIZATION / INSTITUTE WHERE EXAMINATION " +
             "WILL BE SCHEDULED. " +
             "IN THAT CASE, ADVANCE AMOUNT AND FINAL SETTLEMENT SHALL BE DONE WITH BANK DETAILS OF EXAM. " +
-            "SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED AT POINT 11. " +
+            "SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED AT POINT 12. " +
             "HOWEVER PAYMENT IN RESPECT OF CENTRE CHARGES WILL BE SETTLED IN FAVOR OF EXAM. CENTRE ACCOUNT ONLY " +
             "AND THEREFORE BANK DETAILS OF EXAM. CENTRE IS TO BE FURNISHED IN CLAIM FORM WHILE SUBMITTING THE " +
             "FINAL CLAIM AFTER CONDUCT OF THE EXAMINATION.", fontSmall));
-        nFull.SetLeading(0f, 1.4f);
+        nFull.SetLeading(0f, NoteLeading);
         cellNote.AddElement(nFull);
-        cellNote.Padding = 8;
+        cellNote.Padding = 6;
         cellNote.BackgroundColor = noteBg;
         tblNote.AddCell(cellNote);
         doc.Add(tblNote);
@@ -304,10 +322,11 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     {
         PdfPTable tbl = new PdfPTable(1);
         tbl.WidthPercentage = 100;
-        tbl.SpacingBefore = 5;
+        tbl.SpacingBefore = HeaderGap;
         PdfPCell cell = new PdfPCell(new Phrase(text, font));
+        cell.SetLeading(0f, CellLeading);
         cell.BackgroundColor = bg;
-        cell.Padding = 5;
+        cell.Padding = HeaderPad;
         cell.Border = Rectangle.BOX;
         tbl.AddCell(cell);
         doc.Add(tbl);
@@ -318,15 +337,17 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     {
         PdfPTable tbl = new PdfPTable(2);
         tbl.WidthPercentage = 100;
-        tbl.SetWidths(new float[] { 35, 65 });
+        tbl.SetWidths(new float[] { 38, 62 });     // 38% label column: long labels (e.g. NAME OF EXAMINATION SUPERINTENDENT (ES)) wrap less
 
         PdfPCell cL = new PdfPCell(new Phrase(label, fontLabel));
+        cL.SetLeading(0f, CellLeading);
         cL.BackgroundColor = gray;
-        cL.Padding = 4;
+        cL.Padding = CellPad;
         tbl.AddCell(cL);
 
         PdfPCell cV = new PdfPCell(new Phrase(value ?? "", fontValue));
-        cV.Padding = 4;
+        cV.SetLeading(0f, CellLeading);
+        cV.Padding = CellPad;
         tbl.AddCell(cV);
 
         doc.Add(tbl);
@@ -355,7 +376,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     private PdfPCell Cell(string text, Font font, bool isLabel, BaseColor gray)
     {
         PdfPCell c = new PdfPCell(new Phrase(text ?? "", font));
-        c.Padding = 4;
+        c.SetLeading(0f, CellLeading);
+        c.Padding = CellPad;
         if (isLabel) c.BackgroundColor = gray;
         return c;
     }
@@ -378,7 +400,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         foreach (string h in heads)
         {
             PdfPCell ch = new PdfPCell(new Phrase(h, fontLabel));
-            ch.BackgroundColor = bg; ch.Padding = 4;
+            ch.SetLeading(0f, CellLeading);
+            ch.BackgroundColor = bg; ch.Padding = CellPad;
             ch.HorizontalAlignment = Element.ALIGN_CENTER;
             tbl.AddCell(ch);
         }
@@ -387,7 +410,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         foreach (string v in vals)
         {
             PdfPCell c = new PdfPCell(new Phrase(v, fontValue));
-            c.Padding = 5; c.HorizontalAlignment = Element.ALIGN_CENTER;
+            c.SetLeading(0f, CellLeading);
+            c.Padding = CellPad; c.HorizontalAlignment = Element.ALIGN_CENTER;
             tbl.AddCell(c);
         }
 
@@ -432,11 +456,15 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
         PdfPCell cBox = new PdfPCell(new Phrase(" ", font));
         cBox.Border = Rectangle.NO_BORDER;
+        cBox.SetLeading(0f, CellLeading);
+        cBox.Padding = 2f;
         cBox.CellEvent = new CheckBoxEvent(ticked);
         t.AddCell(cBox);
 
         PdfPCell cText = new PdfPCell(new Phrase(text, font));
+        cText.SetLeading(0f, CellLeading);
         cText.Border = Rectangle.NO_BORDER;
+        cText.Padding = 2f;
         cText.HorizontalAlignment = Element.ALIGN_JUSTIFIED;
         t.AddCell(cText);
         return t;
@@ -451,11 +479,11 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         PdfPTable tbl = new PdfPTable(1);
         tbl.WidthPercentage = 100;
         PdfPCell cell = new PdfPCell();
-        cell.Padding = 6;
+        cell.Padding = 4;
         cell.BorderColor = BaseColor.BLACK;
 
         PdfPTable pt1 = UndertakingPoint("I DO NOT HAVE ANY PERSONAL INTEREST IN ANY INSTITUTE(S) OR STUDENT(S) CONNECTED WITH NIELIT EXAMINATIONS TO BE HELD IN THE CURRENT EXAMINATION CYCLE. IN THE EVENT OF HAVING ANY PERSONAL INTEREST, IN ANY INSTITUTE(S) OR STUDENT(S), CONNECTED WITH THE EXAMINATION, I SHALL INFORM NIELIT AND FORTHWITH NOT SERVE WITH THE SAID EXAMINATION.", fontBody, ticked);
-        pt1.SpacingAfter = 4f;
+        pt1.SpacingAfter = UndertakingGap;
         cell.AddElement(pt1);
 
         PdfPTable pt2 = UndertakingPoint("IN CASE, ANY EVENT OF UNFAIR MEANS AS INDICATED IN THE SOP FOR THE CONDUCT OF THEORY EXAMINATIONS TOOK PLACE AT MY INSTITUTE, THE PENALTIES AS MENTIONED IN THE SOP MAY BE IMPOSED ON THE INSTITUTE. ALSO, IF ANY STAFF OF EXAMINATION CENTRE IS FOUND INDULGED IN MALPRACTICES/IRREGULARITIES AT EXAMINATION CENTRE DIRECTLY/INDIRECTLY DURING EXAMINATION, I UNDERTAKE THAT I SHALL REFUND THE ENTIRE ADVANCE AMOUNT AND ACCEPT THE PENALTY AS DECIDED BY NIELIT WITHOUT FAIL. NIELIT SHALL HAVE FULL RIGHT TO INITIATE ACTION AS DEEMED FIT UNDER LAW OF LAND.", fontBody, ticked);
@@ -479,7 +507,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         PdfPTable tblSign = new PdfPTable(2);
         tblSign.WidthPercentage = 100;
         tblSign.SetWidths(new float[] { 25, 75 });
-        tblSign.SpacingBefore = 4;
+        tblSign.SpacingBefore = 3;
         tblSign.KeepTogether = true;      // the 4 boxes are never split over two pages
 
         string[] labels = { "SIGNATURE", "NAME", "PLACE", "DATE" };
@@ -490,13 +518,13 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         {
             PdfPCell cL = new PdfPCell(new Phrase(labels[i], fontLabel));
             cL.BackgroundColor = gray;
-            cL.Padding = 4;
+            cL.Padding = CellPad;
             cL.MinimumHeight = heights[i];
             cL.VerticalAlignment = Element.ALIGN_MIDDLE;
             tblSign.AddCell(cL);
 
             PdfPCell cV = new PdfPCell(new Phrase(values[i], fontValue));
-            cV.Padding = 4;
+            cV.Padding = CellPad;
             cV.MinimumHeight = heights[i];
             cV.VerticalAlignment = Element.ALIGN_MIDDLE;
             tblSign.AddCell(cV);
@@ -506,7 +534,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
         Paragraph pNote = new Paragraph("NOTE: It is Mandatory to fill each column of Acceptance Proforma.",
             new Font(Font.FontFamily.HELVETICA, 8, Font.BOLD));
-        pNote.SpacingBefore = 4;
+        pNote.SpacingBefore = 3;
         doc.Add(pNote);
     }
 }
