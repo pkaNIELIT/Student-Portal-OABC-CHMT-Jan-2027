@@ -37,7 +37,8 @@
                 vertical-align: top;
                 word-wrap: break-word;
                 overflow-wrap: break-word;
-            }
+            margin-left: 40px;
+        }
 
         .field-label {
             font-weight: bold;
