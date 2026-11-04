@@ -23,11 +23,13 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     // ---------------------------------------------------------------------------------------------
     // NEW: AUTO SAVE + PREFILL SETTINGS
     // ---------------------------------------------------------------------------------------------
+    private const string SubmitText = "Submit & Generate PDF";
+    private const string ReSubmitText = "Re-Submit & Generate PDF";
     private const int AutoSaveSeconds = 15;                       // draft is saved every 15 seconds (allowed range 10-20)
     private const string AcceptancePkColumn = "ID";                // primary key column of dbo.Venue_ES_Acceptance (table column is ID; the stored procedure aliases it as acceptance_id)
 
     // ---------------------------------------------------------------------------------------------
-    // SECTION 14 – single venue capacity (matches the ASPX table and the PDF).
+    // SECTION 13 – single venue capacity (matches the ASPX table and the PDF).
     // FN and AN are mirrored from Maximum Capacity (client + server).
     // ---------------------------------------------------------------------------------------------
     private const int MinDays = 1;
@@ -79,29 +81,46 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     }
 
     // Every email / phone / mobile / telephone box the user types has a "re-enter" box; both must match to be accepted.
-    // (ES mobile, mobile and email of point 5 are read-only values from the venue record, so they have no re-enter box.)
-    // Section 6 / 7 phone and email are prefilled from the venue record AND editable, so they keep their re-enter box (it is prefilled too).
+    // (ES mobile and ES email of section 4 are read-only values from the venue record, so they have no re-enter box.)
+    // Section 6 / 7 contact number and email are prefilled from the venue record AND editable, so they keep their re-enter box (prefilled too).
+    // ConfirmPairs() and ConfirmLabels() MUST stay in the same order.
     private Control[][] ConfirmPairs()
     {
         return new Control[][]
         {
-            new Control[]{ txtTelOffice, txtTelOfficeConfirm },
-            new Control[]{ txtTelAltMobile, txtTelAltMobileConfirm },
-            new Control[]{ txtTelWhatsapp, txtTelWhatsappConfirm },
-            new Control[]{ txtTelAltEmail, txtTelAltEmailConfirm },
-            new Control[]{ txtCommEmail, txtCommEmailConfirm },
-            new Control[]{ txtVenueEmail, txtVenueEmailConfirm },
-            new Control[]{ txtDmContact, txtDmContactConfirm },
-            new Control[]{ txtDmEmail, txtDmEmailConfirm },
-            new Control[]{ txtPoliceContact, txtPoliceContactConfirm },
-            new Control[]{ txtPoliceEmail, txtPoliceEmailConfirm },
-            new Control[]{ txtLandlineNo, txtLandlineNoConfirm },
-            new Control[]{ txtTopMobile, txtTopMobileConfirm },
-            new Control[]{ txtTopEmail, txtTopEmailConfirm },
-            new Control[]{ txtAesMobile, txtAesMobileConfirm },
-            new Control[]{ txtAesEmail, txtAesEmailConfirm },
-            new Control[]{ txtCommPhone, txtCommPhoneConfirm },     // NEW (section 6 phone)
-            new Control[]{ txtVenuePhone, txtVenuePhoneConfirm }    // NEW (section 7 phone)
+            new Control[]{ txtTelAltMobile, txtTelAltMobileConfirm },       // 4.5
+            new Control[]{ txtTelWhatsapp, txtTelWhatsappConfirm },         // 4.6
+            new Control[]{ txtTelAltEmail, txtTelAltEmailConfirm },         // 4.8
+            new Control[]{ txtAesMobile, txtAesMobileConfirm },             // 5.4
+            new Control[]{ txtAesAltMobile, txtAesAltMobileConfirm },       // 5.5  NEW
+            new Control[]{ txtAesWhatsapp, txtAesWhatsappConfirm },         // 5.6  NEW
+            new Control[]{ txtAesEmail, txtAesEmailConfirm },               // 5.7
+            new Control[]{ txtAesAltEmail, txtAesAltEmailConfirm },         // 5.8  NEW
+            new Control[]{ txtCommPhone, txtCommPhoneConfirm },             // 6.4
+            new Control[]{ txtCommEmail, txtCommEmailConfirm },             // 6.5
+            new Control[]{ txtVenuePhone, txtVenuePhoneConfirm },           // 7.4
+            new Control[]{ txtVenueEmail, txtVenueEmailConfirm },           // 7.5
+            new Control[]{ txtDmContact, txtDmContactConfirm },             // 8.2
+            new Control[]{ txtDmEmail, txtDmEmailConfirm },                 // 8.3
+            new Control[]{ txtPoliceContact, txtPoliceContactConfirm },     // 9.2
+            new Control[]{ txtPoliceEmail, txtPoliceEmailConfirm },         // 9.3
+            new Control[]{ txtTopMobile, txtTopMobileConfirm },             // 10.3
+            new Control[]{ txtLandlineNo, txtLandlineNoConfirm },           // 10.4
+            new Control[]{ txtTopEmail, txtTopEmailConfirm }                // 10.5
+        };
+    }
+
+    private string[] ConfirmLabels()
+    {
+        return new string[]
+        {
+            "4.5 Alternate Mobile of ES", "4.6 WhatsApp Number of ES", "4.8 Alternate Email of ES",
+            "5.4 Mobile of AES", "5.5 Alternate Mobile of AES", "5.6 WhatsApp Number of AES", "5.7 Email of AES", "5.8 Alternate Email of AES",
+            "6.4 Contact Number", "6.5 Email ID",
+            "7.4 Contact Number", "7.5 Email ID",
+            "8.2 District Magistrate Contact Number", "8.3 District Magistrate Email ID",
+            "9.2 Police Station Contact Number", "9.3 Police Station Email ID",
+            "10.3 Post Office Contact Number", "10.4 Telephone No. (Landline)", "10.5 Post Office Email ID"
         };
     }
 
@@ -158,7 +177,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                     {
                         foreach (KeyValuePair<string, string> kv in p.f)
                         {
-                            if (clean.f.Count >= 150) break;
+                            if (clean.f.Count >= 300) break;
                             if (kv.Key == null || !Regex.IsMatch(kv.Key, "^[A-Za-z0-9_]{1,40}$")) continue;
                             string v = kv.Value ?? "";
                             if (v.Length > 1000) v = v.Substring(0, 1000);
@@ -251,16 +270,27 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         Control[] all = new Control[]
         {
-            txtEsName, txtEsDesignation, txtCommEsName, txtCommPhone, txtVenueEsName, txtVenuePhone, txtCommDesignation, txtCommEmail, txtVenueDesignation, txtVenueEmail, txtEsIdCardName, txtEsIdCardNumber, txtNielitRcNameComm,
-            txtCommOrgName, txtCommAddress, txtCommAddress2, txtCommLandmark, txtCommCity, txtCommPincode, ddlVenueStatus, ddlCommState, ddlCommDistrict,
+            // 3, 4
+            txtNielitRcNameComm,
+            txtEsName, txtEsDesignation, txtEsIdCardName, txtEsIdCardNumber, txtTelAltMobile, txtTelWhatsapp, txtTelAltEmail,
+            // 5 AES
+            txtAesName, txtAesDesignation, txtAesIdCardName, txtAesIdCardNumber, txtAesMobile, txtAesAltMobile, txtAesWhatsapp, txtAesEmail, txtAesAltEmail,
+            // 6 dispatch address
+            txtCommEsName, txtCommDesignation, txtCommOrgName, txtCommPhone, txtCommEmail, txtCommAddress, txtCommAddress2, txtCommLandmark,
+            ddlVenueStatus, txtCommCity, txtCommPincode, ddlCommState, ddlCommDistrict,
+            // 7 venue
             chkSameAsComm,
-            txtVenueOrgName, txtVenueAddress, txtVenueAddress2, txtVenueLandmark, txtVenueCity, txtVenuePincode, ddlVenueState, ddlVenueDistrict,
-            txtTelOffice, txtTelAltMobile, txtTelWhatsapp, txtTelAltEmail,
-            txtDmOfficeAddress, txtDmAddress2, txtDmCity, txtDmPincode, txtDmContact, txtDmEmail, ddlDmState, ddlDmDistrict,
-            txtPoliceAddress, txtPoliceAddress2, txtPoliceCity, txtPolicePincode, txtPoliceContact, txtPoliceEmail, ddlPoliceState, ddlPoliceDistrict,
-            txtPostOfficeBooking, txtLandlineNo, txtTopAddress, txtTopAddress2, txtTopCity, txtTopPincode, txtTopMobile, txtTopEmail, ddlTopState, ddlTopDistrict,
+            txtVenueEsName, txtVenueDesignation, txtVenueOrgName, txtVenuePhone, txtVenueEmail, txtVenueAddress, txtVenueAddress2, txtVenueLandmark,
+            txtVenueCity, txtVenuePincode, ddlVenueState, ddlVenueDistrict,
+            // 8 district magistrate
+            txtDmName, txtDmContact, txtDmEmail, txtDmOfficeAddress, txtDmAddress2, txtDmCity, txtDmPincode, ddlDmState, ddlDmDistrict,
+            // 9 police station
+            txtPoliceName, txtPoliceContact, txtPoliceEmail, txtPoliceAddress, txtPoliceAddress2, txtPoliceCity, txtPolicePincode, ddlPoliceState, ddlPoliceDistrict,
+            // 10 post office
+            txtTopName, txtPostOfficeBooking, txtTopMobile, txtLandlineNo, txtTopEmail, txtTopAddress, txtTopAddress2, txtTopCity, txtTopPincode, ddlTopState, ddlTopDistrict,
+            // 12 bank
             txtBankAcHolderName, txtBankPanNumber, ddlAccountType, txtBankAccountNumber, txtBankName, txtBankBranchName, txtBankIfscCode,
-            txtAesName, txtAesDesignation, txtAesMobile, txtAesEmail, txtAesIdCardName, txtAesIdCardNumber,
+            // 13, 14
             txtMaxCapacity, txtFnCandidates, txtAnCandidates,
             chkUndertaking1, chkUndertaking2, txtUndertakingName, txtUndertakingPlace, txtUndertakingDate
         };
@@ -348,6 +378,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             // fields existed) is filled again from the venue record; point 1 always shows the Regional Centre of the venue.
             PrefillFromVenueRecord();
             if (chkSameAsComm.Checked) { CopyCommToVenue(); SetVenueLock(true); }
+
+            // NEW: first time = "Submit & Generate PDF"; once the form was submitted (any time) = "Re-Submit & Generate PDF".
+            btnSubmit.Text = HasSubmittedBefore(venueId) ? ReSubmitText : SubmitText;
         }
 
         // The consent-PDF box needs the venue on EVERY request (it hides itself until the first submit).
@@ -394,7 +427,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         if (saved != null && savedId > 0 && IsSameAsSaved(values, saved))
         {
-            FinishAndRedirect(venueId, savedId, true);
+            FinishAndShowPdf(venueId, savedId, true);
             return;
         }
 
@@ -402,24 +435,60 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         int newId = InsertAcceptance(values);
 
         if (newId > 0)
-            FinishAndRedirect(venueId, newId, false);
+            FinishAndShowPdf(venueId, newId, false);
         else
             ShowError("Something went wrong while saving. Please try again.");
     }
 
-    private void FinishAndRedirect(int venueId, int acceptanceId, bool unchanged)
+    // true when this venue has at least one submitted form (the button then reads "Re-Submit & Generate PDF")
+    private bool HasSubmittedBefore(int venueId)
+    {
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand("SELECT COUNT(1) FROM dbo.Venue_ES_Acceptance WHERE venue_id = @v", conn))
+            {
+                cmd.Parameters.AddWithValue("@v", venueId);
+                conn.Open();
+                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance HasSubmittedBefore: " + ex.Message);
+            return false;
+        }
+    }
+
+    // CHANGED: no more redirect to the next page. The generated PDF (ExamSuperintendentAcceptance_Pdf.aspx) is shown on THIS page,
+    // below the Re-Submit & Generate PDF / Clear Form buttons.
+    private void FinishAndShowPdf(int venueId, int acceptanceId, bool unchanged)
     {
         // Remember that Submit was clicked: from now on the upload box is shown for this venue.
         ConsentUploadPanel.RecordSubmit(venueId, acceptanceId);
+        ucConsentUpload.VenueId = venueId;
 
         // The submitted data is now the saved version, the auto-saved draft is no longer needed.
         DeleteDraft(venueId);
 
-        // The next page starts the PDF download (mode=download, as before) and shows the upload box.
-        string venueToken = EncryptDecrypt.EncryptString(venueId.ToString());
-        Response.Redirect("~/HO/ConsentUpload.aspx?v=" + HttpUtility.UrlEncode(venueToken) +
-                          "&id=" + acceptanceId + "&dl=1" + (unchanged ? "&same=1" : ""), false);
-        Context.ApplicationInstance.CompleteRequest();
+        btnSubmit.Text = ReSubmitText;
+
+        string baseUrl = ResolveUrl("~/HO/ExamSuperintendentAcceptance_Pdf.aspx") + "?id=" + acceptanceId;
+        string stamp = DateTime.Now.Ticks.ToString();                       // stops the browser showing an older PDF from its cache
+        ifPdf.Attributes["src"] = baseUrl + "&mode=view&t=" + stamp;
+        lnkPdfOpen.NavigateUrl = baseUrl + "&mode=view&t=" + stamp;
+        lnkPdfDownload.NavigateUrl = baseUrl + "&mode=download&t=" + stamp;
+        pnlPdf.Visible = true;
+
+        lblMessage.ForeColor = Color.Green;
+        lblMessage.Text = unchanged
+            ? "Nothing was changed, so the same PDF is shown again below."
+            : "Your form has been saved. The generated PDF is shown below.";
+
+        ClientScript.RegisterStartupScript(GetType(), "scrollToPdf",
+            "(function(){var p=document.getElementById('" + pnlPdf.ClientID + "');" +
+            "var go=function(){setTimeout(function(){if(p&&p.scrollIntoView){p.scrollIntoView();}},80);};" +
+            "if(document.readyState==='complete'){go();}else{window.addEventListener('load',go);}})();", true);
     }
 
     // Every value sent to USP_InsertExamSuperintendentAcceptance (parameter name WITHOUT '@' -> value).
@@ -433,89 +502,99 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         add("venue_id", venueId);
 
-        // City & ES details (CITY NAME and CENTRE CODE are 2 boxes; the column stores "CITY - CODE")
+        // Sections 1-2 (CITY NAME and CENTRE CODE are 2 boxes; the column stores "CITY - CODE")
         add("city_name_centre_code", (txtCityName.Text.Trim() + " - " + txtCentreCode.Text.Trim()).ToUpperInvariant());
         add("rc_name", EmptyToDbNull(RcNameFromVenue));
-        add("exam_superintendent_name", txtEsName.Text.Trim());   // NEW: typed by the user (max 100)
-        add("es_name", EmptyToDbNull(EsNameFromVenue));
-        add("es_designation", txtEsDesignation.Text.Trim());
-        add("es_id_card_name", EmptyToDbNull(CombineIdCardDetails(txtEsIdCardName.Text, txtEsIdCardNumber.Text)));
-        add("es_mobile", EmptyToDbNull(txtEsMobile.Text));
 
-        // Point 1 (was 5)
-        add("nielit_rc_name_comm", EmptyToDbNull(txtNielitRcNameComm.Text));
+        // Section 3
+        add("nielit_rc_name", EmptyToDbNull(txtNielitRcNameComm.Text));
 
+        // Section 4 - ES details
+        add("es_master_name", EmptyToDbNull(EsNameFromVenue));        // name stored in the venue record (not shown on the form)
+        add("es_name", txtEsName.Text.Trim());                         // 4.1 typed by the user (max 100)
+        add("es_designation", txtEsDesignation.Text.Trim());           // 4.2
+        add("es_id_card_name_number", EmptyToDbNull(CombineIdCardDetails(txtEsIdCardName.Text, txtEsIdCardNumber.Text)));   // 4.3
+        add("es_mobile", EmptyToDbNull(txtTelMobile.Text));            // 4.4
+        add("es_alt_mobile", EmptyToDbNull(txtTelAltMobile.Text));     // 4.5
+        add("es_whatsapp", EmptyToDbNull(txtTelWhatsapp.Text));        // 4.6
+        add("es_email", EmptyToDbNull(txtTelEmail.Text));              // 4.7
+        add("es_alt_email", EmptyToDbNull(txtTelAltEmail.Text));       // 4.8
 
-        // Point 6 (was 5)
-        add("comm_org_name", EmptyToDbNull(txtCommOrgName.Text));
-        add("comm_address1", EmptyToDbNull(txtCommAddress.Text));      // Address Line 1
-        add("comm_address2", EmptyToDbNull(txtCommAddress2.Text));     // Address Line 2
-        add("comm_landmark", EmptyToDbNull(txtCommLandmark.Text));
-        add("comm_es_name", EmptyToDbNull(txtCommEsName.Text));            // NEW
-        add("comm_phone", EmptyToDbNull(txtCommPhone.Text));               // NEW
-        add("comm_designation", EmptyToDbNull(txtCommDesignation.Text));   // NEW
-        add("comm_email", EmptyToDbNull(txtCommEmail.Text));               // NEW
-        add("venue_status", EmptyToDbNull(ddlVenueStatus.SelectedValue));
-        add("comm_city", EmptyToDbNull(txtCommCity.Text));
-        add("comm_state", EmptyToDbNull(SelText(ddlCommState)));
-        add("comm_district", EmptyToDbNull(SelText(ddlCommDistrict)));
-        add("comm_pincode", EmptyToDbNull(txtCommPincode.Text));
+        // Section 5 - AES details
+        add("aes_name", EmptyToDbNull(txtAesName.Text));
+        add("aes_designation", EmptyToDbNull(txtAesDesignation.Text));
+        add("aes_id_card_name_number", EmptyToDbNull(CombineIdCardDetails(txtAesIdCardName.Text, txtAesIdCardNumber.Text)));
+        add("aes_mobile", EmptyToDbNull(txtAesMobile.Text));
+        add("aes_alt_mobile", EmptyToDbNull(txtAesAltMobile.Text));    // NEW
+        add("aes_whatsapp", EmptyToDbNull(txtAesWhatsapp.Text));       // NEW
+        add("aes_email", EmptyToDbNull(txtAesEmail.Text));
+        add("aes_alt_email", EmptyToDbNull(txtAesAltEmail.Text));      // NEW
 
-        // Point 7 (was 6)
-        add("venue_org_name", EmptyToDbNull(txtVenueOrgName.Text));
-        add("venue_address1", EmptyToDbNull(txtVenueAddress.Text));    // Address Line 1
-        add("venue_address2", EmptyToDbNull(txtVenueAddress2.Text));   // Address Line 2
+        // Section 6 - address where the examination material is to be dispatched
+        add("dispatch_contact_person", EmptyToDbNull(txtCommEsName.Text));
+        add("dispatch_designation", EmptyToDbNull(txtCommDesignation.Text));
+        add("dispatch_exam_center_name", EmptyToDbNull(txtCommOrgName.Text));
+        add("dispatch_contact_number", EmptyToDbNull(txtCommPhone.Text));
+        add("dispatch_email", EmptyToDbNull(txtCommEmail.Text));
+        add("dispatch_address1", EmptyToDbNull(txtCommAddress.Text));
+        add("dispatch_address2", EmptyToDbNull(txtCommAddress2.Text));
+        add("dispatch_landmark", EmptyToDbNull(txtCommLandmark.Text));
+        add("dispatch_venue_status", EmptyToDbNull(ddlVenueStatus.SelectedValue));
+        add("dispatch_city", EmptyToDbNull(txtCommCity.Text));
+        add("dispatch_state", EmptyToDbNull(SelText(ddlCommState)));
+        add("dispatch_district", EmptyToDbNull(SelText(ddlCommDistrict)));
+        add("dispatch_pincode", EmptyToDbNull(txtCommPincode.Text));
+
+        // Section 7 - venue where the examination would be held
+        add("venue_contact_person", EmptyToDbNull(txtVenueEsName.Text));
+        add("venue_designation", EmptyToDbNull(txtVenueDesignation.Text));
+        add("venue_exam_center_name", EmptyToDbNull(txtVenueOrgName.Text));
+        add("venue_contact_number", EmptyToDbNull(txtVenuePhone.Text));
+        add("venue_email", EmptyToDbNull(txtVenueEmail.Text));
+        add("venue_address1", EmptyToDbNull(txtVenueAddress.Text));
+        add("venue_address2", EmptyToDbNull(txtVenueAddress2.Text));
         add("venue_landmark", EmptyToDbNull(txtVenueLandmark.Text));
-        add("venue_es_name", EmptyToDbNull(txtVenueEsName.Text));          // NEW
-        add("venue_phone", EmptyToDbNull(txtVenuePhone.Text));             // NEW
-        add("venue_designation", EmptyToDbNull(txtVenueDesignation.Text)); // NEW
-        add("venue_email", EmptyToDbNull(txtVenueEmail.Text));             // NEW
         add("venue_city", EmptyToDbNull(txtVenueCity.Text));
         add("venue_state", EmptyToDbNull(SelText(ddlVenueState)));
         add("venue_district", EmptyToDbNull(SelText(ddlVenueDistrict)));
         add("venue_pincode", EmptyToDbNull(txtVenuePincode.Text));
 
-        // Point 5 (telephone)
-        add("tel_office", EmptyToDbNull(txtTelOffice.Text));
-        add("tel_mobile", EmptyToDbNull(txtTelMobile.Text));
-        add("tel_alt_mobile", EmptyToDbNull(txtTelAltMobile.Text));
-        add("tel_whatsapp", EmptyToDbNull(txtTelWhatsapp.Text));   // NEW
-        add("tel_email", EmptyToDbNull(txtTelEmail.Text));
-        add("tel_alt_email", EmptyToDbNull(txtTelAltEmail.Text));
-
-        // Point 8
-        add("dm_office_address", EmptyToDbNull(txtDmOfficeAddress.Text));   // Address Line 1
-        add("dm_address2", EmptyToDbNull(txtDmAddress2.Text));              // Address Line 2 (new column)
+        // Section 8 - District Magistrate
+        add("dm_contact_person", EmptyToDbNull(txtDmName.Text));       // NEW
+        add("dm_contact_number", EmptyToDbNull(txtDmContact.Text));
+        add("dm_email", EmptyToDbNull(txtDmEmail.Text));
+        add("dm_address1", EmptyToDbNull(txtDmOfficeAddress.Text));
+        add("dm_address2", EmptyToDbNull(txtDmAddress2.Text));
         add("dm_city", EmptyToDbNull(txtDmCity.Text));
         add("dm_state", EmptyToDbNull(SelText(ddlDmState)));
         add("dm_district", EmptyToDbNull(SelText(ddlDmDistrict)));
         add("dm_pincode", EmptyToDbNull(txtDmPincode.Text));
-        add("dm_contact", EmptyToDbNull(txtDmContact.Text));
-        add("dm_email", EmptyToDbNull(txtDmEmail.Text));
 
-        // Point 9
-        add("police_address", EmptyToDbNull(txtPoliceAddress.Text));        // Address Line 1
-        add("police_address2", EmptyToDbNull(txtPoliceAddress2.Text));      // Address Line 2 (new column)
+        // Section 9 - Police Station
+        add("police_contact_person", EmptyToDbNull(txtPoliceName.Text));   // NEW
+        add("police_contact_number", EmptyToDbNull(txtPoliceContact.Text));
+        add("police_email", EmptyToDbNull(txtPoliceEmail.Text));
+        add("police_address1", EmptyToDbNull(txtPoliceAddress.Text));
+        add("police_address2", EmptyToDbNull(txtPoliceAddress2.Text));
         add("police_city", EmptyToDbNull(txtPoliceCity.Text));
         add("police_state", EmptyToDbNull(SelText(ddlPoliceState)));
         add("police_district", EmptyToDbNull(SelText(ddlPoliceDistrict)));
         add("police_pincode", EmptyToDbNull(txtPolicePincode.Text));
-        add("police_contact", EmptyToDbNull(txtPoliceContact.Text));
-        add("police_email", EmptyToDbNull(txtPoliceEmail.Text));
 
-        // Point 10
-        add("post_office_booking", EmptyToDbNull(txtPostOfficeBooking.Text));
-        add("landline_no", EmptyToDbNull(txtLandlineNo.Text));
-        add("top_address", EmptyToDbNull(txtTopAddress.Text));              // Address Line 1
-        add("top_address2", EmptyToDbNull(txtTopAddress2.Text));            // Address Line 2 (new column)
-        add("top_city", EmptyToDbNull(txtTopCity.Text));
-        add("top_state", EmptyToDbNull(SelText(ddlTopState)));
-        add("top_district", EmptyToDbNull(SelText(ddlTopDistrict)));
-        add("top_pincode", EmptyToDbNull(txtTopPincode.Text));
-        add("top_mobile", EmptyToDbNull(txtTopMobile.Text));
-        add("top_email", EmptyToDbNull(txtTopEmail.Text));
+        // Section 10 - Post Office
+        add("po_contact_person", EmptyToDbNull(txtTopName.Text));          // NEW
+        add("po_booking_office", EmptyToDbNull(txtPostOfficeBooking.Text));
+        add("po_contact_number", EmptyToDbNull(txtTopMobile.Text));
+        add("po_landline_no", EmptyToDbNull(txtLandlineNo.Text));
+        add("po_email", EmptyToDbNull(txtTopEmail.Text));
+        add("po_address1", EmptyToDbNull(txtTopAddress.Text));
+        add("po_address2", EmptyToDbNull(txtTopAddress2.Text));
+        add("po_city", EmptyToDbNull(txtTopCity.Text));
+        add("po_state", EmptyToDbNull(SelText(ddlTopState)));
+        add("po_district", EmptyToDbNull(SelText(ddlTopDistrict)));
+        add("po_pincode", EmptyToDbNull(txtTopPincode.Text));
 
-        // Point 12
+        // Section 12 - Bank
         add("bank_ac_holder_name", txtBankAcHolderName.Text.Trim());
         add("bank_pan_number", EmptyToDbNull(txtBankPanNumber.Text.ToUpper()));
         add("bank_account_type", EmptyToDbNull(ddlAccountType.SelectedValue));
@@ -524,22 +603,13 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("bank_branch_name", EmptyToDbNull(txtBankBranchName.Text));
         add("bank_ifsc_code", txtBankIfscCode.Text.Trim().ToUpper());
 
-        // Point 13
-        add("aes_name", EmptyToDbNull(txtAesName.Text));
-        add("aes_designation", EmptyToDbNull(txtAesDesignation.Text));
-        add("aes_mobile", EmptyToDbNull(txtAesMobile.Text));
-        add("aes_email", EmptyToDbNull(txtAesEmail.Text));
-        add("aes_id_card_name_number", EmptyToDbNull(CombineIdCardDetails(txtAesIdCardName.Text, txtAesIdCardNumber.Text)));
-
-        // Point 14: single capacity (also written to day1 for backward compatibility with the SP / older PDFs).
+        // Section 13: single capacity (Maximum Capacity drives FN and AN)
         string maxCap = days.Count > 0 ? days[0].Fn : "";
         add("max_capacity", EmptyToDbNull(maxCap));
         add("fn_candidates", EmptyToDbNull(maxCap));
         add("an_candidates", EmptyToDbNull(maxCap));
-        // NOTE: day1_fn..day5_an, day_count and day_wise_capacity are NOT sent: USP_InsertExamSuperintendentAcceptance
-        // has no such parameters (sending them caused "too many arguments specified"). Capacity is saved via max_capacity / fn / an.
 
-        // Point 15: both boxes are mandatory, so a saved form always has undertaking_accepted = 1 (the PDF prints both boxes ticked)
+        // Section 14: both boxes are mandatory, so a saved form always has undertaking_accepted = 1 (the PDF prints both boxes ticked)
         add("undertaking_accepted", chkUndertaking1.Checked && chkUndertaking2.Checked);
         add("undertaking_name", EmptyToDbNull(txtUndertakingName.Text));
         add("undertaking_place", EmptyToDbNull(txtUndertakingPlace.Text));
@@ -610,8 +680,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         EsNameFromVenue = fallbackName.ToUpperInvariant();
         txtTelEmail.Text = fallbackEmail;
-        txtEsMobile.Text = DigitsOnly(fallbackMobile, 10);
-        txtTelMobile.Text = txtEsMobile.Text;
+        txtTelMobile.Text = DigitsOnly(fallbackMobile, 10);
 
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(
@@ -643,8 +712,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 if (!string.IsNullOrWhiteSpace(esMail)) txtTelEmail.Text = esMail;
                 if (!string.IsNullOrWhiteSpace(esPhone))
                 {
-                    txtEsMobile.Text = DigitsOnly(esPhone, 10);
-                    txtTelMobile.Text = txtEsMobile.Text;
+                    txtTelMobile.Text = DigitsOnly(esPhone, 10);
                 }
 
                 RcNameFromVenue = BuildRcNameDisplay(rcName);
@@ -700,8 +768,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         }
 
         string esName = EsNameFromVenue ?? "";
-        string phone = txtEsMobile.Text;      // es_phone (digits, read-only box of point 4)
-        string email = txtTelEmail.Text;      // es_mail  (read-only box of point 5)
+        string phone = txtTelMobile.Text;     // es_phone (digits, read-only box 4.4)
+        string email = txtTelEmail.Text;      // es_mail  (read-only box 4.7)
 
         FillIfBlank(txtCommEsName, null, esName);
         FillIfBlank(txtCommPhone, txtCommPhoneConfirm, phone);
@@ -746,7 +814,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             if (row != null)
             {
                 ApplySaved(row);
-                ShowInfo("Your previously submitted details are shown below. If you edit anything, a new version is saved; if you change nothing, the same PDF is generated again.");
+                ShowInfo("Your previously submitted details are shown below. If you edit anything, a new version is saved when you click Re-Submit & Generate PDF; if you change nothing, the same PDF is shown again.");
             }
         }
         catch (Exception ex)
@@ -795,22 +863,27 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         return row;
     }
 
+    // control ID -> column of Venue_ES_Acceptance (column names are the NEW names, see 01_Venue_ES_Acceptance_Migration.sql)
     private static readonly string[,] SavedMap = new string[,]
     {
-        {"txtEsName","exam_superintendent_name"}, {"txtEsDesignation","es_designation"}, {"txtNielitRcNameComm","nielit_rc_name_comm"},
-        {"txtCommOrgName","comm_org_name"}, {"txtCommAddress","comm_address1"}, {"txtCommAddress2","comm_address2"}, {"txtCommLandmark","comm_landmark"}, {"txtCommDesignation","comm_designation"}, {"txtCommEmail","comm_email"},
-        {"txtCommEsName","comm_es_name"}, {"txtCommPhone","comm_phone"}, {"txtVenueEsName","venue_es_name"}, {"txtVenuePhone","venue_phone"}, {"txtVenueDesignation","venue_designation"}, {"txtVenueEmail","venue_email"},
-        {"ddlVenueStatus","venue_status"}, {"txtCommCity","comm_city"}, {"txtCommPincode","comm_pincode"},
-        {"txtVenueOrgName","venue_org_name"}, {"txtVenueAddress","venue_address1"}, {"txtVenueAddress2","venue_address2"}, {"txtVenueLandmark","venue_landmark"},
-        {"txtVenueCity","venue_city"}, {"txtVenuePincode","venue_pincode"},
-        {"txtTelOffice","tel_office"}, {"txtTelAltMobile","tel_alt_mobile"}, {"txtTelWhatsapp","tel_whatsapp"}, {"txtTelAltEmail","tel_alt_email"},
-        {"txtDmOfficeAddress","dm_office_address"}, {"txtDmAddress2","dm_address2"}, {"txtDmCity","dm_city"}, {"txtDmPincode","dm_pincode"}, {"txtDmContact","dm_contact"}, {"txtDmEmail","dm_email"},
-        {"txtPoliceAddress","police_address"}, {"txtPoliceAddress2","police_address2"}, {"txtPoliceCity","police_city"}, {"txtPolicePincode","police_pincode"}, {"txtPoliceContact","police_contact"}, {"txtPoliceEmail","police_email"},
-        {"txtPostOfficeBooking","post_office_booking"}, {"txtLandlineNo","landline_no"}, {"txtTopAddress","top_address"}, {"txtTopAddress2","top_address2"}, {"txtTopCity","top_city"},
-        {"txtTopPincode","top_pincode"}, {"txtTopMobile","top_mobile"}, {"txtTopEmail","top_email"},
+        {"txtNielitRcNameComm","nielit_rc_name"},
+        {"txtEsName","es_name"}, {"txtEsDesignation","es_designation"}, {"txtTelAltMobile","es_alt_mobile"}, {"txtTelWhatsapp","es_whatsapp"}, {"txtTelAltEmail","es_alt_email"},
+        {"txtAesName","aes_name"}, {"txtAesDesignation","aes_designation"}, {"txtAesMobile","aes_mobile"}, {"txtAesAltMobile","aes_alt_mobile"},
+        {"txtAesWhatsapp","aes_whatsapp"}, {"txtAesEmail","aes_email"}, {"txtAesAltEmail","aes_alt_email"},
+        {"txtCommEsName","dispatch_contact_person"}, {"txtCommDesignation","dispatch_designation"}, {"txtCommOrgName","dispatch_exam_center_name"},
+        {"txtCommPhone","dispatch_contact_number"}, {"txtCommEmail","dispatch_email"}, {"txtCommAddress","dispatch_address1"}, {"txtCommAddress2","dispatch_address2"},
+        {"txtCommLandmark","dispatch_landmark"}, {"ddlVenueStatus","dispatch_venue_status"}, {"txtCommCity","dispatch_city"}, {"txtCommPincode","dispatch_pincode"},
+        {"txtVenueEsName","venue_contact_person"}, {"txtVenueDesignation","venue_designation"}, {"txtVenueOrgName","venue_exam_center_name"},
+        {"txtVenuePhone","venue_contact_number"}, {"txtVenueEmail","venue_email"}, {"txtVenueAddress","venue_address1"}, {"txtVenueAddress2","venue_address2"},
+        {"txtVenueLandmark","venue_landmark"}, {"txtVenueCity","venue_city"}, {"txtVenuePincode","venue_pincode"},
+        {"txtDmName","dm_contact_person"}, {"txtDmContact","dm_contact_number"}, {"txtDmEmail","dm_email"}, {"txtDmOfficeAddress","dm_address1"},
+        {"txtDmAddress2","dm_address2"}, {"txtDmCity","dm_city"}, {"txtDmPincode","dm_pincode"},
+        {"txtPoliceName","police_contact_person"}, {"txtPoliceContact","police_contact_number"}, {"txtPoliceEmail","police_email"}, {"txtPoliceAddress","police_address1"},
+        {"txtPoliceAddress2","police_address2"}, {"txtPoliceCity","police_city"}, {"txtPolicePincode","police_pincode"},
+        {"txtTopName","po_contact_person"}, {"txtPostOfficeBooking","po_booking_office"}, {"txtTopMobile","po_contact_number"}, {"txtLandlineNo","po_landline_no"},
+        {"txtTopEmail","po_email"}, {"txtTopAddress","po_address1"}, {"txtTopAddress2","po_address2"}, {"txtTopCity","po_city"}, {"txtTopPincode","po_pincode"},
         {"txtBankAcHolderName","bank_ac_holder_name"}, {"txtBankPanNumber","bank_pan_number"}, {"ddlAccountType","bank_account_type"},
         {"txtBankAccountNumber","bank_account_number"}, {"txtBankName","bank_name"}, {"txtBankBranchName","bank_branch_name"}, {"txtBankIfscCode","bank_ifsc_code"},
-        {"txtAesName","aes_name"}, {"txtAesDesignation","aes_designation"}, {"txtAesMobile","aes_mobile"}, {"txtAesEmail","aes_email"},
         {"txtUndertakingName","undertaking_name"}, {"txtUndertakingPlace","undertaking_place"}, {"txtUndertakingDate","undertaking_date"}
     };
 
@@ -825,11 +898,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         // 1) STATE / DISTRICT first (saved as names): select the state, load its districts, select the district
         string[][] geo = new string[][]
         {
-            new string[]{"ddlCommState","comm_state","ddlCommDistrict","comm_district"},
+            new string[]{"ddlCommState","dispatch_state","ddlCommDistrict","dispatch_district"},
             new string[]{"ddlVenueState","venue_state","ddlVenueDistrict","venue_district"},
             new string[]{"ddlDmState","dm_state","ddlDmDistrict","dm_district"},
             new string[]{"ddlPoliceState","police_state","ddlPoliceDistrict","police_district"},
-            new string[]{"ddlTopState","top_state","ddlTopDistrict","top_district"}
+            new string[]{"ddlTopState","po_state","ddlTopDistrict","po_district"}
         };
         Dictionary<string, Control> map = DraftControls();
         foreach (string[] g in geo)
@@ -852,7 +925,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         // ID card name + number are stored together as "NAME - NUMBER"
         string n, num;
-        SplitIdCard(Get(row, "es_id_card_name"), out n, out num);
+        SplitIdCard(Get(row, "es_id_card_name_number"), out n, out num);
         vals["txtEsIdCardName"] = n; vals["txtEsIdCardNumber"] = num;
         SplitIdCard(Get(row, "aes_id_card_name_number"), out n, out num);
         vals["txtAesIdCardName"] = n; vals["txtAesIdCardNumber"] = num;
@@ -864,10 +937,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         vals["chkUndertaking2"] = accepted ? "1" : "0";
 
         // "Same as section 6" is ticked only when the saved section 7 is identical to the saved section 6
-        string[,] same = { {"comm_org_name","venue_org_name"}, {"comm_address1","venue_address1"}, {"comm_address2","venue_address2"},
-            {"comm_landmark","venue_landmark"}, {"comm_city","venue_city"}, {"comm_state","venue_state"}, {"comm_district","venue_district"},
-            {"comm_pincode","venue_pincode"}, {"comm_designation","venue_designation"}, {"comm_email","venue_email"},
-            {"comm_es_name","venue_es_name"}, {"comm_phone","venue_phone"} };
+        string[,] same = { {"dispatch_exam_center_name","venue_exam_center_name"}, {"dispatch_address1","venue_address1"}, {"dispatch_address2","venue_address2"},
+            {"dispatch_landmark","venue_landmark"}, {"dispatch_city","venue_city"}, {"dispatch_state","venue_state"}, {"dispatch_district","venue_district"},
+            {"dispatch_pincode","venue_pincode"}, {"dispatch_designation","venue_designation"}, {"dispatch_email","venue_email"},
+            {"dispatch_contact_person","venue_contact_person"}, {"dispatch_contact_number","venue_contact_number"} };
         bool isSame = true;
         for (int s = 0; s < same.GetLength(0); s++)
             if (!string.Equals(Get(row, same[s, 0]), Get(row, same[s, 1]), StringComparison.OrdinalIgnoreCase)) { isSame = false; break; }
@@ -1251,7 +1324,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     #endregion
 
-    #region Section 14 – single venue capacity (matches ASPX + PDF)
+    #region Section 13 – single venue capacity (matches ASPX + PDF)
 
     // Keep FN / AN identical to Maximum Capacity (server never trusts the browser mirrors alone).
     private void SyncCapacityFromMax()
@@ -1322,111 +1395,112 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         // ---------------------------------------------------------------------------------------
         // NOTE POINT 1: the WHOLE form is mandatory, except SIGNATURE, NAME, PLACE and DATE of
-        // section 15 (they are intentionally NOT in this list).
+        // section 14 and ADDRESS LINE 2 of sections 9 and 10 (Opt). ADDRESS LINE 2 of sections 6, 7 and 8 is MANDATORY.
         // CITY: free text - enter anything, MAX LENGTH IS 100.
         // ---------------------------------------------------------------------------------------
         List<ReqField> req = new List<ReqField>();
 
-        // CHANGED: City Name and Centre Code are validated separately (centre code = 5 characters).
+        // Sections 1-2: City Name and Centre Code (centre code = 5 characters)
         Req(req, txtCityName, "City Name", 100);
         Req(req, txtCentreCode, "Centre Code", 5);
 
-        // Point 2 to 4 (ES details)
-        Req(req, txtEsName, "Name of Examination Superintendent", 100);
-        Req(req, txtEsDesignation, "Designation", 50);                         // max 50 characters (spaces counted)
-        Req(req, txtEsIdCardName, "ES Identity Card Name", 50);
-        Req(req, txtEsIdCardNumber, "ES Identity Card Number", 30);
-        Req(req, txtEsMobile, "ES Mobile Number", 10);
+        // Section 3
+        Req(req, txtNielitRcNameComm, "Name of NIELIT Regional Centre", 250);
 
-        // Point 5 (telephone)
-        Req(req, txtTelOffice, "Office (Telephone Number)", 15);
-        Req(req, txtTelMobile, "Mobile", 10);
-        Req(req, txtTelAltMobile, "Alternate Mobile", 10);
-        Req(req, txtTelWhatsapp, "WhatsApp Number", 10);
-        Req(req, txtTelEmail, "Email", 150);
-        Req(req, txtTelAltEmail, "Alternate Email", 150);
+        // Section 4 - ES details
+        Req(req, txtEsName, "4.1 Name of Examination Superintendent", 100);
+        Req(req, txtEsDesignation, "4.2 Designation of ES", 50);                 // max 50 characters (spaces counted)
+        Req(req, txtEsIdCardName, "4.3 ES Identity Card Name", 50);
+        Req(req, txtEsIdCardNumber, "4.3 ES Identity Card Number", 30);
+        Req(req, txtTelMobile, "4.4 Mobile of ES", 10);
+        Req(req, txtTelAltMobile, "4.5 Alternate Mobile of ES", 10);
+        Req(req, txtTelWhatsapp, "4.6 WhatsApp Number of ES", 10);
+        Req(req, txtTelEmail, "4.7 Email of ES", 150);
+        Req(req, txtTelAltEmail, "4.8 Alternate Email of ES", 150);
 
+        // Section 5 - AES details
+        Req(req, txtAesName, "5.1 Name of AES", 150);
+        Req(req, txtAesDesignation, "5.2 Designation of AES", 150);
+        Req(req, txtAesIdCardName, "5.3 AES ID Card Name", 50);
+        Req(req, txtAesIdCardNumber, "5.3 AES ID Card Number", 30);
+        Req(req, txtAesMobile, "5.4 Mobile of AES", 10);
+        Req(req, txtAesAltMobile, "5.5 Alternate Mobile of AES", 10);
+        Req(req, txtAesWhatsapp, "5.6 WhatsApp Number of AES", 10);
+        Req(req, txtAesEmail, "5.7 Email of AES", 150);
+        Req(req, txtAesAltEmail, "5.8 Alternate Email of AES", 150);
 
-        // Point 1 (NIELIT Regional Centre) - listed here, form shows it first
-        Req(req, txtNielitRcNameComm, "Name of NIELIT Regional Centre/School/College/Institute", 250);
+        // Section 6 - dispatch address
+        Req(req, txtCommEsName, "6.1 Name of Contact Person", 100);
+        Req(req, txtCommDesignation, "6.2 Designation", 100);
+        Req(req, txtCommOrgName, "6.3 Exam Center Name", 100);
+        Req(req, txtCommPhone, "6.4 Contact Number", 15);
+        Req(req, txtCommEmail, "6.5 Email ID", 150);
+        Req(req, txtCommAddress, "6.6 Address Line 1", 250);
+        Req(req, txtCommAddress2, "6.7 Address Line 2", 250);                   // CHANGED: now mandatory
+        Req(req, txtCommLandmark, "6.8 Permanent Land Mark", 250);
+        Req(req, ddlVenueStatus, "6.9 Status of Venue", 0);
+        Req(req, txtCommCity, "6.10 City", 100);
+        Req(req, ddlCommState, "6.10 State", 0);
+        Req(req, ddlCommDistrict, "6.10 District", 0);
+        Req(req, txtCommPincode, "6.10 Pincode", 6);
 
-        // Section 6 (was 5)
-        Req(req, txtCommOrgName, "Section 6 Organization Name", 100);
-        Req(req, txtCommAddress, "Section 6 Address Line 1", 250);
-        Opt(req, txtCommAddress2, "Section 6 Address Line 2", 250);
-        Req(req, txtCommLandmark, "Section 6 Permanent Land Mark", 250);   // NEW
-        Req(req, ddlVenueStatus, "Status of Venue", 0);
-        Req(req, txtCommCity, "Section 6 City", 100);                          // City: enter anything, max length 100
-        Req(req, ddlCommState, "Section 6 State", 0);
-        Req(req, ddlCommDistrict, "Section 6 District", 0);
-        Req(req, txtCommPincode, "Section 6 Pincode", 6);
-        Req(req, txtCommEsName, "Section 6 Name of Examination Superintendent (ES)", 100);   // NEW
-        Req(req, txtCommDesignation, "Section 6 Designation", 100);
-        Req(req, txtCommPhone, "Section 6 Phone", 15);                                       // NEW
-        Req(req, txtCommEmail, "Section 6 Email ID", 150);
+        // Section 7 - venue
+        Req(req, txtVenueEsName, "7.1 Name of Contact Person", 100);
+        Req(req, txtVenueDesignation, "7.2 Designation", 100);
+        Req(req, txtVenueOrgName, "7.3 Exam Center Name", 100);
+        Req(req, txtVenuePhone, "7.4 Contact Number", 15);
+        Req(req, txtVenueEmail, "7.5 Email ID", 150);
+        Req(req, txtVenueAddress, "7.6 Address Line 1", 250);
+        Req(req, txtVenueAddress2, "7.7 Address Line 2", 250);                  // CHANGED: now mandatory
+        Req(req, txtVenueLandmark, "7.8 Permanent Land Mark", 250);
+        Req(req, txtVenueCity, "7.9 City", 100);
+        Req(req, ddlVenueState, "7.9 State", 0);
+        Req(req, ddlVenueDistrict, "7.9 District", 0);
+        Req(req, txtVenuePincode, "7.9 Pincode", 6);
 
-        // Section 7 (was 6)
-        Req(req, txtVenueOrgName, "Section 7 Organization Name", 100);
-        Req(req, txtVenueAddress, "Section 7 Address Line 1", 250);
-        Opt(req, txtVenueAddress2, "Section 7 Address Line 2", 250);
-        Req(req, txtVenueLandmark, "Section 7 Permanent Land Mark", 250);
-        Req(req, txtVenueCity, "Section 7 City", 100);                         // City: enter anything, max length 100
-        Req(req, ddlVenueState, "Section 7 State", 0);
-        Req(req, ddlVenueDistrict, "Section 7 District", 0);
-        Req(req, txtVenuePincode, "Section 7 Pincode", 6);
-        Req(req, txtVenueEsName, "Section 7 Name of Examination Superintendent (ES)", 100);  // NEW
-        Req(req, txtVenueDesignation, "Section 7 Designation", 100);
-        Req(req, txtVenuePhone, "Section 7 Phone", 15);                                      // NEW
-        Req(req, txtVenueEmail, "Section 7 Email ID", 150);
+        // Section 8 - District Magistrate
+        Req(req, txtDmName, "8.1 Name of District Magistrate", 100);
+        Req(req, txtDmContact, "8.2 Contact Number", 15);
+        Req(req, txtDmEmail, "8.3 Email ID", 150);
+        Req(req, txtDmOfficeAddress, "8.4 Address Line 1", 250);
+        Req(req, txtDmAddress2, "8.5 Address Line 2", 250);                     // CHANGED: now mandatory
+        Req(req, txtDmCity, "8.6 City", 100);
+        Req(req, ddlDmState, "8.6 State", 0);
+        Req(req, ddlDmDistrict, "8.6 District", 0);
+        Req(req, txtDmPincode, "8.6 Pincode", 6);
 
-        // Section 8
-        Req(req, txtDmOfficeAddress, "Section 8 Address Line 1", 250);
-        Opt(req, txtDmAddress2, "Section 8 Address Line 2", 250);
-        Req(req, txtDmCity, "Section 8 City", 100);                            // City: enter anything, max length 100
-        Req(req, ddlDmState, "Section 8 State", 0);
-        Req(req, ddlDmDistrict, "Section 8 District", 0);
-        Req(req, txtDmPincode, "Section 8 Pincode", 6);
-        Req(req, txtDmContact, "Section 8 Contact Number", 15);
-        Req(req, txtDmEmail, "Section 8 Email ID", 150);
+        // Section 9 - Police Station
+        Req(req, txtPoliceName, "9.1 Name of Contact Person", 100);
+        Req(req, txtPoliceContact, "9.2 Contact Number", 15);
+        Req(req, txtPoliceEmail, "9.3 Email ID", 150);
+        Req(req, txtPoliceAddress, "9.4 Address Line 1", 250);
+        Opt(req, txtPoliceAddress2, "9.5 Address Line 2", 250);
+        Req(req, txtPoliceCity, "9.6 City", 100);
+        Req(req, ddlPoliceState, "9.6 State", 0);
+        Req(req, ddlPoliceDistrict, "9.6 District", 0);
+        Req(req, txtPolicePincode, "9.6 Pincode", 6);
 
-        // Section 9
-        Req(req, txtPoliceAddress, "Section 9 Address Line 1", 250);
-        Opt(req, txtPoliceAddress2, "Section 9 Address Line 2", 250);
-        Req(req, txtPoliceCity, "Section 9 City", 100);                        // City: enter anything, max length 100
-        Req(req, ddlPoliceState, "Section 9 State", 0);
-        Req(req, ddlPoliceDistrict, "Section 9 District", 0);
-        Req(req, txtPolicePincode, "Section 9 Pincode", 6);
-        Req(req, txtPoliceContact, "Section 9 Contact Number", 15);
-        Req(req, txtPoliceEmail, "Section 9 Email ID", 150);
+        // Section 10 - Post Office
+        Req(req, txtTopName, "10.1 Name of Contact Person", 100);
+        Req(req, txtPostOfficeBooking, "10.2 Booking Office", 300);
+        Req(req, txtTopMobile, "10.3 Contact Number", 15);
+        Req(req, txtLandlineNo, "10.4 Telephone No. (Landline)", 15);
+        Req(req, txtTopEmail, "10.5 Email ID", 150);
+        Req(req, txtTopAddress, "10.6 Address Line 1", 250);
+        Opt(req, txtTopAddress2, "10.7 Address Line 2", 250);
+        Req(req, txtTopCity, "10.8 City", 100);
+        Req(req, ddlTopState, "10.8 State", 0);
+        Req(req, ddlTopDistrict, "10.8 District", 0);
+        Req(req, txtTopPincode, "10.8 Pincode", 6);
 
-        // Section 10
-        Req(req, txtPostOfficeBooking, "Booking Office", 300);
-        Req(req, txtLandlineNo, "Telephone No. (Landline)", 15);
-        Req(req, txtTopAddress, "Section 10 Address Line 1", 250);
-        Opt(req, txtTopAddress2, "Section 10 Address Line 2", 250);
-        Req(req, txtTopCity, "Section 10 City", 100);                          // City: enter anything, max length 100
-        Req(req, ddlTopState, "Section 10 State", 0);
-        Req(req, ddlTopDistrict, "Section 10 District", 0);
-        Req(req, txtTopPincode, "Section 10 Pincode", 6);
-        Req(req, txtTopMobile, "Section 10 Mobile / Contact Number", 15);
-        Req(req, txtTopEmail, "Section 10 Email ID", 150);
-
-        // Section 12
-        Req(req, txtBankAcHolderName, "Name of A/C Holder", 200);
-        Req(req, txtBankPanNumber, "PAN Card Number", 10);
-        Req(req, ddlAccountType, "Account Type", 0);
-        Req(req, txtBankAccountNumber, "Account Number", 30);
-        Req(req, txtBankName, "Name of the Bank", 150);
-        Req(req, txtBankBranchName, "Branch Name", 200);
-        Req(req, txtBankIfscCode, "IFSC Code", 11);
-
-        // Section 13
-        Req(req, txtAesName, "AES Name", 150);
-        Req(req, txtAesDesignation, "AES Designation", 150);
-        Req(req, txtAesMobile, "AES Mobile", 10);
-        Req(req, txtAesEmail, "AES Email", 150);
-        Req(req, txtAesIdCardName, "AES ID Card Name", 50);
-        Req(req, txtAesIdCardNumber, "AES ID Card Number", 30);
+        // Section 12 - Bank
+        Req(req, txtBankAcHolderName, "12.1 Name of A/C Holder", 200);
+        Req(req, txtBankPanNumber, "12.2 PAN Card Number", 10);
+        Req(req, ddlAccountType, "12.3 Account Type", 0);
+        Req(req, txtBankAccountNumber, "12.4 Account Number", 30);
+        Req(req, txtBankName, "12.5 Name of the Bank", 150);
+        Req(req, txtBankBranchName, "12.6 Branch Name", 200);
+        Req(req, txtBankIfscCode, "12.7 IFSC Code", 11);
 
         foreach (ReqField r in req)
         {
@@ -1441,14 +1515,14 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 return r.Label + " cannot exceed " + r.MaxLength + " characters.";
         }
 
-        // Section 14 – Maximum Capacity (FN / AN are mirrored from it)
+        // Section 13 - Maximum Capacity (FN / AN are mirrored from it)
         SyncCapacityFromMax();
         if (string.IsNullOrEmpty(txtMaxCapacity.Text) || !IsValidDigitsMax(txtMaxCapacity.Text, 4))
             return "Maximum Capacity is required and must be a number (maximum 4 digits).";
 
-        // Section 15 - BOTH undertaking checkboxes must be ticked
+        // Section 14 - BOTH undertaking checkboxes must be ticked
         if (!chkUndertaking1.Checked || !chkUndertaking2.Checked)
-            return "Please accept both Undertaking points in section 15.";
+            return "Please accept both Undertaking points in section 14.";
 
         // ----- Format checks -----
 
@@ -1459,70 +1533,30 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             return "AES ID Card Number must contain only letters and digits.";
 
         // 1. Mobile numbers - exactly 10 digits
-        if (!IsValidDigits(txtEsMobile.Text, 10))
-            return "ES Mobile Number must be exactly 10 digits.";
-
-        if (!IsValidDigits(txtTelMobile.Text, 10))
-            return "Mobile Number must be exactly 10 digits.";
-
-        if (!IsValidDigits(txtTelAltMobile.Text, 10))
-            return "Alternate Mobile Number must be exactly 10 digits.";
-
-        if (!IsValidDigits(txtTelWhatsapp.Text, 10))
-            return "WhatsApp Number must be exactly 10 digits.";
-
-        if (!IsValidDigits(txtAesMobile.Text, 10))
-            return "AES Mobile Number must be exactly 10 digits.";
+        if (!IsValidDigits(txtTelMobile.Text, 10)) return "4.4 Mobile of ES must be exactly 10 digits.";
+        if (!IsValidDigits(txtTelAltMobile.Text, 10)) return "4.5 Alternate Mobile of ES must be exactly 10 digits.";
+        if (!IsValidDigits(txtTelWhatsapp.Text, 10)) return "4.6 WhatsApp Number of ES must be exactly 10 digits.";
+        if (!IsValidDigits(txtAesMobile.Text, 10)) return "5.4 Mobile of AES must be exactly 10 digits.";
+        if (!IsValidDigits(txtAesAltMobile.Text, 10)) return "5.5 Alternate Mobile of AES must be exactly 10 digits.";
+        if (!IsValidDigits(txtAesWhatsapp.Text, 10)) return "5.6 WhatsApp Number of AES must be exactly 10 digits.";
 
         // 2. Pincode - numeric only, exactly 6 digits (all 5 address blocks)
-        if (!IsValidDigits(txtCommPincode.Text, 6))
-            return "Section 6 Pincode must contain exactly 6 digits (numbers only).";
+        if (!IsValidDigits(txtCommPincode.Text, 6)) return "6.10 Pincode must contain exactly 6 digits (numbers only).";
+        if (!IsValidDigits(txtVenuePincode.Text, 6)) return "7.9 Pincode must contain exactly 6 digits (numbers only).";
+        if (!IsValidDigits(txtDmPincode.Text, 6)) return "8.6 Pincode must contain exactly 6 digits (numbers only).";
+        if (!IsValidDigits(txtPolicePincode.Text, 6)) return "9.6 Pincode must contain exactly 6 digits (numbers only).";
+        if (!IsValidDigits(txtTopPincode.Text, 6)) return "10.8 Pincode must contain exactly 6 digits (numbers only).";
 
-        if (!IsValidDigits(txtVenuePincode.Text, 6))
-            return "Section 7 Pincode must contain exactly 6 digits (numbers only).";
+        // 3. Telephone / contact numbers - up to 14 digits and ONE hyphen in between (hyphen optional)
+        if (!IsValidPhone(txtCommPhone.Text)) return "6.4 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
+        if (!IsValidPhone(txtVenuePhone.Text)) return "7.4 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
+        if (!IsValidPhone(txtDmContact.Text)) return "8.2 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
+        if (!IsValidPhone(txtPoliceContact.Text)) return "9.2 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
+        if (!IsValidPhone(txtTopMobile.Text)) return "10.3 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
+        if (!IsValidPhone(txtLandlineNo.Text)) return "10.4 Telephone No. (Landline): maximum 14 digits, one hyphen (-) allowed in between.";
 
-        if (!IsValidDigits(txtDmPincode.Text, 6))
-            return "Section 8 Pincode must contain exactly 6 digits (numbers only).";
-
-        if (!IsValidDigits(txtPolicePincode.Text, 6))
-            return "Section 9 Pincode must contain exactly 6 digits (numbers only).";
-
-        if (!IsValidDigits(txtTopPincode.Text, 6))
-            return "Section 10 Pincode must contain exactly 6 digits (numbers only).";
-
-        // 3. CHANGED: Telephone / contact numbers - up to 14 digits and ONE hyphen in between (hyphen optional)
-        if (!IsValidPhone(txtTelOffice.Text))
-            return "Office Telephone: maximum 14 digits, one hyphen (-) allowed in between.";
-
-        if (!IsValidPhone(txtLandlineNo.Text))
-            return "Landline Number: maximum 14 digits, one hyphen (-) allowed in between.";
-
-        if (!IsValidPhone(txtCommPhone.Text))
-            return "Section 6 Phone: maximum 14 digits, one hyphen (-) allowed in between.";
-
-        if (!IsValidPhone(txtVenuePhone.Text))
-            return "Section 7 Phone: maximum 14 digits, one hyphen (-) allowed in between.";
-
-        if (!IsValidPhone(txtDmContact.Text))
-            return "District Magistrate Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
-
-        if (!IsValidPhone(txtPoliceContact.Text))
-            return "Police Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
-
-        if (!IsValidPhone(txtTopMobile.Text))
-            return "Post Office Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
-
-        // Email of section 6 / 7
-        if (!IsValidEmail(txtCommEmail.Text))
-            return "Section 6 Email ID must contain @ in the middle.";
-        if (!IsValidEmail(txtVenueEmail.Text))
-            return "Section 7 Email ID must contain @ in the middle.";
-
-        // NEW: every email / phone / mobile / telephone must be re-entered and both entries must match
-        string[] confirmLabels = { "Office Telephone", "Alternate Mobile", "WhatsApp Number", "Alternate Email", "Section 6 Email ID", "Section 7 Email ID",
-            "District Magistrate Contact Number", "District Magistrate Email", "Police Contact Number", "Police Email",
-            "Landline Number", "Post Office Contact Number", "Post Office Email", "AES Mobile", "AES Email",
-            "Section 6 Phone", "Section 7 Phone" };
+        // 4. Every email / phone / mobile / telephone must be re-entered and both entries must match
+        string[] confirmLabels = ConfirmLabels();
         Control[][] cp = ConfirmPairs();
         for (int q = 0; q < cp.Length; q++)
         {
@@ -1532,40 +1566,34 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             if (!string.Equals(first, again, StringComparison.Ordinal)) return confirmLabels[q] + ": the two entries do not match.";
         }
 
-        // 4. PAN Card - 10 characters in the format AAAAA9999A
+        // 5. PAN Card - 10 characters in the format AAAAA9999A
         if (!Regex.IsMatch(txtBankPanNumber.Text.Trim(), "^[A-Z]{5}[0-9]{4}[A-Z]{1}$"))
             return "Enter a valid PAN Card number (e.g. AAAAA0000A).";
 
-        // 5. Account Number - maximum 30 characters
+        // 6. Account Number - maximum 30 characters
         if (txtBankAccountNumber.Text.Trim().Length > 30)
             return "Account Number cannot exceed 30 characters.";
 
-        // 6. IFSC Code - IFSC (Indian Financial System Code) in India is exactly 11 characters long.
+        // 7. IFSC Code - exactly 11 characters
         if (!IsValidAlphaNumericMax(txtBankIfscCode.Text, 11) || txtBankIfscCode.Text.Trim().Length != 11)
             return "IFSC Code must be exactly 11 characters (letters and digits only).";
 
-        // 7. Email - must contain @ in the middle
-        if (!IsValidEmail(txtTelEmail.Text))
-            return "Telephone Email must contain @ in the middle.";
+        // 8. Email - must contain @ in the middle
+        if (!IsValidEmail(txtTelEmail.Text)) return "4.7 Email of ES must contain @ in the middle.";
+        if (!IsValidEmail(txtTelAltEmail.Text)) return "4.8 Alternate Email of ES must contain @ in the middle.";
+        if (!IsValidEmail(txtAesEmail.Text)) return "5.7 Email of AES must contain @ in the middle.";
+        if (!IsValidEmail(txtAesAltEmail.Text)) return "5.8 Alternate Email of AES must contain @ in the middle.";
+        if (!IsValidEmail(txtCommEmail.Text)) return "6.5 Email ID must contain @ in the middle.";
+        if (!IsValidEmail(txtVenueEmail.Text)) return "7.5 Email ID must contain @ in the middle.";
+        if (!IsValidEmail(txtDmEmail.Text)) return "8.3 Email ID must contain @ in the middle.";
+        if (!IsValidEmail(txtPoliceEmail.Text)) return "9.3 Email ID must contain @ in the middle.";
+        if (!IsValidEmail(txtTopEmail.Text)) return "10.5 Email ID must contain @ in the middle.";
 
-        if (!IsValidEmail(txtTelAltEmail.Text))
-            return "Alternate Email must contain @ in the middle.";
-
-        if (!IsValidEmail(txtDmEmail.Text))
-            return "District Magistrate Email must contain @ in the middle.";
-
-        if (!IsValidEmail(txtPoliceEmail.Text))
-            return "Police Station Email must contain @ in the middle.";
-
-        if (!IsValidEmail(txtTopEmail.Text))
-            return "Post Office Email must contain @ in the middle.";
-
-        if (!IsValidEmail(txtAesEmail.Text))
-            return "AES Email must contain @ in the middle.";
-
-        // NEW: Email and Alternate Email (point 5) must not be the same (not case sensitive)
+        // 9. Email and Alternate Email must not be the same (not case sensitive) - ES and AES
         if (string.Equals(txtTelEmail.Text.Trim(), txtTelAltEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase))
-            return "Alternate Email must be different from Email.";
+            return "4.8 Alternate Email of ES must be different from Email of ES.";
+        if (string.Equals(txtAesEmail.Text.Trim(), txtAesAltEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase))
+            return "5.8 Alternate Email of AES must be different from Email of AES.";
 
         return "";
     }
@@ -1575,6 +1603,13 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         string alt = (args.Value ?? "").Trim();
         args.IsValid = alt == "" || !string.Equals(alt, txtTelEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Alternate Email of AES must be different from Email of AES (section 5)
+    protected void cvAesAltEmailDiff_ServerValidate(object source, ServerValidateEventArgs args)
+    {
+        string alt = (args.Value ?? "").Trim();
+        args.IsValid = alt == "" || !string.Equals(alt, txtAesEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     // Custom validator for Undertaking checkboxes
@@ -1682,33 +1717,40 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     private void NormalizeFormValues()
     {
         // Server-side cleanup mirrors the browser restrictions so pasted values are also controlled.
-        txtEsMobile.Text = DigitsOnly(txtEsMobile.Text, 10);
+        // 10-digit mobiles
         txtTelMobile.Text = DigitsOnly(txtTelMobile.Text, 10);
         txtTelAltMobile.Text = DigitsOnly(txtTelAltMobile.Text, 10);
+        txtTelAltMobileConfirm.Text = DigitsOnly(txtTelAltMobileConfirm.Text, 10);
         txtTelWhatsapp.Text = DigitsOnly(txtTelWhatsapp.Text, 10);
         txtTelWhatsappConfirm.Text = DigitsOnly(txtTelWhatsappConfirm.Text, 10);
-        txtTelAltMobileConfirm.Text = DigitsOnly(txtTelAltMobileConfirm.Text, 10);
-        txtAesMobileConfirm.Text = DigitsOnly(txtAesMobileConfirm.Text, 10);
-        txtTelOfficeConfirm.Text = PhoneClean(txtTelOfficeConfirm.Text);
-        txtLandlineNoConfirm.Text = PhoneClean(txtLandlineNoConfirm.Text);
-        txtDmContactConfirm.Text = PhoneClean(txtDmContactConfirm.Text);
-        txtPoliceContactConfirm.Text = PhoneClean(txtPoliceContactConfirm.Text);
-        txtTopMobileConfirm.Text = PhoneClean(txtTopMobileConfirm.Text);
         txtAesMobile.Text = DigitsOnly(txtAesMobile.Text, 10);
+        txtAesMobileConfirm.Text = DigitsOnly(txtAesMobileConfirm.Text, 10);
+        txtAesAltMobile.Text = DigitsOnly(txtAesAltMobile.Text, 10);
+        txtAesAltMobileConfirm.Text = DigitsOnly(txtAesAltMobileConfirm.Text, 10);
+        txtAesWhatsapp.Text = DigitsOnly(txtAesWhatsapp.Text, 10);
+        txtAesWhatsappConfirm.Text = DigitsOnly(txtAesWhatsappConfirm.Text, 10);
+
+        // 6-digit pincodes
         txtCommPincode.Text = DigitsOnly(txtCommPincode.Text, 6);
         txtVenuePincode.Text = DigitsOnly(txtVenuePincode.Text, 6);
         txtDmPincode.Text = DigitsOnly(txtDmPincode.Text, 6);
         txtPolicePincode.Text = DigitsOnly(txtPolicePincode.Text, 6);
         txtTopPincode.Text = DigitsOnly(txtTopPincode.Text, 6);
-        txtCommPhone.Text = PhoneClean(txtCommPhone.Text);                 // NEW
-        txtCommPhoneConfirm.Text = PhoneClean(txtCommPhoneConfirm.Text);   // NEW
-        txtVenuePhone.Text = PhoneClean(txtVenuePhone.Text);               // NEW
-        txtVenuePhoneConfirm.Text = PhoneClean(txtVenuePhoneConfirm.Text); // NEW
-        txtTelOffice.Text = PhoneClean(txtTelOffice.Text);   // CHANGED: 14 digits + one hyphen
-        txtLandlineNo.Text = PhoneClean(txtLandlineNo.Text);   // CHANGED: 14 digits + one hyphen
-        txtDmContact.Text = PhoneClean(txtDmContact.Text);   // CHANGED: 14 digits + one hyphen
-        txtPoliceContact.Text = PhoneClean(txtPoliceContact.Text);   // CHANGED: 14 digits + one hyphen
-        txtTopMobile.Text = PhoneClean(txtTopMobile.Text);   // CHANGED: 14 digits + one hyphen
+
+        // telephone / contact numbers: 14 digits + one hyphen
+        txtCommPhone.Text = PhoneClean(txtCommPhone.Text);
+        txtCommPhoneConfirm.Text = PhoneClean(txtCommPhoneConfirm.Text);
+        txtVenuePhone.Text = PhoneClean(txtVenuePhone.Text);
+        txtVenuePhoneConfirm.Text = PhoneClean(txtVenuePhoneConfirm.Text);
+        txtDmContact.Text = PhoneClean(txtDmContact.Text);
+        txtDmContactConfirm.Text = PhoneClean(txtDmContactConfirm.Text);
+        txtPoliceContact.Text = PhoneClean(txtPoliceContact.Text);
+        txtPoliceContactConfirm.Text = PhoneClean(txtPoliceContactConfirm.Text);
+        txtTopMobile.Text = PhoneClean(txtTopMobile.Text);
+        txtTopMobileConfirm.Text = PhoneClean(txtTopMobileConfirm.Text);
+        txtLandlineNo.Text = PhoneClean(txtLandlineNo.Text);
+        txtLandlineNoConfirm.Text = PhoneClean(txtLandlineNoConfirm.Text);
+
         txtBankPanNumber.Text = AlphaNumericOnly(txtBankPanNumber.Text, 10);
         txtBankIfscCode.Text = AlphaNumericOnly(txtBankIfscCode.Text, 11);
         txtEsIdCardNumber.Text = AlphaNumericOnly(txtEsIdCardNumber.Text, 30);

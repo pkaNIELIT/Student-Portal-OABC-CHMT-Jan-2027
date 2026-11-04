@@ -3,6 +3,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Configuration;
 using System.Collections.Generic;
+using System.IO;
 using System.Web.UI.WebControls;
 using iTextSharp.text;
 using iTextSharp.text.pdf;
@@ -11,24 +12,48 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 {
     private readonly string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
 
-    // Section 15: true = both undertaking boxes are printed TICKED when the saved form has undertaking_accepted = 1
+    // Section 14: true = both undertaking boxes are printed TICKED when the saved form has undertaking_accepted = 1
     // (the form cannot be submitted without accepting both points). false = boxes are printed empty and the line
     // "PLEASE TICK BOTH UNDERTAKING POINTS MANUALLY." is added, to be ticked by hand after printing.
     private static readonly bool PrintUndertakingTicked = true;
 
-    // ---- PDF spacing (the whole form has to fit in 2 A4 pages) ----
-    // CellPad      : space inside every table cell (was 4)
-    // CellLeading  : line height as a multiple of the font size (iText default for a cell is 1.5; 1.15 = tight but readable)
-    // HeaderPad    : space inside the blue section headers (was 5)
-    // HeaderGap    : space above each blue section header (was 5)
-    private const float CellPad = 2f;
-    private const float CellLeading = 1.15f;
-    private const float HeaderPad = 2.5f;
-    private const float HeaderGap = 3f;
-    // Point 11 (NOTE): line height of the note text (was 1.4 = "a little more space between lines")
-    private const float NoteLeading = 1.6f;
-    // Point 15: space between the two undertaking points (was 4)
-    private const float UndertakingGap = 1.5f;
+    // The whole form has to fit in 2 A4 pages.
+    private const int MaxPages = 2;
+
+    // ---- PDF spacing / font levels ----------------------------------------------------------------------
+    // The PDF is built with level 0 (the normal look). If that needs MORE than 2 pages (for example a very long address),
+    // it is built again with the next, slightly tighter level, until it fits in 2 pages.
+    //   Pad      : space inside every table cell
+    //   Leading  : line height as a multiple of the font size
+    //   HdrPad   : space inside the blue section headers
+    //   HdrGap   : space above each blue section header
+    //   Font     : font size of labels / values
+    //   NoteFont : font size of the NOTE (section 11) and of the undertaking text
+    //   NoteLead : line height of the NOTE text
+    //   UGap     : space between the two undertaking points
+    //   MarginT / MarginB : top / bottom page margin
+    //   SigScale : height of the SIGNATURE / NAME / PLACE / DATE boxes (1 = 89 pt in total)
+    private class Level
+    {
+        public float Pad, Leading, HdrPad, HdrGap, Font, NoteFont, NoteLead, UGap, MarginT, MarginB, SigScale;
+        public Level(float pad, float leading, float hdrPad, float hdrGap, float font, float noteFont,
+                     float noteLead, float ugap, float mt, float mb, float sig)
+        {
+            Pad = pad; Leading = leading; HdrPad = hdrPad; HdrGap = hdrGap; Font = font; NoteFont = noteFont;
+            NoteLead = noteLead; UGap = ugap; MarginT = mt; MarginB = mb; SigScale = sig;
+        }
+    }
+
+    private static readonly Level[] Levels = new Level[]
+    {
+        new Level(2.0f, 1.15f, 2.5f, 3.0f, 8.0f, 7.0f, 1.60f, 1.5f, 28f, 25f, 1.00f),
+        new Level(1.6f, 1.12f, 2.0f, 2.5f, 7.6f, 6.8f, 1.45f, 1.2f, 24f, 20f, 0.90f),
+        new Level(1.2f, 1.10f, 1.6f, 2.0f, 7.2f, 6.5f, 1.35f, 1.0f, 20f, 16f, 0.80f),
+        new Level(0.8f, 1.08f, 1.2f, 1.5f, 6.8f, 6.2f, 1.30f, 0.8f, 16f, 12f, 0.70f)
+    };
+
+    // values of the level that is being built right now
+    private Level L = Levels[0];
 
     protected void Page_Load(object sender, EventArgs e)
     {
@@ -92,197 +117,223 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
     // =====================================================================================================
     // The PDF follows the form (ExamSuperintendentAcceptance.aspx) section by section, label by label,
-    // so the printed page looks like the screen the user filled in, with the saved data in the boxes.
+    // in the SAME order and with the SAME numbers, so the printed page looks like the screen the user filled in.
+    //   1-2 City / Centre code | 3 NIELIT RC | 4 ES | 5 AES | 6 Dispatch address | 7 Venue | 8 District Magistrate |
+    //   9 Police Station | 10 Post Office | 11 Note | 12 Bank | 13 Capacity | 14 Undertaking
     // =====================================================================================================
     private void GeneratePdf(DataRow row)
     {
         string mode = Request.QueryString["mode"];
         string dispositionType = (mode == "download") ? "attachment" : "inline";
 
+        // Build in memory first, so the number of pages can be checked (2 pages maximum) before anything is sent.
+        byte[] pdf = null;
+        for (int i = 0; i < Levels.Length; i++)
+        {
+            L = Levels[i];
+            pdf = BuildPdf(row);
+            if (CountPages(pdf) <= MaxPages) break;
+        }
+
+        Response.Clear();
         Response.ContentType = "application/pdf";
         Response.AddHeader("Content-Disposition",
             dispositionType + "; filename=Annexure13_ExamSuperintendentAcceptance_" + row["acceptance_id"] + ".pdf");
+        Response.AddHeader("Content-Length", pdf.Length.ToString());
         Response.Buffer = true;
-        Response.ClearContent();
-
-        Document doc = new Document(PageSize.A4, 30, 30, 28, 25);
-        PdfWriter.GetInstance(doc, Response.OutputStream);
-        doc.Open();
-
-        Font fontTitle = new Font(Font.FontFamily.HELVETICA, 11, Font.BOLD);
-        Font fontSubtitle = new Font(Font.FontFamily.HELVETICA, 9, Font.BOLD);
-        Font fontSectionHeader = new Font(Font.FontFamily.HELVETICA, 8, Font.BOLD, BaseColor.WHITE);
-        Font fontLabel = new Font(Font.FontFamily.HELVETICA, 8, Font.BOLD);
-        Font fontValue = new Font(Font.FontFamily.HELVETICA, 8, Font.NORMAL);
-        Font fontAnnexure = new Font(Font.FontFamily.HELVETICA, 8, Font.BOLD);
-        Font fontSmall = new Font(Font.FontFamily.HELVETICA, 7, Font.NORMAL);
-
-        BaseColor navy = new BaseColor(0, 51, 102);
-        BaseColor lightGray = new BaseColor(242, 242, 242);
-        BaseColor noteBg = new BaseColor(255, 253, 231);
-
-        // ===== TITLE =====
-        Paragraph pAnnexure = new Paragraph("ANNEXURE 13", fontAnnexure);
-        pAnnexure.Alignment = Element.ALIGN_RIGHT;
-        doc.Add(pAnnexure);
-
-        Paragraph pTitle = new Paragraph("PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES)", fontTitle);
-        pTitle.Alignment = Element.ALIGN_CENTER;
-        pTitle.SpacingBefore = 2;
-        doc.Add(pTitle);
-
-        Paragraph pSubtitle = new Paragraph("NIELIT O/A (IT) LEVEL & CHMT - O LEVEL EXAMINATION", fontSubtitle);
-        pSubtitle.Alignment = Element.ALIGN_CENTER;
-        pSubtitle.SpacingAfter = 5;
-        doc.Add(pSubtitle);
-
-        // ===== CITY NAME & CENTRE CODE (2 separate fields on the form; stored together as "CITY - CODE") =====
-        string cityName, centreCode;
-        SplitLast(V(row, "city_name_centre_code"), out cityName, out centreCode);
-        AddBlueHeader(doc, "CITY NAME & CENTRE CODE", navy, fontSectionHeader);
-        AddRow(doc, "CITY NAME", cityName, fontLabel, fontValue, lightGray);
-        AddRow(doc, "CENTRE CODE", centreCode, fontLabel, fontValue, lightGray);
-
-        // ===== 1. NIELIT REGIONAL CENTRE =====
-        AddBlueHeader(doc, "1. NAME OF NIELIT REGIONAL CENTRE", navy, fontSectionHeader);
-        AddRow(doc, "1. NAME OF NIELIT REGIONAL CENTRE", V(row, "nielit_rc_name_comm"), fontLabel, fontValue, lightGray);
-
-        // ===== 2-4. ES DETAILS =====
-        AddBlueHeader(doc, "2 TO 4. EXAMINATION SUPERINTENDENT (ES) DETAILS", navy, fontSectionHeader);
-        // CHANGED: typed by the user (new column exam_superintendent_name); older saved forms fall back to the stored ES name
-        string esNameShown = V(row, "exam_superintendent_name");
-        if (esNameShown == "") esNameShown = V(row, "es_name");
-        AddRow(doc, "2. NAME OF EXAMINATION SUPERINTENDENT", esNameShown, fontLabel, fontValue, lightGray);
-        AddRow(doc, "3. DESIGNATION", V(row, "es_designation"), fontLabel, fontValue, lightGray);
-        string esIdName, esIdNo;
-        SplitLast(V(row, "es_id_card_name"), out esIdName, out esIdNo);
-        AddRow(doc, "4. NAME OF IDENTITY CARD AND MOBILE NUMBER OF ES",
-            Lines(Tag("ID CARD NAME", esIdName), Tag("ID CARD NUMBER", esIdNo), Tag("MOBILE", V(row, "es_mobile"))),
-            fontLabel, fontValue, lightGray);
-
-        // ===== 5. TELEPHONE =====
-        AddBlueHeader(doc, "5. TELEPHONE NUMBERS (WITH STD CODE)", navy, fontSectionHeader);
-        AddRow(doc, "OFFICE (TELEPHONE NUMBER)", V(row, "tel_office"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "MOBILE", V(row, "tel_mobile"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ALTERNATE MOBILE", V(row, "tel_alt_mobile"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "WHATSAPP NUMBER", V(row, "tel_whatsapp"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "EMAIL", V(row, "tel_email"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ALTERNATE EMAIL", V(row, "tel_alt_email"), fontLabel, fontValue, lightGray);
-
-        // ===== 6. COMMUNICATION ADDRESS =====
-        AddBlueHeader(doc, "6. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)", navy, fontSectionHeader);
-        AddRow(doc, "EXAM CENTER NAME", V(row, "comm_org_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ADDRESS LINE 1", V(row, "comm_address1"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ADDRESS LINE 2", V(row, "comm_address2"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "PERMANENT LAND MARK", V(row, "comm_landmark"), fontLabel, fontValue, lightGray);
-
-        string statusText = V(row, "venue_status");
-        if (statusText == "Others" && !string.IsNullOrEmpty(V(row, "venue_status_others_spec")))
-            statusText += " (" + V(row, "venue_status_others_spec") + ")";
-        AddRow(doc, "STATUS OF VENUE", statusText, fontLabel, fontValue, lightGray);
-        AddGeo(doc, V(row, "comm_city"), V(row, "comm_state"), V(row, "comm_district"), V(row, "comm_pincode"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "NAME OF EXAMINATION SUPERINTENDENT (ES)", V(row, "comm_es_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "DESIGNATION", V(row, "comm_designation"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "PHONE", V(row, "comm_phone"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "EMAIL ID", V(row, "comm_email"), fontLabel, fontValue, lightGray);
-
-        // ===== 7. VENUE WHERE THE EXAMINATION WOULD BE HELD =====
-        AddBlueHeader(doc, "7. DETAILS OF VENUE WHERE THE EXAMINATION WOULD BE HELD (PERMANENT DETAILS)", navy, fontSectionHeader);
-        AddRow(doc, "EXAM CENTER NAME", V(row, "venue_org_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ADDRESS LINE 1", V(row, "venue_address1"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ADDRESS LINE 2", V(row, "venue_address2"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "PERMANENT LAND MARK", V(row, "venue_landmark"), fontLabel, fontValue, lightGray);
-        AddGeo(doc, V(row, "venue_city"), V(row, "venue_state"), V(row, "venue_district"), V(row, "venue_pincode"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "NAME OF EXAMINATION SUPERINTENDENT (ES)", V(row, "venue_es_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "DESIGNATION", V(row, "venue_designation"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "PHONE", V(row, "venue_phone"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "EMAIL ID", V(row, "venue_email"), fontLabel, fontValue, lightGray);
-
-        // ===== 8. DISTRICT MAGISTRATE =====
-        AddBlueHeader(doc, "8. DETAILS OF DISTRICT MAGISTRATE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", navy, fontSectionHeader);
-        AddRow(doc, "ADDRESS LINE 1", V(row, "dm_office_address"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ADDRESS LINE 2", V(row, "dm_address2"), fontLabel, fontValue, lightGray);
-        AddGeo(doc, V(row, "dm_city"), V(row, "dm_state"), V(row, "dm_district"), V(row, "dm_pincode"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "CONTACT NUMBER", V(row, "dm_contact"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "EMAIL ID", V(row, "dm_email"), fontLabel, fontValue, lightGray);
-
-        // ===== 9. POLICE STATION =====
-        AddBlueHeader(doc, "9. DETAILS OF NEAREST POLICE STATION UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", navy, fontSectionHeader);
-        AddRow(doc, "ADDRESS LINE 1", V(row, "police_address"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ADDRESS LINE 2", V(row, "police_address2"), fontLabel, fontValue, lightGray);
-        AddGeo(doc, V(row, "police_city"), V(row, "police_state"), V(row, "police_district"), V(row, "police_pincode"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "CONTACT NUMBER", V(row, "police_contact"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "EMAIL ID", V(row, "police_email"), fontLabel, fontValue, lightGray);
-
-        // ===== 10. POST OFFICE =====
-        AddBlueHeader(doc, "10. DETAILS OF NEAREST POST OFFICE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", navy, fontSectionHeader);
-        AddRow(doc, "BOOKING OFFICE", V(row, "post_office_booking"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "TELEPHONE NO. (LANDLINE)", V(row, "landline_no"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ADDRESS LINE 1", V(row, "top_address"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "ADDRESS LINE 2", V(row, "top_address2"), fontLabel, fontValue, lightGray);
-        AddGeo(doc, V(row, "top_city"), V(row, "top_state"), V(row, "top_district"), V(row, "top_pincode"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "MOBILE / CONTACT NUMBER", V(row, "top_mobile"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "EMAIL ID", V(row, "top_email"), fontLabel, fontValue, lightGray);
-
-        // ===== 11. NOTE =====
-        AddBlueHeader(doc, "11. NOTE", navy, fontSectionHeader);
-        PdfPTable tblNote = new PdfPTable(1);
-        tblNote.WidthPercentage = 100;
-        Font fontSmallBold = new Font(fontSmall);
-        fontSmallBold.SetStyle(Font.BOLD);
-
-        PdfPCell cellNote = new PdfPCell();
-        Paragraph nFull = new Paragraph();
-        nFull.Add(new Chunk("IN CASE WHERE THE EXAMINATION SUPERINTENDENT ", fontSmall));
-        nFull.Add(new Chunk("DOES NOT BELONG TO THE SAME ORGANIZATION / INSTITUTE, ", fontSmallBold));
-        nFull.Add(new Chunk(
-            "WHERE EXAMINATION ARE TO BE CONDUCTED, THEN A PERMISSION LETTER OR A NO OBJECTION CERTIFICATE (NOC) " +
-            "MUST BE OBTAINED FROM THE COMPETENT AUTHORITY OF THE ORGANIZATION / INSTITUTE WHERE EXAMINATION " +
-            "WILL BE SCHEDULED. " +
-            "IN THAT CASE, ADVANCE AMOUNT AND FINAL SETTLEMENT SHALL BE DONE WITH BANK DETAILS OF EXAM. " +
-            "SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED AT POINT 12. " +
-            "HOWEVER PAYMENT IN RESPECT OF CENTRE CHARGES WILL BE SETTLED IN FAVOR OF EXAM. CENTRE ACCOUNT ONLY " +
-            "AND THEREFORE BANK DETAILS OF EXAM. CENTRE IS TO BE FURNISHED IN CLAIM FORM WHILE SUBMITTING THE " +
-            "FINAL CLAIM AFTER CONDUCT OF THE EXAMINATION.", fontSmall));
-        nFull.SetLeading(0f, NoteLeading);
-        cellNote.AddElement(nFull);
-        cellNote.Padding = 6;
-        cellNote.BackgroundColor = noteBg;
-        tblNote.AddCell(cellNote);
-        doc.Add(tblNote);
-
-        // ===== 12. BANK =====
-        AddBlueHeader(doc, "12. PROVIDE COMPLETE DETAILS FOR ELECTRONIC TRANSFER OF FUND (CORE BANKING SYSTEM) ALONG WITH A COPY OF CANCELLED CHEQUE OR COPY OF PASSBOOK OF EXAMINATION SUPERINTENDENT (ES).", navy, fontSectionHeader);
-        AddRow(doc, "(I) NAME OF A/C HOLDER", V(row, "bank_ac_holder_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "(II) PAN CARD NUMBER", V(row, "bank_pan_number"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "(II) ACCOUNT TYPE (SB/CURRENT)", V(row, "bank_account_type"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "(III) ACCOUNT NUMBER", V(row, "bank_account_number"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "(IV) NAME OF THE BANK", V(row, "bank_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "(V) BRANCH NAME", V(row, "bank_branch_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "(VI) IFSC CODE", V(row, "bank_ifsc_code"), fontLabel, fontValue, lightGray);
-
-        // ===== 13. AES =====
-        AddBlueHeader(doc, "13. NAME OF THE ASSISTANT EXAMINATION SUPERINTENDENT (AES) WHO WILL BE LOOKING AFTER EXAMINATION IN THE ABSENCE OF THE EXAMINATION SUPERINTENDENT.", navy, fontSectionHeader);
-        AddRow(doc, "NAME", V(row, "aes_name"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "DESIGNATION", V(row, "aes_designation"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "MOBILE", V(row, "aes_mobile"), fontLabel, fontValue, lightGray);
-        AddRow(doc, "EMAIL", V(row, "aes_email"), fontLabel, fontValue, lightGray);
-        string aesIdName, aesIdNo;
-        SplitLast(V(row, "aes_id_card_name_number"), out aesIdName, out aesIdNo);
-        AddRow(doc, "ID CARD NAME & ID CARD NUMBER",
-            Lines(Tag("ID CARD NAME", aesIdName), Tag("ID CARD NUMBER", aesIdNo)), fontLabel, fontValue, lightGray);
-
-        // ===== 14. CAPACITY =====
-        AddBlueHeader(doc, "14. MAXIMUM NUMBER OF CANDIDATES WHICH CAN BE ACCOMMODATED EACH DAY (SESSION WISE COMPULSORY)", navy, fontSectionHeader);
-        AddCapacityTable(doc, row, fontLabel, fontValue, lightGray);
-
-        // ===== 15. UNDERTAKING =====
-        AddBlueHeader(doc, "15. UNDERTAKING", navy, fontSectionHeader);
-        AddUndertaking(doc, row, fontLabel, fontValue, fontSmall, lightGray);
-
-        doc.Close();
+        Response.BinaryWrite(pdf);
         Response.Flush();
         Response.End();
+    }
+
+    private int CountPages(byte[] pdf)
+    {
+        PdfReader r = null;
+        try { r = new PdfReader(pdf); return r.NumberOfPages; }
+        finally { if (r != null) r.Close(); }
+    }
+
+    private byte[] BuildPdf(DataRow row)
+    {
+        using (MemoryStream ms = new MemoryStream())
+        {
+            Document doc = new Document(PageSize.A4, 30, 30, L.MarginT, L.MarginB);
+            PdfWriter.GetInstance(doc, ms);
+            doc.Open();
+
+            Font fontTitle = new Font(Font.FontFamily.HELVETICA, L.Font + 3, Font.BOLD);
+            Font fontSubtitle = new Font(Font.FontFamily.HELVETICA, L.Font + 1, Font.BOLD);
+            Font fontSectionHeader = new Font(Font.FontFamily.HELVETICA, L.Font, Font.BOLD, BaseColor.WHITE);
+            Font fontLabel = new Font(Font.FontFamily.HELVETICA, L.Font, Font.BOLD);
+            Font fontValue = new Font(Font.FontFamily.HELVETICA, L.Font, Font.NORMAL);
+            Font fontAnnexure = new Font(Font.FontFamily.HELVETICA, L.Font, Font.BOLD);
+            Font fontSmall = new Font(Font.FontFamily.HELVETICA, L.NoteFont, Font.NORMAL);
+
+            BaseColor navy = new BaseColor(0, 51, 102);
+            BaseColor lightGray = new BaseColor(242, 242, 242);
+            BaseColor noteBg = new BaseColor(255, 253, 231);
+
+            // ===== TITLE =====
+            Paragraph pAnnexure = new Paragraph("ANNEXURE 13", fontAnnexure);
+            pAnnexure.Alignment = Element.ALIGN_RIGHT;
+            doc.Add(pAnnexure);
+
+            Paragraph pTitle = new Paragraph("PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES)", fontTitle);
+            pTitle.Alignment = Element.ALIGN_CENTER;
+            pTitle.SpacingBefore = 2;
+            doc.Add(pTitle);
+
+            Paragraph pSubtitle = new Paragraph("NIELIT O/A (IT) LEVEL & CHMT - O LEVEL EXAMINATION", fontSubtitle);
+            pSubtitle.Alignment = Element.ALIGN_CENTER;
+            pSubtitle.SpacingAfter = 5;
+            doc.Add(pSubtitle);
+
+            // ===== 1-2. CITY NAME & CENTRE CODE (2 separate fields on the form; stored together as "CITY - CODE") =====
+            string cityName, centreCode;
+            SplitLast(V(row, "city_name_centre_code"), out cityName, out centreCode);
+            AddBlueHeader(doc, "1-2. CITY NAME & CENTRE CODE", navy, fontSectionHeader);
+            AddRow(doc, "1. CITY NAME", cityName, fontLabel, fontValue, lightGray);
+            AddRow(doc, "2. CENTRE CODE", centreCode, fontLabel, fontValue, lightGray);
+
+            // ===== 3. NIELIT REGIONAL CENTRE =====
+            AddBlueHeader(doc, "3. NAME OF NIELIT REGIONAL CENTRE", navy, fontSectionHeader);
+            AddRow(doc, "3.1. NAME OF NIELIT REGIONAL CENTRE", V(row, "nielit_rc_name"), fontLabel, fontValue, lightGray);
+
+            // ===== 4. ES DETAILS =====
+            AddBlueHeader(doc, "4. EXAMINATION SUPERINTENDENT (ES) DETAILS", navy, fontSectionHeader);
+            string esNameShown = V(row, "es_name");                       // typed by the user
+            if (esNameShown == "") esNameShown = V(row, "es_master_name"); // older forms: name from the venue record
+            AddRow(doc, "4.1. NAME OF EXAMINATION SUPERINTENDENT (ES)", esNameShown, fontLabel, fontValue, lightGray);
+            AddRow(doc, "4.2. DESIGNATION OF ES", V(row, "es_designation"), fontLabel, fontValue, lightGray);
+            string esIdName, esIdNo;
+            SplitLast(V(row, "es_id_card_name_number"), out esIdName, out esIdNo);
+            AddRow(doc, "4.3. NAME AND NUMBER OF ES IDENTITY CARD",
+                Lines(Tag("ID CARD NAME", esIdName), Tag("ID CARD NUMBER", esIdNo)), fontLabel, fontValue, lightGray);
+            AddRow(doc, "4.4. MOBILE OF ES", V(row, "es_mobile"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "4.5. ALTERNATE MOBILE OF ES", V(row, "es_alt_mobile"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "4.6. WHATSAPP NUMBER OF ES", V(row, "es_whatsapp"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "4.7. EMAIL OF ES", V(row, "es_email"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "4.8. ALTERNATE EMAIL OF ES", V(row, "es_alt_email"), fontLabel, fontValue, lightGray);
+
+            // ===== 5. AES =====
+            AddBlueHeader(doc, "5. NAME OF THE ASSISTANT EXAMINATION SUPERINTENDENT (AES) WHO WILL BE LOOKING AFTER EXAMINATION IN THE ABSENCE OF THE EXAMINATION SUPERINTENDENT.", navy, fontSectionHeader);
+            AddRow(doc, "5.1. NAME OF AES", V(row, "aes_name"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "5.2. DESIGNATION OF AES", V(row, "aes_designation"), fontLabel, fontValue, lightGray);
+            string aesIdName, aesIdNo;
+            SplitLast(V(row, "aes_id_card_name_number"), out aesIdName, out aesIdNo);
+            AddRow(doc, "5.3. ID CARD NAME AND ID CARD NUMBER OF AES",
+                Lines(Tag("ID CARD NAME", aesIdName), Tag("ID CARD NUMBER", aesIdNo)), fontLabel, fontValue, lightGray);
+            AddRow(doc, "5.4. MOBILE OF AES", V(row, "aes_mobile"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "5.5. ALTERNATE MOBILE OF AES", V(row, "aes_alt_mobile"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "5.6. WHATSAPP NUMBER OF AES", V(row, "aes_whatsapp"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "5.7. EMAIL OF AES", V(row, "aes_email"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "5.8. ALTERNATE EMAIL OF AES", V(row, "aes_alt_email"), fontLabel, fontValue, lightGray);
+
+            // ===== 6. COMMUNICATION / DISPATCH ADDRESS =====
+            AddBlueHeader(doc, "6. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)", navy, fontSectionHeader);
+            AddRow(doc, "6.1. NAME OF CONTACT PERSON", V(row, "dispatch_contact_person"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "6.2. DESIGNATION", V(row, "dispatch_designation"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "6.3. EXAM CENTER NAME", V(row, "dispatch_exam_center_name"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "6.4. CONTACT NUMBER", V(row, "dispatch_contact_number"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "6.5. EMAIL ID", V(row, "dispatch_email"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "6.6. ADDRESS LINE 1", V(row, "dispatch_address1"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "6.7. ADDRESS LINE 2", V(row, "dispatch_address2"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "6.8. PERMANENT LAND MARK", V(row, "dispatch_landmark"), fontLabel, fontValue, lightGray);
+            string statusText = V(row, "dispatch_venue_status");
+            if (statusText == "Others" && !string.IsNullOrEmpty(V(row, "dispatch_venue_status_others")))
+                statusText += " (" + V(row, "dispatch_venue_status_others") + ")";
+            AddRow(doc, "6.9. STATUS OF VENUE", statusText, fontLabel, fontValue, lightGray);
+            AddGeo(doc, "6.10.", V(row, "dispatch_city"), V(row, "dispatch_state"), V(row, "dispatch_district"), V(row, "dispatch_pincode"), fontLabel, fontValue, lightGray);
+
+            // ===== 7. VENUE WHERE THE EXAMINATION WOULD BE HELD =====
+            AddBlueHeader(doc, "7. DETAILS OF VENUE WHERE THE EXAMINATION WOULD BE HELD (PERMANENT DETAILS)", navy, fontSectionHeader);
+            AddRow(doc, "7.1. NAME OF CONTACT PERSON", V(row, "venue_contact_person"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "7.2. DESIGNATION", V(row, "venue_designation"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "7.3. EXAM CENTER NAME", V(row, "venue_exam_center_name"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "7.4. CONTACT NUMBER", V(row, "venue_contact_number"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "7.5. EMAIL ID", V(row, "venue_email"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "7.6. ADDRESS LINE 1", V(row, "venue_address1"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "7.7. ADDRESS LINE 2", V(row, "venue_address2"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "7.8. PERMANENT LAND MARK", V(row, "venue_landmark"), fontLabel, fontValue, lightGray);
+            AddGeo(doc, "7.9.", V(row, "venue_city"), V(row, "venue_state"), V(row, "venue_district"), V(row, "venue_pincode"), fontLabel, fontValue, lightGray);
+
+            // ===== 8. DISTRICT MAGISTRATE =====
+            AddBlueHeader(doc, "8. DETAILS OF DISTRICT MAGISTRATE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", navy, fontSectionHeader);
+            AddRow(doc, "8.1. NAME OF DISTRICT MAGISTRATE", V(row, "dm_contact_person"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "8.2. CONTACT NUMBER", V(row, "dm_contact_number"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "8.3. EMAIL ID", V(row, "dm_email"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "8.4. ADDRESS LINE 1", V(row, "dm_address1"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "8.5. ADDRESS LINE 2", V(row, "dm_address2"), fontLabel, fontValue, lightGray);
+            AddGeo(doc, "8.6.", V(row, "dm_city"), V(row, "dm_state"), V(row, "dm_district"), V(row, "dm_pincode"), fontLabel, fontValue, lightGray);
+
+            // ===== 9. POLICE STATION =====
+            AddBlueHeader(doc, "9. DETAILS OF NEAREST POLICE STATION UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", navy, fontSectionHeader);
+            AddRow(doc, "9.1. NAME OF CONTACT PERSON", V(row, "police_contact_person"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "9.2. CONTACT NUMBER", V(row, "police_contact_number"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "9.3. EMAIL ID", V(row, "police_email"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "9.4. ADDRESS LINE 1", V(row, "police_address1"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "9.5. ADDRESS LINE 2", V(row, "police_address2"), fontLabel, fontValue, lightGray);
+            AddGeo(doc, "9.6.", V(row, "police_city"), V(row, "police_state"), V(row, "police_district"), V(row, "police_pincode"), fontLabel, fontValue, lightGray);
+
+            // ===== 10. POST OFFICE =====
+            AddBlueHeader(doc, "10. DETAILS OF NEAREST POST OFFICE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", navy, fontSectionHeader);
+            AddRow(doc, "10.1. NAME OF CONTACT PERSON", V(row, "po_contact_person"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "10.2. BOOKING OFFICE", V(row, "po_booking_office"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "10.3. CONTACT NUMBER", V(row, "po_contact_number"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "10.4. TELEPHONE NO. (LANDLINE)", V(row, "po_landline_no"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "10.5. EMAIL ID", V(row, "po_email"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "10.6. ADDRESS LINE 1", V(row, "po_address1"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "10.7. ADDRESS LINE 2", V(row, "po_address2"), fontLabel, fontValue, lightGray);
+            AddGeo(doc, "10.8.", V(row, "po_city"), V(row, "po_state"), V(row, "po_district"), V(row, "po_pincode"), fontLabel, fontValue, lightGray);
+
+            // ===== 11. NOTE =====
+            AddBlueHeader(doc, "11. NOTE", navy, fontSectionHeader);
+            PdfPTable tblNote = new PdfPTable(1);
+            tblNote.WidthPercentage = 100;
+            Font fontSmallBold = new Font(fontSmall);
+            fontSmallBold.SetStyle(Font.BOLD);
+
+            PdfPCell cellNote = new PdfPCell();
+            Paragraph nFull = new Paragraph();
+            nFull.Add(new Chunk("IN CASE WHERE THE EXAMINATION SUPERINTENDENT ", fontSmall));
+            nFull.Add(new Chunk("DOES NOT BELONG TO THE SAME ORGANIZATION / INSTITUTE, ", fontSmallBold));
+            nFull.Add(new Chunk(
+                "WHERE EXAMINATION ARE TO BE CONDUCTED, THEN A PERMISSION LETTER OR A NO OBJECTION CERTIFICATE (NOC) " +
+                "MUST BE OBTAINED FROM THE COMPETENT AUTHORITY OF THE ORGANIZATION / INSTITUTE WHERE EXAMINATION " +
+                "WILL BE SCHEDULED. " +
+                "IN THAT CASE, ADVANCE AMOUNT AND FINAL SETTLEMENT SHALL BE DONE WITH BANK DETAILS OF EXAM. " +
+                "SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED AT POINT 12. " +
+                "HOWEVER PAYMENT IN RESPECT OF CENTRE CHARGES WILL BE SETTLED IN FAVOR OF EXAM. CENTRE ACCOUNT ONLY " +
+                "AND THEREFORE BANK DETAILS OF EXAM. CENTRE IS TO BE FURNISHED IN CLAIM FORM WHILE SUBMITTING THE " +
+                "FINAL CLAIM AFTER CONDUCT OF THE EXAMINATION.", fontSmall));
+            nFull.SetLeading(0f, L.NoteLead);
+            cellNote.AddElement(nFull);
+            cellNote.Padding = 6;
+            cellNote.BackgroundColor = noteBg;
+            tblNote.AddCell(cellNote);
+            doc.Add(tblNote);
+
+            // ===== 12. BANK =====
+            AddBlueHeader(doc, "12. PROVIDE COMPLETE DETAILS FOR ELECTRONIC TRANSFER OF FUND (CORE BANKING SYSTEM) ALONG WITH A COPY OF CANCELLED CHEQUE OR COPY OF PASSBOOK OF EXAMINATION SUPERINTENDENT (ES).", navy, fontSectionHeader);
+            AddRow(doc, "12.1. NAME OF A/C HOLDER", V(row, "bank_ac_holder_name"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "12.2. PAN CARD NUMBER", V(row, "bank_pan_number"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "12.3. ACCOUNT TYPE (SB/CURRENT)", V(row, "bank_account_type"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "12.4. ACCOUNT NUMBER", V(row, "bank_account_number"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "12.5. NAME OF THE BANK", V(row, "bank_name"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "12.6. BRANCH NAME", V(row, "bank_branch_name"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "12.7. IFSC CODE", V(row, "bank_ifsc_code"), fontLabel, fontValue, lightGray);
+
+            // ===== 13. CAPACITY =====
+            AddBlueHeader(doc, "13. MAXIMUM NUMBER OF CANDIDATES WHICH CAN BE ACCOMMODATED EACH DAY (SESSION WISE COMPULSORY)", navy, fontSectionHeader);
+            AddCapacityTable(doc, row, fontLabel, fontValue, lightGray);
+
+            // ===== 14. UNDERTAKING =====
+            AddBlueHeader(doc, "14. UNDERTAKING", navy, fontSectionHeader);
+            AddUndertaking(doc, row, fontLabel, fontValue, fontSmall, lightGray);
+
+            doc.Close();
+            return ms.ToArray();
+        }
     }
 
     // ==================== HELPERS ====================
@@ -322,11 +373,12 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     {
         PdfPTable tbl = new PdfPTable(1);
         tbl.WidthPercentage = 100;
-        tbl.SpacingBefore = HeaderGap;
+        tbl.SpacingBefore = L.HdrGap;
+        tbl.KeepTogether = true;
         PdfPCell cell = new PdfPCell(new Phrase(text, font));
-        cell.SetLeading(0f, CellLeading);
+        cell.SetLeading(0f, L.Leading);
         cell.BackgroundColor = bg;
-        cell.Padding = HeaderPad;
+        cell.Padding = L.HdrPad;
         cell.Border = Rectangle.BOX;
         tbl.AddCell(cell);
         doc.Add(tbl);
@@ -337,30 +389,31 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     {
         PdfPTable tbl = new PdfPTable(2);
         tbl.WidthPercentage = 100;
-        tbl.SetWidths(new float[] { 38, 62 });     // 38% label column: long labels (e.g. NAME OF EXAMINATION SUPERINTENDENT (ES)) wrap less
+        tbl.SetWidths(new float[] { 38, 62 });     // 38% label column: long labels wrap less
 
         PdfPCell cL = new PdfPCell(new Phrase(label, fontLabel));
-        cL.SetLeading(0f, CellLeading);
+        cL.SetLeading(0f, L.Leading);
         cL.BackgroundColor = gray;
-        cL.Padding = CellPad;
+        cL.Padding = L.Pad;
         tbl.AddCell(cL);
 
         PdfPCell cV = new PdfPCell(new Phrase(value ?? "", fontValue));
-        cV.SetLeading(0f, CellLeading);
-        cV.Padding = CellPad;
+        cV.SetLeading(0f, L.Leading);
+        cV.Padding = L.Pad;
         tbl.AddCell(cV);
 
         doc.Add(tbl);
     }
 
-    // CITY | STATE | DISTRICT | PINCODE on ONE line (the 4 boxes of the form)
-    private void AddGeo(Document doc, string city, string state, string district, string pin,
+    // N. | CITY | STATE | DISTRICT | PINCODE on ONE line (the 4 boxes of the form, with the number of the form row in front)
+    private void AddGeo(Document doc, string number, string city, string state, string district, string pin,
         Font fontLabel, Font fontValue, BaseColor gray)
     {
-        PdfPTable tbl = new PdfPTable(8);
+        PdfPTable tbl = new PdfPTable(9);
         tbl.WidthPercentage = 100;
-        tbl.SetWidths(new float[] { 7, 21, 8, 19, 10, 17, 9, 9 });
+        tbl.SetWidths(new float[] { 6, 6, 19, 7, 18, 9, 16, 8, 11 });
 
+        tbl.AddCell(Cell(number, fontLabel, true, gray));
         tbl.AddCell(Cell("CITY", fontLabel, true, gray));
         tbl.AddCell(Cell(city, fontValue, false, gray));
         tbl.AddCell(Cell("STATE", fontLabel, true, gray));
@@ -376,13 +429,13 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     private PdfPCell Cell(string text, Font font, bool isLabel, BaseColor gray)
     {
         PdfPCell c = new PdfPCell(new Phrase(text ?? "", font));
-        c.SetLeading(0f, CellLeading);
-        c.Padding = CellPad;
+        c.SetLeading(0f, L.Leading);
+        c.Padding = L.Pad;
         if (isLabel) c.BackgroundColor = gray;
         return c;
     }
 
-    // Section 14: Venue Capacity -> MAXIMUM CAPACITY | FN (CANDIDATES) | AN (CANDIDATES)
+    // Section 13: Venue Capacity -> MAXIMUM CAPACITY | FN (CANDIDATES) | AN (CANDIDATES)
     // FN and AN always carry the same value as Maximum Capacity.
     private void AddCapacityTable(Document doc, DataRow row, Font fontLabel, Font fontValue, BaseColor bg)
     {
@@ -400,8 +453,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         foreach (string h in heads)
         {
             PdfPCell ch = new PdfPCell(new Phrase(h, fontLabel));
-            ch.SetLeading(0f, CellLeading);
-            ch.BackgroundColor = bg; ch.Padding = CellPad;
+            ch.SetLeading(0f, L.Leading);
+            ch.BackgroundColor = bg; ch.Padding = L.Pad;
             ch.HorizontalAlignment = Element.ALIGN_CENTER;
             tbl.AddCell(ch);
         }
@@ -410,8 +463,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         foreach (string v in vals)
         {
             PdfPCell c = new PdfPCell(new Phrase(v, fontValue));
-            c.SetLeading(0f, CellLeading);
-            c.Padding = CellPad; c.HorizontalAlignment = Element.ALIGN_CENTER;
+            c.SetLeading(0f, L.Leading);
+            c.Padding = L.Pad; c.HorizontalAlignment = Element.ALIGN_CENTER;
             tbl.AddCell(c);
         }
 
@@ -456,13 +509,13 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
         PdfPCell cBox = new PdfPCell(new Phrase(" ", font));
         cBox.Border = Rectangle.NO_BORDER;
-        cBox.SetLeading(0f, CellLeading);
+        cBox.SetLeading(0f, L.Leading);
         cBox.Padding = 2f;
         cBox.CellEvent = new CheckBoxEvent(ticked);
         t.AddCell(cBox);
 
         PdfPCell cText = new PdfPCell(new Phrase(text, font));
-        cText.SetLeading(0f, CellLeading);
+        cText.SetLeading(0f, L.Leading);
         cText.Border = Rectangle.NO_BORDER;
         cText.Padding = 2f;
         cText.HorizontalAlignment = Element.ALIGN_JUSTIFIED;
@@ -483,7 +536,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         cell.BorderColor = BaseColor.BLACK;
 
         PdfPTable pt1 = UndertakingPoint("I DO NOT HAVE ANY PERSONAL INTEREST IN ANY INSTITUTE(S) OR STUDENT(S) CONNECTED WITH NIELIT EXAMINATIONS TO BE HELD IN THE CURRENT EXAMINATION CYCLE. IN THE EVENT OF HAVING ANY PERSONAL INTEREST, IN ANY INSTITUTE(S) OR STUDENT(S), CONNECTED WITH THE EXAMINATION, I SHALL INFORM NIELIT AND FORTHWITH NOT SERVE WITH THE SAID EXAMINATION.", fontBody, ticked);
-        pt1.SpacingAfter = UndertakingGap;
+        pt1.SpacingAfter = L.UGap;
         cell.AddElement(pt1);
 
         PdfPTable pt2 = UndertakingPoint("IN CASE, ANY EVENT OF UNFAIR MEANS AS INDICATED IN THE SOP FOR THE CONDUCT OF THEORY EXAMINATIONS TOOK PLACE AT MY INSTITUTE, THE PENALTIES AS MENTIONED IN THE SOP MAY BE IMPOSED ON THE INSTITUTE. ALSO, IF ANY STAFF OF EXAMINATION CENTRE IS FOUND INDULGED IN MALPRACTICES/IRREGULARITIES AT EXAMINATION CENTRE DIRECTLY/INDIRECTLY DURING EXAMINATION, I UNDERTAKE THAT I SHALL REFUND THE ENTIRE ADVANCE AMOUNT AND ACCEPT THE PENALTY AS DECIDED BY NIELIT WITHOUT FAIL. NIELIT SHALL HAVE FULL RIGHT TO INITIATE ACTION AS DEEMED FIT UNDER LAW OF LAND.", fontBody, ticked);
@@ -501,30 +554,29 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         tbl.AddCell(cell);
         doc.Add(tbl);
 
-        // Signature box + Name / Place / Date (original table look: grey label cell + bordered box).
-        // The 4 rows together are 89 pt high = the height the old SIGNATURE (45) + NAME (22) + PLACE (22) rows used,
-        // so all four fit in the space of the first three. Change the numbers below to make a box bigger / smaller.
+        // Signature box + Name / Place / Date (grey label cell + bordered box).
+        // The 4 rows together are 89 pt high (x SigScale on the tighter levels); the 4 boxes are never split over two pages.
         PdfPTable tblSign = new PdfPTable(2);
         tblSign.WidthPercentage = 100;
         tblSign.SetWidths(new float[] { 25, 75 });
         tblSign.SpacingBefore = 3;
-        tblSign.KeepTogether = true;      // the 4 boxes are never split over two pages
+        tblSign.KeepTogether = true;
 
         string[] labels = { "SIGNATURE", "NAME", "PLACE", "DATE" };
         string[] values = { "", V(row, "undertaking_name"), V(row, "undertaking_place"), V(row, "undertaking_date") };
-        float[] heights = { 29f, 20f, 20f, 20f };   // total 89 pt
+        float[] heights = { 29f * L.SigScale, 20f * L.SigScale, 20f * L.SigScale, 20f * L.SigScale };
 
         for (int i = 0; i < labels.Length; i++)
         {
             PdfPCell cL = new PdfPCell(new Phrase(labels[i], fontLabel));
             cL.BackgroundColor = gray;
-            cL.Padding = CellPad;
+            cL.Padding = L.Pad;
             cL.MinimumHeight = heights[i];
             cL.VerticalAlignment = Element.ALIGN_MIDDLE;
             tblSign.AddCell(cL);
 
             PdfPCell cV = new PdfPCell(new Phrase(values[i], fontValue));
-            cV.Padding = CellPad;
+            cV.Padding = L.Pad;
             cV.MinimumHeight = heights[i];
             cV.VerticalAlignment = Element.ALIGN_MIDDLE;
             tblSign.AddCell(cV);
@@ -533,9 +585,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         doc.Add(tblSign);
 
         Paragraph pNote = new Paragraph("NOTE: It is Mandatory to fill each column of Acceptance Proforma.",
-            new Font(Font.FontFamily.HELVETICA, 8, Font.BOLD));
+            new Font(Font.FontFamily.HELVETICA, L.Font, Font.BOLD));
         pNote.SpacingBefore = 3;
         doc.Add(pNote);
-
     }
 }
