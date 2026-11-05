@@ -74,6 +74,17 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         get { object o = ViewState["RcNameFromVenue"]; return o == null ? "" : (string)o; }
         set { ViewState["RcNameFromVenue"] = value; }
     }
+    // ES mobile / e-mail of the venue record: they fill the NON-EDITABLE boxes 6.4 and 6.5 (kept in ViewState so they can be re-applied on every request)
+    private string EsPhoneFromVenue
+    {
+        get { object o = ViewState["EsPhoneFromVenue"]; return o == null ? "" : (string)o; }
+        set { ViewState["EsPhoneFromVenue"] = value; }
+    }
+    private string EsEmailFromVenue
+    {
+        get { object o = ViewState["EsEmailFromVenue"]; return o == null ? "" : (string)o; }
+        set { ViewState["EsEmailFromVenue"] = value; }
+    }
     private string EsNameFromVenue
     {
         get { object o = ViewState["EsNameFromVenue"]; return o == null ? "" : (string)o; }
@@ -381,6 +392,14 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
             // NEW: first time = "Submit & Generate PDF"; once the form was submitted (any time) = "Re-Submit & Generate PDF".
             btnSubmit.Text = HasSubmittedBefore(venueId) ? ReSubmitText : SubmitText;
+
+            // NEW: "Version-<roman numeral>" under the heading (screen only, never printed in the PDF)
+            ShowVersion(venueId);
+        }
+        else
+        {
+            // NEW: 6.1, 6.4 and 6.5 are non-editable: whatever the browser posts, they are set again from the venue record.
+            LockVenueDerivedFields();
         }
 
         // The consent-PDF box needs the venue on EVERY request (it hides itself until the first submit).
@@ -393,6 +412,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     protected void btnSubmit_Click(object sender, EventArgs e)
     {
+        LockVenueDerivedFields();
+
         // Section 6 "Same as section 5": make sure section 6 holds the latest section 5 values before validating / saving.
         if (chkSameAsComm.Checked)
         {
@@ -427,7 +448,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         if (saved != null && savedId > 0 && IsSameAsSaved(values, saved))
         {
-            FinishAndShowPdf(venueId, savedId, true);
+            FinishAndRedirect(venueId, savedId, true);
             return;
         }
 
@@ -435,7 +456,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         int newId = InsertAcceptance(values);
 
         if (newId > 0)
-            FinishAndShowPdf(venueId, newId, false);
+            FinishAndRedirect(venueId, newId, false);
         else
             ShowError("Something went wrong while saving. Please try again.");
     }
@@ -460,36 +481,78 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         }
     }
 
-    // CHANGED: no more redirect to the next page. The generated PDF (ExamSuperintendentAcceptance_Pdf.aspx) is shown on THIS page,
-    // below the Re-Submit & Generate PDF / Clear Form buttons.
-    private void FinishAndShowPdf(int venueId, int acceptanceId, bool unchanged)
+    // No PDF preview on this page. Same flow as the older version: after Submit / Re-Submit the user goes to ConsentUpload.aspx,
+    // which starts the PDF download automatically (dl=1) and shows the UPLOAD box for the signed form.
+    // (&same=1 = nothing was changed, so no new version was saved.)
+    private void FinishAndRedirect(int venueId, int acceptanceId, bool unchanged)
     {
         // Remember that Submit was clicked: from now on the upload box is shown for this venue.
         ConsentUploadPanel.RecordSubmit(venueId, acceptanceId);
-        ucConsentUpload.VenueId = venueId;
 
         // The submitted data is now the saved version, the auto-saved draft is no longer needed.
         DeleteDraft(venueId);
 
-        btnSubmit.Text = ReSubmitText;
-
-        string baseUrl = ResolveUrl("~/HO/ExamSuperintendentAcceptance_Pdf.aspx") + "?id=" + acceptanceId;
-        string stamp = DateTime.Now.Ticks.ToString();                       // stops the browser showing an older PDF from its cache
-        ifPdf.Attributes["src"] = baseUrl + "&mode=view&t=" + stamp;
-        lnkPdfOpen.NavigateUrl = baseUrl + "&mode=view&t=" + stamp;
-        lnkPdfDownload.NavigateUrl = baseUrl + "&mode=download&t=" + stamp;
-        pnlPdf.Visible = true;
-
-        lblMessage.ForeColor = Color.Green;
-        lblMessage.Text = unchanged
-            ? "Nothing was changed, so the same PDF is shown again below."
-            : "Your form has been saved. The generated PDF is shown below.";
-
-        ClientScript.RegisterStartupScript(GetType(), "scrollToPdf",
-            "(function(){var p=document.getElementById('" + pnlPdf.ClientID + "');" +
-            "var go=function(){setTimeout(function(){if(p&&p.scrollIntoView){p.scrollIntoView();}},80);};" +
-            "if(document.readyState==='complete'){go();}else{window.addEventListener('load',go);}})();", true);
+        string venueToken = EncryptDecrypt.EncryptString(venueId.ToString());
+        Response.Redirect("~/HO/ConsentUpload.aspx?v=" + HttpUtility.UrlEncode(venueToken) +
+                          "&id=" + acceptanceId + "&dl=1" + (unchanged ? "&same=1" : ""), false);
+        Context.ApplicationInstance.CompleteRequest();
     }
+
+    #region NEW: Version-<roman numeral>
+
+    // Version = number of the latest SAVED row of this venue (Venue_ES_Acceptance.version_no, see 02_Venue_ES_Acceptance_Versioning.sql).
+    // It goes up only when a Re-Submit saved a CHANGED form; a Re-Submit without any change does not create a version.
+    // Shown on the screen only. ExamSuperintendentAcceptance_Pdf.aspx never prints it.
+    private void ShowVersion(int venueId)
+    {
+        int v = 0;
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            {
+                conn.Open();
+                try
+                {
+                    using (SqlCommand cmd = new SqlCommand(
+                        "SELECT ISNULL(MAX(version_no), 0) AS v, COUNT(1) AS c FROM dbo.Venue_ES_Acceptance WHERE venue_id = @v", conn))
+                    {
+                        cmd.Parameters.AddWithValue("@v", venueId);
+                        using (SqlDataReader r = cmd.ExecuteReader())
+                            if (r.Read()) { v = Convert.ToInt32(r["v"]); if (v <= 0) v = Convert.ToInt32(r["c"]); }
+                    }
+                }
+                catch (SqlException)
+                {
+                    // version_no column not created yet -> number of saved rows
+                    using (SqlCommand cmd = new SqlCommand("SELECT COUNT(1) FROM dbo.Venue_ES_Acceptance WHERE venue_id = @v", conn))
+                    {
+                        cmd.Parameters.AddWithValue("@v", venueId);
+                        v = Convert.ToInt32(cmd.ExecuteScalar());
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance ShowVersion: " + ex.Message);
+        }
+
+        lblVersion.Visible = v > 0;
+        lblVersion.Text = v > 0 ? "Version-" + ToRoman(v) : "";
+    }
+
+    private static string ToRoman(int n)
+    {
+        if (n <= 0) return "";
+        int[] val = { 1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1 };
+        string[] sym = { "M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I" };
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < val.Length; i++)
+            while (n >= val[i]) { sb.Append(sym[i]); n -= val[i]; }
+        return sb.ToString();
+    }
+
+    #endregion
 
     // Every value sent to USP_InsertExamSuperintendentAcceptance (parameter name WITHOUT '@' -> value).
     // The same list is compared with the last saved row to find out whether anything was edited.
@@ -770,10 +833,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         string esName = EsNameFromVenue ?? "";
         string phone = txtTelMobile.Text;     // es_phone (digits, read-only box 4.4)
         string email = txtTelEmail.Text;      // es_mail  (read-only box 4.7)
+        EsPhoneFromVenue = phone;
+        EsEmailFromVenue = email;
 
-        FillIfBlank(txtCommEsName, null, esName);
-        FillIfBlank(txtCommPhone, txtCommPhoneConfirm, phone);
-        FillIfBlank(txtCommEmail, txtCommEmailConfirm, email);
+        // 6.1, 6.4 and 6.5 are NON-EDITABLE: always the venue record's values (also over an old draft / saved form).
+        LockVenueDerivedFields();
 
         if (!chkSameAsComm.Checked)
         {
@@ -781,6 +845,24 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             FillIfBlank(txtVenuePhone, txtVenuePhoneConfirm, phone);
             FillIfBlank(txtVenueEmail, txtVenueEmailConfirm, email);
         }
+    }
+
+    // 6.1 NAME TO ES, 6.4 CONTACT NUMBER (+ its re-enter box) and 6.5 EMAIL ID (+ its re-enter box): non-editable, always the ES values of the venue record.
+    // A box whose venue value is empty is left as it is (it stays editable, otherwise the form could never be submitted).
+    private void LockVenueDerivedFields()
+    {
+        LockBox(txtCommEsName, null, EsNameFromVenue);
+        LockBox(txtCommPhone, txtCommPhoneConfirm, EsPhoneFromVenue);
+        LockBox(txtCommEmail, txtCommEmailConfirm, EsEmailFromVenue);
+    }
+
+    private void LockBox(TextBox box, TextBox confirmBox, string value)
+    {
+        value = (value ?? "").Trim();
+        if (value == "") return;
+        if (box.MaxLength > 0 && value.Length > box.MaxLength) value = value.Substring(0, box.MaxLength);
+        box.Text = value; box.ReadOnly = true;
+        if (confirmBox != null) { confirmBox.Text = value; confirmBox.ReadOnly = true; }
     }
 
     private void FillIfBlank(TextBox box, TextBox confirmBox, string value)
@@ -834,7 +916,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         {
             conn.Open();
             using (SqlCommand cmd = new SqlCommand(
-                "SELECT TOP 1 * FROM dbo.Venue_ES_Acceptance WHERE venue_id = @v ORDER BY created_date DESC", conn))
+                "SELECT TOP 1 * FROM dbo.Venue_ES_Acceptance WHERE venue_id = @v ORDER BY created_date DESC, ID DESC", conn))
             {
                 cmd.Parameters.AddWithValue("@v", venueId);
                 using (SqlDataReader rdr = cmd.ExecuteReader())
@@ -1395,7 +1477,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         // ---------------------------------------------------------------------------------------
         // NOTE POINT 1: the WHOLE form is mandatory, except SIGNATURE, NAME, PLACE and DATE of
-        // section 14 and ADDRESS LINE 2 of sections 9 and 10 (Opt). ADDRESS LINE 2 of sections 6, 7 and 8 is MANDATORY.
+        // section 14. ADDRESS LINE 2 of sections 6, 7, 8, 9 and 10 is MANDATORY.
         // CITY: free text - enter anything, MAX LENGTH IS 100.
         // ---------------------------------------------------------------------------------------
         List<ReqField> req = new List<ReqField>();
@@ -1430,7 +1512,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtAesAltEmail, "5.8 Alternate Email of AES", 150);
 
         // Section 6 - dispatch address
-        Req(req, txtCommEsName, "6.1 Name of Contact Person", 100);
+        Req(req, txtCommEsName, "6.1 Name to ES", 100);
         Req(req, txtCommDesignation, "6.2 Designation", 100);
         Req(req, txtCommOrgName, "6.3 Exam Center Name", 100);
         Req(req, txtCommPhone, "6.4 Contact Number", 15);
@@ -1474,7 +1556,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtPoliceContact, "9.2 Contact Number", 15);
         Req(req, txtPoliceEmail, "9.3 Email ID", 150);
         Req(req, txtPoliceAddress, "9.4 Address Line 1", 250);
-        Opt(req, txtPoliceAddress2, "9.5 Address Line 2", 250);
+        Req(req, txtPoliceAddress2, "9.5 Address Line 2", 250);                  // CHANGED: now mandatory
         Req(req, txtPoliceCity, "9.6 City", 100);
         Req(req, ddlPoliceState, "9.6 State", 0);
         Req(req, ddlPoliceDistrict, "9.6 District", 0);
@@ -1487,7 +1569,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtLandlineNo, "10.4 Telephone No. (Landline)", 15);
         Req(req, txtTopEmail, "10.5 Email ID", 150);
         Req(req, txtTopAddress, "10.6 Address Line 1", 250);
-        Opt(req, txtTopAddress2, "10.7 Address Line 2", 250);
+        Req(req, txtTopAddress2, "10.7 Address Line 2", 250);                    // CHANGED: now mandatory
         Req(req, txtTopCity, "10.8 City", 100);
         Req(req, ddlTopState, "10.8 State", 0);
         Req(req, ddlTopDistrict, "10.8 District", 0);

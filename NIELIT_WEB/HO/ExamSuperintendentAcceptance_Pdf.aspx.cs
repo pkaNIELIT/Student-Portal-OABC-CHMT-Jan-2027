@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Data;
 using System.Data.SqlClient;
 using System.Configuration;
@@ -183,7 +183,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             pTitle.SpacingBefore = 2;
             doc.Add(pTitle);
 
-            Paragraph pSubtitle = new Paragraph("NIELIT O/A (IT) LEVEL & CHMT - O LEVEL EXAMINATION", fontSubtitle);
+            Paragraph pSubtitle = new Paragraph("NIELIT O | A | B | C & CHMT - O LEVEL EXAMINATION", fontSubtitle);
             pSubtitle.Alignment = Element.ALIGN_CENTER;
             pSubtitle.SpacingAfter = 5;
             doc.Add(pSubtitle);
@@ -231,7 +231,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
             // ===== 6. COMMUNICATION / DISPATCH ADDRESS =====
             AddBlueHeader(doc, "6. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)", navy, fontSectionHeader);
-            AddRow(doc, "6.1. NAME OF CONTACT PERSON", V(row, "dispatch_contact_person"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "6.1. NAME TO ES", V(row, "dispatch_contact_person"), fontLabel, fontValue, lightGray);
             AddRow(doc, "6.2. DESIGNATION", V(row, "dispatch_designation"), fontLabel, fontValue, lightGray);
             AddRow(doc, "6.3. EXAM CENTER NAME", V(row, "dispatch_exam_center_name"), fontLabel, fontValue, lightGray);
             AddRow(doc, "6.4. CONTACT NUMBER", V(row, "dispatch_contact_number"), fontLabel, fontValue, lightGray);

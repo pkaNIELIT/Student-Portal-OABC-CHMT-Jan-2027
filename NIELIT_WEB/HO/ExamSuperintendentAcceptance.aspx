@@ -183,11 +183,6 @@
         @media screen and (max-width: 420px) {
             .form-table .geo-grid { grid-template-columns: minmax(0, 1fr); }
         }
-        /* ---- generated PDF shown below the buttons ---- */
-        .pdf-wrap { margin: 18px 0 10px 0; border: 1px solid #999; background: #fafafa; }
-        .pdf-bar { background: #e9eef5; padding: 8px 12px; border-bottom: 1px solid #999; font-size: 14px; }
-        .pdf-frame { display: block; width: 100%; height: 950px; border: 0; background: #fff; }
-        @media screen and (max-width: 768px) { .pdf-frame { height: 600px; } }
     </style>
     <script type="text/javascript">
         // Client-side helpers: numeric fields digits only, alphanumeric fields free from special characters,
@@ -240,8 +235,8 @@
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
     Annexure 13 &mdash; Acceptance by Examination Superintendent (ES)
-
-
+    <br />
+    <asp:Label ID="lblVersion" runat="server" Visible="false" Font-Size="11px" Font-Bold="false"></asp:Label>
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="cphAddNew" runat="Server">
@@ -253,12 +248,15 @@
 <asp:Content ID="Content5" ContentPlaceHolderID="cphContents" runat="Server">
 
     <h2 style="text-align: center;">ANNEXURE 13 &ndash; PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES)</h2>
-    <h4 style="text-align: center;">NIELIT O/A (IT) LEVEL &amp; CHMT - O LEVEL EXAMINATION</h4>
+    <h4 style="text-align: center;">NIELIT O | A | B | C &amp; CHMT - O LEVEL EXAMINATION</h4>
+    <%-- Signed consent form: hidden until "Submit and Generate PDF" was clicked once; then Upload, or Replace + Download --%>
+    <uc:ConsentUploadPanel ID="ucConsentUpload" runat="server" />
+
     <span id="autosaveStatus" class="autosave-status"></span>
     <asp:HiddenField ID="hdnVenueId" runat="server" />
     <asp:Label ID="lblMessage" runat="server" Font-Bold="true"></asp:Label>
 
-    <%-- NOTE POINT 1: Every field of this form is MANDATORY, except SIGNATURE, NAME, PLACE and DATE of section 14 (and ADDRESS LINE 2 of sections 9 and 10). --%>
+    <%-- NOTE POINT 1: Every field of this form is MANDATORY, except SIGNATURE, NAME, PLACE and DATE of section 14. --%>
     <div class="form-section-header">1-2. CITY NAME &amp; CENTRE CODE</div>
     <table class="form-table">
         <tr>
@@ -454,10 +452,10 @@
     <div class="form-section-header">6. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">6.1. NAME OF CONTACT PERSON <span class="required">*</span></td>
+            <td class="field-label">6.1. NAME TO ES <span class="required">*</span></td>
             <td>
-                <%-- prefilled from the venue record (es_name) and editable --%>
-                <asp:TextBox ID="txtCommEsName" runat="server" MaxLength="100" placeholder="Name of Contact Person"></asp:TextBox>
+                <%-- prefilled from the venue record (es_name); NON-EDITABLE (locked again in the code-behind on every request) --%>
+                <asp:TextBox ID="txtCommEsName" runat="server" MaxLength="100" ReadOnly="true" placeholder="Name to ES"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommEsName" runat="server" ControlToValidate="txtCommEsName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
@@ -478,11 +476,11 @@
         <tr>
             <td class="field-label">6.4. CONTACT NUMBER <span class="required">*</span></td>
             <td>
-                <%-- prefilled from the venue record (es_phone) and editable; up to 14 digits, ONE optional hyphen --%>
-                <asp:TextBox ID="txtCommPhone" runat="server" MaxLength="15" placeholder="Contact Number" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
+                <%-- prefilled from the venue record (es_phone); NON-EDITABLE --%>
+                <asp:TextBox ID="txtCommPhone" runat="server" MaxLength="15" ReadOnly="true" placeholder="Contact Number" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommPhone" runat="server" ControlToValidate="txtCommPhone" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revCommPhone" runat="server" ControlToValidate="txtCommPhone" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtCommPhoneConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:TextBox ID="txtCommPhoneConfirm" runat="server" MaxLength="15" ReadOnly="true" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommPhoneConfirm" runat="server" ControlToValidate="txtCommPhoneConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:CompareValidator ID="cmpCommPhoneConfirm" runat="server" ControlToValidate="txtCommPhoneConfirm" ControlToCompare="txtCommPhone" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
@@ -490,10 +488,10 @@
         <tr>
             <td class="field-label">6.5. EMAIL ID <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtCommEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:TextBox ID="txtCommEmail" runat="server" MaxLength="150" ReadOnly="true" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommEmail" runat="server" ControlToValidate="txtCommEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revCommEmail" runat="server" ControlToValidate="txtCommEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtCommEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:TextBox ID="txtCommEmailConfirm" runat="server" MaxLength="150" ReadOnly="true" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommEmailConfirm" runat="server" ControlToValidate="txtCommEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:CompareValidator ID="cmpCommEmailConfirm" runat="server" ControlToValidate="txtCommEmailConfirm" ControlToCompare="txtCommEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
@@ -781,9 +779,10 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">9.5. ADDRESS LINE 2</td>
+            <td class="field-label">9.5. ADDRESS LINE 2 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtPoliceAddress2" runat="server" MaxLength="250" placeholder="Address Line 2 (optional)"></asp:TextBox>
+                <asp:TextBox ID="txtPoliceAddress2" runat="server" MaxLength="250" placeholder="Address Line 2"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvPoliceAddress2" runat="server" ControlToValidate="txtPoliceAddress2" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
@@ -872,9 +871,10 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">10.7. ADDRESS LINE 2</td>
+            <td class="field-label">10.7. ADDRESS LINE 2 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTopAddress2" runat="server" MaxLength="250" placeholder="Address Line 2 (optional)"></asp:TextBox>
+                <asp:TextBox ID="txtTopAddress2" runat="server" MaxLength="250" placeholder="Address Line 2"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTopAddress2" runat="server" ControlToValidate="txtTopAddress2" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
@@ -1042,7 +1042,8 @@
                     <!-- Empty box – user can sign here when form is printed -->
                 <!--</div>-->
                 <span style="font-size: 12px; color: #555;"></span>
-                <asp:TextBox ID="TextBox1" runat="server" MaxLength="200" CssClass="tall-input"></asp:TextBox>
+                <%-- NON-EDITABLE: the signature is put by hand on the printed PDF --%>
+                <asp:TextBox ID="TextBox1" runat="server" MaxLength="200" CssClass="tall-input" ReadOnly="true" TabIndex="-1"></asp:TextBox>
             </td>
         </tr>
 
@@ -1079,19 +1080,6 @@
             Style="background-color: #888;" CausesValidation="false" OnClick="btnClear_Click" />
     </div>
 
-    <%-- The generated PDF (ExamSuperintendentAcceptance_Pdf.aspx) is shown HERE, below the two buttons, instead of on the next page.
-         Hidden until Submit / Re-Submit has been clicked on this visit. --%>
-    <asp:Panel ID="pnlPdf" runat="server" Visible="false" CssClass="pdf-wrap">
-        <div class="pdf-bar">
-            <b>Generated PDF</b> &nbsp;|&nbsp;
-            <asp:HyperLink ID="lnkPdfOpen" runat="server" Target="_blank">Open in new tab</asp:HyperLink> &nbsp;|&nbsp;
-            <asp:HyperLink ID="lnkPdfDownload" runat="server">Download PDF</asp:HyperLink>
-        </div>
-        <iframe id="ifPdf" runat="server" class="pdf-frame" title="Acceptance PDF"></iframe>
-    </asp:Panel>
-
-    <%-- Signed consent form: hidden until "Submit and Generate PDF" was clicked once; then Upload, or Replace + Download --%>
-    <uc:ConsentUploadPanel ID="ucConsentUpload" runat="server" />
 
     <script type="text/javascript">
         // Client-side check for section 14: BOTH undertaking checkboxes must be ticked.
