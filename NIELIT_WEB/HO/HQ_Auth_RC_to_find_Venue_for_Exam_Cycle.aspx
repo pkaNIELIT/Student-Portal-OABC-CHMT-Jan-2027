@@ -67,10 +67,10 @@
             Earlier entry exists            : HQ can tick / untick (set in code-behind). --%>
     <table class="levels">
         <tr>
-            <th>IT Course</th>
-            <th>PG Diploma in IOT</th>
-            <th>B Level</th>
-            <th>C Level Test</th>
+            <th>O LEVEL</th>
+            <th>A LEVEL</th>
+            <th>B LEVEL </th>
+            <th>C LEVEL</th>
         </tr>
         <tr>
             <td><asp:CheckBox ID="chkLevelO" runat="server" Checked="true" Enabled="false" /></td>
