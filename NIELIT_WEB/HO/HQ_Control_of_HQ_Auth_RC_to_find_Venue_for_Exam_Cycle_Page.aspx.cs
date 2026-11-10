@@ -12,9 +12,17 @@ using System.Data.SqlClient;
 ///           on HQ_Auth_RC_to_find_Venue_for_Exam_Cycle.
 /// Disable : NEW row with both flags = 0 and HQ_Auth_RC_to_find_Venue_in_Exam_Cycle.HQAuthRC = 0
 ///           (usp_HQ_Set_Approval then usp_HQ_Set_PageControl, in one transaction).
-///           The course selection already saved is kept as it is.
+///           The course selection already saved is kept as it is (including the CHM-T flag, see below).
 /// Every Enable / Disable click is also logged as a new row in History_HQ_Auth_RC_to_find_Venue_in_Exam_Cycle
 /// (done inside usp_HQ_Set_PageControl).
+///
+/// CHM-T (Computer Hardware Maintenance-Technician) course:
+///   The 1 / 0 switch that adds (1) or does not add (0) CHM-T is NOT in this file. It is the ShowCHMT line in
+///   HQ_Auth_RC_to_find_Venue_for_Exam_Cycle.aspx.cs (read the comment block at the top of that file).
+///   This page has no course boxes, so it needs no flag and no change when CHM-T is added or removed.
+///   The only place it touches the course columns is Disable: it reads the saved Level_O/A/B/C/T (usp_HQ_Get_Approval)
+///   and writes them back unchanged (usp_HQ_Set_Approval) with HQAuthRC = 0. T is already in the database
+///   (column T + procedures), so nothing has to be changed here or in the database later.
 /// </summary>
 public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page : BasePage
 {
@@ -158,7 +166,8 @@ public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page 
                         bool la = Convert.ToBoolean(a["Level_A"]);
                         bool lb = Convert.ToBoolean(a["Level_B"]);
                         bool lc = Convert.ToBoolean(a["Level_C"]);
-                        if (!(lo || la || lb || lc)) lo = la = lb = lc = true;   // safety
+                        bool lt = Convert.ToBoolean(a["Level_T"]);   // CHM-T: written back exactly as saved (1 = ticked, 0 = not)
+                        if (!(lo || la || lb || lc || lt)) lo = la = lb = lc = true;   // safety (CHM-T is not forced on)
 
                         using (SqlCommand cmd = new SqlCommand("usp_HQ_Set_Approval", conn, tx))
                         {
@@ -171,6 +180,7 @@ public partial class HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page 
                             cmd.Parameters.AddWithValue("@Level_A", la);
                             cmd.Parameters.AddWithValue("@Level_B", lb);
                             cmd.Parameters.AddWithValue("@Level_C", lc);
+                            cmd.Parameters.AddWithValue("@Level_T", lt);               // CHM-T (column T, default 0 in the database)
                             cmd.Parameters.AddWithValue("@User_No", loginUserNo);
                             cmd.Parameters.AddWithValue("@Log_Change", false);         // Is_Change / Change_Date untouched, no history row here
                             cmd.ExecuteNonQuery();

@@ -9,7 +9,43 @@ using System.Web.UI.WebControls;
 /// Saves with usp_HQ_Set_Approval (HQ_Auth_RC_to_find_Venue_in_Exam_Cycle); reads it back with usp_HQ_Get_Approval.
 /// Exam Month, Exam Year and Last Cycle (4) are fixed and cannot be changed from the UI.
 ///
-/// Courses (O, A, B, C):
+/// ============================================================================================================
+/// CHM-T (Computer Hardware Maintenance-Technician) COURSE SWITCH  --  READ THIS BEFORE TOUCHING THE COURSES
+/// ============================================================================================================
+/// History: CHM-T was added to this page, then removed (new requirement), then added again (newer requirement).
+///          Because the requirement keeps changing, CHM-T is now controlled by ONE flag in this file:
+///
+///              private const int ShowCHMT = 1;      // see "CHM-T SWITCH" below, inside the class
+///
+///     ShowCHMT = 1  -> CHM-T is ADDED   : the CHM-T column + tick box are shown on the page, the CHM-T tick box
+///                      takes part in the "select at least one course" check, the caution pop-up, the status text
+///                      and it is saved (Level_T = 1 / 0) in HQ_Auth_RC_to_find_Venue_in_Exam_Cycle.T
+///     ShowCHMT = 0  -> CHM-T is NOT ADDED: the CHM-T column + tick box are hidden, they are ignored by every
+///                      check / message, and Level_T = 0 is always saved. The page looks and works as the 4-course
+///                      page (O, A, B, C) again.
+///
+///     TO SWITCH:  change ONLY the number 1 / 0 on the ShowCHMT line. Nothing else in code, nothing in the .aspx
+///                 and NOTHING in the database has to be changed.
+///
+/// What is already done in the database (so no database change is needed when the flag is switched):
+///     - Column  T  (BIT, NOT NULL, default 0) exists in  HQ_Auth_RC_to_find_Venue_in_Exam_Cycle
+///                                                    and  History_HQ_Auth_RC_to_find_Venue_in_Exam_Cycle
+///     - usp_HQ_Get_Approval   returns Level_T
+///     - usp_HQ_Set_Approval   accepts @Level_T (default 0) and saves / compares / logs it
+///     - usp_HQ_Set_PageControl writes T into the history row
+///     (script: CHM-T_Database_Script.sql)
+///
+/// IMPORTANT: the matching page HQ_Control_of_HQ_Auth_RC_to_find_Venue_for_Exam_Cycle_Page needs no flag. It only copies
+///            the saved Level_T back when HQ clicks Disable. So change the flag in THIS file only.
+///
+/// Meaning of the flag in short:  1 = add CHM-T, 0 = do not add CHM-T.
+/// Data note: while ShowCHMT = 0, rows saved from this page get T = 0. When it is switched back to 1, the first time the
+///            page is opened for a cycle with no row, all courses (including CHM-T) are ticked as before; if a row
+///            exists, the saved T value is shown (it will be 0 if the last save was made while the flag was 0, so
+///            HQ has to tick CHM-T again and click Enable).
+/// ============================================================================================================
+///
+/// Courses (O, A, B, C and T when ShowCHMT = 1):
 ///   - No row yet for this cycle in HQ_Auth_RC_to_find_Venue_in_Exam_Cycle : ALL courses are selected (locked).
 ///   - Row exists (Enable was clicked before)                              : HQ can select / deselect courses.
 /// Every click on Enable (OK in the pop-up) saves the courses in HQ_Auth_RC_to_find_Venue_in_Exam_Cycle
@@ -26,6 +62,17 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
     private const int ExamYear = 2027;
     private const int FixedLastCycle = 4;     // Last Cycle is always 4
 
+    // ------------------------------------------------------------------------------------------
+    // CHM-T SWITCH  (the ONLY line to change to add / remove the CHM-T course)
+    //     1 = ADD CHM-T     (column shown, validated, saved as T = 1/0)
+    //     0 = DO NOT ADD    (column hidden, ignored, saved as T = 0)
+    // No database change is needed. Full explanation in the comment block at the top of this file.
+    // ------------------------------------------------------------------------------------------
+    private const int ShowCHMT = 1;
+
+    // true when CHM-T is added (ShowCHMT = 1). Used everywhere below, so do not edit this line.
+    private static readonly bool UseCHMT = (ShowCHMT == 1);
+
     Int32 loginUserNo = 0;
     private string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
 
@@ -35,6 +82,11 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
             Response.Redirect("../Index.aspx");
 
         loginUserNo = Convert.ToInt32(Session["UserID"]);
+
+        // CHM-T column: show (ShowCHMT = 1) or hide (ShowCHMT = 0) the header cell and the tick-box cell.
+        // A hidden control is not rendered, so the browser never posts it back.
+        thLevelT.Visible = UseCHMT;
+        tdLevelT.Visible = UseCHMT;
 
         // Locked controls: set on every request (disabled controls are not posted back by the browser)
         txtExamMonth.Text = new DateTime(ExamYear, ExamMonth, 1).ToString("MMMM");
@@ -94,39 +146,42 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
 
         // Courses can be changed only when an entry exists for the cycle and HQ has opened the page
         bool editable = hasEntry && controlOpen;
-        chkLevelO.Enabled = chkLevelA.Enabled = chkLevelB.Enabled = chkLevelC.Enabled = editable;
+        chkLevelO.Enabled = chkLevelA.Enabled = chkLevelB.Enabled = chkLevelC.Enabled = chkLevelT.Enabled = editable;
 
         if (!hasEntry)
         {
-            // First time for this cycle: all courses selected
-            SetLevels(true, true, true, true);
+            // First time for this cycle: all courses selected (CHM-T only counts when ShowCHMT = 1, see SetLevels)
+            SetLevels(true, true, true, true, true);
         }
         else if (loadLevelsFromDb)
         {
             DataRow r = saved.Rows[0];
             SetLevels(Convert.ToBoolean(r["Level_O"]), Convert.ToBoolean(r["Level_A"]),
-                      Convert.ToBoolean(r["Level_B"]), Convert.ToBoolean(r["Level_C"]));
+                      Convert.ToBoolean(r["Level_B"]), Convert.ToBoolean(r["Level_C"]),
+                      Convert.ToBoolean(r["Level_T"]));
         }
 
         ShowStatus(saved, controlOpen);
     }
 
-    private void SetLevels(bool o, bool a, bool b, bool c)
+    private void SetLevels(bool o, bool a, bool b, bool c, bool t)
     {
         chkLevelO.Checked = o;
         chkLevelA.Checked = a;
         chkLevelB.Checked = b;
         chkLevelC.Checked = c;
+        chkLevelT.Checked = UseCHMT && t;     // CHM-T: ticked only when ShowCHMT = 1 (0 = never ticked)
     }
 
-    // "O,A,B,C" / "A,C" ... (text shown on the page)
-    private static string CoursesText(bool o, bool a, bool b, bool c)
+    // "O,A,B,C" / "A,C" ... (text shown on the page). "T" is listed only when ShowCHMT = 1.
+    private static string CoursesText(bool o, bool a, bool b, bool c, bool t)
     {
         System.Collections.Generic.List<string> l = new System.Collections.Generic.List<string>();
         if (o) l.Add("O");
         if (a) l.Add("A");
         if (b) l.Add("B");
         if (c) l.Add("C");
+        if (UseCHMT && t) l.Add("T");         // CHM-T: ShowCHMT = 1 -> listed, 0 -> never listed
         return string.Join(",", l.ToArray());
     }
 
@@ -145,7 +200,8 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
         DataRow r = dt.Rows[0];
         bool enabled = Convert.ToBoolean(r["Enable_Disable"]);
         string courses = CoursesText(Convert.ToBoolean(r["Level_O"]), Convert.ToBoolean(r["Level_A"]),
-                                     Convert.ToBoolean(r["Level_B"]), Convert.ToBoolean(r["Level_C"]));
+                                     Convert.ToBoolean(r["Level_B"]), Convert.ToBoolean(r["Level_C"]),
+                                     Convert.ToBoolean(r["Level_T"]));
         string change = "";
         if (r["Change_Date"] != DBNull.Value)
             change = "<br />Last Enable click: " + Convert.ToDateTime(r["Change_Date"]).ToString("dd-MMM-yyyy hh:mm tt") +
@@ -170,11 +226,13 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
             return;
         }
 
-        // Courses: all selected on the first time (ApplyState forced them), HQ's choice afterwards
+        // Courses: all selected on the first time (ApplyState forced them), HQ's choice afterwards.
+        // CHM-T (t): ShowCHMT = 1 -> the tick box value, ShowCHMT = 0 -> always false (not added).
         bool o = chkLevelO.Checked, a = chkLevelA.Checked, b = chkLevelB.Checked,
              c = chkLevelC.Checked;
+        bool t = UseCHMT && chkLevelT.Checked;
 
-        if (!(o || a || b || c))
+        if (!(o || a || b || c || t))
         {
             Say("Please select at least one course.", System.Drawing.Color.Red);
             ApplyState(false);
@@ -195,12 +253,13 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
                 cmd.Parameters.AddWithValue("@Level_A", a);
                 cmd.Parameters.AddWithValue("@Level_B", b);
                 cmd.Parameters.AddWithValue("@Level_C", c);
+                cmd.Parameters.AddWithValue("@Level_T", t);                   // CHM-T: 1 only when ShowCHMT = 1 and ticked, else 0
                 cmd.Parameters.AddWithValue("@User_No", loginUserNo);         // Created_By
                 cmd.Parameters.AddWithValue("@Log_Change", true);             // sets Is_Change / Change_Date and adds a history row
                 conn.Open();
                 cmd.ExecuteNonQuery();
             }
-            Say("Enabled successfully. Courses: " + CoursesText(o, a, b, c) + ".", System.Drawing.Color.Green);
+            Say("Enabled successfully. Courses: " + CoursesText(o, a, b, c, t) + ".", System.Drawing.Color.Green);
         }
         catch (SqlException ex)
         {
