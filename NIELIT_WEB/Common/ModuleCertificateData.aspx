@@ -117,8 +117,8 @@
     <div style="text-align: right; margin-top: 10px">
         <asp:Button ID="btnDownload" runat="server" Text="Download Data" OnClick="btnDownload_Click"
             OnClientClick="return Validate();" />
-        <asp:Button ID="btnFastDownload" runat="server" Text="Fast Download Photos" OnClick="btnFastDownload_Click"
-            OnClientClick="return Validate();" ToolTip="Candidate Photo only: re-uses the photo folder created earlier (no photo data is read from the database)" />
+        <asp:Button ID="btnFastDownload" runat="server" Text="Fast Download" OnClick="btnFastDownload_Click"
+            OnClientClick="return Validate();" ToolTip="Re-uses the files created earlier by 'Download Data' for the same course / batch / data file (no heavy database read)" />
         <asp:Button ID="btnReset" runat="server" Text="Reset" OnClick="btnReset_Click" />
     </div>
     <br />
@@ -181,14 +181,14 @@
         </div>
     </div>
 
-    <%-- ===== Candidate Photo: batch-wise ZIP download (same logic as downloadImages_course) ===== --%>
+    <%-- ===== Batch-wise ZIP download for Module Data / Personal Data / Photos (same logic as downloadImages_course) ===== --%>
     <div style="margin-top: 10px; clear: both;">
-        <asp:Label ID="lblMissingPhotoWarning" runat="server" Text="" ForeColor="Red" Font-Bold="true"
+        <asp:Label ID="lblDownloadWarning" runat="server" Text="" ForeColor="Red" Font-Bold="true"
             Font-Size="12pt"></asp:Label>
     </div>
 
-    <asp:HiddenField ID="hdnTotalPhotos" runat="server" Value="0" />
-    <asp:HiddenField ID="hdnPhotosPerZip" runat="server" Value="0" />
+    <asp:HiddenField ID="hdnTotalFiles" runat="server" Value="0" />
+    <asp:HiddenField ID="hdnFilesPerZip" runat="server" Value="0" />
     <asp:HiddenField ID="hdnDirectoryName" runat="server" Value="" />
     <asp:HiddenField ID="hdnTotalZips" runat="server" Value="0" />
 
@@ -197,7 +197,7 @@
         <h3 style="color: #2196F3; margin-top: 0;">
             Download ZIP Files (Fixed 300MB per ZIP)</h3>
         <div style="margin-bottom: 15px;">
-            <asp:Label ID="lblPhotoStatus" runat="server" ForeColor="DarkGreen"></asp:Label><br />
+            <asp:Label ID="lblDownloadStatus" runat="server" ForeColor="DarkGreen"></asp:Label><br />
             <asp:Label ID="lblZipInfo" runat="server" Font-Bold="true" ForeColor="DarkGreen"></asp:Label>
         </div>
         <div style="padding: 10px; background-color: white; border: 1px solid #ddd; max-height: 400px;
@@ -205,7 +205,7 @@
             <h4 style="margin-top: 0; color: #333;">
                 Available ZIP Files:</h4>
             <p style="color: #666;">
-                Click any ZIP file below to download (each ZIP is approximately 300MB):</p>
+                Click any ZIP file below to download (each ZIP is approximately 300MB). Large data is split into several parts, so nothing is lost:</p>
             <asp:Repeater ID="rptZipFiles" runat="server">
                 <ItemTemplate>
                     <asp:Panel runat="server" Style="padding: 8px; margin: 5px 0; padding-left: 20px;
@@ -215,10 +215,10 @@
                             text-decoration: none;">
                             <%# Eval("FileName") %>
                         </asp:LinkButton>
-                        <span style="margin-left: 15px; color: #666; font-size: 12px;">(Photos:
-                            <%# Eval("StartPhoto") %>
+                        <span style="margin-left: 15px; color: #666; font-size: 12px;">(<%# Eval("ItemLabel") %>:
+                            <%# Eval("StartItem") %>
                             -
-                            <%# Eval("EndPhoto") %>, Size: ~<%# Eval("SizeMB") %>MB) </span>
+                            <%# Eval("EndItem") %>, Size: ~<%# Eval("SizeMB") %>MB) </span>
                     </asp:Panel>
                 </ItemTemplate>
             </asp:Repeater>
