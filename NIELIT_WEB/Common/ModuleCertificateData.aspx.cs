@@ -1,8 +1,10 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Data.OleDb;
 using System.IO;
 using System.Linq;
+using System.Web;
 using System.Transactions;
 using System.Web.UI.WebControls;
 using EConnect;
@@ -21,6 +23,34 @@ public partial class ModuleCertificateData : BasePage
     Int64 entityID = 0;
     Int32 currentRoleId = 0;
     Int32 loginUserNo = 0;
+
+    // ---- Candidate Photo ZIP download state (kept in hidden fields so it survives the postback of a ZIP link click) ----
+    private const long MAX_ZIP_SIZE_BYTES = 314572800;      // 300 MB per ZIP
+    private const string PhotoFolderPrefix = "C_Photo_";
+
+    private int TotalPhotos
+    {
+        get { return Convert.ToInt32(hdnTotalPhotos.Value == "" ? "0" : hdnTotalPhotos.Value); }
+        set { hdnTotalPhotos.Value = value.ToString(); }
+    }
+
+    private int PhotosPerZip
+    {
+        get { return Convert.ToInt32(hdnPhotosPerZip.Value == "" ? "0" : hdnPhotosPerZip.Value); }
+        set { hdnPhotosPerZip.Value = value.ToString(); }
+    }
+
+    private string DirectoryName
+    {
+        get { return hdnDirectoryName.Value; }
+        set { hdnDirectoryName.Value = value; }
+    }
+
+    private int TotalZips
+    {
+        get { return Convert.ToInt32(hdnTotalZips.Value == "" ? "0" : hdnTotalZips.Value); }
+        set { hdnTotalZips.Value = value.ToString(); }
+    }
 
     protected void Page_Load(object sender, EventArgs e)
     {
@@ -83,7 +113,8 @@ public partial class ModuleCertificateData : BasePage
                             select new { ValueField = p.ID, TextField = p.Code };
 
                 EConnect.Utils.Common.ControlUtility.BindListObject(ddlCourseName, level.Distinct(), lst);
-            };
+            }
+            ;
         }
         catch (Exception ex)
         {
@@ -193,7 +224,8 @@ public partial class ModuleCertificateData : BasePage
                 var cbatch = batch.Select(s => new { ValueField = s.ID, TextField = string.Format("{0,-15} (count:{1,7})", s.ID, s.Size) });
 
                 EConnect.Utils.Common.ControlUtility.BindListObject(ddlBatchNumber, cbatch, lst);
-            };
+            }
+            ;
         }
         catch (Exception ex)
         {
@@ -403,32 +435,8 @@ public partial class ModuleCertificateData : BasePage
             }
             else if (ddlDataFile.SelectedValue == "3")
             {
-                Int32 Batch = Convert.ToInt32(ddlBatchNumber.SelectedValue);
-                string sqlphotoId = "select distinct uf.Uploaded_File as 'Photo' ,mcr.Registration_No as 'RegistrationNo' from Uploaded_File uf, Regn_I_Card_Candidate_Photos ricp, ModuleCertificateRequest mcr where mcr.Registration_No =ricp.Registration_No and ricp.Photo_uploaded_file_Id =uf.ID and mcr.Batch_ID = @Batch  ";
-
-                dtTbl = DbUtility.GetDataTable(sqlphotoId, new EConnect.Connections.SqlCon(), parameters, CommandType.Text, false);
-
-                String directoryName = FileTypeShortName + "_" + BatchID + "_" + courseCode + "_" + DateTime.Now.ToString("ddMMyyyyHHmm");
-                System.IO.Directory.CreateDirectory(Server.MapPath("~/Download/" + directoryName));
-                string photoName = "";
-                foreach (var photo in dtTbl.AsEnumerable())
-                {
-                    photoName = photo.Field<Int64>("RegistrationNo").ToString();
-                    FileStream fs = File.Create(Server.MapPath("~/Download/" + directoryName + "/" + photoName + ".jpg"));
-                    BinaryWriter bw = new BinaryWriter(fs);
-                    bw.Write(photo.Field<byte[]>("Photo"));
-                    bw.Close();
-                    fs.Close();
-                }
-                using (ZipFile zipFile = new ZipFile())
-                {
-                    zipFile.AddDirectory(Server.MapPath("~/Download/" + directoryName));
-                    Response.Clear();
-                    Response.ContentType = "application/zip";
-                    Response.AddHeader("content-disposition", "filename=" + directoryName + ".zip");
-                    zipFile.Save(Response.OutputStream);
-                }
-                System.IO.Directory.Delete(Server.MapPath("~/Download/" + directoryName), true);
+                // Candidate Photo: build/refresh the photo folder, then show the list of ~300MB ZIP links
+                PreparePhotoFolder(BatchID, courseCode, parameters);
             }
         }
         catch (Exception ex)
@@ -483,5 +491,448 @@ public partial class ModuleCertificateData : BasePage
             }
         }
         catch (Exception ex) { ShowAlert(ex.Message); }
+    }
+
+
+    // =====================================================================================
+    //  CANDIDATE PHOTO - BATCH-WISE ZIP DOWNLOAD
+    //  (same logic as downloadImages_course: photos are saved to a folder first, then ZIPs of
+    //   ~300MB are created on demand when the user clicks a link)
+    // =====================================================================================
+
+    // Folder name is deterministic (no timestamp) so that Fast Download / later runs can re-use it.
+    private string BuildPhotoDirectoryName(int batchId, string courseCode)
+    {
+        string safeCode = string.Join("_", (courseCode ?? "").Split(Path.GetInvalidFileNameChars())).Replace(' ', '_');
+        return PhotoFolderPrefix + batchId + "_" + safeCode;
+    }
+
+    // DirectoryName lives in a hidden field (client can edit it), so never trust it blindly.
+    private bool IsSafeDirectoryName(string name)
+    {
+        return !string.IsNullOrEmpty(name)
+            && name.StartsWith(PhotoFolderPrefix, StringComparison.Ordinal)
+            && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+            && !name.Contains("..");
+    }
+
+    private void ResetPhotoState()
+    {
+        TotalPhotos = 0;
+        PhotosPerZip = 0;
+        TotalZips = 0;
+        DirectoryName = "";
+        pnlDownloadOptions.Visible = false;
+        lblZipInfo.Text = "";
+        lblPhotoStatus.Text = "";
+        lblMissingPhotoWarning.Text = "";
+        rptZipFiles.DataSource = null;
+        rptZipFiles.DataBind();
+    }
+
+    // "Download Data" -> Candidate Photo.  Queries the DB, creates/updates the folder, shows the ZIP links.
+    private void PreparePhotoFolder(Int32 batchId, string courseCode, SqlParameter[] parameters)
+    {
+        ResetPhotoState();
+
+        string directoryName = BuildPhotoDirectoryName(batchId, courseCode);
+        string fullDirectoryPath = Server.MapPath("~/Download/" + directoryName);
+
+        string sqlphotoId = "select distinct uf.Uploaded_File as 'Photo' ,mcr.Registration_No as 'RegistrationNo' from Uploaded_File uf, Regn_I_Card_Candidate_Photos ricp, ModuleCertificateRequest mcr where mcr.Registration_No =ricp.Registration_No and ricp.Photo_uploaded_file_Id =uf.ID and mcr.Batch_ID = @Batch  ";
+        DataTable dtTbl = DbUtility.GetDataTable(sqlphotoId, new EConnect.Connections.SqlCon(), parameters, CommandType.Text, false);
+
+        if (dtTbl == null || dtTbl.Rows.Count == 0)
+        {
+            ShowAlert("No Data Found!");
+            return;
+        }
+
+        Directory.CreateDirectory(fullDirectoryPath);
+        HashSet<string> folderNames = GetPhotoNamesFromFolder(fullDirectoryPath);
+
+        HashSet<string> allRegistrations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> validPhotoNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int newPhotos = 0;
+        int existingPhotos = 0;
+
+        foreach (DataRow row in dtTbl.Rows)
+        {
+            string photoName = Convert.ToString(row["RegistrationNo"]);
+            allRegistrations.Add(photoName);
+
+            byte[] photoData = row["Photo"] as byte[];          // DBNull -> null
+            if (photoData == null || photoData.Length == 0)
+                continue;                                        // NULL / empty photo in DB
+
+            if (!validPhotoNames.Add(photoName))
+                continue;                                        // same registration already handled
+
+            if (folderNames.Contains(photoName))
+            {
+                existingPhotos++;                                // already on disk - leave alone
+                continue;
+            }
+
+            WritePhotoFile(fullDirectoryPath, photoName, photoData);
+            newPhotos++;
+        }
+
+        int photosMissingInDb = allRegistrations.Count - validPhotoNames.Count;
+        int extraInFolder = folderNames.Count(n => !validPhotoNames.Contains(n));   // in folder but not in DB (not deleted)
+
+        int finalPhotoCount = Directory.GetFiles(fullDirectoryPath, "*.jpg").Length;
+        if (finalPhotoCount == 0)
+        {
+            ShowAlert("No valid photos found for the selected batch.", true);
+            return;
+        }
+
+        // Folder's last-write time = "last downloaded on" (shown by Fast Download)
+        Directory.SetLastWriteTime(fullDirectoryPath, DateTime.Now);
+
+        string status = (newPhotos == 0 && existingPhotos > 0 ? "Folder already up to date. " : "Folder updated. ")
+                      + "Total photos: " + finalPhotoCount
+                      + " (new: " + newPhotos + ", already present: " + existingPhotos + ")";
+
+        string warningText = "";
+        if (photosMissingInDb > 0)
+            warningText = "WARNING: " + photosMissingInDb + " photo(s) are MISSING/NULL in database! Only "
+                        + validPhotoNames.Count + " valid photos were saved.";
+        if (extraInFolder > 0)
+            warningText += (warningText.Length > 0 ? "<br/>" : "") + "NOTE: " + extraInFolder
+                         + " photo(s) exist in the folder but not in the database for this batch (they are not deleted).";
+
+        ShowZipPanel(directoryName, fullDirectoryPath, finalPhotoCount, status, warningText);
+    }
+
+    // "Fast Download Photos" -> re-use existing folder, no photo data is read from the DB.
+    protected void btnFastDownload_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            ResetPhotoState();
+
+            if (ddlDataFile.SelectedValue != "3")
+            {
+                ShowAlert("Fast Download is available only for 'Candidate Photo'.", true);
+                return;
+            }
+
+            Int32 batchId = Convert.ToInt32(ddlBatchNumber.SelectedValue);
+            string directoryName = BuildPhotoDirectoryName(batchId, ddlCourseName.SelectedItem.Text);
+            string fullDirectoryPath = Server.MapPath("~/Download/" + directoryName);
+
+            if (!Directory.Exists(fullDirectoryPath))
+            {
+                ShowAlert("Photo folder not found. Please run 'Download Data' first.", true);
+                return;
+            }
+
+            int folderCount = Directory.GetFiles(fullDirectoryPath, "*.jpg").Length;
+            if (folderCount == 0)
+            {
+                ShowAlert("No photos found in the folder. Please run 'Download Data' first.", true);
+                return;
+            }
+
+            // Expected count comes from a light COUNT query (no photo binaries are read).
+            int expectedCount = GetExpectedPhotoCount(batchId);
+            if (folderCount != expectedCount)
+            {
+                ShowAlert("Folder has " + folderCount + " photos but " + expectedCount
+                        + " are expected for this batch. Please run 'Download Data' first.", true);
+                return;
+            }
+
+            string status = "Using existing folder (last downloaded on "
+                          + Directory.GetLastWriteTime(fullDirectoryPath).ToString("dd-MMM-yyyy HH:mm")
+                          + "). Total photos: " + folderCount;
+
+            ShowZipPanel(directoryName, fullDirectoryPath, folderCount, status, "");
+        }
+        catch (Exception ex)
+        {
+            ShowAlert(ex.Message, true);
+        }
+    }
+
+    protected void btnReset_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            ddlCourseName.SelectedValue = "0";
+            ddlBatchNumber.Items.Clear();
+            ddlBatchNumber.Items.Add(new ListItem("--Select One--", "0"));
+            ddlDataFile.SelectedValue = "0";
+            ResetPhotoState();
+        }
+        catch (Exception ex)
+        {
+            ShowAlert(ex.Message, true);
+        }
+    }
+
+    private int GetExpectedPhotoCount(Int32 batchId)
+    {
+        string sql = "select count(distinct mcr.Registration_No) from Uploaded_File uf, Regn_I_Card_Candidate_Photos ricp, ModuleCertificateRequest mcr " +
+                     "where mcr.Registration_No =ricp.Registration_No and ricp.Photo_uploaded_file_Id =uf.ID and mcr.Batch_ID = @Batch " +
+                     "and uf.Uploaded_File is not null and DATALENGTH(uf.Uploaded_File) > 0";
+
+        SqlParameter batchParam = new SqlParameter("@Batch", SqlDbType.Int);
+        batchParam.Value = batchId;
+
+        DataTable dt = DbUtility.GetDataTable(sql, new EConnect.Connections.SqlCon(), new SqlParameter[] { batchParam }, CommandType.Text, false);
+        return (dt != null && dt.Rows.Count > 0) ? Convert.ToInt32(dt.Rows[0][0]) : 0;
+    }
+
+    // Writes to a .part file first and then renames, so a ZIP being built by another user never sees a half-written .jpg
+    private void WritePhotoFile(string folderPath, string photoName, byte[] data)
+    {
+        string finalPath = Path.Combine(folderPath, photoName + ".jpg");
+        string partPath = Path.Combine(folderPath, photoName + ".part");
+
+        File.WriteAllBytes(partPath, data);
+        try
+        {
+            File.Move(partPath, finalPath);
+        }
+        catch (IOException)
+        {
+            // another request created the same file in the meantime
+            SafeDeleteTempFile(partPath);
+        }
+    }
+
+    // Calculates photos-per-ZIP from the real average photo size, saves state and shows the blue panel.
+    private void ShowZipPanel(string directoryName, string fullDirectoryPath, int photoCount, string statusText, string warningText)
+    {
+        long avgPhotoSize = CalculateAveragePhotoSize(fullDirectoryPath);
+        if (avgPhotoSize <= 0) avgPhotoSize = 200000;
+
+        int photosPerZip = (int)(MAX_ZIP_SIZE_BYTES / avgPhotoSize);
+        if (photosPerZip < 1) photosPerZip = 1;
+        if (photosPerZip > 10000) photosPerZip = 10000;
+
+        int totalZips = (int)Math.Ceiling((double)photoCount / photosPerZip);
+
+        DirectoryName = directoryName;
+        TotalPhotos = photoCount;
+        PhotosPerZip = photosPerZip;
+        TotalZips = totalZips;
+
+        GenerateZipDownloadLinks(photoCount, photosPerZip, totalZips, avgPhotoSize);
+
+        pnlDownloadOptions.Visible = true;
+        lblPhotoStatus.Text = statusText;
+        lblZipInfo.Text = string.Format("Total ZIP files: {0} (Each ZIP contains approximately {1} photos, ~300MB)", totalZips, photosPerZip);
+        lblMissingPhotoWarning.Text = warningText;
+    }
+
+    private void GenerateZipDownloadLinks(int totalPhotos, int photosPerZip, int totalZips, long avgPhotoSize)
+    {
+        var zipList = new List<object>();
+
+        for (int zipNum = 1; zipNum <= totalZips; zipNum++)
+        {
+            int startPhoto = (zipNum - 1) * photosPerZip + 1;
+            int endPhoto = Math.Min(zipNum * photosPerZip, totalPhotos);
+            int photosInThisZip = endPhoto - startPhoto + 1;
+            int sizeMB = Math.Max(1, (int)Math.Ceiling(photosInThisZip * (double)avgPhotoSize / (1024 * 1024)));
+
+            zipList.Add(new
+            {
+                ZipNumber = zipNum,
+                FileName = string.Format("Download_{0}_out_of_{1}.zip", zipNum, totalZips),
+                StartPhoto = startPhoto,
+                EndPhoto = endPhoto,
+                SizeMB = sizeMB
+            });
+        }
+
+        rptZipFiles.DataSource = zipList;
+        rptZipFiles.DataBind();
+    }
+
+    // A ZIP link was clicked: build only that slice of photos and stream it to the browser.
+    protected void lnkDownloadZip_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            LinkButton lnk = (LinkButton)sender;
+            int zipNumber;
+            if (!int.TryParse(lnk.CommandArgument, out zipNumber) || zipNumber < 1)
+            {
+                ShowAlert("Invalid ZIP number.", true);
+                return;
+            }
+
+            if (!IsSafeDirectoryName(DirectoryName) || TotalPhotos <= 0 || PhotosPerZip <= 0)
+            {
+                ShowAlert("Invalid state. Please start the download process again.", true);
+                return;
+            }
+
+            string fullPath = Server.MapPath("~/Download/" + DirectoryName);
+            if (!Directory.Exists(fullPath))
+            {
+                ShowAlert("Photo folder not found. Please run 'Download Data' again.", true);
+                return;
+            }
+
+            string[] allPhotoFiles = Directory.GetFiles(fullPath, "*.jpg");
+            Array.Sort(allPhotoFiles, StringComparer.OrdinalIgnoreCase);
+
+            if (allPhotoFiles.Length == 0)
+            {
+                ShowAlert("No photos found in folder.", true);
+                return;
+            }
+
+            int startIndex = (zipNumber - 1) * PhotosPerZip;
+            int endIndex = Math.Min(startIndex + PhotosPerZip - 1, allPhotoFiles.Length - 1);
+
+            if (startIndex >= allPhotoFiles.Length)
+            {
+                ShowAlert(string.Format("ZIP file {0} is beyond the available photos.", zipNumber), true);
+                return;
+            }
+
+            int totalZips = (int)Math.Ceiling((double)allPhotoFiles.Length / PhotosPerZip);
+            CreateBatchZipFileForSubset(zipNumber, totalZips, allPhotoFiles, startIndex, endIndex);
+        }
+        catch (Exception ex)
+        {
+            ShowAlert("Error downloading ZIP file: " + ex.Message, true);
+        }
+    }
+
+    private void CreateBatchZipFileForSubset(int zipNumber, int totalZips, string[] photoFiles, int startIndex, int endIndex)
+    {
+        string zipFileName = string.Format("Download_{0}_out_of_{1}.zip", zipNumber, totalZips);
+
+        // unique temp name (GUID) -> no file-locking conflicts when several users download at once
+        string tempZipPath = Server.MapPath("~/Download/Temp_" + Guid.NewGuid().ToString("N") + "_" + zipFileName);
+
+        try
+        {
+            using (ZipFile zipFile = new ZipFile())
+            {
+                for (int i = startIndex; i <= endIndex; i++)
+                    zipFile.AddFile(photoFiles[i], "");
+
+                zipFile.CompressionMethod = CompressionMethod.Deflate;
+                zipFile.CompressionLevel = Ionic.Zlib.CompressionLevel.BestSpeed;
+                zipFile.Save(tempZipPath);
+            }
+
+            long fileSize = new FileInfo(tempZipPath).Length;
+
+            Response.Clear();
+            Response.ClearHeaders();
+            Response.ClearContent();
+            Response.Buffer = false;
+            Response.ContentType = "application/zip";
+            Response.AppendHeader("Content-Disposition", "attachment; filename=\"" + zipFileName + "\"");
+            Response.AppendHeader("Content-Length", fileSize.ToString());
+            Response.AppendHeader("Accept-Ranges", "bytes");
+
+            const int bufferSize = 65536;   // stream in 64 KB chunks
+            byte[] buffer = new byte[bufferSize];
+
+            using (FileStream fileStream = new FileStream(tempZipPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                int bytesRead;
+                while ((bytesRead = fileStream.Read(buffer, 0, bufferSize)) > 0 && Response.IsClientConnected)
+                {
+                    Response.OutputStream.Write(buffer, 0, bytesRead);
+                    Response.Flush();
+                }
+            }
+
+            Response.SuppressContent = true;    // do not append the rendered page to the ZIP
+            HttpContext.Current.ApplicationInstance.CompleteRequest();
+        }
+        catch (Exception ex)
+        {
+            throw new Exception("Error creating ZIP file: " + ex.Message, ex);
+        }
+        finally
+        {
+            SafeDeleteTempFile(tempZipPath);
+        }
+    }
+
+    // Samples up to 100 photos to estimate the average size (used to size the ZIPs)
+    private long CalculateAveragePhotoSize(string folderPath)
+    {
+        try
+        {
+            string[] photoFiles = Directory.GetFiles(folderPath, "*.jpg");
+            if (photoFiles.Length == 0)
+                return 200000;
+
+            long totalSize = 0;
+            int sampledFiles = 0;
+            int maxSample = Math.Min(photoFiles.Length, 100);
+
+            int step = photoFiles.Length / maxSample;
+            if (step == 0) step = 1;
+
+            for (int i = 0; i < photoFiles.Length; i += step)
+            {
+                totalSize += new FileInfo(photoFiles[i]).Length;
+                sampledFiles++;
+                if (sampledFiles >= maxSample) break;
+            }
+
+            return totalSize / sampledFiles;
+        }
+        catch
+        {
+            return 200000;
+        }
+    }
+
+    // File names (without .jpg) already present in the folder
+    private HashSet<string> GetPhotoNamesFromFolder(string folderPath)
+    {
+        HashSet<string> photoNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (!Directory.Exists(folderPath))
+            return photoNames;
+
+        foreach (string filePath in Directory.GetFiles(folderPath, "*.jpg"))
+        {
+            string fileName = Path.GetFileNameWithoutExtension(filePath);
+            if (!string.IsNullOrEmpty(fileName) && !string.IsNullOrEmpty(fileName.Trim()))
+                photoNames.Add(fileName);
+        }
+
+        return photoNames;
+    }
+
+    // Deletes a temp file with retries (handles short-lived file locks)
+    private void SafeDeleteTempFile(string filePath, int maxRetries = 3, int delayMs = 100)
+    {
+        if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
+            return;
+
+        for (int i = 0; i < maxRetries; i++)
+        {
+            try
+            {
+                File.Delete(filePath);
+                return;
+            }
+            catch (IOException)
+            {
+                if (i < maxRetries - 1)
+                    System.Threading.Thread.Sleep(delayMs);
+            }
+            catch
+            {
+                return;
+            }
+        }
     }
 }
