@@ -412,8 +412,13 @@ public static class ModuleCertificateDataManager
                     if (job.CancelRequested) throw new ModuleCertificateDataCancelledException();
                     string encryptedApaarID = dtTbl.Rows[i]["apaarID"].ToString();
                             string decryptedApaarID = EncryptDecrypt.DecryptString(encryptedApaarID);
+                            if (string.IsNullOrEmpty(decryptedApaarID))
+                    {
+                        decryptedApaarID = "0";
+                    }
 
-                            sqlStr = " insert into [CERT] (registration_no, level_code, module_code, module_desc, hours, credits, passing_month, " +
+
+                    sqlStr = " insert into [CERT] (registration_no, level_code, module_code, module_desc, hours, credits, passing_month, " +
                                      " passing_year, grade, module_remarks, whether_module_certificate,ApaarId";
                             sqlStr += "      ) " +
                                            " values(@registration_no, @level_code, @module_code,@module_desc ,@hours,@credits, @passing_month, " +
