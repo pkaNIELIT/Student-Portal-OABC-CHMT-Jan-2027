@@ -29,6 +29,15 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     private const string AcceptancePkColumn = "ID";                // primary key column of dbo.Venue_ES_Acceptance (table column is ID; the stored procedure aliases it as acceptance_id)
 
     // ---------------------------------------------------------------------------------------------
+    // NEW: JSON COPY OF EVERY SAVED FORM
+    // Besides the database row, each saved form is also written to a .json file.
+    // Folder = appSettings key "AcceptanceJsonFolder" (virtual "~/..." or physical path), default D:\Student Portal OABC CHMT Jan 2027\NIELIT_WEB\Json Database.
+    // Keep this folder OUTSIDE the website folder so the files cannot be downloaded from the browser.
+    // ---------------------------------------------------------------------------------------------
+    private const string JsonFolderSettingKey = "AcceptanceJsonFolder";
+    private const string JsonDefaultFolder = @"D:\Student Portal OABC CHMT Jan 2027\NIELIT_WEB\Json Database";
+
+    // ---------------------------------------------------------------------------------------------
     // SECTION 13 – single venue capacity (matches the ASPX table and the PDF).
     // FN and AN are mirrored from Maximum Capacity (client + server).
     // ---------------------------------------------------------------------------------------------
@@ -456,7 +465,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         int newId = InsertAcceptance(values);
 
         if (newId > 0)
+        {
+            // NEW: same data also stored as a JSON file (never blocks the submit if the file cannot be written)
+            SaveAcceptanceJson(venueId, newId, values);
             FinishAndRedirect(venueId, newId, false);
+        }
         else
             ShowError("Something went wrong while saving. Please try again.");
     }
@@ -704,6 +717,94 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             return Convert.ToInt32(outParam.Value);
         }
     }
+
+    #region NEW: JSON file copy of the saved form
+
+    // Writes the saved form to:  <folder>\venue_<venueId>\Acceptance_V<venueId>_ID<acceptanceId>_<yyyyMMdd_HHmmssfff>.json
+    // plus  <folder>\venue_<venueId>\latest.json  (always the newest saved version of that venue).
+    // The database is the main store: any problem here is only logged and the user is NOT shown an error.
+    private void SaveAcceptanceJson(int venueId, int acceptanceId, List<KeyValuePair<string, object>> values)
+    {
+        try
+        {
+            // 1) every value of the form (DBNull -> null so it becomes JSON null)
+            Dictionary<string, object> data = new Dictionary<string, object>();
+            foreach (KeyValuePair<string, object> kv in values)
+                data[kv.Key] = (kv.Value == null || kv.Value == DBNull.Value) ? null : kv.Value;
+
+            // 2) wrapper with the record details
+            Dictionary<string, object> doc = new Dictionary<string, object>();
+            doc["acceptance_id"] = acceptanceId;
+            doc["venue_id"] = venueId;
+            doc["saved_on"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            doc["created_by"] = loginUserNo;
+            doc["data"] = data;
+
+            JavaScriptSerializer js = new JavaScriptSerializer();
+            js.MaxJsonLength = int.MaxValue;
+            string json = IndentJson(js.Serialize(doc));
+
+            // 3) folder
+            string root = ConfigurationManager.AppSettings[JsonFolderSettingKey];
+            if (string.IsNullOrWhiteSpace(root)) root = JsonDefaultFolder;
+            if (root.StartsWith("~")) root = Server.MapPath(root);
+
+            string folder = Path.Combine(root, "venue_" + venueId);
+            Directory.CreateDirectory(folder);
+
+            string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmssfff");
+            string file = Path.Combine(folder, "Acceptance_V" + venueId + "_ID" + acceptanceId + "_" + stamp + ".json");
+
+            WriteFileAtomic(file, json);                                    // history: one file per saved version
+            WriteFileAtomic(Path.Combine(folder, "latest.json"), json);     // always the newest
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance SaveAcceptanceJson: " + ex);
+        }
+    }
+
+    // writes to a temp file first and then renames it, so a half-written .json is never left behind
+    private static void WriteFileAtomic(string path, string content)
+    {
+        string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        File.WriteAllText(tmp, content, new UTF8Encoding(false));
+        if (File.Exists(path)) File.Delete(path);
+        File.Move(tmp, path);
+    }
+
+    // JavaScriptSerializer writes one long line; this makes the file readable (2 spaces per level).
+    private static string IndentJson(string json)
+    {
+        StringBuilder sb = new StringBuilder();
+        int level = 0;
+        bool inString = false;
+        for (int i = 0; i < json.Length; i++)
+        {
+            char c = json[i];
+            if (inString)
+            {
+                sb.Append(c);
+                if (c == '\\' && i + 1 < json.Length) { sb.Append(json[++i]); }
+                else if (c == '"') inString = false;
+                continue;
+            }
+            switch (c)
+            {
+                case '"': inString = true; sb.Append(c); break;
+                case '{':
+                case '[': sb.Append(c).Append('\n').Append(' ', ++level * 2); break;
+                case '}':
+                case ']': sb.Append('\n').Append(' ', --level * 2).Append(c); break;
+                case ',': sb.Append(c).Append('\n').Append(' ', level * 2); break;
+                case ':': sb.Append(": "); break;
+                default: sb.Append(c); break;
+            }
+        }
+        return sb.ToString();
+    }
+
+    #endregion
 
     protected void btnClear_Click(object sender, EventArgs e)
     {
