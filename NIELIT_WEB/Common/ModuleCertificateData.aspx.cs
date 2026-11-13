@@ -770,6 +770,8 @@ public static class ModuleCertificateDataManager
             ? "~/StandardFileFormat/Standard_OABC_module_detail.accdb"
             : "~/StandardFileFormat/Standard_OABC_personal_detail.accdb");
         File.Copy(template, mdbFilePath, true);
+        File.SetAttributes(mdbFilePath, FileAttributes.Normal);   // template may be read-only
+        EnsureApaarIdColumn(mdbFilePath);                          // template may not have the ApaarId column yet
 
         SetProgress(job, 3, "Reading records from the database (this can take a minute)...");
         String sql = "";
@@ -924,6 +926,30 @@ public static class ModuleCertificateDataManager
         job.AccdbPath = mdbFilePath;
         job.Records = total;
         job.SizeBytes = fi.Length;
+    }
+
+    /// <summary>
+    /// Makes sure table [CERT] of the freshly copied .accdb has the ApaarId column
+    /// (adds it when the template does not have it). Fixes: "unknown field name: 'ApaarId'".
+    /// </summary>
+    static void EnsureApaarIdColumn(string mdbFilePath)
+    {
+        using (OleDbConnection con = new OleDbConnection("Provider=Microsoft.ACE.OLEDB.12.0;Data Source=" + mdbFilePath + ";Persist Security Info=False;"))
+        {
+            con.Open();
+            bool found = false;
+            DataTable cols = con.GetOleDbSchemaTable(OleDbSchemaGuid.Columns, new object[] { null, null, "CERT", null });
+            foreach (DataRow r in cols.Rows)
+            {
+                if (string.Equals(Convert.ToString(r["COLUMN_NAME"]), "ApaarId", StringComparison.OrdinalIgnoreCase)) { found = true; break; }
+            }
+            if (!found)
+            {
+                using (OleDbCommand cmd = new OleDbCommand("ALTER TABLE [CERT] ADD COLUMN [ApaarId] TEXT(255)", con))
+                    cmd.ExecuteNonQuery();
+            }
+        }
+        OleDbConnection.ReleaseObjectPool();
     }
 
     static void SetProgress(ModuleCertificateDataJob job, double pct, string msg)
