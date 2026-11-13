@@ -1,4 +1,4 @@
-﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/MyInfo.master" AutoEventWireup="true"
+﻿  <%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/MyInfo.master" AutoEventWireup="true"
     CodeFile="ModuleCertificateData.aspx.cs" Inherits="ModuleCertificateData" Debug="true" %>
 <%@ Import Namespace="System" %>
 
