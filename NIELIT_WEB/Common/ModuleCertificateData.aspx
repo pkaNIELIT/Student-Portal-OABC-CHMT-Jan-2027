@@ -1,5 +1,5 @@
 ﻿<%@ Page Title="" Language="C#" MasterPageFile="~/MasterPages/MyInfo.master" AutoEventWireup="true"
-    CodeFile="ModuleCertificateData.aspx.cs" Inherits="ModuleCertificateData" Debug="true" %>
+    CodeFile="ModuleCertificateData.aspx.cs" Inherits="ModuleCertificateData" Debug="true" EnableSessionState="ReadOnly" %>
 <%@ Import Namespace="System" %>
 
 <%@ Register Src="../UserControl/PagingBar.ascx" TagName="PagingBar" TagPrefix="uc3" %>
@@ -66,7 +66,7 @@
 
             if (!isSelected("<%=ddlCourseName.ClientID %>", "Course Level"))
                 return false;
-            if (!isSelected("<%=ddlBatchNumber.ClientID %>", "Batch Number"))
+            if (!isSelected("mcdBatchNumber", "Batch Number"))
                 return false;
             if (!isSelected("<%=ddlDataFile.ClientID %>", "Data File"))
                 return false;
@@ -118,8 +118,8 @@
         @keyframes module-certificate-data-slide { 0% { left: -40%; } 100% { left: 100%; } }
     </style>
     <script type="text/javascript">
-        /* ModuleCertificateData.js  -  progress overlay + download panel for ModuleCertificateData.aspx
-           Plain ES5, no libraries.  Keep it in the same folder as ModuleCertificateData.aspx. */
+        /* progress overlay + batch loader + ZIP download panel for ModuleCertificateData.aspx
+           Plain ES5, no libraries. */
         var ModuleCertificateDataDownload = (function () {
             'use strict';
 
@@ -127,6 +127,10 @@
             var pollTimer = null, tickTimer = null;
             var jobId = null, jobKind = null, startedAt = 0, failCount = 0;
             var buildId = null;
+            var lastResult = null;                    // result of the last build (used by "Download All")
+            var chain = null;                         // state of a running "Download All"
+            var batchReq = 0;                         // ignores out-of-order batch responses
+            var frameCount = 0;
 
             function $(id) { return document.getElementById(id); }
             var P = 'moduleCertificateData';          // element id prefix
@@ -174,6 +178,31 @@
                 x.send(body);
             }
 
+            // ---------------------------------------------------------------- batch drop-down (fast, no postback)
+            function loadBatches(courseId) {
+                var sel = $(cfg.batch);
+                var token = ++batchReq;
+                setText(E('Message'), '');
+                clear(sel);
+                sel.options[0] = new Option('--Select One--', '0');
+                if (!courseId || courseId === '0') { sel.disabled = false; return; }
+
+                sel.options[0].text = 'Loading batches...';
+                sel.disabled = true;
+                ajax('GET', cfg.handler + '?action=batches&courseId=' + encodeURIComponent(courseId) + '&_=' + new Date().getTime(), null, function (status, d) {
+                    if (token !== batchReq) return;                 // a newer course was picked meanwhile
+                    sel.disabled = false;
+                    sel.options[0].text = '--Select One--';
+                    if (!d || status >= 400 || !d.items) {
+                        setText(E('Message'), d && d.error ? d.error : 'Could not load the batch list. Please select the course again.');
+                        return;
+                    }
+                    for (var i = 0; i < d.items.length; i++) {
+                        sel.options[sel.options.length] = new Option(d.items[i].text, String(d.items[i].id));
+                    }
+                });
+            }
+
             // ---------------------------------------------------------------- overlay
             function showOverlay(title, sub) {
                 setText(E('Title'), title);
@@ -215,6 +244,7 @@
                 if (msg) setText(E('Sub'), msg);
             }
             function showError(msg) {
+                chain = null;
                 stopPolling();
                 if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
                 E('Overlay').className = C + 'overlay ' + C + 'error';
@@ -248,8 +278,10 @@
                     } else if (d.state === 'done') {
                         setBar(100, 'Completed.');
                         if (jobKind === 'build') { buildId = jobId; hideOverlay(); renderOptions(d.result); }
+                        else if (chain) { startDownload(d.url); nextChainPart(); }     // "Download All": start this part, prepare the next
                         else { finishDownload(d); }
                     } else if (d.state === 'cancelled') {
+                        chain = null;
                         hideOverlay();
                     } else {
                         showError(d.error || 'The request failed.');
@@ -260,6 +292,7 @@
             // ---------------------------------------------------------------- start (Fast / Normal)
             function start(mode) {
                 var fast = (mode === 'fast');
+                chain = null; lastResult = null;
                 E('Options').style.display = 'none';
                 setText(E('Message'), '');
                 showOverlay(fast ? 'Looking for the existing file' : 'Preparing your file', 'Contacting the server...');
@@ -273,15 +306,24 @@
                 return false;                                   // never post the page back
             }
 
-            // ---------------------------------------------------------------- pack + download (zip / 7z / accdb)
-            function pack(format, part) {
-                var label = format === 'zip' ? 'ZIP' : (format === '7z' ? '7-Zip' : '.accdb');
-                showOverlay(format === 'accdb' ? 'Getting your file ready' : 'Compressing to ' + label, 'Please keep this page open...');
-                ajax('POST', cfg.handler, { action: 'pack', id: buildId, format: format, part: part || 0 }, function (status, d) {
+            // ---------------------------------------------------------------- ZIP (one file, or one photo part)
+            function pack(part) {
+                var title = chain ? 'Preparing part ' + chain.i + ' of ' + chain.n : 'Compressing to ZIP';
+                showOverlay(title, 'Please keep this page open...');
+                ajax('POST', cfg.handler, { action: 'pack', id: buildId, format: 'zip', part: part || 0 }, function (status, d) {
                     if (!d || status >= 400 || !d.jobId) { showError(d && d.error ? d.error : 'Could not start the request (' + status + ').'); return; }
                     jobKind = 'pack'; jobId = d.jobId; failCount = 0;
                     poll();
                 });
+            }
+
+            // starts a browser download in a hidden iframe (attachment response: the page stays where it is)
+            function startDownload(url) {
+                var f = document.createElement('iframe');
+                f.id = P + 'Frame' + (++frameCount);
+                f.style.display = 'none';
+                document.body.appendChild(f);
+                f.src = url;
             }
 
             function finishDownload(d) {
@@ -294,9 +336,33 @@
                 E('Close').style.display = '';
                 E('Link').href = d.url;
                 E('LinkWrap').style.display = '';
-                var f = $(P + 'Frame');
-                if (!f) { f = document.createElement('iframe'); f.id = P + 'Frame'; f.style.display = 'none'; document.body.appendChild(f); }
-                f.src = d.url;                                    // attachment response: the page stays where it is
+                startDownload(d.url);
+            }
+
+            // ---------------------------------------------------------------- Download All (photo parts, one after another)
+            function downloadAll() {
+                if (!lastResult || lastResult.kind !== 'photos' || !buildId) return;
+                chain = { n: lastResult.parts.length, i: 0, cancelled: false };
+                nextChainPart();
+            }
+            function nextChainPart() {
+                if (!chain) return;
+                if (chain.cancelled) { chain = null; hideOverlay(); return; }
+                if (chain.i >= chain.n) { finishChain(); return; }
+                chain.i++;
+                pack(lastResult.parts[chain.i - 1].n);
+            }
+            function finishChain() {
+                var n = chain.n;
+                chain = null;
+                stopPolling();
+                if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+                E('Overlay').className = C + 'overlay ' + C + 'ok';
+                setText(E('Title'), 'All downloads started');
+                setText(E('Sub'), n + ' ZIP files are downloading. If your browser asks, allow multiple downloads for this site. A file that did not start can be downloaded from the list.');
+                E('Cancel').style.display = 'none';
+                E('Close').style.display = '';
+                E('LinkWrap').style.display = 'none';
             }
 
             // ---------------------------------------------------------------- blue download panel
@@ -306,15 +372,9 @@
                 a.onclick = function () { handler(); return false; };
                 return a;
             }
-            function disabledLink(text) {
-                var s = el('span', C + 'disabled', text);
-                s.style.marginLeft = '0';
-                s.title = '7-Zip is not installed on the server';
-                return s;
-            }
-            function gap() { var s = el('span', '', '|'); s.style.margin = '0 10px'; return s; }
 
             function renderOptions(r) {
+                lastResult = r;
                 var rows = E('Rows');
                 clear(rows);
                 var mb = Math.round(r.maxPartBytes / 1048576);
@@ -328,31 +388,33 @@
                 setText(E('Warning'), r.warning || '');
 
                 if (r.kind === 'accdb') {
-                    setText(E('OptionsHeading'), 'Download Data File');
-                    setText(E('ListHeading'), 'Available Files:');
-                    setText(E('ListHint'), 'Click a file below to download it as .accdb, ZIP or 7-Zip:');
-                    var base = r.name.replace(/\.accdb$/i, '');
-                    var items = [['accdb', r.name], ['zip', base + '.zip'], ['7z', base + '.7z']];
-                    items.forEach(function (it) {
-                        var row = el('div', C + 'row');
-                        if (it[0] === '7z' && !cfg.sevenZip) row.appendChild(disabledLink(it[1]));
-                        else row.appendChild(link(it[1], function () { pack(it[0], 0); }));
-                        row.appendChild(el('span', '', it[0] === 'accdb' ? '(Access database, ' + fmtBytes(r.sizeBytes) + ')' : '(compressed)'));
-                        rows.appendChild(row);
-                    });
+                    setText(E('OptionsHeading'), 'Download ' + r.title + ' (ZIP)');
+                    setText(E('ListHeading'), 'Available File:');
+                    setText(E('ListHint'), 'Click the file below to download it as a ZIP (it contains ' + r.name + '):');
+                    var row = el('div', C + 'row');
+                    row.appendChild(link(r.name.replace(/\.accdb$/i, '') + '.zip', function () { pack(0); }));
+                    row.appendChild(el('span', '', '(ZIP, Access database ' + fmtBytes(r.sizeBytes) + ' before compression)'));
+                    rows.appendChild(row);
                 } else {
-                    setText(E('OptionsHeading'), 'Download ZIP / 7-Zip Files (' + mb + ' MB per part)');
-                    setText(E('ListHeading'), 'Available Files (' + r.parts.length + '):');
-                    setText(E('ListHint'), 'Click any file below to download (each part is approximately ' + mb + ' MB). Every archive contains the folder "' + r.name + '":');
+                    var n = r.parts.length;
+                    setText(E('OptionsHeading'), 'Download ZIP Files (' + mb + ' MB per part)');
+                    setText(E('ListHeading'), 'Available Files (' + n + '):');
+                    setText(E('ListHint'), 'Click any file below to download (each part is up to ' + mb + ' MB). Every ZIP contains the folder "' + r.name + '":');
+                    if (n > 1) {
+                        var all = el('div', C + 'row');
+                        var b = el('button', C + 'btn ' + C + 'primary', 'Download All (' + n + ' ZIP files)');
+                        b.type = 'button';
+                        b.onclick = function () { downloadAll(); return false; };
+                        all.appendChild(b);
+                        all.appendChild(el('span', '', 'Prepares and downloads every part, one after another.'));
+                        rows.appendChild(all);
+                    }
                     r.parts.forEach(function (p) {
-                        var row = el('div', C + 'row');
-                        var stem = 'Download_' + p.n + '_out_of_' + r.parts.length;
-                        row.appendChild(link(stem + '.zip', function () { pack('zip', p.n); }));
-                        row.appendChild(gap());
-                        if (cfg.sevenZip) row.appendChild(link(stem + '.7z', function () { pack('7z', p.n); }));
-                        else row.appendChild(disabledLink(stem + '.7z'));
-                        row.appendChild(el('span', '', '(Photos: ' + fmtNum(p.from) + ' - ' + fmtNum(p.to) + ', Size: ~' + (p.sizeBytes / 1048576).toFixed(1) + 'MB)'));
-                        rows.appendChild(row);
+                        var prow = el('div', C + 'row');
+                        var stem = 'Download_' + p.n + '_out_of_' + n;
+                        prow.appendChild(link(stem + '.zip', function () { pack(p.n); }));
+                        prow.appendChild(el('span', '', '(Photos: ' + fmtNum(p.from) + ' - ' + fmtNum(p.to) + ', Size: ~' + fmtBytes(p.sizeBytes) + ')'));
+                        rows.appendChild(prow);
                     });
                 }
                 E('Options').style.display = 'block';
@@ -362,11 +424,15 @@
             // ---------------------------------------------------------------- init
             function bind() {
                 E('Cancel').onclick = function () {
+                    if (chain) chain.cancelled = true;
                     if (!jobId) return;
                     ajax('POST', cfg.handler, { action: 'cancel', id: jobId }, function () { });
                     setText(E('Sub'), 'Cancelling...');
                 };
                 E('Close').onclick = function () { stopPolling(); hideOverlay(); };
+                // course already selected (e.g. after a page reload): fill the batch list
+                var c = $(cfg.course);
+                if (c && c.value && c.value !== '0') loadBatches(c.value);
             }
 
             // the init script sits above the overlay markup, so wait until the DOM is ready
@@ -378,16 +444,15 @@
                 } else { bind(); }
             }
 
-            return { init: init, start: start };
+            return { init: init, start: start, loadBatches: loadBatches };
         })();
     </script>
     <script type="text/javascript">
         ModuleCertificateDataDownload.init({
-            handler: '<%= HttpUtility.JavaScriptStringEncode(Request.Url.AbsolutePath) %>',
+            handler: '<%= McdJsString(Request.Url.AbsolutePath) %>',
             course: '<%= ddlCourseName.ClientID %>',
-            batch: '<%= ddlBatchNumber.ClientID %>',
-            file: '<%= ddlDataFile.ClientID %>',
-            sevenZip: <%= ModuleCertificateDataManager.SevenZipAvailable ? "true" : "false" %>
+            batch: 'mcdBatchNumber',
+            file: '<%= ddlDataFile.ClientID %>'
         });
     </script>
  
@@ -406,21 +471,15 @@
         <tr class="even">
             <td style="width: 33%;">
                 <asp:DropDownList ID="ddlCourseName" runat="server" Height="22px" SkinID="ddl250"
-                    AutoPostBack="True" OnSelectedIndexChanged="ddlCourseName_SelectedIndexChanged">
+                    AutoPostBack="False" onchange="ModuleCertificateDataDownload.loadBatches(this.value);">
                     <asp:ListItem Value="0">--Select One--</asp:ListItem>
                 </asp:DropDownList>
             </td>
             <td style="width: 33%;">
-                <asp:UpdatePanel ID="UpdatePanel3" runat="server">
-                    <ContentTemplate>
-                        <asp:DropDownList ID="ddlBatchNumber" runat="server" Height="22px" SkinID="ddl250">
-                            <asp:ListItem Value="0">--Select One--</asp:ListItem>
-                        </asp:DropDownList>
-                    </ContentTemplate>
-                    <Triggers>
-                        <asp:AsyncPostBackTrigger ControlID="ddlCourseName" EventName="SelectedIndexChanged" />
-                    </Triggers>
-                </asp:UpdatePanel>
+                <%-- Plain HTML drop-down, filled by AJAX (action=batches) when the Course changes: no page postback / spinner --%>
+                <select id="mcdBatchNumber" name="mcdBatchNumber" style="width: 250px; height: 22px;">
+                    <option value="0">--Select One--</option>
+                </select>
             </td>
             <td style="width: 33%;">
                 <asp:DropDownList ID="ddlDataFile" runat="server" Height="22px" SkinID="ddl250">

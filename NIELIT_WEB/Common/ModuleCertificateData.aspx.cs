@@ -2,8 +2,12 @@
 //  ModuleCertificateData.aspx.cs  -  SINGLE code-behind file
 //  Contains: the page + the AJAX endpoint (was .ashx) + the background build/pack engine
 //  (was App_Code\ModuleCertificateData.cs).  The JavaScript and CSS live inside the .aspx.
-//  C# 5 compatible: no ?. / $"" / nameof
+//  Download = ZIP only (no .accdb / 7-Zip).  Photos: 500 MB parts + "Download All".
+//  Batch list is loaded by a light AJAX call (action=batches) - no UpdatePanel postback.
+//  Written for Visual Studio 2022 + .NET Framework 4.0 (CLR 4.0) = C# 4 syntax only
+//  (no ?. / $"" / nameof / async / HttpUtility.JavaScriptStringEncode). Also compiles on 4.5 - 4.8.
 // =====================================================================================
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Configuration;
@@ -20,7 +24,6 @@ using System.Web.Hosting;
 using System.Web.Script.Serialization;
 using System.Web.UI.WebControls;
 using System.Web;
-using System;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
@@ -45,7 +48,7 @@ public partial class ModuleCertificateData : BasePage
     //    GET  action=file    id (pack job)                  -> streams the file
     //  Runs in OnPreInit, so the master page / grid / Page_Load never execute for these calls.
     // =====================================================================================
-    static readonly string[] McdActions = new string[] { "start", "pack", "cancel", "status", "file" };
+    static readonly string[] McdActions = new string[] { "start", "pack", "cancel", "status", "file", "batches" };
 
     protected override void OnPreInit(EventArgs e)
     {
@@ -111,6 +114,34 @@ public partial class ModuleCertificateData : BasePage
                         McdJson(200, ModuleCertificateDataManager.Snapshot(job, Request.Url.AbsolutePath));
                         return;
                     }
+                case "batches":
+                    {
+                        // light query used by the Course drop-down (replaces the old UpdatePanel postback)
+                        int courseId = McdToInt(Request.QueryString["courseId"]);
+                        List<object> items = new List<object>();
+                        if (courseId > 0)
+                        {
+                            using (EConnectContext context = new EConnectContext())
+                            {
+                                var rows = context.ModuleCertificateBatchs
+                                    .Where(p => p.CourseID == courseId)
+                                    .OrderByDescending(p => p.ID)
+                                    .Select(p => new { p.ID, p.Size })
+                                    .ToList();
+                                foreach (var b in rows)
+                                {
+                                    Dictionary<string, object> it = new Dictionary<string, object>();
+                                    it["id"] = b.ID;
+                                    it["text"] = b.ID + " (count: " + b.Size + ")";
+                                    items.Add(it);
+                                }
+                            }
+                        }
+                        Dictionary<string, object> res = new Dictionary<string, object>();
+                        res["items"] = items;
+                        McdJson(200, res);
+                        return;
+                    }
                 case "file":
                     McdStreamFile(userId);
                     return;
@@ -164,6 +195,33 @@ public partial class ModuleCertificateData : BasePage
                 resp.Flush();
             }
         }
+    }
+
+    // .NET 4.0 has no HttpUtility.JavaScriptStringEncode (added in 4.5), so this small encoder is used
+    // by the .aspx to write the page URL safely into a JavaScript string.
+    protected static string McdJsString(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        StringBuilder sb = new StringBuilder(s.Length + 8);
+        foreach (char c in s)
+        {
+            switch (c)
+            {
+                case '\\': sb.Append("\\\\"); break;
+                case '\'': sb.Append("\\'"); break;
+                case '"': sb.Append("\\\""); break;
+                case '<': sb.Append("\\u003C"); break;
+                case '>': sb.Append("\\u003E"); break;
+                case '&': sb.Append("\\u0026"); break;
+                case '\r': sb.Append("\\r"); break;
+                case '\n': sb.Append("\\n"); break;
+                default:
+                    if (c < ' ') sb.Append("\\u").Append(((int)c).ToString("x4"));
+                    else sb.Append(c);
+                    break;
+            }
+        }
+        return sb.ToString();
     }
 
     static int McdToInt(string s)
@@ -347,36 +405,12 @@ public partial class ModuleCertificateData : BasePage
             ShowAlert(ex.Message, true);
         }
     }
-    protected void ddlCourseName_SelectedIndexChanged(object sender, EventArgs e)
-    {
-        try
-        {
-            using (EConnectContext context = new EConnectContext())
-            {
-                Int32 level = Convert.ToInt32(ddlCourseName.SelectedValue);
-                ListItem lst = new ListItem("--Select One--", "0");
-                var batch = (context.ModuleCertificateBatchs
-                            .Where(p => p.CourseID == level)
-                            .OrderByDescending(p => p.ID)).ToList();
-
-                var cbatch = batch.Select(s => new { ValueField = s.ID, TextField = string.Format("{0,-15} (count:{1,7})", s.ID, s.Size) });
-
-                EConnect.Utils.Common.ControlUtility.BindListObject(ddlBatchNumber, cbatch, lst);
-            };
-        }
-        catch (Exception ex)
-        {
-            ShowAlert(ex.Message);
-        }
-    }
     // NOTE: btnDownload_Click was removed. "Download Data" is an AJAX call made by the script inside
     //       ModuleCertificateData.aspx and answered by McdHandleAjax() below (same page, no .ashx / .js / App_Code files).
     // Reset: clears the three selections (same idea as btnReset on downloadImages_course)
     protected void btnReset_Click(object sender, EventArgs e)
     {
         ddlCourseName.SelectedIndex = 0;
-        ddlBatchNumber.Items.Clear();
-        ddlBatchNumber.Items.Add(new ListItem("--Select One--", "0"));
         ddlDataFile.SelectedIndex = 0;
         LblError.Visible = false;
         uPnlGrid1.Update();
@@ -498,7 +532,7 @@ public class ModuleCertificateDataJob
 
 public static class ModuleCertificateDataManager
 {
-    public const long MaxPartBytes = 10485760;    // 10 MB per ZIP / 7-Zip part (same splitting logic as downloadImages_course, which uses 300 MB)
+    public const long MaxPartBytes = 524288000;   // 500 MB per photo ZIP part
 
     static readonly ConcurrentDictionary<string, ModuleCertificateDataJob> Jobs = new ConcurrentDictionary<string, ModuleCertificateDataJob>();
     static readonly SemaphoreSlim BuildGate = new SemaphoreSlim(2, 2);   // max 2 DB/Access builds at once
@@ -510,30 +544,6 @@ public static class ModuleCertificateDataManager
     {
         get { return HostingEnvironment.MapPath("~/Download"); }
     }
-
-    /// <summary>
-    /// 7-Zip console exe. Order: appSettings "SevenZipPath" -> ~/Tools/7za.exe -> installed 7-Zip.
-    /// </summary>
-    public static string SevenZipPath
-    {
-        get
-        {
-            string[] candidates = new string[] {
-                ConfigurationManager.AppSettings["SevenZipPath"],
-                "~/Tools/7za.exe",
-                @"C:\Program Files\7-Zip\7z.exe",
-                @"C:\Program Files (x86)\7-Zip\7z.exe" };
-            foreach (string c in candidates)
-            {
-                if (string.IsNullOrEmpty(c)) continue;
-                string p = c.StartsWith("~") ? HostingEnvironment.MapPath(c) : c;
-                if (!string.IsNullOrEmpty(p) && File.Exists(p)) return p;
-            }
-            return null;
-        }
-    }
-
-    public static bool SevenZipAvailable { get { return SevenZipPath != null; } }
 
     // -------------------------------------------------------------------- job registry
     public static ModuleCertificateDataJob Get(string id, int ownerId)
@@ -1028,7 +1038,7 @@ public static class ModuleCertificateDataManager
     }
 
     /// <summary>
-    /// Splits the .jpg files of a photo folder into parts of at most MaxPartBytes (10 MB) using the real file sizes.
+    /// Splits the .jpg files of a photo folder into parts of at most MaxPartBytes (500 MB) using the real file sizes.
     /// Used by Normal Download (after writing the photos) and by Fast Download (existing folder).
     /// </summary>
     static void PlanParts(ModuleCertificateDataJob job, string dir)
@@ -1132,7 +1142,7 @@ public static class ModuleCertificateDataManager
         job.Reused = true;
     }
 
-    // -------------------------------------------------------------------- START PACK (accdb / zip / 7z)
+    // -------------------------------------------------------------------- START PACK (ZIP only)
     public static ModuleCertificateDataJob StartPack(int ownerId, string parentId, string format, int partNo)
     {
         ModuleCertificateDataJob parent = Get(parentId, ownerId);
@@ -1140,12 +1150,10 @@ public static class ModuleCertificateDataManager
         if (parent.State != ModuleCertificateDataState.Done) throw new ApplicationException("The file is not ready yet.");
 
         format = (format ?? "").ToLowerInvariant();
-        if (format != "accdb" && format != "zip" && format != "7z") throw new ApplicationException("Unknown format.");
+        if (format != "zip") throw new ApplicationException("Only ZIP download is available.");
         bool photos = parent.DataFile == 3;
-        if (photos && format == "accdb") throw new ApplicationException("Photos can only be downloaded as ZIP or 7-Zip.");
         if (photos && (partNo < 1 || partNo > parent.Parts.Count)) throw new ApplicationException("Invalid part number.");
         if (!photos) partNo = 0;
-        if (format == "7z" && !SevenZipAvailable) throw new ApplicationException("7-Zip is not available on the server.");
 
         // names
         string baseName;
@@ -1153,8 +1161,7 @@ public static class ModuleCertificateDataManager
         else baseName = Path.GetFileNameWithoutExtension(parent.FileName);
 
         string packDir = parent.WorkDir;
-        string ext = format == "zip" ? ".zip" : (format == "7z" ? ".7z" : ".accdb");
-        string outPath = format == "accdb" ? parent.AccdbPath : Path.Combine(packDir, baseName + ext);
+        string outPath = Path.Combine(packDir, baseName + ".zip");
 
         // re-use an identical pack (running, or finished and still on disk)
         foreach (ModuleCertificateDataJob r in Jobs.Values)
@@ -1174,10 +1181,10 @@ public static class ModuleCertificateDataManager
         job.PartNo = partNo;
         job.OutputPath = outPath;
         job.DownloadName = Path.GetFileName(outPath);
-        job.ContentType = format == "zip" ? "application/zip" : (format == "7z" ? "application/x-7z-compressed" : "application/octet-stream");
+        job.ContentType = "application/zip";
         Jobs[job.Id] = job;
 
-        if (format == "accdb" || File.Exists(outPath))
+        if (File.Exists(outPath))        // the same ZIP was already created earlier: just download it
         {
             job.Percent = 100; job.Message = "Ready."; job.State = ModuleCertificateDataState.Done;
             job.Started = DateTime.Now; job.Finished = DateTime.Now;
@@ -1198,7 +1205,7 @@ public static class ModuleCertificateDataManager
             job.State = ModuleCertificateDataState.Cancelled; job.Message = "Cancelled."; job.Finished = DateTime.Now;
             return;
         }
-        string partial = Path.Combine(packDir, baseName + ".partial" + (job.Format == "7z" ? ".7z" : ".zip"));
+        string partial = Path.Combine(packDir, baseName + ".partial.zip");
         try
         {
             job.State = ModuleCertificateDataState.Running;
@@ -1206,8 +1213,7 @@ public static class ModuleCertificateDataManager
             Directory.CreateDirectory(packDir);
             if (File.Exists(partial)) File.Delete(partial);
 
-            if (job.Format == "zip") PackZip(job, parent, partial);
-            else PackSevenZip(job, parent, packDir, baseName, partial);
+            PackZip(job, parent, partial);
 
             if (job.CancelRequested) throw new ModuleCertificateDataCancelledException();
             FileInfo fi = new FileInfo(partial);
@@ -1244,12 +1250,12 @@ public static class ModuleCertificateDataManager
 
         using (ZipFile zip = new ZipFile())
         {
-            zip.UseZip64WhenSaving = Zip64Option.AsNecessary;
+            zip.UseZip64WhenSaving = Zip64Option.AsNecessary;       // parts can be up to 500 MB / large .accdb
             zip.CompressionMethod = CompressionMethod.Deflate;
 
             if (photos)
             {
-                zip.CompressionLevel = Ionic.Zlib.CompressionLevel.BestSpeed;   // JPEGs barely compress
+                zip.CompressionLevel = Ionic.Zlib.CompressionLevel.None;      // JPEGs do not compress: store them = much faster
                 ModuleCertificateDataPart part = parent.Parts[job.PartNo - 1];
                 foreach (string f in part.Files)
                     zip.AddFile(Path.Combine(parent.PhotoDir, f), parent.DirName);   // keeps a folder inside the zip
@@ -1276,101 +1282,6 @@ public static class ModuleCertificateDataManager
                 }
             };
             zip.Save(outFile);
-        }
-    }
-
-    static void PackSevenZip(ModuleCertificateDataJob job, ModuleCertificateDataJob parent, string packDir, string baseName, string outFile)
-    {
-        string exe = SevenZipPath;
-        if (exe == null) throw new ApplicationException("7-Zip is not available on the server.");
-        job.Message = "Compressing to 7-Zip...";
-
-        bool photos = parent.DataFile == 3;
-        string listFile = null;
-        string args;
-
-        if (photos)
-        {
-            ModuleCertificateDataPart part = parent.Parts[job.PartNo - 1];
-            listFile = Path.Combine(packDir, baseName + ".lst");
-            StringBuilder sb = new StringBuilder();
-            foreach (string f in part.Files) sb.AppendLine(parent.DirName + "\\" + f);
-            File.WriteAllText(listFile, sb.ToString(), new UTF8Encoding(true));
-            args = "a -t7z -mx=1 -y {BSP}\"" + outFile + "\" \"@" + listFile + "\"";
-            job.Total = part.Files.Count;
-        }
-        else
-        {
-            args = "a -t7z -mx=5 -y {BSP}\"" + outFile + "\" \"" + Path.GetFileName(parent.AccdbPath) + "\"";
-        }
-
-        try
-        {
-            string output;
-            int code = RunSevenZip(job, exe, args.Replace("{BSP}", "-bsp1 "), parent.WorkDir, out output);
-            if (code == 7)    // old 7za without -bsp1: retry without progress output
-            {
-                if (File.Exists(outFile)) File.Delete(outFile);
-                job.Percent = 0;
-                code = RunSevenZip(job, exe, args.Replace("{BSP}", ""), parent.WorkDir, out output);
-            }
-            if (job.CancelRequested) throw new ModuleCertificateDataCancelledException();
-            if (code != 0)
-            {
-                string tail = output.Length > 600 ? output.Substring(output.Length - 600) : output;
-                throw new ApplicationException("7-Zip failed (exit code " + code + "). " + tail.Trim());
-            }
-        }
-        finally
-        {
-            try { if (listFile != null && File.Exists(listFile)) File.Delete(listFile); } catch { }
-        }
-    }
-
-    static int RunSevenZip(ModuleCertificateDataJob job, string exe, string args, string workDir, out string outputText)
-    {
-        ProcessStartInfo psi = new ProcessStartInfo(exe, args);
-        psi.WorkingDirectory = workDir;
-        psi.UseShellExecute = false;
-        psi.CreateNoWindow = true;
-        psi.RedirectStandardOutput = true;
-        psi.RedirectStandardError = true;
-
-        StringBuilder log = new StringBuilder();
-        using (Process p = new Process())
-        {
-            p.StartInfo = psi;
-            p.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e)
-            {
-                if (e.Data != null) lock (log) { log.AppendLine(e.Data); }
-            };
-            p.Start();
-            p.BeginErrorReadLine();
-
-            string digits = "";
-            int ch;
-            while ((ch = p.StandardOutput.Read()) != -1)
-            {
-                if (job.CancelRequested) { try { p.Kill(); } catch { } break; }
-                char c = (char)ch;
-                if (c >= '0' && c <= '9')
-                {
-                    if (digits.Length < 4) digits += c;
-                }
-                else
-                {
-                    if (c == '%' && digits.Length > 0 && digits.Length <= 3)
-                    {
-                        int pct;
-                        if (int.TryParse(digits, out pct)) job.Percent = Math.Min(99, pct);
-                    }
-                    digits = "";
-                }
-                if (log.Length < 8000) lock (log) { log.Append(c); }
-            }
-            p.WaitForExit();
-            lock (log) { outputText = log.ToString(); }
-            return p.ExitCode;
         }
     }
 
