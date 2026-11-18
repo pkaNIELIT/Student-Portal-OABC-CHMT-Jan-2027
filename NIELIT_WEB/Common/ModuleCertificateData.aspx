@@ -702,7 +702,7 @@
                     var wmsg = fmtNum(r.missingCount) + ' registration number(s) not found in the database for ' + r.title + '. Kindly find those Registration Numbers in Excel Sheet Link. -';
                     setText(wbox, (r.warning ? r.warning + '  ' : '') + wmsg);
                     // The link: starts the download of the Excel in a hidden iframe (the page stays where it is).
-                    wbox.appendChild(link('Download List (Excel)', function () {
+                    wbox.appendChild(link('Download List (Excel ', function () {
                         startDownload(cfg.handler + '?action=missing&id=' + encodeURIComponent(buildId) + '&_=' + new Date().getTime());
                     }));
                 }
