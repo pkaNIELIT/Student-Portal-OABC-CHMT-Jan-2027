@@ -7,6 +7,7 @@
 //  Written for Visual Studio 2022 + .NET Framework 4.0 (CLR 4.0) = C# 4 syntax only
 //  (no ?. / $"" / nameof / async / HttpUtility.JavaScriptStringEncode). Also compiles on 4.5 - 4.8.
 // =====================================================================================
+
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
