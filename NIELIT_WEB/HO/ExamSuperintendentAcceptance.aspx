@@ -454,8 +454,8 @@
         <tr>
             <td class="field-label">6.1. NAME TO ES <span class="required">*</span></td>
             <td>
-                <%-- prefilled from the venue record (es_name); NON-EDITABLE (locked again in the code-behind on every request) --%>
-                <asp:TextBox ID="txtCommEsName" runat="server" MaxLength="100" ReadOnly="true" placeholder="Name to ES"></asp:TextBox>
+                <%-- MIRROR of 4.1 (Name of ES): shows whatever is typed in 4.1; NON-EDITABLE (set again in the code-behind on every request) --%>
+                <asp:TextBox ID="txtCommEsName" runat="server" MaxLength="100" ReadOnly="true" placeholder="Filled automatically from 4.1"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommEsName" runat="server" ControlToValidate="txtCommEsName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
@@ -480,9 +480,6 @@
                 <asp:TextBox ID="txtCommPhone" runat="server" MaxLength="15" ReadOnly="true" placeholder="Contact Number" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommPhone" runat="server" ControlToValidate="txtCommPhone" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revCommPhone" runat="server" ControlToValidate="txtCommPhone" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtCommPhoneConfirm" runat="server" MaxLength="15" ReadOnly="true" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCommPhoneConfirm" runat="server" ControlToValidate="txtCommPhoneConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpCommPhoneConfirm" runat="server" ControlToValidate="txtCommPhoneConfirm" ControlToCompare="txtCommPhone" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
@@ -491,9 +488,6 @@
                 <asp:TextBox ID="txtCommEmail" runat="server" MaxLength="150" ReadOnly="true" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommEmail" runat="server" ControlToValidate="txtCommEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revCommEmail" runat="server" ControlToValidate="txtCommEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtCommEmailConfirm" runat="server" MaxLength="150" ReadOnly="true" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCommEmailConfirm" runat="server" ControlToValidate="txtCommEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpCommEmailConfirm" runat="server" ControlToValidate="txtCommEmailConfirm" ControlToCompare="txtCommEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
@@ -520,7 +514,7 @@
         <tr>
             <td class="field-label">6.9. STATUS OF VENUE <span class="required">*</span></td>
             <td>
-                <asp:DropDownList ID="ddlVenueStatus" runat="server" OnSelectedIndexChanged="ddlVenueStatus_SelectedIndexChanged">
+                <asp:DropDownList ID="ddlVenueStatus" runat="server" OnSelectedIndexChanged="ddlVenueStatus_SelectedIndexChanged" onchange="toggleVenueStatusOther();">
                     <asp:ListItem Text="-- Select --" Value=""></asp:ListItem>
                     <asp:ListItem Text="NIELIT Regional Center" Value="NIELIT Regional Center"></asp:ListItem>
                     <asp:ListItem Text="Govt." Value="Govt."></asp:ListItem>
@@ -531,6 +525,11 @@
                     <asp:ListItem Text="Others" Value="Others"></asp:ListItem>
                 </asp:DropDownList>
                 <asp:RequiredFieldValidator ID="rfvVenueStatus" runat="server" ControlToValidate="ddlVenueStatus" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <%-- shown only when "Others" is selected (client: toggleVenueStatusOther, server: Page_PreRender) --%>
+                <div id="divVenueStatusOther" runat="server" style="display: none;">
+                    <asp:TextBox ID="txtVenueStatusOther" runat="server" MaxLength="100" placeholder="Please specify the status of venue"></asp:TextBox>
+                    <asp:CustomValidator ID="cvVenueStatusOther" runat="server" ControlToValidate="txtVenueStatusOther" ValidateEmptyText="true" ErrorMessage="Please specify the status of venue" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit" ClientValidationFunction="validateVenueStatusOther"></asp:CustomValidator>
+                </div>
             </td>
         </tr>
         <tr>
@@ -1088,6 +1087,36 @@
                 && document.getElementById('<%= chkUndertaking2.ClientID %>').checked;
         }
 
+        // 6.9 STATUS OF VENUE: "Others" -> a box opens below the drop down where the user types the status.
+        function toggleVenueStatusOther() {
+            var ddl = document.getElementById('<%= ddlVenueStatus.ClientID %>');
+            var box = document.getElementById('<%= divVenueStatusOther.ClientID %>');
+            if (ddl && box) box.style.display = (ddl.value === 'Others') ? 'block' : 'none';
+        }
+        function validateVenueStatusOther(sender, args) {
+            var ddl = document.getElementById('<%= ddlVenueStatus.ClientID %>');
+            args.IsValid = !(ddl && ddl.value === 'Others') || (args.Value || '').replace(/^\s+|\s+$/g, '') !== '';
+        }
+        toggleVenueStatusOther();
+
+        // 6.1 NAME TO ES always shows what is typed in 4.1 (non-editable box). It also feeds section 7 while "Same as section 6" is ticked.
+        (function () {
+            var src = document.getElementById('<%= txtEsName.ClientID %>');
+            var dst = document.getElementById('<%= txtCommEsName.ClientID %>');
+            if (!src || !dst) return;
+            function mirror() {
+                dst.value = src.value;
+                var ev;
+                if (typeof Event === 'function') ev = new Event('input', { bubbles: true });
+                else { ev = document.createEvent('Event'); ev.initEvent('input', true, true); }
+                dst.dispatchEvent(ev);   // lets the "Same as section 6" hook copy it into 7.1
+            }
+            src.addEventListener('input', mirror);
+            src.addEventListener('keyup', mirror);
+            src.addEventListener('change', mirror);
+            mirror();
+        })();
+
         // Alternate Email must not be the same as Email (not case sensitive). Used for ES (4.7 / 4.8) and AES (5.7 / 5.8).
         function validateAltEmailDiff(sender, args) {
             var emailId = (sender.controltovalidate || '').indexOf('txtAesAltEmail') > -1 ? '<%= txtAesEmail.ClientID %>' : '<%= txtTelEmail.ClientID %>';
@@ -1110,9 +1139,9 @@
                 ['<%= txtCommEsName.ClientID %>', '<%= txtVenueEsName.ClientID %>'],        // NEW
                 ['<%= txtCommDesignation.ClientID %>', '<%= txtVenueDesignation.ClientID %>'],
                 ['<%= txtCommPhone.ClientID %>', '<%= txtVenuePhone.ClientID %>'],          // NEW
-                ['<%= txtCommPhoneConfirm.ClientID %>', '<%= txtVenuePhoneConfirm.ClientID %>'], // NEW
+                ['<%= txtCommPhone.ClientID %>', '<%= txtVenuePhoneConfirm.ClientID %>'],    // 6.4 has no re-enter box; 7.4 re-enter follows it
                 ['<%= txtCommEmail.ClientID %>', '<%= txtVenueEmail.ClientID %>'],
-                ['<%= txtCommEmailConfirm.ClientID %>', '<%= txtVenueEmailConfirm.ClientID %>']
+                ['<%= txtCommEmail.ClientID %>', '<%= txtVenueEmailConfirm.ClientID %>']       // 6.5 has no re-enter box; 7.5 re-enter follows it
             ];
             function hook(srcId, dstId) {
                 var src = document.getElementById(srcId), dst = document.getElementById(dstId);
@@ -1136,7 +1165,6 @@
         (function () {
             var confirmIds = [
                 '<%= txtTelAltEmailConfirm.ClientID %>',
-                '<%= txtCommEmailConfirm.ClientID %>',
                 '<%= txtVenueEmailConfirm.ClientID %>',
                 '<%= txtDmEmailConfirm.ClientID %>',
                 '<%= txtPoliceEmailConfirm.ClientID %>',

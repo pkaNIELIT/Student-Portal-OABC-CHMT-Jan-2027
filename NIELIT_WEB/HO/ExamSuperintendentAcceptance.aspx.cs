@@ -102,7 +102,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     // Every email / phone / mobile / telephone box the user types has a "re-enter" box; both must match to be accepted.
     // (ES mobile and ES email of section 4 are read-only values from the venue record, so they have no re-enter box.)
-    // Section 6 / 7 contact number and email are prefilled from the venue record AND editable, so they keep their re-enter box (prefilled too).
+    // Section 6: 6.4 contact number and 6.5 email are read-only (prefilled from the venue record) -> NO re-enter box.
+    // Section 7 contact number and email are editable, so they keep their re-enter box (prefilled too).
     // ConfirmPairs() and ConfirmLabels() MUST stay in the same order.
     private Control[][] ConfirmPairs()
     {
@@ -116,8 +117,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             new Control[]{ txtAesWhatsapp, txtAesWhatsappConfirm },         // 5.6  NEW
             new Control[]{ txtAesEmail, txtAesEmailConfirm },               // 5.7
             new Control[]{ txtAesAltEmail, txtAesAltEmailConfirm },         // 5.8  NEW
-            new Control[]{ txtCommPhone, txtCommPhoneConfirm },             // 6.4
-            new Control[]{ txtCommEmail, txtCommEmailConfirm },             // 6.5
             new Control[]{ txtVenuePhone, txtVenuePhoneConfirm },           // 7.4
             new Control[]{ txtVenueEmail, txtVenueEmailConfirm },           // 7.5
             new Control[]{ txtDmContact, txtDmContactConfirm },             // 8.2
@@ -136,7 +135,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         {
             "4.5 Alternate Mobile of ES", "4.6 WhatsApp Number of ES", "4.8 Alternate Email of ES",
             "5.4 Mobile of AES", "5.5 Alternate Mobile of AES", "5.6 WhatsApp Number of AES", "5.7 Email of AES", "5.8 Alternate Email of AES",
-            "6.4 Contact Number", "6.5 Email ID",
             "7.4 Contact Number", "7.5 Email ID",
             "8.2 District Magistrate Contact Number", "8.3 District Magistrate Email ID",
             "9.2 Police Station Contact Number", "9.3 Police Station Email ID",
@@ -297,7 +295,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             txtAesName, txtAesDesignation, txtAesIdCardName, txtAesIdCardNumber, txtAesMobile, txtAesAltMobile, txtAesWhatsapp, txtAesEmail, txtAesAltEmail,
             // 6 dispatch address
             txtCommEsName, txtCommDesignation, txtCommOrgName, txtCommPhone, txtCommEmail, txtCommAddress, txtCommAddress2, txtCommLandmark,
-            ddlVenueStatus, txtCommCity, txtCommPincode, ddlCommState, ddlCommDistrict,
+            ddlVenueStatus, txtVenueStatusOther, txtCommCity, txtCommPincode, ddlCommState, ddlCommDistrict,
             // 7 venue
             chkSameAsComm,
             txtVenueEsName, txtVenueDesignation, txtVenueOrgName, txtVenuePhone, txtVenueEmail, txtVenueAddress, txtVenueAddress2, txtVenueLandmark,
@@ -323,6 +321,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     // Gives the browser the list of fields to auto save (control ID -> client ID) and the interval.
     protected void Page_PreRender(object sender, EventArgs e)
     {
+        // 6.9: the "Others" box is visible only while "Others" is selected
+        divVenueStatusOther.Style["display"] = ddlVenueStatus.SelectedValue == "Others" ? "block" : "none";
         Dictionary<string, string> v = new Dictionary<string, string>();
         Dictionary<string, string> c = new Dictionary<string, string>();
         foreach (KeyValuePair<string, Control> kv in DraftControls())
@@ -407,7 +407,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         }
         else
         {
-            // NEW: 6.1, 6.4 and 6.5 are non-editable: whatever the browser posts, they are set again from the venue record.
+            // 6.1, 6.4 and 6.5 are non-editable: whatever the browser posts, they are set again (6.1 from 4.1, 6.4 / 6.5 from the venue record).
             LockVenueDerivedFields();
         }
 
@@ -615,7 +615,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("dispatch_address1", EmptyToDbNull(txtCommAddress.Text));
         add("dispatch_address2", EmptyToDbNull(txtCommAddress2.Text));
         add("dispatch_landmark", EmptyToDbNull(txtCommLandmark.Text));
-        add("dispatch_venue_status", EmptyToDbNull(ddlVenueStatus.SelectedValue));
+        // 6.9: "Others" is saved together with the text typed in the box below it, e.g. "Others - Trust"
+        add("dispatch_venue_status", EmptyToDbNull(VenueStatusForSave()));
         add("dispatch_city", EmptyToDbNull(txtCommCity.Text));
         add("dispatch_state", EmptyToDbNull(SelText(ddlCommState)));
         add("dispatch_district", EmptyToDbNull(SelText(ddlCommDistrict)));
@@ -937,7 +938,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         EsPhoneFromVenue = phone;
         EsEmailFromVenue = email;
 
-        // 6.1, 6.4 and 6.5 are NON-EDITABLE: always the venue record's values (also over an old draft / saved form).
+        // 6.1 (copy of 4.1), 6.4 and 6.5 (venue record values) are NON-EDITABLE (also over an old draft / saved form).
         LockVenueDerivedFields();
 
         if (!chkSameAsComm.Checked)
@@ -948,13 +949,18 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         }
     }
 
-    // 6.1 NAME TO ES, 6.4 CONTACT NUMBER (+ its re-enter box) and 6.5 EMAIL ID (+ its re-enter box): non-editable, always the ES values of the venue record.
+    // 6.1 NAME TO ES: non-editable, always a copy of 4.1 (Name of ES) - whatever the user typed there.
+    // 6.4 CONTACT NUMBER and 6.5 EMAIL ID: non-editable, always the ES values of the venue record (single box each, no re-enter box).
     // A box whose venue value is empty is left as it is (it stays editable, otherwise the form could never be submitted).
     private void LockVenueDerivedFields()
     {
-        LockBox(txtCommEsName, null, EsNameFromVenue);
-        LockBox(txtCommPhone, txtCommPhoneConfirm, EsPhoneFromVenue);
-        LockBox(txtCommEmail, txtCommEmailConfirm, EsEmailFromVenue);
+        string esName = (txtEsName.Text ?? "").Trim();
+        if (txtCommEsName.MaxLength > 0 && esName.Length > txtCommEsName.MaxLength) esName = esName.Substring(0, txtCommEsName.MaxLength);
+        txtCommEsName.Text = esName;
+        txtCommEsName.ReadOnly = true;
+
+        LockBox(txtCommPhone, null, EsPhoneFromVenue);
+        LockBox(txtCommEmail, null, EsEmailFromVenue);
     }
 
     private void LockBox(TextBox box, TextBox confirmBox, string value)
@@ -1128,6 +1134,16 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         for (int s = 0; s < same.GetLength(0); s++)
             if (!string.Equals(Get(row, same[s, 0]), Get(row, same[s, 1]), StringComparison.OrdinalIgnoreCase)) { isSame = false; break; }
         chkSameAsComm.Checked = isSame;
+
+        // 6.9: "Others - <text>" is split back into the drop down + the text box
+        string vs = Get(row, "dispatch_venue_status");
+        if (vs.StartsWith("Others", StringComparison.OrdinalIgnoreCase))
+        {
+            string other = vs.Substring(6).Trim();
+            if (other.StartsWith("-")) other = other.Substring(1).Trim();
+            vals["ddlVenueStatus"] = "Others";
+            vals["txtVenueStatusOther"] = other;
+        }
 
         ApplyValues(vals, false);
         FillConfirmBoxes();   // a saved value was already confirmed once
@@ -1477,10 +1493,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         txtVenuePincode.Text = txtCommPincode.Text;
         txtVenueDesignation.Text = txtCommDesignation.Text;
         txtVenueEmail.Text = txtCommEmail.Text;
-        txtVenueEmailConfirm.Text = txtCommEmailConfirm.Text;
+        txtVenueEmailConfirm.Text = txtCommEmail.Text;
         txtVenueEsName.Text = txtCommEsName.Text;                  // NEW
         txtVenuePhone.Text = txtCommPhone.Text;                    // NEW
-        txtVenuePhoneConfirm.Text = txtCommPhoneConfirm.Text;      // NEW
+        txtVenuePhoneConfirm.Text = txtCommPhone.Text;
 
         SelectByValue(ddlVenueState, ddlCommState.SelectedValue);
         BindDistricts(ddlVenueDistrict, ddlVenueState.SelectedValue);
@@ -1622,6 +1638,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtCommAddress2, "6.7 Address Line 2", 250);                   // CHANGED: now mandatory
         Req(req, txtCommLandmark, "6.8 Permanent Land Mark", 250);
         Req(req, ddlVenueStatus, "6.9 Status of Venue", 0);
+        if (ddlVenueStatus.SelectedValue == "Others")
+            Req(req, txtVenueStatusOther, "6.9 Status of Venue (Others - please specify)", 100);
         Req(req, txtCommCity, "6.10 City", 100);
         Req(req, ddlCommState, "6.10 State", 0);
         Req(req, ddlCommDistrict, "6.10 District", 0);
@@ -1922,7 +1940,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         // telephone / contact numbers: 14 digits + one hyphen
         txtCommPhone.Text = PhoneClean(txtCommPhone.Text);
-        txtCommPhoneConfirm.Text = PhoneClean(txtCommPhoneConfirm.Text);
         txtVenuePhone.Text = PhoneClean(txtVenuePhone.Text);
         txtVenuePhoneConfirm.Text = PhoneClean(txtVenuePhoneConfirm.Text);
         txtDmContact.Text = PhoneClean(txtDmContact.Text);
@@ -2006,6 +2023,18 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     protected void txtCommAddress_TextChanged(object sender, EventArgs e)
     {
 
+    }
+
+    // value saved in dispatch_venue_status: the selected status; for "Others" -> "Others - <typed text>"
+    private string VenueStatusForSave()
+    {
+        string v = ddlVenueStatus.SelectedValue;
+        if (v == "Others")
+        {
+            string t = (txtVenueStatusOther.Text ?? "").Trim();
+            return t == "" ? v : v + " - " + t;
+        }
+        return v;
     }
 
     protected void ddlVenueStatus_SelectedIndexChanged(object sender, EventArgs e)
