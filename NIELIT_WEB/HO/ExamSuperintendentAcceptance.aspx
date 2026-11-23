@@ -454,8 +454,8 @@
         <tr>
             <td class="field-label">6.1. NAME TO ES <span class="required">*</span></td>
             <td>
-                <%-- MIRROR of 4.1 (Name of ES): shows whatever is typed in 4.1; NON-EDITABLE (set again in the code-behind on every request) --%>
-                <asp:TextBox ID="txtCommEsName" runat="server" MaxLength="100" ReadOnly="true" placeholder="Filled automatically from 4.1"></asp:TextBox>
+                <%-- mirrors 4.1 (Name of ES) live in the browser; NON-EDITABLE (set again from 4.1 in the code-behind on every request) --%>
+                <asp:TextBox ID="txtCommEsName" runat="server" MaxLength="100" ReadOnly="true" placeholder="Name to ES"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommEsName" runat="server" ControlToValidate="txtCommEsName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
@@ -476,7 +476,7 @@
         <tr>
             <td class="field-label">6.4. CONTACT NUMBER <span class="required">*</span></td>
             <td>
-                <%-- prefilled from the venue record (es_phone); NON-EDITABLE --%>
+                <%-- prefilled from the venue record (es_phone); NON-EDITABLE; no re-enter box needed --%>
                 <asp:TextBox ID="txtCommPhone" runat="server" MaxLength="15" ReadOnly="true" placeholder="Contact Number" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
                 <asp:RequiredFieldValidator ID="rfvCommPhone" runat="server" ControlToValidate="txtCommPhone" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <asp:RegularExpressionValidator ID="revCommPhone" runat="server" ControlToValidate="txtCommPhone" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
@@ -525,10 +525,10 @@
                     <asp:ListItem Text="Others" Value="Others"></asp:ListItem>
                 </asp:DropDownList>
                 <asp:RequiredFieldValidator ID="rfvVenueStatus" runat="server" ControlToValidate="ddlVenueStatus" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <%-- shown only when "Others" is selected (client: toggleVenueStatusOther, server: Page_PreRender) --%>
+                <%-- shown only when "Others" is selected (toggled in the browser; the server also sets it on every request) --%>
                 <div id="divVenueStatusOther" runat="server" style="display: none;">
-                    <asp:TextBox ID="txtVenueStatusOther" runat="server" MaxLength="100" placeholder="Please specify the status of venue"></asp:TextBox>
-                    <asp:CustomValidator ID="cvVenueStatusOther" runat="server" ControlToValidate="txtVenueStatusOther" ValidateEmptyText="true" ErrorMessage="Please specify the status of venue" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit" ClientValidationFunction="validateVenueStatusOther"></asp:CustomValidator>
+                    <asp:TextBox ID="txtVenueStatusOther" runat="server" MaxLength="100" placeholder="Please specify other status of venue"></asp:TextBox>
+                    <asp:CustomValidator ID="cvVenueStatusOther" runat="server" ControlToValidate="txtVenueStatusOther" ValidateEmptyText="true" ErrorMessage="Please specify the status of venue" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit" ClientValidationFunction="validateVenueStatusOther" OnServerValidate="cvVenueStatusOther_ServerValidate"></asp:CustomValidator>
                 </div>
             </td>
         </tr>
@@ -1087,36 +1087,6 @@
                 && document.getElementById('<%= chkUndertaking2.ClientID %>').checked;
         }
 
-        // 6.9 STATUS OF VENUE: "Others" -> a box opens below the drop down where the user types the status.
-        function toggleVenueStatusOther() {
-            var ddl = document.getElementById('<%= ddlVenueStatus.ClientID %>');
-            var box = document.getElementById('<%= divVenueStatusOther.ClientID %>');
-            if (ddl && box) box.style.display = (ddl.value === 'Others') ? 'block' : 'none';
-        }
-        function validateVenueStatusOther(sender, args) {
-            var ddl = document.getElementById('<%= ddlVenueStatus.ClientID %>');
-            args.IsValid = !(ddl && ddl.value === 'Others') || (args.Value || '').replace(/^\s+|\s+$/g, '') !== '';
-        }
-        toggleVenueStatusOther();
-
-        // 6.1 NAME TO ES always shows what is typed in 4.1 (non-editable box). It also feeds section 7 while "Same as section 6" is ticked.
-        (function () {
-            var src = document.getElementById('<%= txtEsName.ClientID %>');
-            var dst = document.getElementById('<%= txtCommEsName.ClientID %>');
-            if (!src || !dst) return;
-            function mirror() {
-                dst.value = src.value;
-                var ev;
-                if (typeof Event === 'function') ev = new Event('input', { bubbles: true });
-                else { ev = document.createEvent('Event'); ev.initEvent('input', true, true); }
-                dst.dispatchEvent(ev);   // lets the "Same as section 6" hook copy it into 7.1
-            }
-            src.addEventListener('input', mirror);
-            src.addEventListener('keyup', mirror);
-            src.addEventListener('change', mirror);
-            mirror();
-        })();
-
         // Alternate Email must not be the same as Email (not case sensitive). Used for ES (4.7 / 4.8) and AES (5.7 / 5.8).
         function validateAltEmailDiff(sender, args) {
             var emailId = (sender.controltovalidate || '').indexOf('txtAesAltEmail') > -1 ? '<%= txtAesEmail.ClientID %>' : '<%= txtTelEmail.ClientID %>';
@@ -1139,9 +1109,9 @@
                 ['<%= txtCommEsName.ClientID %>', '<%= txtVenueEsName.ClientID %>'],        // NEW
                 ['<%= txtCommDesignation.ClientID %>', '<%= txtVenueDesignation.ClientID %>'],
                 ['<%= txtCommPhone.ClientID %>', '<%= txtVenuePhone.ClientID %>'],          // NEW
-                ['<%= txtCommPhone.ClientID %>', '<%= txtVenuePhoneConfirm.ClientID %>'],    // 6.4 has no re-enter box; 7.4 re-enter follows it
+                ['<%= txtCommPhone.ClientID %>', '<%= txtVenuePhoneConfirm.ClientID %>'],   // 6.4 has no re-enter box: 7.4 re-enter box copies 6.4
                 ['<%= txtCommEmail.ClientID %>', '<%= txtVenueEmail.ClientID %>'],
-                ['<%= txtCommEmail.ClientID %>', '<%= txtVenueEmailConfirm.ClientID %>']       // 6.5 has no re-enter box; 7.5 re-enter follows it
+                ['<%= txtCommEmail.ClientID %>', '<%= txtVenueEmailConfirm.ClientID %>']    // 6.5 has no re-enter box: 7.5 re-enter box copies 6.5
             ];
             function hook(srcId, dstId) {
                 var src = document.getElementById(srcId), dst = document.getElementById(dstId);
@@ -1155,6 +1125,42 @@
             }
             for (var i = 0; i < pairs.length; i++) hook(pairs[i][0], pairs[i][1]);
         })();
+    </script>
+
+    <script type="text/javascript">
+        // 6.1 NAME TO ES always shows whatever is typed in 4.1 NAME OF ES (6.1 is non-editable; the server re-sets it too).
+        (function () {
+            var src = document.getElementById('<%= txtEsName.ClientID %>');
+            var dst = document.getElementById('<%= txtCommEsName.ClientID %>');
+            if (!src || !dst) return;
+            var copy = function () {
+                dst.value = src.value;
+                if (typeof updateFieldSymbol === 'function') updateFieldSymbol(dst);
+                // keep section 7 in step when "same as section 6" is ticked
+                var chk = document.getElementById('<%= chkSameAsComm.ClientID %>');
+                var v = document.getElementById('<%= txtVenueEsName.ClientID %>');
+                if (chk && chk.checked && v) v.value = dst.value;
+            };
+            src.addEventListener('input', copy);
+            src.addEventListener('keyup', copy);
+            src.addEventListener('change', copy);
+            copy();
+        })();
+
+        // 6.9 STATUS OF VENUE: "Others" -> a box appears below the drop down to type the status.
+        function toggleVenueStatusOther() {
+            var ddl = document.getElementById('<%= ddlVenueStatus.ClientID %>');
+            var box = document.getElementById('<%= divVenueStatusOther.ClientID %>');
+            if (!ddl || !box) return;
+            var others = ddl.value === 'Others';
+            box.style.display = others ? 'block' : 'none';
+            if (!others) { var t = document.getElementById('<%= txtVenueStatusOther.ClientID %>'); if (t) t.value = ''; }
+        }
+        function validateVenueStatusOther(sender, args) {
+            var ddl = document.getElementById('<%= ddlVenueStatus.ClientID %>');
+            args.IsValid = !(ddl && ddl.value === 'Others') || (args.Value || '').replace(/^\s+|\s+$/g, '') !== '';
+        }
+        toggleVenueStatusOther();
     </script>
 
     <script type="text/javascript">
