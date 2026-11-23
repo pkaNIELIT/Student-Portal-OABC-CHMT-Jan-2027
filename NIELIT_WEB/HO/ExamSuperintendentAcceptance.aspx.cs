@@ -26,6 +26,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     private const string SubmitText = "Submit & Generate PDF";
     private const string ReSubmitText = "Re-Submit & Generate PDF";
     private const int AutoSaveSeconds = 15;                       // draft is saved every 15 seconds (allowed range 10-20)
+    // NEW: JSON copy of every submit is saved under <site root = NIELIT_WEB>\YYYY\MMM\RC_Name\City_Code\Venue_Code\
+    private const string JsonExamYear = "2027";   // YYYY  (exam session year)  - change here for the next session
+    private const string JsonExamMonth = "JAN";
+    private const string JsonBasePath = @"D:\Student Portal OABC CHMT Jan 2027\NIELIT_WEB";   // fixed local / server folder
     private const string AcceptancePkColumn = "ID";                // primary key column of dbo.Venue_ES_Acceptance (table column is ID; the stored procedure aliases it as acceptance_id)
 
     // ---------------------------------------------------------------------------------------------
@@ -73,6 +77,22 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         get { object o = ViewState["RcNameFromVenue"]; return o == null ? "" : (string)o; }
         set { ViewState["RcNameFromVenue"] = value; }
+    }
+    // NEW: values from the venue record used for the JSON folder / file name
+    private string RcNameRaw
+    {
+        get { object o = ViewState["RcNameRaw"]; return o == null ? "" : (string)o; }
+        set { ViewState["RcNameRaw"] = value; }
+    }
+    private string CityCodeFromVenue
+    {
+        get { object o = ViewState["CityCodeFromVenue"]; return o == null ? "" : (string)o; }
+        set { ViewState["CityCodeFromVenue"] = value; }
+    }
+    private string VenueCodeFromVenue
+    {
+        get { object o = ViewState["VenueCodeFromVenue"]; return o == null ? "" : (string)o; }
+        set { ViewState["VenueCodeFromVenue"] = value; }
     }
     // ES mobile / e-mail of the venue record: they fill the NON-EDITABLE boxes 6.4 and 6.5 (kept in ViewState so they can be re-applied on every request)
     private string EsPhoneFromVenue
@@ -451,6 +471,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         if (saved != null && savedId > 0 && IsSameAsSaved(values, saved))
         {
+            SaveSubmitJson(venueId, savedId, values, true);      // NEW
             FinishAndRedirect(venueId, savedId, true);
             return;
         }
@@ -459,10 +480,70 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         int newId = InsertAcceptance(values);
 
         if (newId > 0)
+        {
+            SaveSubmitJson(venueId, newId, values, false);       // NEW
             FinishAndRedirect(venueId, newId, false);
+        }
         else
             ShowError("Something went wrong while saving. Please try again.");
     }
+
+    #region NEW: JSON copy of every Submit / Re-Submit
+
+    // Saves the submitted values as a JSON file:
+    //   <NIELIT_WEB>\YYYY\MMM\RC_Name\City_Code\Venue_Code\YYYY_MMM_RC_City_Venue_<yyyyMMdd>_<HHmmss>.json
+    // Missing folders are created. A failure here is only logged: it never stops the submit / PDF flow.
+    private void SaveSubmitJson(int venueId, int acceptanceId, List<KeyValuePair<string, object>> values, bool unchanged)
+    {
+        try
+        {
+            string rc = SafeName(RcNameRaw, "RC");
+            string city = SafeName(CityCodeFromVenue, "CITY");
+            string venue = SafeName(VenueCodeFromVenue, "VENUE");
+
+            string folder = Path.Combine(JsonBasePath, JsonExamYear, JsonExamMonth, rc, city, venue);
+            Directory.CreateDirectory(folder);   // creates every missing level, no error if it already exists
+
+            DateTime now = DateTime.Now;
+            string fileName = JsonExamYear + "_" + JsonExamMonth + "_" + rc + "_" + city + "_" + venue + "_" +
+                              now.ToString("yyyyMMdd") + "_" + now.ToString("HHmmss") + ".json";
+
+            Dictionary<string, object> data = new Dictionary<string, object>();
+            data["acceptance_id"] = acceptanceId;
+            data["venue_code"] = VenueCodeFromVenue;
+            data["city_code"] = CityCodeFromVenue;
+            data["submit_type"] = unchanged ? "Re-Submit (no change)" : (btnSubmit.Text == ReSubmitText ? "Re-Submit" : "Submit");
+            data["saved_on"] = now.ToString("yyyy-MM-dd HH:mm:ss");
+            foreach (KeyValuePair<string, object> kv in values)
+                data[kv.Key] = (kv.Value == null || kv.Value == DBNull.Value) ? null : kv.Value;
+
+            JavaScriptSerializer js = new JavaScriptSerializer();
+            js.MaxJsonLength = int.MaxValue;
+            File.WriteAllText(Path.Combine(folder, fileName), js.Serialize(data), new UTF8Encoding(false));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance SaveSubmitJson: " + ex);
+            try   // also written to a text file so the reason is visible
+            {
+                Directory.CreateDirectory(JsonBasePath);
+                File.AppendAllText(Path.Combine(JsonBasePath, "JsonSaveError.log"),
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + ex + Environment.NewLine + Environment.NewLine);
+            }
+            catch { }
+        }
+    }
+
+    // Makes a value safe for a folder / file name (invalid characters and spaces -> underscore).
+    private string SafeName(string value, string fallback)
+    {
+        string s = (value ?? "").Trim();
+        foreach (char c in Path.GetInvalidFileNameChars()) s = s.Replace(c, '_');
+        s = Regex.Replace(s, @"\s+", "_").Trim('_', '.');
+        return s == "" ? fallback : s;
+    }
+
+    #endregion
 
     // true when this venue has at least one submitted form (the button then reads "Re-Submit & Generate PDF")
     private bool HasSubmittedBefore(int venueId)
@@ -782,6 +863,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 }
 
                 RcNameFromVenue = BuildRcNameDisplay(rcName);
+                RcNameRaw = rcName;                                          // NEW (JSON folder name)
+                CityCodeFromVenue = cityCode;                                // NEW (JSON folder name)
+                VenueCodeFromVenue = DbString(rdr["venue_code"]);            // NEW (JSON folder / file name)
 
                 string code = cityCode.Trim().ToUpperInvariant();
                 // CHANGED: only the CITY NAME comes here; the centre code has its own box below it.
@@ -1949,4 +2033,4 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
 
     }
-}   
+}
