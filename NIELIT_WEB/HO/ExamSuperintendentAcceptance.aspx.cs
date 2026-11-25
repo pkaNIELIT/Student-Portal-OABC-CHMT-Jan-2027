@@ -26,9 +26,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     private const string SubmitText = "Submit & Generate PDF";
     private const string ReSubmitText = "Re-Submit & Generate PDF";
     private const int AutoSaveSeconds = 15;                       // draft is saved every 15 seconds (allowed range 10-20)
-    // NEW: JSON copy of every submit is saved under <site root = NIELIT_WEB>\YYYY\MMM\RC_Name\City_Code\Venue_Code\
-    private const string JsonExamYear = "2027";   // YYYY  (exam session year)  - change here for the next session
-    private const string JsonExamMonth = "JAN";
+    // NEW: JSON copy of every submit is saved under <JsonBasePath>\YYYY\MMM\RC_Name\City_Code\Venue_Code\
+    // YYYY and MMM are NOT fixed here any more: they are the Exam Year / Exam Month that the RC selected on
+    // RC_ExamCentreDashboard.aspx (stored in Exam_Venues.Exam_Year / Exam_Month when the venue was created).
+    private static readonly string[] MonthAbbr = { "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC" };
     private const string JsonBasePath = @"D:\Student Portal OABC CHMT Jan 2027\NIELIT_WEB";   // fixed local / server folder
     private const string AcceptancePkColumn = "ID";                // primary key column of dbo.Venue_ES_Acceptance (table column is ID; the stored procedure aliases it as acceptance_id)
 
@@ -93,6 +94,17 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         get { object o = ViewState["VenueCodeFromVenue"]; return o == null ? "" : (string)o; }
         set { ViewState["VenueCodeFromVenue"] = value; }
+    }
+    // NEW: Exam Year / Exam Month chosen on RC_ExamCentreDashboard (read from the venue record) -> JSON folders YYYY and MMM
+    private int ExamYearFromVenue
+    {
+        get { object o = ViewState["ExamYearFromVenue"]; return o == null ? 0 : (int)o; }
+        set { ViewState["ExamYearFromVenue"] = value; }
+    }
+    private int ExamMonthFromVenue
+    {
+        get { object o = ViewState["ExamMonthFromVenue"]; return o == null ? 0 : (int)o; }
+        set { ViewState["ExamMonthFromVenue"] = value; }
     }
     // ES mobile / e-mail of the venue record: they fill the NON-EDITABLE boxes 6.4 and 6.5 (kept in ViewState so they can be re-applied on every request)
     private string EsPhoneFromVenue
@@ -491,25 +503,33 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     #region NEW: JSON copy of every Submit / Re-Submit
 
     // Saves the submitted values as a JSON file:
-    //   <NIELIT_WEB>\YYYY\MMM\RC_Name\City_Code\Venue_Code\YYYY_MMM_RC_City_Venue_<yyyyMMdd>_<HHmmss>.json
+    //   <JsonBasePath>\YYYY\MMM\RC_Name\City_Code\Venue_Code\YYYY_MMM_RC_City_Venue_<yyyyMMdd>_<HHmmss>.json
+    //   YYYY / MMM (e.g. 2027 / JAN, JUL) = Exam Year / Exam Month selected on RC_ExamCentreDashboard.
     // Missing folders are created. A failure here is only logged: it never stops the submit / PDF flow.
     private void SaveSubmitJson(int venueId, int acceptanceId, List<KeyValuePair<string, object>> values, bool unchanged)
     {
         try
         {
+            // Year (YYYY) and month (MMM) = what the RC selected on RC_ExamCentreDashboard (stored on the venue record).
+            string yyyy, mmm;
+            if (!TryGetExamPeriod(venueId, out yyyy, out mmm))
+                throw new InvalidOperationException("Exam Year / Exam Month not found for venue_id " + venueId + " - JSON not saved.");
+
             string rc = SafeName(RcNameRaw, "RC");
             string city = SafeName(CityCodeFromVenue, "CITY");
             string venue = SafeName(VenueCodeFromVenue, "VENUE");
 
-            string folder = Path.Combine(JsonBasePath, JsonExamYear, JsonExamMonth, rc, city, venue);
+            string folder = Path.Combine(JsonBasePath, yyyy, mmm, rc, city, venue);
             Directory.CreateDirectory(folder);   // creates every missing level, no error if it already exists
 
             DateTime now = DateTime.Now;
-            string fileName = JsonExamYear + "_" + JsonExamMonth + "_" + rc + "_" + city + "_" + venue + "_" +
+            string fileName = yyyy + "_" + mmm + "_" + rc + "_" + city + "_" + venue + "_" +
                               now.ToString("yyyyMMdd") + "_" + now.ToString("HHmmss") + ".json";
 
             Dictionary<string, object> data = new Dictionary<string, object>();
             data["acceptance_id"] = acceptanceId;
+            data["exam_year"] = yyyy;
+            data["exam_month"] = mmm;
             data["venue_code"] = VenueCodeFromVenue;
             data["city_code"] = CityCodeFromVenue;
             data["submit_type"] = unchanged ? "Re-Submit (no change)" : (btnSubmit.Text == ReSubmitText ? "Re-Submit" : "Submit");
@@ -532,6 +552,42 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             }
             catch { }
         }
+    }
+
+    // Year -> "YYYY", month -> "JAN".."DEC". Source: the venue record (Exam_Venues.Exam_Year / Exam_Month, written from the
+    // RC dashboard selection). The ES opens this page from the e-mailed link, so the RC's dashboard session is normally not
+    // available here; the venue record carries the same value. Fallbacks: the page's ViewState, then the dashboard session.
+    private bool TryGetExamPeriod(int venueId, out string yyyy, out string mmm)
+    {
+        yyyy = ""; mmm = "";
+        int y = ExamYearFromVenue, m = ExamMonthFromVenue;
+
+        if (y < 1900 || m < 1 || m > 12)
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand("SELECT TOP 1 Exam_Year, Exam_Month FROM Exam_Venues WHERE venue_id = @v", conn))
+            {
+                cmd.Parameters.AddWithValue("@v", venueId);
+                conn.Open();
+                using (SqlDataReader r = cmd.ExecuteReader())
+                    if (r.Read())
+                    {
+                        int.TryParse(DbString(r["Exam_Year"]), out y);
+                        int.TryParse(DbString(r["Exam_Month"]), out m);
+                    }
+            }
+        }
+
+        if (y < 1900 || m < 1 || m > 12)   // last fallback: same session keys the RC dashboard sets on "Show"
+        {
+            if (Session["exam_year"] != null) int.TryParse(Session["exam_year"].ToString(), out y);
+            if (Session["exam_month"] != null) int.TryParse(Session["exam_month"].ToString(), out m);
+        }
+
+        if (y < 1900 || m < 1 || m > 12) return false;
+        yyyy = y.ToString("0000");
+        mmm = MonthAbbr[m - 1];
+        return true;
     }
 
     // Makes a value safe for a folder / file name (invalid characters and spaces -> underscore).
@@ -832,6 +888,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(
             @"SELECT v.es_name, v.es_mail, v.es_phone, v.venue_name, v.venue_code, v.City, v.Rc_ID,
+                     v.Exam_Month, v.Exam_Year,
                      ec.Code AS city_code, ec.Name AS city_name, rc.Name AS rc_name  
               FROM Exam_Venues v
               LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID
@@ -866,6 +923,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 RcNameRaw = rcName;                                          // NEW (JSON folder name)
                 CityCodeFromVenue = cityCode;                                // NEW (JSON folder name)
                 VenueCodeFromVenue = DbString(rdr["venue_code"]);            // NEW (JSON folder / file name)
+
+                // NEW: Exam Year / Exam Month selected on the RC dashboard (JSON folders YYYY and MMM)
+                int exY, exM;
+                if (int.TryParse(DbString(rdr["Exam_Year"]), out exY)) ExamYearFromVenue = exY;
+                if (int.TryParse(DbString(rdr["Exam_Month"]), out exM)) ExamMonthFromVenue = exM;
 
                 string code = cityCode.Trim().ToUpperInvariant();
                 // CHANGED: only the CITY NAME comes here; the centre code has its own box below it.
