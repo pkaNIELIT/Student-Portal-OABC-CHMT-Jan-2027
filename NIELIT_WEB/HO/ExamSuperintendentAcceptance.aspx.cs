@@ -466,6 +466,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         int venueId = Convert.ToInt32(hdnVenueId.Value);
 
+        // NEW: who is submitting - ES or RC (taken from the OTP that was entered on ExamCentreConsent.aspx)
+        SubmitterInfo who = ResolveSubmitter(venueId);
+
         // Section 14: single capacity row (Maximum Capacity drives FN and AN).
         SyncCapacityFromMax();
         List<DayRow> days = ReadCapacityAsDays();
@@ -483,17 +486,17 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         if (saved != null && savedId > 0 && IsSameAsSaved(values, saved))
         {
-            SaveSubmitJson(venueId, savedId, values, true);      // NEW
+            SaveSubmitJson(venueId, savedId, values, true, who);      // NEW
             FinishAndRedirect(venueId, savedId, true);
             return;
         }
 
         // Something is new / edited (or first submit) -> a NEW row is inserted.
-        int newId = InsertAcceptance(values);
+        int newId = InsertAcceptance(values, who);
 
         if (newId > 0)
         {
-            SaveSubmitJson(venueId, newId, values, false);       // NEW
+            SaveSubmitJson(venueId, newId, values, false, who);       // NEW
             FinishAndRedirect(venueId, newId, false);
         }
         else
@@ -506,7 +509,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     //   <JsonBasePath>\YYYY\MMM\RC_Name\City_Code\Venue_Code\YYYY_MMM_RC_City_Venue_<yyyyMMdd>_<HHmmss>.json
     //   YYYY / MMM (e.g. 2027 / JAN, JUL) = Exam Year / Exam Month selected on RC_ExamCentreDashboard.
     // Missing folders are created. A failure here is only logged: it never stops the submit / PDF flow.
-    private void SaveSubmitJson(int venueId, int acceptanceId, List<KeyValuePair<string, object>> values, bool unchanged)
+    private void SaveSubmitJson(int venueId, int acceptanceId, List<KeyValuePair<string, object>> values, bool unchanged, SubmitterInfo who)
     {
         try
         {
@@ -528,6 +531,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
             Dictionary<string, object> data = new Dictionary<string, object>();
             data["acceptance_id"] = acceptanceId;
+            data["created_by"] = who.CreatedBy;                                   // RC / ES name (same as the table column)
+            data["filled_by_type"] = who.Type;                                    // "ES" / "RC"
+            data["filled_by_name"] = who.Name;
+            data["filled_by_user_no"] = who.UserNo > 0 ? (object)who.UserNo : null;  // RC USER_NO (null for ES)
+            data["otp_log_id"] = who.LogId > 0 ? (object)who.LogId : null;        // Exam_Venue_OTP_Log.Log_ID
             data["exam_year"] = yyyy;
             data["exam_month"] = mmm;
             data["venue_code"] = VenueCodeFromVenue;
@@ -552,6 +560,95 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             }
             catch { }
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // NEW: WHO FILLED THE FORM (ES or RC)
+    // ExamCentreConsent.aspx sends the ES and the RC DIFFERENT OTPs, so the OTP that was typed tells who is filling the form.
+    // It leaves Session["OtpVerifiedBy"] ("ES" / "RC") and Session["OtpLogId"] (Exam_Venue_OTP_Log.Log_ID).
+    // The name comes from that log row: ES_Name for "ES", RC_Name (RC user of URM_USER_MASTER) for "RC".
+    // Saved by USP_InsertExamSuperintendentAcceptance into Venue_ES_Acceptance.filled_by_type / filled_by_name / filled_by_user_no / otp_log_id
+    // (run 03_Venue_ES_Acceptance_FilledBy.sql, then 04_USP_InsertExamSuperintendentAcceptance_FilledBy.sql).
+    // ---------------------------------------------------------------------------------------------
+    private class SubmitterInfo
+    {
+        public string Type = "";     // "ES" or "RC" ("" = could not be found)
+        public string Name = "";
+        public int UserNo = 0;       // RC_User_No (only for RC)
+        public int LogId = 0;
+
+        // Value for Venue_ES_Acceptance.created_by = the RC / ES name (from Exam_Venue_OTP_Log, decided by the OTP entered).
+        // Falls back to the type ("ES" / "RC") if the name is empty; "" = unknown (saved as NULL). Max 100 chars (SP parameter size).
+        public string CreatedBy
+        {
+            get
+            {
+                string v = (Name ?? "").Trim();
+                if (v == "") v = (Type ?? "").Trim();
+                return v.Length > 100 ? v.Substring(0, 100) : v;
+            }
+        }
+    }
+
+    private SubmitterInfo ResolveSubmitter(int venueId)
+    {
+        SubmitterInfo who = new SubmitterInfo();
+        try
+        {
+            int logId = 0;
+            if (Session["OtpLogId"] != null) int.TryParse(Session["OtpLogId"].ToString(), out logId);
+            string by = (Session["OtpVerifiedBy"] as string ?? "").Trim().ToUpperInvariant();
+
+            using (SqlConnection conn = new SqlConnection(connStr))
+            {
+                conn.Open();
+                string esName = "", rcName = "", lastBy = "";
+                int rcUser = 0, foundLog = 0;
+
+                // 1) the log row of the OTP that opened this form (must belong to THIS venue)
+                // 2) otherwise the latest verified log row of this venue
+                string[] sqls =
+                {
+                    @"SELECT TOP 1 Log_ID, ES_Name, RC_Name, RC_User_No, Last_Verified_By FROM Exam_Venue_OTP_Log
+                      WHERE Log_ID = @l AND Venue_ID = @v",
+                    @"SELECT TOP 1 Log_ID, ES_Name, RC_Name, RC_User_No, Last_Verified_By FROM Exam_Venue_OTP_Log
+                      WHERE Venue_ID = @v AND Last_Verified_By IS NOT NULL ORDER BY Last_Verified_On DESC, Log_ID DESC"
+                };
+                for (int i = 0; i < sqls.Length && foundLog == 0; i++)
+                {
+                    if (i == 0 && logId <= 0) continue;
+                    using (SqlCommand cmd = new SqlCommand(sqls[i], conn))
+                    {
+                        cmd.Parameters.AddWithValue("@v", venueId);
+                        if (i == 0) cmd.Parameters.AddWithValue("@l", logId);
+                        using (SqlDataReader r = cmd.ExecuteReader())
+                            if (r.Read())
+                            {
+                                int.TryParse(DbString(r["Log_ID"]), out foundLog);
+                                esName = DbString(r["ES_Name"]);
+                                rcName = DbString(r["RC_Name"]);
+                                int.TryParse(DbString(r["RC_User_No"]), out rcUser);
+                                lastBy = DbString(r["Last_Verified_By"]).ToUpperInvariant();
+                            }
+                    }
+                }
+
+                if (foundLog > 0)
+                {
+                    who.LogId = foundLog;
+                    if (by != "ES" && by != "RC") by = lastBy;          // session value missing -> use the log row
+                    if (by == "RC") { who.Type = "RC"; who.Name = rcName; who.UserNo = rcUser; }
+                    else if (by == "ES") { who.Type = "ES"; who.Name = esName; }
+                }
+            }
+
+            if (who.Type == "ES" && who.Name == "") who.Name = EsNameFromVenue;   // fall back to the venue record's ES name
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance ResolveSubmitter: " + ex.Message);
+        }
+        return who;
     }
 
     // Year -> "YYYY", month -> "JAN".."DEC". Source: the venue record (Exam_Venues.Exam_Year / Exam_Month, written from the
@@ -821,7 +918,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         return p;
     }
 
-    private int InsertAcceptance(List<KeyValuePair<string, object>> values)
+    private int InsertAcceptance(List<KeyValuePair<string, object>> values, SubmitterInfo who)
     {
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand("USP_InsertExamSuperintendentAcceptance", conn))
@@ -831,9 +928,14 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             foreach (KeyValuePair<string, object> kv in values)
                 cmd.Parameters.AddWithValue("@" + kv.Key, kv.Value);
 
-            // Created by (unchanged from the original page)
-            loginUserNo = 43746;
-            cmd.Parameters.AddWithValue("@created_by", loginUserNo);
+            // NEW: who filled this version - saved by the stored procedure together with the row (one transaction)
+            cmd.Parameters.AddWithValue("@filled_by_type", EmptyToDbNull(who.Type));
+            cmd.Parameters.AddWithValue("@filled_by_name", EmptyToDbNull(who.Name));
+            cmd.Parameters.AddWithValue("@filled_by_user_no", who.UserNo > 0 ? (object)who.UserNo : DBNull.Value);
+            cmd.Parameters.AddWithValue("@otp_log_id", who.LogId > 0 ? (object)who.LogId : DBNull.Value);
+
+            // Created by = RC name or ES name (from Exam_Venue_OTP_Log, according to the OTP entered) - no more fixed user number
+            cmd.Parameters.AddWithValue("@created_by", EmptyToDbNull(who.CreatedBy));
 
             SqlParameter outParam = new SqlParameter("@NewAcceptanceId", SqlDbType.Int);
             outParam.Direction = ParameterDirection.Output;
