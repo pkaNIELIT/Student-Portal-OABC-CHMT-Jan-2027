@@ -1196,6 +1196,50 @@
         })();
     </script>
 
+    <%-- NEW (30-Nov-2026): "Submit & Generate PDF" / "Re-Submit & Generate PDF" - when a mandatory field is missing, the page now
+         scrolls (smoothly) to the FIRST missing / invalid field and puts the cursor in it, so the user does not have to scroll up
+         and search for it. Only client-side script added; no existing code, validator or server logic was changed. --%>
+    <script type="text/javascript">
+        // NEW (30-Nov-2026): after the normal validation of group "vgSubmit" fails, bring the user to the first invalid field.
+        (function () {
+            function isShown(el) {
+                return !!(el && (el.offsetWidth || el.offsetHeight || (el.getClientRects && el.getClientRects().length)));
+            }
+            // the field a validator belongs to (undertaking validator has no control -> first undertaking checkbox)
+            function targetOf(v) {
+                var el = v.controltovalidate ? document.getElementById(v.controltovalidate) : null;
+                if (!el && v.id === '<%= cvUndertaking.ClientID %>') el = document.getElementById('<%= chkUndertaking1.ClientID %>');
+                return el;
+            }
+            function goToFirstInvalid(group) {
+                if (typeof Page_Validators === 'undefined') return;
+                var first = null;
+                for (var i = 0; i < Page_Validators.length; i++) {
+                    var v = Page_Validators[i];
+                    if (v.isvalid) continue;
+                    if (group && v.validationGroup !== group) continue;
+                    var el = targetOf(v);
+                    if (!isShown(el)) el = v;                       // hidden field (e.g. single-state box) -> use the error text itself
+                    if (!isShown(el)) continue;
+                    // keep the one that is highest on the page (document order)
+                    if (!first || (first.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)) first = el;
+                }
+                if (!first) return;
+                if (first.scrollIntoView) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                try { if (first.focus) first.focus({ preventScroll: true }); } catch (e) { }
+            }
+            window.addEventListener('load', function () {
+                if (typeof Page_ClientValidate !== 'function') return;
+                var original = Page_ClientValidate;
+                Page_ClientValidate = function (validationGroup) {
+                    var ok = original(validationGroup);
+                    if (!ok && validationGroup === 'vgSubmit') goToFirstInvalid(validationGroup);
+                    return ok;
+                };
+            });
+        })();
+    </script>
+
     <script type="text/javascript">
         // AUTO SAVE: every ASF.sec seconds the whole form (all 14 sections) is sent to the server as a draft, but only when
         // something changed since the last save. The list of fields (ASF) is written by the code-behind (Page_PreRender).
