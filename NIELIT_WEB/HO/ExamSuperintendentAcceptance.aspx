@@ -227,6 +227,11 @@
 
 <asp:Content ID="Content5" ContentPlaceHolderID="cphContents" runat="Server">
 
+    <%-- "Download Blank Form": completely empty PDF of this form (nothing prefilled). --%>
+    <div style="text-align: right; margin: 6px 0 10px 0;">
+        <a id="lnkBlankForm" href='ExamSuperintendentAcceptance_Pdf.aspx?mode=blank'
+            style="display: inline-block; padding: 7px 16px; background-color: #003366; color: #fff; font-weight: bold; text-decoration: none; border-radius: 3px;">&#11015; Download Blank Form</a>
+    </div>
     <h2 style="text-align: center;">ANNEXURE 13 &ndash; PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES)</h2>
     <h4 style="text-align: center;">NIELIT O | A | B | C &amp; CHMT - O LEVEL EXAMINATION</h4>
     <%-- Signed consent form: hidden until "Submit and Generate PDF" was clicked once; then Upload, or Replace + Download --%>

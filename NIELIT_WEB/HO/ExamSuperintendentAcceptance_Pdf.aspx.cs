@@ -55,11 +55,37 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     // values of the level that is being built right now
     private Level L = Levels[0];
 
+    // ---- BLANK FORM (?mode=blank) ------------------------------------------------------
+    // Same layout as the filled PDF, but every box is empty (taller, to write in by hand).
+    // Undertaking boxes are printed empty (tick by hand).
+    private bool blankMode = false;
+    // minimum height of a box per level (pt). Last level = 0 = natural height, so the form always fits in 2 pages.
+    private static readonly float[] BlankRowHeights = new float[] { 15f, 14f, 13f, 0f };
+
+    private float MinH
+    {
+        get { return blankMode ? BlankRowHeights[Array.IndexOf(Levels, L)] : 0f; }
+    }
+
+    private void ApplyBlankHeight(PdfPCell c, float extra)
+    {
+        if (!blankMode) return;
+        c.MinimumHeight = MinH + extra;
+        c.VerticalAlignment = Element.ALIGN_MIDDLE;
+    }
+
     protected void Page_Load(object sender, EventArgs e)
     {
         Response.AddHeader("X-Content-Type-Options", "nosniff");
         Response.Cache.SetCacheability(System.Web.HttpCacheability.NoCache);
         Response.Cache.SetNoStore();
+
+        // BLANK FORM: ?mode=blank - completely empty form, no data and no acceptance id needed.
+        if (string.Equals(Request.QueryString["mode"], "blank", StringComparison.OrdinalIgnoreCase))
+        {
+            GenerateBlankPdf();
+            return;
+        }
 
         // The id in the address is an encrypted token (a plain number is not accepted).
         int acceptanceId = 0;
@@ -178,6 +204,39 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         Response.ContentType = "application/pdf";
         Response.AddHeader("Content-Disposition",
             dispositionType + "; filename=Annexure13_ExamSuperintendentAcceptance_" + row["acceptance_id"] + ".pdf");
+        Response.AddHeader("Content-Length", pdf.Length.ToString());
+        Response.Buffer = true;
+        Response.BinaryWrite(pdf);
+        Response.Flush();
+        Response.End();
+    }
+
+    // =====================================================================================================
+    // BLANK FORM
+    // Link on ExamSuperintendentAcceptance.aspx: ExamSuperintendentAcceptance_Pdf.aspx?mode=blank
+    // A completely EMPTY Annexure 13 (nothing is prefilled, no database lookup): same layout as the filled PDF,
+    // boxes are taller to write in by hand, undertaking boxes are empty (tick by hand).
+    // =====================================================================================================
+    private void GenerateBlankPdf()
+    {
+        // one row with no columns of the form -> V() returns "" for every field, so every box prints empty
+        DataTable dt = new DataTable();
+        dt.Columns.Add("blank", typeof(string));
+        DataRow row = dt.NewRow();
+        dt.Rows.Add(row);
+
+        blankMode = true;
+        byte[] pdf = null;
+        for (int i = 0; i < Levels.Length; i++)
+        {
+            L = Levels[i];
+            pdf = BuildPdf(row);
+            if (CountPages(pdf) <= MaxPages) break;
+        }
+
+        Response.Clear();
+        Response.ContentType = "application/pdf";
+        Response.AddHeader("Content-Disposition", "attachment; filename=Annexure13_ExamSuperintendentAcceptance_BlankForm.pdf");
         Response.AddHeader("Content-Length", pdf.Length.ToString());
         Response.Buffer = true;
         Response.BinaryWrite(pdf);
@@ -434,11 +493,13 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         cL.SetLeading(0f, L.Leading);
         cL.BackgroundColor = gray;
         cL.Padding = L.Pad;
+        ApplyBlankHeight(cL, 0f);
         tbl.AddCell(cL);
 
         PdfPCell cV = new PdfPCell(new Phrase(value ?? "", fontValue));
         cV.SetLeading(0f, L.Leading);
         cV.Padding = L.Pad;
+        ApplyBlankHeight(cV, 0f);
         tbl.AddCell(cV);
 
         doc.Add(tbl);
@@ -471,6 +532,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         c.SetLeading(0f, L.Leading);
         c.Padding = L.Pad;
         if (isLabel) c.BackgroundColor = gray;
+        ApplyBlankHeight(c, 0f);
         return c;
     }
 
@@ -495,6 +557,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             ch.SetLeading(0f, L.Leading);
             ch.BackgroundColor = bg; ch.Padding = L.Pad;
             ch.HorizontalAlignment = Element.ALIGN_CENTER;
+            ApplyBlankHeight(ch, 0f);
             tbl.AddCell(ch);
         }
 
@@ -504,6 +567,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             PdfPCell c = new PdfPCell(new Phrase(v, fontValue));
             c.SetLeading(0f, L.Leading);
             c.Padding = L.Pad; c.HorizontalAlignment = Element.ALIGN_CENTER;
+            ApplyBlankHeight(c, 2f);
             tbl.AddCell(c);
         }
 
