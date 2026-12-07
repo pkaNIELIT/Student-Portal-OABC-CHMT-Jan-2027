@@ -57,13 +57,24 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
     protected void Page_Load(object sender, EventArgs e)
     {
-        string idParam = Request.QueryString["id"];
-        int acceptanceId;
+        Response.AddHeader("X-Content-Type-Options", "nosniff");
+        Response.Cache.SetCacheability(System.Web.HttpCacheability.NoCache);
+        Response.Cache.SetNoStore();
 
-        if (string.IsNullOrEmpty(idParam) || !int.TryParse(idParam, out acceptanceId) || acceptanceId <= 0)
+        // The id in the address is an encrypted token (a plain number is not accepted).
+        int acceptanceId = 0;
+        string token = Request.QueryString["id"];
+        if (!string.IsNullOrEmpty(token) && token.Length <= 300)
         {
-            if (!IsPostBack)
-                BindGrid();
+            try { int.TryParse(EncryptDecrypt.DecryptString(token), out acceptanceId); }
+            catch { acceptanceId = 0; }
+        }
+
+        if (acceptanceId <= 0 || !MayOpen(acceptanceId))
+        {
+            Response.StatusCode = 403;
+            Response.Write("You are not allowed to open this PDF. Please open your consent link again and verify the OTP.");
+            Response.End();
             return;
         }
 
@@ -76,6 +87,34 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         }
 
         GeneratePdf(dt.Rows[0]);
+    }
+
+    // Allowed: (1) the ES / RC who passed the OTP check for the venue of this form, or
+    //          (2) a logged-in Regional Centre user who got the grant from RC_ExamCentreDashboard
+    //              (that page checks that the venue belongs to the RC before it sets the grant).
+    private bool MayOpen(int acceptanceId)
+    {
+        if (Session["PdfGrant_" + acceptanceId] != null) return true;
+
+        object verified = Session["VerifiedVenueId"];
+        if (verified == null) return false;
+
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand("SELECT venue_id FROM dbo.Venue_ES_Acceptance WHERE ID = @id", conn))
+            {
+                cmd.Parameters.AddWithValue("@id", acceptanceId);
+                conn.Open();
+                object o = cmd.ExecuteScalar();
+                return o != null && o != DBNull.Value && o.ToString() == verified.ToString();
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance_Pdf MayOpen: " + ex);
+            return false;
+        }
     }
 
     private void BindGrid()
@@ -94,7 +133,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
     protected void gvList_RowCommand(object sender, GridViewCommandEventArgs e)
     {
-        string acceptanceId = e.CommandArgument.ToString();
+        string acceptanceId = System.Web.HttpUtility.UrlEncode(EncryptDecrypt.EncryptString(e.CommandArgument.ToString()));
         if (e.CommandName == "ViewPdf")
             Response.Redirect("~/HO/ExamSuperintendentAcceptance_Pdf.aspx?id=" + acceptanceId + "&mode=view", false);
         else if (e.CommandName == "DownloadPdf")

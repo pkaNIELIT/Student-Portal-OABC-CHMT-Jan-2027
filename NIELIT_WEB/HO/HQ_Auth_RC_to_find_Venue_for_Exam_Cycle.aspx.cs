@@ -242,22 +242,55 @@ public partial class HQ_Auth_RC_to_find_Venue_for_Exam_Cycle : BasePage
         try
         {
             using (SqlConnection conn = new SqlConnection(connStr))
-            using (SqlCommand cmd = new SqlCommand("usp_HQ_Set_Approval", conn))
             {
-                cmd.CommandType = CommandType.StoredProcedure;
-                cmd.Parameters.AddWithValue("@Exam_Month", ExamMonth);
-                cmd.Parameters.AddWithValue("@Exam_Year", ExamYear);
-                cmd.Parameters.AddWithValue("@Last_Cycle", FixedLastCycle);   // always 4
-                cmd.Parameters.AddWithValue("@Enable_Disable", true);
-                cmd.Parameters.AddWithValue("@Level_O", o);
-                cmd.Parameters.AddWithValue("@Level_A", a);
-                cmd.Parameters.AddWithValue("@Level_B", b);
-                cmd.Parameters.AddWithValue("@Level_C", c);
-                cmd.Parameters.AddWithValue("@Level_T", t);                   // CHM-T: 1 only when ShowCHMT = 1 and ticked, else 0
-                cmd.Parameters.AddWithValue("@User_No", loginUserNo);         // Created_By
-                cmd.Parameters.AddWithValue("@Log_Change", true);             // sets Is_Change / Change_Date and adds a history row
                 conn.Open();
-                cmd.ExecuteNonQuery();
+                using (SqlTransaction tran = conn.BeginTransaction())
+                {
+                    try
+                    {
+                        // STEP 1: make HQAuthRC = 0 for ALL rows (must be first, the procedure checks this)
+                        using (SqlCommand cmd0 = new SqlCommand(
+                            "UPDATE dbo.HQ_Auth_RC_to_find_Venue_in_Exam_Cycle SET HQAuthRC = 0", conn, tran))
+                        {
+                            cmd0.ExecuteNonQuery();
+                        }
+
+                        // STEP 2: existing save (the procedure now sees no other row with 1)
+                        using (SqlCommand cmd = new SqlCommand("usp_HQ_Set_Approval", conn, tran))
+                        {
+                            cmd.CommandType = CommandType.StoredProcedure;
+                            cmd.Parameters.AddWithValue("@Exam_Month", ExamMonth);
+                            cmd.Parameters.AddWithValue("@Exam_Year", ExamYear);
+                            cmd.Parameters.AddWithValue("@Last_Cycle", FixedLastCycle);
+                            cmd.Parameters.AddWithValue("@Enable_Disable", true);
+                            cmd.Parameters.AddWithValue("@Level_O", o);
+                            cmd.Parameters.AddWithValue("@Level_A", a);
+                            cmd.Parameters.AddWithValue("@Level_B", b);
+                            cmd.Parameters.AddWithValue("@Level_C", c);
+                            cmd.Parameters.AddWithValue("@Level_T", t);
+                            cmd.Parameters.AddWithValue("@User_No", loginUserNo);
+                            cmd.Parameters.AddWithValue("@Log_Change", true);
+                            cmd.ExecuteNonQuery();
+                        }
+
+                        // STEP 3: make sure the cycle shown on the page (Jan 2027) is 1
+                        using (SqlCommand cmd2 = new SqlCommand(
+                            "UPDATE dbo.HQ_Auth_RC_to_find_Venue_in_Exam_Cycle SET HQAuthRC = 1 " +
+                            "WHERE Exam_Month = @Exam_Month AND Exam_Year = @Exam_Year", conn, tran))
+                        {
+                            cmd2.Parameters.AddWithValue("@Exam_Month", ExamMonth);
+                            cmd2.Parameters.AddWithValue("@Exam_Year", ExamYear);
+                            cmd2.ExecuteNonQuery();
+                        }
+
+                        tran.Commit();
+                    }
+                    catch
+                    {
+                        tran.Rollback();
+                        throw;
+                    }
+                }
             }
             Say("Enabled successfully. Courses: " + CoursesText(o, a, b, c, t) + ".", System.Drawing.Color.Green);
         }

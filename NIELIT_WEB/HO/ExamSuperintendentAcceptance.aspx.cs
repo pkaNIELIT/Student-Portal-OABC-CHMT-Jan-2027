@@ -21,16 +21,16 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     private const int CourseIdForStates = 7;
 
     // ---------------------------------------------------------------------------------------------
-    // NEW: AUTO SAVE + PREFILL SETTINGS
+    // AUTO SAVE + PREFILL SETTINGS
     // ---------------------------------------------------------------------------------------------
     private const string SubmitText = "Submit & Generate PDF";
     private const string ReSubmitText = "Re-Submit & Generate PDF";
     private const int AutoSaveSeconds = 15;                       // draft is saved every 15 seconds (allowed range 10-20)
-    // NEW: JSON copy of every submit is saved under <JsonBasePath>\YYYY\MMM\RC_Name\City_Code\Venue_Code\
+    // JSON copy of every submit is saved under <JsonBasePath>\YYYY\MMM\RC_Name\City_Code\Venue_Code\
     // YYYY and MMM are NOT fixed here any more: they are the Exam Year / Exam Month that the RC selected on
     // RC_ExamCentreDashboard.aspx (stored in Exam_Venues.Exam_Year / Exam_Month when the venue was created).
     private static readonly string[] MonthAbbr = { "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC" };
-    private const string JsonBasePath = @"D:\Student Portal OABC CHMT Jan 2027\NIELIT_WEB";   // fixed local / server folder
+    private const string JsonBasePath = @"E:\ESConsentForm\JSON";
     private const string AcceptancePkColumn = "ID";                // primary key column of dbo.Venue_ES_Acceptance (table column is ID; the stored procedure aliases it as acceptance_id)
 
     // ---------------------------------------------------------------------------------------------
@@ -53,7 +53,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         public string An { get; set; }
     }
 
-    // NEW: shape of the auto-saved draft (f = field values by control ID, d = day rows [FN, AN])
+    // shape of the auto-saved draft (f = field values by control ID, d = day rows [FN, AN])
     public class DraftPayload
     {
         public Dictionary<string, string> f;
@@ -79,7 +79,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         get { object o = ViewState["RcNameFromVenue"]; return o == null ? "" : (string)o; }
         set { ViewState["RcNameFromVenue"] = value; }
     }
-    // NEW: values from the venue record used for the JSON folder / file name
+    // values from the venue record used for the JSON folder / file name
     private string RcNameRaw
     {
         get { object o = ViewState["RcNameRaw"]; return o == null ? "" : (string)o; }
@@ -95,7 +95,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         get { object o = ViewState["VenueCodeFromVenue"]; return o == null ? "" : (string)o; }
         set { ViewState["VenueCodeFromVenue"] = value; }
     }
-    // NEW: Exam Year / Exam Month chosen on RC_ExamCentreDashboard (read from the venue record) -> JSON folders YYYY and MMM
+    // Exam Year / Exam Month chosen on RC_ExamCentreDashboard (read from the venue record) -> JSON folders YYYY and MMM
     private int ExamYearFromVenue
     {
         get { object o = ViewState["ExamYearFromVenue"]; return o == null ? 0 : (int)o; }
@@ -136,10 +136,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             new Control[]{ txtTelWhatsapp, txtTelWhatsappConfirm },         // 4.6
             new Control[]{ txtTelAltEmail, txtTelAltEmailConfirm },         // 4.8
             new Control[]{ txtAesMobile, txtAesMobileConfirm },             // 5.4
-            new Control[]{ txtAesAltMobile, txtAesAltMobileConfirm },       // 5.5  NEW
-            new Control[]{ txtAesWhatsapp, txtAesWhatsappConfirm },         // 5.6  NEW
+            new Control[]{ txtAesAltMobile, txtAesAltMobileConfirm },       // 5.5
+            new Control[]{ txtAesWhatsapp, txtAesWhatsappConfirm },         // 5.6
             new Control[]{ txtAesEmail, txtAesEmailConfirm },               // 5.7
-            new Control[]{ txtAesAltEmail, txtAesAltEmailConfirm },         // 5.8  NEW
+            new Control[]{ txtAesAltEmail, txtAesAltEmailConfirm },         // 5.8
             new Control[]{ txtVenuePhone, txtVenuePhoneConfirm },           // 7.4
             new Control[]{ txtVenueEmail, txtVenueEmailConfirm },           // 7.5
             new Control[]{ txtDmContact, txtDmContactConfirm },             // 8.2
@@ -178,6 +178,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     // It is answered here and the normal page is never built.
     protected void Page_PreInit(object sender, EventArgs e)
     {
+        Response.AddHeader("X-Frame-Options", "SAMEORIGIN");
+        Response.AddHeader("X-Content-Type-Options", "nosniff");
+        ViewStateUserKey = Session.SessionID;
         if (Request.HttpMethod == "POST" && Request.Headers["X-Autosave"] == "1")
             HandleAutoSave();
     }
@@ -408,32 +411,44 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             // STATE / DISTRICT drop downs (stored procedures)
             BindAllStates();
 
-            // NEW: point 1 (NIELIT Regional Centre) and section 6 (ES name, phone, email) are prefilled from the venue record.
+            // point 1 (NIELIT Regional Centre) and section 6 (ES name, phone, email) are prefilled from the venue record.
             PrefillFromVenueRecord();
 
-            // CHANGED: "Same as section 6" is ticked by default -> section 7 starts as a locked copy of section 6.
+            // "Same as section 6" is ticked by default -> section 7 starts as a locked copy of section 6.
             if (chkSameAsComm.Checked) { CopyCommToVenue(); SetVenueLock(true); }
 
             // SECTION 14 – single capacity (no multi-day repeater)
             // Capacity fields start empty; prefilled from draft / last save in LoadPreviousData.
 
-            // NEW: if this venue already has an auto-saved draft or a submitted form, the form opens prefilled.
+            // if this venue already has an auto-saved draft or a submitted form, the form opens prefilled.
             LoadPreviousData(venueId);
 
-            // NEW: whatever is still empty after the draft / last saved form was restored (e.g. forms saved before these
+            // whatever is still empty after the draft / last saved form was restored (e.g. forms saved before these
             // fields existed) is filled again from the venue record; point 1 always shows the Regional Centre of the venue.
             PrefillFromVenueRecord();
             if (chkSameAsComm.Checked) { CopyCommToVenue(); SetVenueLock(true); }
 
-            // NEW: first time = "Submit & Generate PDF"; once the form was submitted (any time) = "Re-Submit & Generate PDF".
+            // first time = "Submit & Generate PDF"; once the form was submitted (any time) = "Re-Submit & Generate PDF".
             btnSubmit.Text = HasSubmittedBefore(venueId) ? ReSubmitText : SubmitText;
 
-            // NEW: "Version-<roman numeral>" under the heading (screen only, never printed in the PDF)
+            // "Version-<roman numeral>" under the heading (screen only, never printed in the PDF)
             ShowVersion(venueId);
         }
         else
         {
-            // NEW: 6.1, 6.4 and 6.5 are non-editable: whatever the browser posts, they are set again from the venue record.
+            int postVenueId = ResolveVenueId();
+            object postVerified = Session["VerifiedVenueId"];
+            if (postVenueId <= 0 || postVerified == null || postVerified.ToString() != postVenueId.ToString())
+            {
+                string postToken = Request.QueryString["v"];
+                Response.Redirect("~/HO/ExamCentreConsent.aspx" +
+                    (string.IsNullOrEmpty(postToken) ? "" : "?v=" + HttpUtility.UrlEncode(postToken)), false);
+                Context.ApplicationInstance.CompleteRequest();
+                return;
+            }
+            hdnVenueId.Value = postVenueId.ToString();
+
+            // 6.1, 6.4 and 6.5 are non-editable: whatever the browser posts, they are set again from the venue record.
             LockVenueDerivedFields();
         }
 
@@ -466,7 +481,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         int venueId = Convert.ToInt32(hdnVenueId.Value);
 
-        // NEW: who is submitting - ES or RC (taken from the OTP that was entered on ExamCentreConsent.aspx)
+        // who is submitting - ES or RC (taken from the OTP that was entered on ExamCentreConsent.aspx)
         SubmitterInfo who = ResolveSubmitter(venueId);
 
         // Section 14: single capacity row (Maximum Capacity drives FN and AN).
@@ -474,7 +489,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         List<DayRow> days = ReadCapacityAsDays();
         List<KeyValuePair<string, object>> values = BuildSaveValues(venueId, days);
 
-        // NEW: user already has a saved form and changed NOTHING -> no new row, just generate the PDF again.
+        // user already has a saved form and changed NOTHING -> no new row, just generate the PDF again.
         int savedId;
         Dictionary<string, string> saved = null;
         try { saved = GetLatestSaved(venueId, out savedId); }
@@ -486,7 +501,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         if (saved != null && savedId > 0 && IsSameAsSaved(values, saved))
         {
-            SaveSubmitJson(venueId, savedId, values, true, who);      // NEW
+            SaveSubmitJson(venueId, savedId, values, true, who);
             FinishAndRedirect(venueId, savedId, true);
             return;
         }
@@ -496,7 +511,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         if (newId > 0)
         {
-            SaveSubmitJson(venueId, newId, values, false, who);       // NEW
+            SaveSubmitJson(venueId, newId, values, false, who);
             FinishAndRedirect(venueId, newId, false);
         }
         else
@@ -552,23 +567,15 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         catch (Exception ex)
         {
             System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance SaveSubmitJson: " + ex);
-            try   // also written to a text file so the reason is visible
-            {
-                Directory.CreateDirectory(JsonBasePath);
-                File.AppendAllText(Path.Combine(JsonBasePath, "JsonSaveError.log"),
-                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + ex + Environment.NewLine + Environment.NewLine);
-            }
-            catch { }
         }
     }
 
     // ---------------------------------------------------------------------------------------------
-    // NEW: WHO FILLED THE FORM (ES or RC)
+    // WHO FILLED THE FORM (ES or RC)
     // ExamCentreConsent.aspx sends the ES and the RC DIFFERENT OTPs, so the OTP that was typed tells who is filling the form.
     // It leaves Session["OtpVerifiedBy"] ("ES" / "RC") and Session["OtpLogId"] (Exam_Venue_OTP_Log.Log_ID).
     // The name comes from that log row: ES_Name for "ES", RC_Name (RC user of URM_USER_MASTER) for "RC".
     // Saved by USP_InsertExamSuperintendentAcceptance into Venue_ES_Acceptance.filled_by_type / filled_by_name / filled_by_user_no / otp_log_id
-    // (run 03_Venue_ES_Acceptance_FilledBy.sql, then 04_USP_InsertExamSuperintendentAcceptance_FilledBy.sql).
     // ---------------------------------------------------------------------------------------------
     private class SubmitterInfo
     {
@@ -737,7 +744,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     #region NEW: Version-<roman numeral>
 
-    // Version = number of the latest SAVED row of this venue (Venue_ES_Acceptance.version_no, see 02_Venue_ES_Acceptance_Versioning.sql).
+    // Version = number of the latest SAVED row of this venue (Venue_ES_Acceptance.version_no).
     // It goes up only when a Re-Submit saved a CHANGED form; a Re-Submit without any change does not create a version.
     // Shown on the screen only. ExamSuperintendentAcceptance_Pdf.aspx never prints it.
     private void ShowVersion(int venueId)
@@ -825,10 +832,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("aes_designation", EmptyToDbNull(txtAesDesignation.Text));
         add("aes_id_card_name_number", EmptyToDbNull(CombineIdCardDetails(txtAesIdCardName.Text, txtAesIdCardNumber.Text)));
         add("aes_mobile", EmptyToDbNull(txtAesMobile.Text));
-        add("aes_alt_mobile", EmptyToDbNull(txtAesAltMobile.Text));    // NEW
-        add("aes_whatsapp", EmptyToDbNull(txtAesWhatsapp.Text));       // NEW
+        add("aes_alt_mobile", EmptyToDbNull(txtAesAltMobile.Text));
+        add("aes_whatsapp", EmptyToDbNull(txtAesWhatsapp.Text));
         add("aes_email", EmptyToDbNull(txtAesEmail.Text));
-        add("aes_alt_email", EmptyToDbNull(txtAesAltEmail.Text));      // NEW
+        add("aes_alt_email", EmptyToDbNull(txtAesAltEmail.Text));
 
         // Section 6 - address where the examination material is to be dispatched
         add("dispatch_contact_person", EmptyToDbNull(txtCommEsName.Text));
@@ -860,7 +867,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("venue_pincode", EmptyToDbNull(txtVenuePincode.Text));
 
         // Section 8 - District Magistrate
-        add("dm_contact_person", EmptyToDbNull(txtDmName.Text));       // NEW
+        add("dm_contact_person", EmptyToDbNull(txtDmName.Text));
         add("dm_contact_number", EmptyToDbNull(txtDmContact.Text));
         add("dm_email", EmptyToDbNull(txtDmEmail.Text));
         add("dm_address1", EmptyToDbNull(txtDmOfficeAddress.Text));
@@ -871,7 +878,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("dm_pincode", EmptyToDbNull(txtDmPincode.Text));
 
         // Section 9 - Police Station
-        add("police_contact_person", EmptyToDbNull(txtPoliceName.Text));   // NEW
+        add("police_contact_person", EmptyToDbNull(txtPoliceName.Text));
         add("police_contact_number", EmptyToDbNull(txtPoliceContact.Text));
         add("police_email", EmptyToDbNull(txtPoliceEmail.Text));
         add("police_address1", EmptyToDbNull(txtPoliceAddress.Text));
@@ -882,7 +889,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("police_pincode", EmptyToDbNull(txtPolicePincode.Text));
 
         // Section 10 - Post Office
-        add("po_contact_person", EmptyToDbNull(txtTopName.Text));          // NEW
+        add("po_contact_person", EmptyToDbNull(txtTopName.Text));
         add("po_booking_office", EmptyToDbNull(txtPostOfficeBooking.Text));
         add("po_contact_number", EmptyToDbNull(txtTopMobile.Text));
         add("po_landline_no", EmptyToDbNull(txtLandlineNo.Text));
@@ -928,7 +935,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             foreach (KeyValuePair<string, object> kv in values)
                 cmd.Parameters.AddWithValue("@" + kv.Key, kv.Value);
 
-            // NEW: who filled this version - saved by the stored procedure together with the row (one transaction)
+            // who filled this version - saved by the stored procedure together with the row (one transaction)
             cmd.Parameters.AddWithValue("@filled_by_type", EmptyToDbNull(who.Type));
             cmd.Parameters.AddWithValue("@filled_by_name", EmptyToDbNull(who.Name));
             cmd.Parameters.AddWithValue("@filled_by_user_no", who.UserNo > 0 ? (object)who.UserNo : DBNull.Value);
@@ -958,7 +965,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     private void ShowError(string message)
     {
         lblMessage.ForeColor = Color.Red;
-        lblMessage.Text = message;
+        lblMessage.Text = HttpUtility.HtmlEncode(message);
 
         ClientScript.RegisterStartupScript(GetType(), "scrollToMessage",
             "(function(){var m=document.getElementById('" + lblMessage.ClientID + "');" +
@@ -970,7 +977,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         if (!string.IsNullOrEmpty(lblMessage.Text)) return;   // never hide an error
         lblMessage.ForeColor = Color.Green;
-        lblMessage.Text = message;
+        lblMessage.Text = HttpUtility.HtmlEncode(message);
     }
 
     #endregion
@@ -1022,17 +1029,17 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
                 }
 
                 RcNameFromVenue = BuildRcNameDisplay(rcName);
-                RcNameRaw = rcName;                                          // NEW (JSON folder name)
-                CityCodeFromVenue = cityCode;                                // NEW (JSON folder name)
-                VenueCodeFromVenue = DbString(rdr["venue_code"]);            // NEW (JSON folder / file name)
+                RcNameRaw = rcName;                                          // JSON folder name
+                CityCodeFromVenue = cityCode;                                // JSON folder name
+                VenueCodeFromVenue = DbString(rdr["venue_code"]);            // JSON folder / file name
 
-                // NEW: Exam Year / Exam Month selected on the RC dashboard (JSON folders YYYY and MMM)
+                // Exam Year / Exam Month selected on the RC dashboard (JSON folders YYYY and MMM)
                 int exY, exM;
                 if (int.TryParse(DbString(rdr["Exam_Year"]), out exY)) ExamYearFromVenue = exY;
                 if (int.TryParse(DbString(rdr["Exam_Month"]), out exM)) ExamMonthFromVenue = exM;
 
                 string code = cityCode.Trim().ToUpperInvariant();
-                // CHANGED: only the CITY NAME comes here; the centre code has its own box below it.
+                // only the CITY NAME comes here; the centre code has its own box below it.
                 string resolvedCity = !string.IsNullOrWhiteSpace(city) ? city : cityName;
                 txtCityName.Text = CleanCityName(resolvedCity, code);
                 txtCentreCode.Text = code.Length > 5 ? code.Substring(0, 5) : code;
@@ -1198,7 +1205,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         return row;
     }
 
-    // control ID -> column of Venue_ES_Acceptance (column names are the NEW names, see 01_Venue_ES_Acceptance_Migration.sql)
+    // control ID -> column of Venue_ES_Acceptance
     private static readonly string[,] SavedMap = new string[,]
     {
         {"txtNielitRcNameComm","nielit_rc_name"},
@@ -1523,7 +1530,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             TextBox fixedBox = FixedStateBox(ddlState);
             if (SingleState)
             {
-                // CHANGED: the dropdown is hidden with a CSS class (state-hidden, display:none !important) because the old inline
+                // the dropdown is hidden with a CSS class (state-hidden, display:none !important) because the old inline
                 // style was overridden by the .geo4 class, which showed BOTH the dropdown and the box (2 state columns).
                 // The hidden dropdown still carries the value for validation and saving.
                 ddlState.CssClass = "geo4 state-hidden";
@@ -1639,8 +1646,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         txtVenueDesignation.Text = txtCommDesignation.Text;
         txtVenueEmail.Text = txtCommEmail.Text;
         txtVenueEmailConfirm.Text = txtCommEmail.Text;             // 6.5 has no re-enter box
-        txtVenueEsName.Text = txtCommEsName.Text;                  // NEW
-        txtVenuePhone.Text = txtCommPhone.Text;                    // NEW
+        txtVenueEsName.Text = txtCommEsName.Text;
+        txtVenuePhone.Text = txtCommPhone.Text;
         txtVenuePhoneConfirm.Text = txtCommPhone.Text;             // 6.4 has no re-enter box
 
         SelectByValue(ddlVenueState, ddlCommState.SelectedValue);
@@ -1659,9 +1666,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         txtVenueDesignation.ReadOnly = locked;
         txtVenueEmail.ReadOnly = locked;
         txtVenueEmailConfirm.ReadOnly = locked;
-        txtVenueEsName.ReadOnly = locked;                          // NEW
-        txtVenuePhone.ReadOnly = locked;                           // NEW
-        txtVenuePhoneConfirm.ReadOnly = locked;                    // NEW
+        txtVenueEsName.ReadOnly = locked;
+        txtVenuePhone.ReadOnly = locked;
+        txtVenuePhoneConfirm.ReadOnly = locked;
         ddlVenueState.Enabled = !locked;
         ddlVenueDistrict.Enabled = !locked;
     }
@@ -1737,6 +1744,13 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     {
         NormalizeFormValues();
 
+        foreach (KeyValuePair<string, Control> kv in DraftControls())
+        {
+            TextBox typed = kv.Value as TextBox;
+            if (typed != null && typed.Text.IndexOfAny(new char[] { '<', '>' }) >= 0)
+                return "The characters < and > are not allowed. Please remove them and submit again.";
+        }
+
         // ---------------------------------------------------------------------------------------
         // NOTE POINT 1: the WHOLE form is mandatory, except SIGNATURE, NAME, PLACE and DATE of
         // section 14. ADDRESS LINE 2 of sections 6, 7, 8, 9 and 10 is MANDATORY.
@@ -1780,7 +1794,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtCommPhone, "6.4 Contact Number", 15);
         Req(req, txtCommEmail, "6.5 Email ID", 150);
         Req(req, txtCommAddress, "6.6 Address Line 1", 250);
-        Req(req, txtCommAddress2, "6.7 Address Line 2", 250);                   // CHANGED: now mandatory
+        Req(req, txtCommAddress2, "6.7 Address Line 2", 250);                   // now mandatory
         Req(req, txtCommLandmark, "6.8 Permanent Land Mark", 250);
         Req(req, ddlVenueStatus, "6.9 Status of Venue", 0);
         if (ddlVenueStatus.SelectedValue == "Others") Req(req, txtVenueStatusOther, "6.9 Status of Venue (Others)", 100);
@@ -1796,7 +1810,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtVenuePhone, "7.4 Contact Number", 15);
         Req(req, txtVenueEmail, "7.5 Email ID", 150);
         Req(req, txtVenueAddress, "7.6 Address Line 1", 250);
-        Req(req, txtVenueAddress2, "7.7 Address Line 2", 250);                  // CHANGED: now mandatory
+        Req(req, txtVenueAddress2, "7.7 Address Line 2", 250);                  // now mandatory
         Req(req, txtVenueLandmark, "7.8 Permanent Land Mark", 250);
         Req(req, txtVenueCity, "7.9 City", 100);
         Req(req, ddlVenueState, "7.9 State", 0);
@@ -1808,7 +1822,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtDmContact, "8.2 Contact Number", 15);
         Req(req, txtDmEmail, "8.3 Email ID", 150);
         Req(req, txtDmOfficeAddress, "8.4 Address Line 1", 250);
-        Req(req, txtDmAddress2, "8.5 Address Line 2", 250);                     // CHANGED: now mandatory
+        Req(req, txtDmAddress2, "8.5 Address Line 2", 250);                     // now mandatory
         Req(req, txtDmCity, "8.6 City", 100);
         Req(req, ddlDmState, "8.6 State", 0);
         Req(req, ddlDmDistrict, "8.6 District", 0);
@@ -1819,7 +1833,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtPoliceContact, "9.2 Contact Number", 15);
         Req(req, txtPoliceEmail, "9.3 Email ID", 150);
         Req(req, txtPoliceAddress, "9.4 Address Line 1", 250);
-        Req(req, txtPoliceAddress2, "9.5 Address Line 2", 250);                  // CHANGED: now mandatory
+        Req(req, txtPoliceAddress2, "9.5 Address Line 2", 250);                  // now mandatory
         Req(req, txtPoliceCity, "9.6 City", 100);
         Req(req, ddlPoliceState, "9.6 State", 0);
         Req(req, ddlPoliceDistrict, "9.6 District", 0);
@@ -1832,7 +1846,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtLandlineNo, "10.4 Telephone No. (Landline)", 15);
         Req(req, txtTopEmail, "10.5 Email ID", 150);
         Req(req, txtTopAddress, "10.6 Address Line 1", 250);
-        Req(req, txtTopAddress2, "10.7 Address Line 2", 250);                    // CHANGED: now mandatory
+        Req(req, txtTopAddress2, "10.7 Address Line 2", 250);                    // now mandatory
         Req(req, txtTopCity, "10.8 City", 100);
         Req(req, ddlTopState, "10.8 State", 0);
         Req(req, ddlTopDistrict, "10.8 District", 0);
@@ -1943,7 +1957,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         return "";
     }
 
-    // NEW: Alternate Email must be different from Email (point 5)
+    // Alternate Email must be different from Email (point 5)
     protected void cvTelAltEmailDiff_ServerValidate(object source, ServerValidateEventArgs args)
     {
         string alt = (args.Value ?? "").Trim();
@@ -2022,7 +2036,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         return true;
     }
 
-    // CHANGED email rule (all email boxes of the form): at least ONE '@' (never the first / last character), any number of dots
+    // Email rule (all email boxes of the form): at least ONE '@' (never the first / last character), any number of dots
     // before and after the '@', at least one dot in the address, no spaces, and the address cannot start or end with a dot.
     // The same rule is used in the browser (RegularExpressionValidator of every email box).
     private static readonly Regex EmailRegex = new Regex(@"^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$", RegexOptions.Compiled);
@@ -2035,7 +2049,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         return EmailRegex.IsMatch(value.Trim());
     }
 
-    // NEW: telephone check - empty is allowed here (the required check is done separately),
+    // telephone check - empty is allowed here (the required check is done separately),
     // otherwise digits with ONE hyphen strictly in between, maximum 14 digits.
     private bool IsValidPhone(string value)
     {
@@ -2045,7 +2059,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         return value.Replace("-", "").Length <= PhoneMaxDigits;
     }
 
-    // NEW: server-side cleanup for telephone fields (keeps digits and only the FIRST hyphen, max 14 digits)
+    // server-side cleanup for telephone fields (keeps digits and only the FIRST hyphen, max 14 digits)
     private string PhoneClean(string value)
     {
         string result = "";
@@ -2105,7 +2119,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     #region Helpers
 
-    // CHANGED: BuildCityCentreDisplay() removed - city name and centre code are now separate fields.
 
     private string CombineIdCardDetails(string cardType, string cardNumber)
     {

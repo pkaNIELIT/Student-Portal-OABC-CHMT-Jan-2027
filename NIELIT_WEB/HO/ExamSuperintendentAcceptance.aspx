@@ -6,13 +6,6 @@
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <style type="text/css">
-        /* =====================================================================
-           ANNEXURE 13 FORM - RESPONSIVE LAYOUT
-           Desktop / laptop : label column + field column (table look, as before)
-           Tablet           : same table, CITY|STATE|DISTRICT|PINCODE in 2 columns
-           Phone (<= 768px) : every row = label on top, field below, full width
-           No fixed pixel widths are used any more: every box fills its column.
-           ===================================================================== */
         .form-section-header {
             background-color: #003366;
             color: #ffffff;
@@ -46,7 +39,6 @@
             background-color: #f2f2f2;
         }
 
-        /* every input fills its column (max 640px so it never looks stretched on very wide screens) */
         .form-table input[type="text"],
         .form-table input[type="email"],
         .form-table select,
@@ -66,7 +58,6 @@
         .form-table select[disabled] { background-color: #eeeeee; color: #333; }
         .form-table input.tall-input { min-height: 90px; }
 
-        /* CITY | STATE | DISTRICT | PINCODE : 4 columns on desktop, 2 on tablet, 1 on very small phones */
         .form-table .geo-grid {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -77,10 +68,8 @@
             max-width: none;
             margin: 0;
         }
-        /* RC with ONE state -> the dropdown is hidden, the read-only state box is shown instead (one state column only) */
         .form-table select.state-hidden { display: none !important; }
 
-        /* Section 14 : venue capacity */
         .cap-table { border-collapse: collapse; width: 100%; }
         .cap-table th, .cap-table td { border: 1px solid #999; padding: 8px; text-align: center; }
         .cap-table th { background-color: #f2f2f2; }
@@ -104,7 +93,6 @@
         .autosave-status { font-size: 12px; color: #555; float: right; }
         .same-as-row { background-color: #fffde7; font-weight: bold; }
 
-        /* ---- field icons (shown only while the box is empty) ---- */
         .field-icon {
             background-repeat: no-repeat;
             background-position: 8px center;
@@ -121,7 +109,6 @@
         .icon-state { background-image: url("../images/state.png"); }
         .icon-pincode { background-image: url("../images/pincode.png"); }
         .icon-email { background-image: url("../images/email.png"); }
-        /* Hardened icon rules: higher specificity + !important so master-page CSS cannot override them */
         .form-table input.field-icon {
             background-repeat: no-repeat !important;
             background-position: 8px center !important;
@@ -138,12 +125,10 @@
         .form-table input.icon-pincode:not(.has-value)  { background-image: url("../images/pincode.png") !important; }
         .form-table input.icon-email:not(.has-value)    { background-image: url("../images/email.png") !important; }
 
-        /* ---------- TABLET / SMALL LAPTOP ---------- */
         @media screen and (max-width: 1100px) {
             .form-table .geo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
 
-        /* ---------- PHONES & SMALL TABLETS ---------- */
         @media screen and (max-width: 768px) {
             h2 { font-size: 18px; line-height: 1.3; }
             h4 { font-size: 14px; }
@@ -151,7 +136,6 @@
             .autosave-status { float: none; display: block; margin: 6px 0; }
             .form-section-header { font-size: 13px; padding: 8px 10px; }
 
-            /* every row becomes: label on top, field underneath (full width) */
             .form-table { table-layout: auto; }
             .form-table, .form-table tbody, .form-table tr, .form-table td {
                 display: block;
@@ -167,7 +151,7 @@
             .form-table textarea {
                 max-width: 100%;
                 min-height: 42px;
-                font-size: 16px;           /* stops iOS auto-zoom on focus */
+                font-size: 16px;
             }
             .form-table .geo-grid { gap: 6px; }
 
@@ -176,7 +160,6 @@
             .cap-table th, .cap-table td { padding: 6px 4px; font-size: 12px; }
             .cap-table input[type="text"] { max-width: 100%; font-size: 16px; }
 
-            /* buttons full width, easy to tap */
             .btn-submit { display: block; width: 100%; margin: 10px 0 0 0; padding: 12px; font-size: 16px; }
         }
 
@@ -185,9 +168,6 @@
         }
     </style>
     <script type="text/javascript">
-        // Client-side helpers: numeric fields digits only, alphanumeric fields free from special characters,
-        // placeholders/icons remain visible only when the field is empty.
-        // Section 13: the value typed in "Maximum Capacity" is shown as-is in FN (Candidates) and AN (Candidates).
         function mirrorCapacity(input) {
             keepDigitsOnly(input, 4);
             var fn = document.getElementById(input.id.replace('txtMaxCapacity', 'txtFnCandidates'));
@@ -200,14 +180,13 @@
             input.value = input.value.replace(/\D/g, '').substring(0, maxLength);
             updateFieldSymbol(input);
         }
-        // CHANGED: telephone fields - up to 14 digits and ONE optional hyphen anywhere in between (never first / last / twice).
         function keepPhone(input) {
             var v = input.value.replace(/[^0-9-]/g, '');
-            if (v.charAt(0) === '-') v = v.substring(1);                       // hyphen cannot be the first character
+            if (v.charAt(0) === '-') v = v.substring(1);
             var h = v.indexOf('-');
-            if (h > -1) v = v.substring(0, h + 1) + v.substring(h + 1).replace(/-/g, '');   // keep only the first hyphen
+            if (h > -1) v = v.substring(0, h + 1) + v.substring(h + 1).replace(/-/g, '');
             var out = '', digits = 0;
-            for (var k = 0; k < v.length; k++) {                               // stop after 14 digits
+            for (var k = 0; k < v.length; k++) {
                 var c = v.charAt(k);
                 if (c === '-') out += c; else if (digits < 14) { out += c; digits++; }
             }
@@ -1033,21 +1012,15 @@
 
         <%-- SIGNATURE, NAME, PLACE, DATE below are NON-MANDATORY (Note point 1). --%>
 
-        <!-- Signature Box (for print / physical sign) -->
         <tr>
             <td class="field-label">SIGNATURE</td>
             <td>
-                <!--
-                <div style="border: 2px solid #333; width: 320px; height: 100px; background-color: #fff; margin-bottom: 8px; margin-left: 0px;">
-                    <!-- Empty box – user can sign here when form is printed -->
-                <!--</div>-->
                 <span style="font-size: 12px; color: #555;"></span>
                 <%-- NON-EDITABLE: the signature is put by hand on the printed PDF --%>
                 <asp:TextBox ID="TextBox1" runat="server" MaxLength="200" CssClass="tall-input" ReadOnly="true" TabIndex="-1"></asp:TextBox>
             </td>
         </tr>
 
-        <!-- Name (non-mandatory) -->
         <tr>
             <td class="field-label">NAME</td>
             <td>
@@ -1055,7 +1028,6 @@
             </td>
         </tr>
 
-        <!-- Place (non-mandatory) -->
         <tr>
             <td class="field-label">PLACE</td>
             <td>
@@ -1063,7 +1035,6 @@
             </td>
         </tr>
 
-        <!-- Date (non-mandatory) -->
         <tr>
             <td class="field-label">DATE</td>
             <td>
@@ -1080,15 +1051,12 @@
             Style="background-color: #888;" CausesValidation="false" OnClick="btnClear_Click" />
     </div>
 
-
     <script type="text/javascript">
-        // Client-side check for section 14: BOTH undertaking checkboxes must be ticked.
         function validateUndertaking(sender, args) {
             args.IsValid = document.getElementById('<%= chkUndertaking1.ClientID %>').checked
                 && document.getElementById('<%= chkUndertaking2.ClientID %>').checked;
         }
 
-        // Alternate Email must not be the same as Email (not case sensitive). Used for ES (4.7 / 4.8) and AES (5.7 / 5.8).
         function validateAltEmailDiff(sender, args) {
             var emailId = (sender.controltovalidate || '').indexOf('txtAesAltEmail') > -1 ? '<%= txtAesEmail.ClientID %>' : '<%= txtTelEmail.ClientID %>';
             var email = document.getElementById(emailId).value.replace(/^\s+|\s+$/g, '').toLowerCase();
@@ -1096,23 +1064,21 @@
             args.IsValid = (alt === '' || alt !== email);
         }
 
-        // Section 7 "Same as section 6": while the box is ticked, typing in section 6 is mirrored live into section 7.
-        // (The server copies the values again on submit, so the saved data is always in sync.)
         (function () {
             var chk = document.getElementById('<%= chkSameAsComm.ClientID %>');
             var pairs = [
                 ['<%= txtCommOrgName.ClientID %>', '<%= txtVenueOrgName.ClientID %>'],
                 ['<%= txtCommAddress.ClientID %>', '<%= txtVenueAddress.ClientID %>'],
                 ['<%= txtCommAddress2.ClientID %>', '<%= txtVenueAddress2.ClientID %>'],
-                ['<%= txtCommLandmark.ClientID %>', '<%= txtVenueLandmark.ClientID %>'],   // CHANGED: landmark is mirrored too
+                ['<%= txtCommLandmark.ClientID %>', '<%= txtVenueLandmark.ClientID %>'],
                 ['<%= txtCommCity.ClientID %>', '<%= txtVenueCity.ClientID %>'],
                 ['<%= txtCommPincode.ClientID %>', '<%= txtVenuePincode.ClientID %>'],
-                ['<%= txtCommEsName.ClientID %>', '<%= txtVenueEsName.ClientID %>'],        // NEW
+                ['<%= txtCommEsName.ClientID %>', '<%= txtVenueEsName.ClientID %>'],
                 ['<%= txtCommDesignation.ClientID %>', '<%= txtVenueDesignation.ClientID %>'],
-                ['<%= txtCommPhone.ClientID %>', '<%= txtVenuePhone.ClientID %>'],          // NEW
-                ['<%= txtCommPhone.ClientID %>', '<%= txtVenuePhoneConfirm.ClientID %>'],   // 6.4 has no re-enter box: 7.4 re-enter box copies 6.4
+                ['<%= txtCommPhone.ClientID %>', '<%= txtVenuePhone.ClientID %>'],
+                ['<%= txtCommPhone.ClientID %>', '<%= txtVenuePhoneConfirm.ClientID %>'],
                 ['<%= txtCommEmail.ClientID %>', '<%= txtVenueEmail.ClientID %>'],
-                ['<%= txtCommEmail.ClientID %>', '<%= txtVenueEmailConfirm.ClientID %>']    // 6.5 has no re-enter box: 7.5 re-enter box copies 6.5
+                ['<%= txtCommEmail.ClientID %>', '<%= txtVenueEmailConfirm.ClientID %>']
             ];
             function hook(srcId, dstId) {
                 var src = document.getElementById(srcId), dst = document.getElementById(dstId);
@@ -1129,7 +1095,6 @@
     </script>
 
     <script type="text/javascript">
-        // 6.1 NAME TO ES always shows whatever is typed in 4.1 NAME OF ES (6.1 is non-editable; the server re-sets it too).
         (function () {
             var src = document.getElementById('<%= txtEsName.ClientID %>');
             var dst = document.getElementById('<%= txtCommEsName.ClientID %>');
@@ -1137,7 +1102,6 @@
             var copy = function () {
                 dst.value = src.value;
                 if (typeof updateFieldSymbol === 'function') updateFieldSymbol(dst);
-                // keep section 7 in step when "same as section 6" is ticked
                 var chk = document.getElementById('<%= chkSameAsComm.ClientID %>');
                 var v = document.getElementById('<%= txtVenueEsName.ClientID %>');
                 if (chk && chk.checked && v) v.value = dst.value;
@@ -1148,7 +1112,6 @@
             copy();
         })();
 
-        // 6.9 STATUS OF VENUE: "Others" -> a box appears below the drop down to type the status.
         function toggleVenueStatusOther() {
             var ddl = document.getElementById('<%= ddlVenueStatus.ClientID %>');
             var box = document.getElementById('<%= divVenueStatusOther.ClientID %>');
@@ -1165,10 +1128,6 @@
     </script>
 
     <script type="text/javascript">
-        // EMAIL AUTOFILL RULE (all email fields):
-        //  - EMAIL / ALTERNATE EMAIL boxes: autocomplete="email" lets the user pick a saved email from the browser.
-        //  - "Re-enter" boxes: the user must type the email again. If the browser fills the box from a saved entry
-        //    (suggestion list / autofill), the value is removed again. Typing is untouched; paste/drop are already blocked.
         (function () {
             var confirmIds = [
                 '<%= txtTelAltEmailConfirm.ClientID %>',
@@ -1180,7 +1139,7 @@
                 '<%= txtAesAltEmailConfirm.ClientID %>'
             ];
             function isFill(e) {
-                if (e.inputType === 'insertReplacementText') return true;                       // chosen from the suggestion list
+                if (e.inputType === 'insertReplacementText') return true;
                 return (typeof InputEvent !== 'undefined') && !(e instanceof InputEvent);        // browser autofill = plain 'input' event
             }
             function guard(el) {
@@ -1200,12 +1159,10 @@
          scrolls (smoothly) to the FIRST missing / invalid field and puts the cursor in it, so the user does not have to scroll up
          and search for it. Only client-side script added; no existing code, validator or server logic was changed. --%>
     <script type="text/javascript">
-        // NEW (30-Nov-2026): after the normal validation of group "vgSubmit" fails, bring the user to the first invalid field.
         (function () {
             function isShown(el) {
                 return !!(el && (el.offsetWidth || el.offsetHeight || (el.getClientRects && el.getClientRects().length)));
             }
-            // the field a validator belongs to (undertaking validator has no control -> first undertaking checkbox)
             function targetOf(v) {
                 var el = v.controltovalidate ? document.getElementById(v.controltovalidate) : null;
                 if (!el && v.id === '<%= cvUndertaking.ClientID %>') el = document.getElementById('<%= chkUndertaking1.ClientID %>');
@@ -1219,9 +1176,8 @@
                     if (v.isvalid) continue;
                     if (group && v.validationGroup !== group) continue;
                     var el = targetOf(v);
-                    if (!isShown(el)) el = v;                       // hidden field (e.g. single-state box) -> use the error text itself
+                    if (!isShown(el)) el = v;
                     if (!isShown(el)) continue;
-                    // keep the one that is highest on the page (document order)
                     if (!first || (first.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)) first = el;
                 }
                 if (!first) return;
@@ -1241,9 +1197,6 @@
     </script>
 
     <script type="text/javascript">
-        // AUTO SAVE: every ASF.sec seconds the whole form (all 14 sections) is sent to the server as a draft, but only when
-        // something changed since the last save. The list of fields (ASF) is written by the code-behind (Page_PreRender).
-        // The draft is restored when the page is opened again; "Submit & Generate PDF" removes it.
         (function () {
             var last = null, busy = false;
 
@@ -1254,12 +1207,17 @@
                 return JSON.stringify(o);
             }
 
-            function say(t) { var s = document.getElementById('autosaveStatus'); if (s) s.innerHTML = t; }
+            function say(t, red) {
+                var s = document.getElementById('autosaveStatus');
+                if (!s) return;
+                s.textContent = t;
+                s.style.color = red ? 'red' : '';
+            }
 
             function tick() {
                 if (busy || typeof ASF === 'undefined') return;
                 var body = collect();
-                if (body === last) return;                      // nothing changed
+                if (body === last) return;
                 busy = true;
                 var x = new XMLHttpRequest();
                 x.open('POST', window.location.href.split('#')[0], true);
@@ -1271,7 +1229,7 @@
                     try {
                         var r = JSON.parse(x.responseText);
                         if (x.status === 200 && r.ok) { last = body; say('Draft auto-saved at ' + r.t); }
-                        else if (x.status === 401) say('<span style="color:red">Session expired - please open your link again and verify the OTP.</span>');
+                        else if (x.status === 401) say('Session expired - please open your link again and verify the OTP.', true);
                     } catch (e) { }
                 };
                 x.send(body);
@@ -1279,7 +1237,7 @@
 
             window.addEventListener('load', function () {
                 if (typeof ASF === 'undefined') return;
-                last = collect();                               // the state on opening is not a change
+                last = collect();
                 setInterval(tick, ASF.sec * 1000);
             });
         })();
