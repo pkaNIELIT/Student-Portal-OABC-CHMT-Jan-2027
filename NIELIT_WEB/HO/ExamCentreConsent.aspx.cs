@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
@@ -20,9 +20,9 @@ using EConnect.URM;
 ///                  ES gets OTP-A on his EMAIL and on his SMS (same number on both)
 ///                  RC gets OTP-B on his EMAIL and on his SMS (same number on both)
 ///                (4 messages, 2 OTPs, OTP-A is never equal to OTP-B). Whoever types his own OTP is verified.
-/// LOCALHOST    : SMS (and often e-mail) cannot be sent from a developer machine. When the page is opened on localhost the
-///                OTP boxes appear after the captcha is valid even if nothing could be delivered - read the OTP from
-///                Exam_Venue_OTP_Log (OTP_ES / OTP_RC of the newest row) and type it.
+/// RESEND TIMER : after an OTP is sent (captcha OK + Send OTP) the person sees a 1:30 countdown. The Resend button is
+///                hidden until it reaches 0:00, then it appears and a new OTP can be sent (email block and mobile block).
+///                The 90 seconds are also checked on the server (from Exam_Venue_OTP_Log.OTP_Generated_On).
 /// After both are verified the person is sent to ExamSuperintendentAcceptance.aspx.
 ///
 /// EMAIL: sent through System.Net.Mail using SmtpHost / SmtpPort / SmtpEmail / SmtpPassword
@@ -45,14 +45,24 @@ public partial class ExamCentreConsent : System.Web.UI.Page
     protected const int OtpLength = 6;         // number of OTP digits = number of boxes on the page (1 - 9)
     private const int MaxWrongAttempts = 5;        // wrong entries allowed for one OTP
     private const int MaxSendsInWindow = 5;        // OTP sends allowed per channel ...
-    private const int SendWindowMinutes = 30;      // ... in this many minutes (per venue)
+    private const int SendWindowMinutes = 5;      // ... in this many minutes (per venue)
     private const int CaptchaValidMinutes = 5;
     private const int UserTypeRC = 5;              // URM_USER_MASTER.USER_TYPE = 5 means RC user
+    private const int ResendWaitSeconds = 90;      // 1:30 - resend is blocked for this long after an OTP is sent
 
     // Collects the real error text of the send methods (written to the trace, never shown to the user).
     private string _sendErr = "";
 
     #region Page events
+
+    protected void Page_Init(object sender, EventArgs e)
+    {
+        Response.AddHeader("X-Frame-Options", "SAMEORIGIN");
+        Response.Cache.SetCacheability(HttpCacheability.NoCache);
+        Response.Cache.SetNoStore();
+        if (!IsPostBack) Session["CC_Init"] = 1;      // fixes the session id from the first response
+        ViewStateUserKey = Session.SessionID;         // a posted-back page is accepted only from the session that received it
+    }
 
     protected void Page_Load(object sender, EventArgs e)
     {
@@ -60,27 +70,21 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
         int venueId = 0;
         string token = Request.QueryString["v"];
-        if (string.IsNullOrEmpty(token))
-            token = Request.QueryString["venue_id"];
-
-        if (!string.IsNullOrEmpty(token))
+        if (!string.IsNullOrEmpty(token) && token.Length <= 300)
         {
-            if (!int.TryParse(token, out venueId))
-            {
-                string plain = EncryptDecrypt.DecryptString(token);
-                int.TryParse(plain, out venueId);
-            }
+            try { int.TryParse(EncryptDecrypt.DecryptString(token), out venueId); }   // only the encrypted token is accepted
+            catch { venueId = 0; }
         }
 
         if (venueId <= 0)
         {
-            hdnVenueId.Value = "0";
-            lblVerifyMessage.Text = "Invalid or missing link. Please use the link provided by your Regional Centre.";
+            lblBlockMessage.Text = "Invalid or missing link. Please use the link provided by your Regional Centre.";
             pnlVerify.Visible = false;
             return;
         }
 
-        hdnVenueId.Value = venueId.ToString();
+        ViewState["VenueId"] = venueId;     // signed view state: the browser cannot swap the venue between postbacks
+        if (BlockIfFrozen(venueId)) return;
 
         // Every time the link is opened the person must verify again: forget any earlier session verification.
         Session.Remove("VerifiedVenueId");
@@ -128,10 +132,14 @@ public partial class ExamCentreConsent : System.Web.UI.Page
         bool repeat = IsRepeatVisit();
         litMobileTitle.Text = repeat ? "2. OTP verification (email and SMS)" : "2. Mobile (SMS) verification";
         litMobileHelp.Text = repeat
-            ? "Enter the captcha and click the button. The Exam Superintendent (ES) gets one OTP and the Regional Centre (RC) gets a different OTP; each person receives his own OTP on both email and SMS."
-            : "Enter the captcha and click the button. A separate OTP is sent by SMS to the Exam Superintendent (ES) and to the Regional Centre (RC).";
+            ? "Enter the captcha and click the button."
+            : "Enter the captcha and click the button.";
         litMobileEntryLabel.Text = repeat ? "Enter OTP" : "Enter SMS OTP";
         btnVerifyMobile.Text = repeat ? "Verify OTP" : "Verify SMS OTP";
+
+        // resend countdown (1:30) for the email block and the mobile / OTP block
+        SetupResendTimer(venueId, ChEmail, emailAwaitingOtp && !emailOk, lnkResendEmail);
+        SetupResendTimer(venueId, ChSms, smsAwaitingOtp && !mobileOk, lnkResendSms);
 
         // a fresh captcha picture on every page load (the handler stores the new answer in the session)
         long r = DateTime.Now.Ticks;
@@ -153,11 +161,14 @@ public partial class ExamCentreConsent : System.Web.UI.Page
         return o != null && (bool)o;
     }
 
-    // true = the page is opened on the developer machine (localhost): SMS / e-mail are not expected to be delivered there
-    private bool IsLocalTest()
+    // Frozen venue: the form is replaced by the freeze message (the label sits outside the hidden panel).
+    private bool BlockIfFrozen(int venueId)
     {
-        try { return Request.IsLocal; }
-        catch { return false; }
+        string msg;
+        if (!ConsentFreezeGuard.IsBlocked(venueId, out msg)) return false;
+        lblBlockMessage.Text = HttpUtility.HtmlEncode(msg);
+        pnlVerify.Visible = false;
+        return true;
     }
 
     private bool SessionFlag(string key)
@@ -168,8 +179,8 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
     private int CurrentVenueId()
     {
-        int v;
-        return int.TryParse(hdnVenueId.Value, out v) && v > 0 ? v : 0;
+        object o = ViewState["VenueId"];
+        return o is int && (int)o > 0 ? (int)o : 0;
     }
 
     // true = OTP sent, show the digit boxes;  false = show the captcha
@@ -182,13 +193,13 @@ public partial class ExamCentreConsent : System.Web.UI.Page
     private void Fail(Label lbl, string text)
     {
         lbl.CssClass = "msg-err";
-        lbl.Text = text;
+        lbl.Text = HttpUtility.HtmlEncode(text);
     }
 
     private void Ok(Label lbl, string text)
     {
         lbl.CssClass = "msg-ok";
-        lbl.Text = text;
+        lbl.Text = HttpUtility.HtmlEncode(text);
     }
 
     private static string MaskEmail(string mail)
@@ -228,7 +239,7 @@ public partial class ExamCentreConsent : System.Web.UI.Page
             {
                 if (!rdr.Read())
                 {
-                    lblVerifyMessage.Text = "Venue not found or inactive.";
+                    lblBlockMessage.Text = "Venue not found or inactive.";
                     pnlVerify.Visible = false;
                     return false;
                 }
@@ -241,8 +252,8 @@ public partial class ExamCentreConsent : System.Web.UI.Page
         }
 
         txtVerifyName.Text = esName;
-        txtVerifyEmail.Text = esMail;
-        txtVerifyMobile.Text = esPhone;
+        txtVerifyEmail.Text = MaskEmail(esMail);
+        txtVerifyMobile.Text = MaskMobile(esPhone);
 
         string rcName = "Regional Centre";
         string personName = "";
@@ -281,10 +292,10 @@ public partial class ExamCentreConsent : System.Web.UI.Page
             }
         }
 
-        lblCorrectionNote.Text =
+        lblCorrectionNote.Text = HttpUtility.HtmlEncode(
             "If any correction is required in the below details, please contact NIELIT " + rcName +
             (string.IsNullOrEmpty(personName) ? "" : " and person " + personName) +
-            (string.IsNullOrEmpty(personMobile) ? "" : " and mobile " + personMobile) + ".";
+            (string.IsNullOrEmpty(personMobile) ? "" : " and mobile " + personMobile) + ".");
 
         return true;
     }
@@ -367,6 +378,8 @@ public partial class ExamCentreConsent : System.Web.UI.Page
             return;
         }
 
+        if (BlockIfFrozen(venueId)) return;
+
         bool captchaOk = CaptchaOk(isEmail ? 1 : 2, txtCaptcha.Text);
         txtCaptcha.Text = "";
         if (!captchaOk)
@@ -383,6 +396,109 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
         GenerateAndSend(venueId, channel);
     }
+
+    #region Resend timer (1:30)
+
+    private static string FormatMmSs(int secs)
+    {
+        return (secs / 60) + ":" + (secs % 60).ToString("00");
+    }
+
+    // Seconds still left before a new OTP may be requested on this channel (0 = resend allowed).
+    // Measured from the newest log row, so it cannot be bypassed from the browser.
+    private int ResendSecondsLeft(int venueId, string channel)
+    {
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand(
+                @"SELECT DATEDIFF(SECOND, MAX(OTP_Generated_On), GETDATE())
+                  FROM Exam_Venue_OTP_Log
+                  WHERE Venue_ID = @v AND Channel = @c", conn))
+            {
+                cmd.Parameters.AddWithValue("@v", venueId);
+                cmd.Parameters.AddWithValue("@c", channel);
+                conn.Open();
+                object o = cmd.ExecuteScalar();
+                if (o == null || o == DBNull.Value) return 0;
+                return Math.Max(0, ResendWaitSeconds - Convert.ToInt32(o));
+            }
+        }
+        catch { return 0; }   // a read error must never lock a real user out
+    }
+
+    // Shows the countdown while waiting and reveals the Resend button when it reaches 0:00.
+    // The countdown <span> is created by the script in the browser, right before the Resend button.
+    private void SetupResendTimer(int venueId, string channel, bool awaiting, WebControl btnResend)
+    {
+        int secs = (awaiting && venueId > 0) ? ResendSecondsLeft(venueId, channel) : 0;
+
+        if (secs <= 0)
+        {
+            btnResend.Style["display"] = "inline-block";
+            return;
+        }
+
+        btnResend.Style["display"] = "none";
+
+        string timerId = "otpTimer" + channel;
+
+        string js =
+            "(function(){var s=" + secs + ";" +
+            "var b=document.getElementById('" + btnResend.ClientID + "');" +
+            "if(!b){return;}" +
+            "var t=document.getElementById('" + timerId + "');" +
+            "if(!t){t=document.createElement('span');t.id='" + timerId + "';t.className='otp-timer';b.parentNode.insertBefore(t,b);}" +
+            "t.style.display='inline-block';" +
+            "function f(n){var m=Math.floor(n/60),r=n%60;return m+':'+(r<10?'0':'')+r;}" +
+            "t.innerHTML='You can resend the OTP in <b>'+f(s)+'</b>';" +
+            "var i=setInterval(function(){s--;" +
+            "if(s<=0){clearInterval(i);t.style.display='none';b.style.display='inline-block';return;}" +
+            "t.innerHTML='You can resend the OTP in <b>'+f(s)+'</b>';},1000);})();";
+
+        ScriptManager sm = ScriptManager.GetCurrent(Page);
+        if (sm != null)
+            ScriptManager.RegisterStartupScript(this, GetType(), "resendTimer_" + channel, js, true);
+        else
+            ClientScript.RegisterStartupScript(GetType(), "resendTimer_" + channel, js, true);
+    }
+
+    // Resend click (email block or mobile / OTP block). The server re-checks the 1:30 wait.
+    private void ResendOtp(string channel)
+    {
+        bool isEmail = channel == ChEmail;
+        Label lbl = isEmail ? lblEmailMsg : lblMobileMsg;
+        lblVerifyMessage.Text = "";
+        lbl.Text = "";
+
+        int venueId = CurrentVenueId();
+        if (venueId <= 0)
+        {
+            lblVerifyMessage.Text = "Invalid or missing link. Please use the link provided by your Regional Centre.";
+            return;
+        }
+
+        if (BlockIfFrozen(venueId)) return;
+
+        int left = ResendSecondsLeft(venueId, channel);
+        if (left > 0)
+        {
+            SetAwaitingOtp(channel, true);
+            Fail(lbl, "Please wait " + FormatMmSs(left) + " before requesting a new OTP.");
+            return;
+        }
+
+        if (TooManySends(venueId, channel))
+        {
+            Fail(lbl, "Too many OTP requests. Please wait " + SendWindowMinutes + " minutes and try again.");
+            return;
+        }
+
+        if (isEmail) hdnEmailOtp.Value = ""; else hdnMobileOtp.Value = "";
+        GenerateAndSend(venueId, channel);   // inserts a new log row, so the 1:30 timer restarts automatically
+    }
+
+    #endregion
 
     private void GenerateAndSend(int venueId, string channel)
     {
@@ -416,8 +532,9 @@ public partial class ExamCentreConsent : System.Web.UI.Page
                 }
             }
         }
+        string siteUrl = (ConfigurationManager.AppSettings["ConsentBaseUrl"] ?? "").Trim().TrimEnd('/');
         if (consentLink != "" && !consentLink.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-            consentLink = Request.Url.GetLeftPart(UriPartial.Authority) + consentLink;
+            consentLink = siteUrl + consentLink;
 
         // ---- RC user (URM_USER_MASTER, USER_TYPE = 5, USER_REF_NO = Rc_ID) ----
         string rcName, rcMobile, rcMail;
@@ -533,25 +650,17 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
         if (to.Count == 0)
         {
-            if (IsLocalTest())
-            {
-                // localhost: nothing is delivered from a developer machine. The OTP is in the database, so open the
-                // OTP boxes anyway (the captcha was already checked) and tell the tester where to read it.
-                ViewState["Sent_" + channel] = true;
-                SetAwaitingOtp(channel, true);
-                Ok(lbl, "LOCAL TEST: the OTP could not be sent from localhost. It is saved in Exam_Venue_OTP_Log (Log_ID " + logId +
-                        "): read OTP_ES / OTP_RC there and type it below. Valid for " + OtpValidMinutes + " minutes.");
-            }
-            else
-            {
-                SetAwaitingOtp(channel, false);        // nothing was delivered: keep the captcha, let the person try again
-                Fail(lbl, "Could not send the OTP on " + (isEmail ? "email" : "SMS") + ". Please contact your Regional Centre.");
-            }
+            // Nothing could be delivered (SMTP / SMS gateway error, empty email or mobile ...): the OTP boxes are shown,
+            // the 1:30 timer runs from the log row, and "Get a new one" appears when it ends.
+            ViewState["Sent_" + channel] = true;
+            SetAwaitingOtp(channel, true);
+            Fail(lbl, "The OTP could not be delivered on " + (isEmail ? "email" : "SMS") +
+                      ". If you do not receive it, click \"Get a new one\" when it appears after the timer, or contact your Regional Centre.");
         }
         else
         {
             ViewState["Sent_" + channel] = true;
-            SetAwaitingOtp(channel, true);         // captcha disappears, OTP boxes appear
+            SetAwaitingOtp(channel, true);         // captcha disappears, OTP boxes + 1:30 timer appear
             string who = sharedOtp
                 ? " The ES and the RC each received their own OTP (same on email and SMS); enter your OTP below."
                 : " Each person receives a different OTP and must enter his own.";
@@ -761,8 +870,7 @@ public partial class ExamCentreConsent : System.Web.UI.Page
                 @"SELECT TOP 1 1
                   FROM Exam_Venue_OTP_Log l
                   INNER JOIN Exam_Venues v ON v.venue_id = l.Venue_ID
-                  WHERE l.Venue_ID = @v AND l.Email_Verified = 1 AND v.RC_IsActive = 1
-                    AND LOWER(LTRIM(RTRIM(ISNULL(l.ES_Email, '')))) = LOWER(LTRIM(RTRIM(ISNULL(v.es_mail, ''))))", conn))
+                                    WHERE l.Venue_ID = @v AND l.Email_Verified = 1 AND v.RC_IsActive = 1", conn))
             {
                 cmd.Parameters.AddWithValue("@v", venueId);
                 conn.Open();
@@ -822,7 +930,7 @@ public partial class ExamCentreConsent : System.Web.UI.Page
         }
         catch (Exception ex)
         {
-            _sendErr += " [Email to " + toEmail + ": " + ex.Message + "]";
+            _sendErr += " [Email to " + MaskEmail(toEmail) + ": " + ex.Message + "]";
             return false;
         }
     }
@@ -849,7 +957,7 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
             if (digits.Length != 10)
             {
-                _sendErr += " [SMS: invalid mobile number '" + mobile + "']";
+                _sendErr += " [SMS: invalid mobile number " + MaskMobile(mobile) + "]";
                 return false;
             }
 
@@ -859,7 +967,7 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
             if (sentMessageCount <= 0)
             {
-                _sendErr += " [SMS to " + digits + ": gateway sent 0 - text does not match the DLT template?]";
+                _sendErr += " [SMS to " + MaskMobile(digits) + ": gateway sent 0 - text does not match the DLT template?]";
                 return false;
             }
             return true;
@@ -885,16 +993,15 @@ public partial class ExamCentreConsent : System.Web.UI.Page
         VerifyChannel(ChSms, hdnMobileOtp, lblMobileMsg);
     }
 
+    // Resend buttons: they are visible only after the 1:30 countdown is over; the server checks the wait again.
     protected void lnkResendEmail_Click(object sender, EventArgs e)
     {
-        lblEmailMsg.Text = "";
-        SetAwaitingOtp(ChEmail, false);
+        ResendOtp(ChEmail);
     }
 
     protected void lnkResendSms_Click(object sender, EventArgs e)
     {
-        lblMobileMsg.Text = "";
-        SetAwaitingOtp(ChSms, false);
+        ResendOtp(ChSms);
     }
 
     private void VerifyChannel(string channel, HiddenField hdnOtp, Label lbl)
@@ -1082,6 +1189,8 @@ public partial class ExamCentreConsent : System.Web.UI.Page
     {
         if (!SessionFlag(EmailKey(venueId)) || !SessionFlag(MobileKey(venueId)))
             return;
+
+        if (BlockIfFrozen(venueId)) return;
 
         string centreCode = "";
         bool found = false;

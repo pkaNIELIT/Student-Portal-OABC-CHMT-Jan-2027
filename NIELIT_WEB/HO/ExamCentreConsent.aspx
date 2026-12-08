@@ -1,4 +1,4 @@
-﻿<%@ Page Language="C#" AutoEventWireup="true" CodeFile="ExamCentreConsent.aspx.cs" Inherits="ExamCentreConsent" %>
+<%@ Page Language="C#" AutoEventWireup="true" CodeFile="ExamCentreConsent.aspx.cs" Inherits="ExamCentreConsent" %>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head runat="server">
@@ -147,7 +147,6 @@
         .rbl label { margin-right: 16px !important; margin-left: 4px !important; font-weight: 400; }
         .rbl input[type="radio"] { margin-right: 4px; }
 
-        /* ===== OTP blocks ===== */
         .otp-block { border: 1px solid #d7dce1; border-radius: 8px; padding: 14px 18px; margin: 14px 0; background: #fff; }
         .otp-block h6 { color: #0b3d66; font-weight: 700; margin-bottom: 10px; }
         .verified-box { background: #e9f7ee; border: 1px solid #b7e1c6; border-left: 4px solid #1e7e34; color: #14532d;
@@ -157,13 +156,13 @@
         .captcha-input { max-width: 170px; letter-spacing: 0.1em; }
         .msg-ok { color: #1e7e34; font-weight: 600; display: block; margin-top: 8px; }
         .msg-err { color: #c0392b; font-weight: 600; display: block; margin-top: 8px; }
-        /* ===== OTP digit boxes ===== */
         .otp-boxes { display: flex; gap: 8px; flex-wrap: nowrap; }
         .otp-digit { width: 44px; height: 52px; text-align: center; font-size: 1.4rem; font-weight: 700;
                      border: 1px solid #b8c4cf; border-radius: 6px; padding: 0; background: #fff; color: #0b3d66; }
         .otp-digit:focus { outline: none; border-color: #0b3d66; box-shadow: 0 0 0 3px rgba(11,61,102,0.18); }
         .otp-err { color: #c0392b; font-weight: 600; display: none; margin-top: 6px; font-size: 0.9rem; }
         .link-resend { display: inline-block; margin-top: 10px; font-size: 0.9rem; }
+        .otp-timer { display: inline-block; margin-top: 10px; font-size: 0.9rem; color: #5a6672; }
 
         @media (max-width: 576px) {
             .consent-header, .consent-intro, .consent-body { padding-left: 18px; padding-right: 18px; }
@@ -171,7 +170,6 @@
             .otp-digit { width: 38px; height: 46px; }
         }
 
-        /* ===== loader ===== */
         .otp-loader { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15,30,46,0.55);
                       z-index: 9999; align-items: center; justify-content: center; }
         .otp-loader-box { background: #ffffff; padding: 26px 36px; border-radius: 8px; text-align: center;
@@ -203,20 +201,16 @@
         var l = document.getElementById('otpLoader');
         if (l) l.style.display = 'none';
     }
-    // run the validators of one group first, show the loader only if they pass
     function guardedLoader(group, msg) {
         if (typeof (Page_ClientValidate) === 'function' && !Page_ClientValidate(group))
             return false;
         return showOtpLoader(msg);
     }
-    // new captcha picture without reloading the page
     function refreshCaptcha(imgId, type) {
         var i = document.getElementById(imgId);
         if (i) i.src = 'Captcha.ashx?type=' + type + '&r=' + new Date().getTime();
         return false;
     }
-    // ---------- OTP digit boxes ----------
-    // <div class="otp-boxes" data-len="6" data-hidden="<id of hidden field>"> is filled with one box per digit.
     function initOtpBoxes() {
         var groups = document.querySelectorAll('.otp-boxes');
         for (var g = 0; g < groups.length; g++) buildOtpBoxes(groups[g]);
@@ -264,7 +258,6 @@
         });
         inputs[0].focus();
     }
-    // joins the boxes into the hidden field; shows the loader only when all digits are filled
     function collectOtp(boxId, msg) {
         var box = document.getElementById(boxId);
         if (!box) return false;
@@ -305,7 +298,7 @@
     </div>
 
     <div class="consent-body">
-        <asp:HiddenField ID="hdnVenueId" runat="server" Value="0" />
+        <asp:Label ID="lblBlockMessage" runat="server" CssClass="msg-err" />
         <asp:HiddenField ID="hdnEmailSent" runat="server" Value="0" />
         <asp:HiddenField ID="hdnSmsSent" runat="server" Value="0" />
 
@@ -332,7 +325,6 @@
 
                 <asp:Label ID="lblVerifyMessage" runat="server" CssClass="msg-err" />
 
-                <%-- ================= 1. EMAIL ================= --%>
                 <div class="otp-block">
                     <h6>1. Email verification</h6>
 
@@ -342,7 +334,6 @@
 
                     <asp:Panel ID="pnlEmailAction" runat="server">
 
-                        <%-- STEP 1: captcha -> Send OTP.  Hidden as soon as the OTP is sent; shown again after a wrong OTP. --%>
                         <asp:Panel ID="pnlEmailCaptcha" runat="server">
                             <div class="form-text mb-2">Enter the captcha and click the button. A separate OTP is emailed to the Exam Superintendent (ES) and to the Regional Centre (RC).</div>
                             <div class="captcha-row">
@@ -358,7 +349,6 @@
                                 OnClientClick="return guardedLoader('EmailSend', 'Sending OTP on email, please wait...');" />
                         </asp:Panel>
 
-                        <%-- STEP 2: OTP sent -> one box per digit --%>
                         <asp:Panel ID="pnlEmailEntry" runat="server" Visible="false">
                             <label class="form-label">Enter Email OTP <span class="required-mark">*</span></label>
                             <div id="otpEmailBoxes" class="otp-boxes" data-len="<%= OtpLength %>"
@@ -371,6 +361,7 @@
                                     OnClientClick="return collectOtp('otpEmailBoxes', 'Verifying OTP, please wait...');" />
                             </div>
                             <asp:LinkButton ID="lnkResendEmail" runat="server" CssClass="link-resend" CausesValidation="false"
+                                OnClientClick="return showOtpLoader('Sending a new OTP, please wait...');"
                                 OnClick="lnkResendEmail_Click">Did not get the OTP? Get a new one</asp:LinkButton>
                         </asp:Panel>
 
@@ -378,7 +369,6 @@
                     <asp:Label ID="lblEmailMsg" runat="server" />
                 </div>
 
-                <%-- ================= 2. MOBILE ================= --%>
                 <div class="otp-block">
                     <h6><asp:Literal ID="litMobileTitle" runat="server" Text="2. Mobile (SMS) verification" /></h6>
 
@@ -388,7 +378,6 @@
 
                     <asp:Panel ID="pnlMobileAction" runat="server">
 
-                        <%-- STEP 1: captcha -> Send OTP.  Hidden as soon as the OTP is sent; shown again after a wrong OTP. --%>
                         <asp:Panel ID="pnlMobileCaptcha" runat="server">
                             <div class="form-text mb-2"><asp:Literal ID="litMobileHelp" runat="server" /></div>
                             <div class="captcha-row">
@@ -404,7 +393,6 @@
                                 OnClientClick="return guardedLoader('SmsSend', 'Sending OTP by SMS, please wait...');" />
                         </asp:Panel>
 
-                        <%-- STEP 2: OTP sent -> one box per digit --%>
                         <asp:Panel ID="pnlMobileEntry" runat="server" Visible="false">
                             <label class="form-label"><asp:Literal ID="litMobileEntryLabel" runat="server" Text="Enter SMS OTP" /> <span class="required-mark">*</span></label>
                             <div id="otpMobileBoxes" class="otp-boxes" data-len="<%= OtpLength %>"
@@ -417,6 +405,7 @@
                                     OnClientClick="return collectOtp('otpMobileBoxes', 'Verifying OTP, please wait...');" />
                             </div>
                             <asp:LinkButton ID="lnkResendSms" runat="server" CssClass="link-resend" CausesValidation="false"
+                                OnClientClick="return showOtpLoader('Sending a new OTP, please wait...');"
                                 OnClick="lnkResendSms_Click">Did not get the OTP? Get a new one</asp:LinkButton>
                         </asp:Panel>
 
