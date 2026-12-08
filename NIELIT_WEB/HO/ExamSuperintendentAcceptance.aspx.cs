@@ -359,6 +359,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             if (kv.Value is CheckBox) c[kv.Key] = kv.Value.ClientID;
             else v[kv.Key] = kv.Value.ClientID;
         }
+        // ENG / HIN switch: English -> Hindi text for the page script (see App_Code/ExamAcceptanceHindi.cs)
+        ClientScript.RegisterClientScriptBlock(GetType(), "esHiMap", "var ES_HI=" + ExamAcceptanceHindi.ToJson() + ";", true);
+
         Dictionary<string, object> cfg = new Dictionary<string, object>();
         cfg["v"] = v; cfg["c"] = c; cfg["sec"] = AutoSaveSeconds;
         ClientScript.RegisterStartupScript(GetType(), "autosaveCfg",
@@ -404,6 +407,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             }
 
             hdnVenueId.Value = venueId.ToString();
+
+            // The form always opens in English (ENG). The ENG / HIN buttons change the cookie; it is kept on postbacks
+            // and read by ExamSuperintendentAcceptance_Pdf.aspx so the PDF comes out in the language chosen here.
+            ExamAcceptanceHindi.SetLang(Context, "en");
 
             // City/centre, Regional Center name, ES mobile and ES email come from the saved venue record.
             LoadVenuePrefillData(venueId);

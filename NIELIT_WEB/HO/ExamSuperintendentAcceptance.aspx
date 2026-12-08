@@ -166,6 +166,15 @@
         @media screen and (max-width: 420px) {
             .form-table .geo-grid { grid-template-columns: minmax(0, 1fr); }
         }
+        /* ---- ENG / HIN language bar ---- */
+        .lang-bar { text-align: right; margin: 6px 0 4px 0; }
+        .lang-bar .lang-label { font-size: 12px; color: #555; margin-right: 6px; }
+        .lang-bar .lang-btn { padding: 5px 16px; border: 1px solid #003366; background: #fff; color: #003366; font-weight: bold; cursor: pointer; margin-left: -1px; }
+        .lang-bar .lang-btn:first-of-type { border-radius: 3px 0 0 3px; margin-left: 0; }
+        .lang-bar .lang-btn:last-of-type { border-radius: 0 3px 3px 0; }
+        .lang-bar .lang-btn.active { background: #003366; color: #fff; }
+        body.es-hindi .form-table, body.es-hindi .cap-table, body.es-hindi .form-section-header, body.es-hindi h2, body.es-hindi h4,
+        body.es-hindi .btn-submit { font-family: "Nirmala UI", "Mangal", "Noto Sans Devanagari", "Kohinoor Devanagari", Arial, sans-serif; }
     </style>
     <script type="text/javascript">
         function mirrorCapacity(input) {
@@ -214,7 +223,6 @@
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
     Annexure 13 &mdash; Acceptance by Examination Superintendent (ES)
-    Annexure 13 &mdash; Acceptance by Examination Superintendent (ES)
     <br />
     <asp:Label ID="lblVersion" runat="server" Visible="false" Font-Size="11px" Font-Bold="false"></asp:Label>
 </asp:Content>
@@ -226,6 +234,14 @@
 </asp:Content>
 
 <asp:Content ID="Content5" ContentPlaceHolderID="cphContents" runat="Server">
+
+    <%-- ENG / HIN: ENG = the page exactly as it was; HIN = the whole form (labels, headings, notes, placeholders, drop-down texts,
+         error messages, buttons) is shown in Hindi. Nothing is posted to the server when the button is clicked; the choice is kept in the
+         cookie "esLang" so that it also survives the postbacks (state / district, "same as section 6", Submit errors) and is used by
+         ExamSuperintendentAcceptance_Pdf.aspx to print the PDF in the same language. --%>
+    <div class="lang-bar">
+        <span class="lang-label">Language / भाषा:</span><button type="button" id="btnLangEn" class="lang-btn active" onclick="esSetLang('en'); return false;">ENG</button><button type="button" id="btnLangHi" class="lang-btn" onclick="esSetLang('hi'); return false;">HIN</button>
+    </div>
 
     <%-- "Download Blank Form": completely empty PDF of this form (nothing prefilled). --%>
     <div style="text-align: right; margin: 6px 0 10px 0;">
@@ -1217,6 +1233,7 @@
                 if (!s) return;
                 s.textContent = t;
                 s.style.color = red ? 'red' : '';
+                if (window.esRefresh) window.esRefresh(s);      // HIN: translate the status text
             }
 
             function tick() {
@@ -1245,6 +1262,106 @@
                 last = collect();
                 setInterval(tick, ASF.sec * 1000);
             });
+        })();
+    </script>
+
+    <script type="text/javascript">
+        /* =====================================================================================================
+           ENG / HIN switch (client side only - no postback).
+           - ES_HI (English text -> Hindi text) comes from App_Code/ExamAcceptanceHindi.cs (written by the code-behind).
+           - Cookie "esLang" = en | hi. The code-behind sets it to "en" whenever the form is opened fresh; the buttons change it.
+           - Only the SHOWN text changes. Field names, values posted to the server and validators are untouched
+             (drop-down items keep their Value, only the visible text is translated).
+           ===================================================================================================== */
+        (function () {
+            var HI = (typeof ES_HI !== 'undefined') ? ES_HI : {};
+            var NUM = /^(\d+(?:[-.]\d+)*\.?)\s+([\s\S]+)$/;
+            var SKIP = /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/;
+
+            function norm(s) { return String(s).replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').replace(/^ | $/g, '').toUpperCase(); }
+            function has(k) { return Object.prototype.hasOwnProperty.call(HI, k); }
+
+            function trLabel(n) {                                   // "4.1 NAME OF ..." or "NAME OF ..."
+                if (has(n)) return HI[n];
+                var m = n.match(NUM);
+                return (m && has(m[2])) ? m[1] + ' ' + HI[m[2]] : null;
+            }
+
+            // English text -> Hindi text, or null when there is nothing to translate.
+            function tr(text) {
+                var n = norm(text);
+                if (!n) return null;
+                var r = trLabel(n);
+                if (r !== null) return r;
+                var raw = String(text).replace(/^\s+/, '');
+                if (raw.indexOf('Draft auto-saved at ') === 0) return 'ड्राफ्ट स्वतः सहेजा गया: ' + raw.substring(20);
+                var m = n.match(/^(.*) IS REQUIRED\.$/);            // server messages such as "6.9 Status of Venue is required."
+                if (m && (r = trLabel(m[1])) !== null) return r + ' आवश्यक है।';
+                m = n.match(/^(.*) CANNOT EXCEED (\d+) CHARACTERS\.$/);
+                if (m && (r = trLabel(m[1])) !== null) return r + ' ' + m[2] + ' अक्षरों से अधिक नहीं हो सकता।';
+                return null;
+            }
+
+            function inBar(el) { while (el) { if (el.className && String(el.className).indexOf('lang-bar') > -1) return true; el = el.parentNode; } return false; }
+
+            function setAttr(el, attr, hi) {                        // placeholder / button value, original kept in a data- attribute
+                var key = 'data-en-' + attr, cur = el.getAttribute(attr);
+                if (hi) {
+                    var en = el.hasAttribute(key) ? el.getAttribute(key) : cur;
+                    var t = en ? tr(en) : null;
+                    if (t !== null) { if (!el.hasAttribute(key)) el.setAttribute(key, cur); el.setAttribute(attr, t); }
+                } else if (el.hasAttribute(key)) { el.setAttribute(attr, el.getAttribute(key)); el.removeAttribute(key); }
+            }
+
+            function apply(root, hi) {
+                var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false), n, nodes = [], i;
+                while ((n = w.nextNode())) nodes.push(n);
+                for (i = 0; i < nodes.length; i++) {
+                    n = nodes[i];
+                    var p = n.parentNode;
+                    if (!p || SKIP.test(p.nodeName) || inBar(p)) continue;
+                    if (hi) {
+                        var src = (n.__en !== undefined) ? n.__en : n.nodeValue, t = tr(src);
+                        if (t !== null) {
+                            if (n.__en === undefined) n.__en = n.nodeValue;
+                            n.nodeValue = src.match(/^\s*/)[0] + t + src.match(/\s*$/)[0];
+                        }
+                    } else if (n.__en !== undefined) { n.nodeValue = n.__en; n.__en = undefined; }
+                }
+                var el, list = root.querySelectorAll ? root.querySelectorAll('[placeholder]') : [];
+                for (i = 0; i < list.length; i++) setAttr(list[i], 'placeholder', hi);
+                list = root.querySelectorAll ? root.querySelectorAll('input[type=submit], input[type=button]') : [];
+                for (i = 0; i < list.length; i++) setAttr(list[i], 'value', hi);
+                list = root.querySelectorAll ? root.querySelectorAll('option') : [];
+                for (i = 0; i < list.length; i++) {
+                    el = list[i];
+                    if (hi) {
+                        var e2 = (el.__en !== undefined) ? el.__en : el.text, t2 = tr(e2);
+                        if (t2 !== null) { if (el.__en === undefined) el.__en = el.text; el.text = t2; }
+                    } else if (el.__en !== undefined) { el.text = el.__en; el.__en = undefined; }
+                }
+            }
+
+            function getLang() { var m = document.cookie.match(/(?:^|;\s*)esLang=(hi|en)/); return m ? m[1] : 'en'; }
+            function putLang(l) { document.cookie = 'esLang=' + l + '; path=/' + (location.protocol === 'https:' ? '; Secure' : ''); }
+
+            function show(lang) {
+                var hi = lang === 'hi';
+                apply(document.body, hi);
+                document.body.className = document.body.className.replace(/\s*es-hindi/g, '') + (hi ? ' es-hindi' : '');
+                document.documentElement.setAttribute('lang', hi ? 'hi' : 'en');
+                var be = document.getElementById('btnLangEn'), bh = document.getElementById('btnLangHi');
+                if (be) be.className = 'lang-btn' + (hi ? '' : ' active');
+                if (bh) bh.className = 'lang-btn' + (hi ? ' active' : '');
+                var a = document.getElementById('lnkBlankForm');    // blank PDF in the chosen language
+                if (a) a.href = 'ExamSuperintendentAcceptance_Pdf.aspx?mode=blank' + (hi ? '&lang=hi' : '');
+            }
+
+            window.esSetLang = function (lang) { lang = (lang === 'hi') ? 'hi' : 'en'; putLang(lang); show(lang); };
+            window.esRefresh = function (el) { if (getLang() === 'hi' && el) apply(el, true); };
+
+            function init() { show(getLang()); }
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
         })();
     </script>
 

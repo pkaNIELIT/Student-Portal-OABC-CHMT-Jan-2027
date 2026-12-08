@@ -20,6 +20,10 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     // The whole form has to fit in 2 A4 pages.
     private const int MaxPages = 2;
 
+    // HINDI: true when the user chose HIN on ExamSuperintendentAcceptance.aspx (cookie "esLang" / ?lang=hi).
+    // The page layout, the sections and the numbers stay exactly the same; only the fixed texts are printed in Hindi.
+    private bool hindi = false;
+
     // ---- PDF spacing / font levels ----------------------------------------------------------------------
     // The PDF is built with level 0 (the normal look). If that needs MORE than 2 pages (for example a very long address),
     // it is built again with the next, slightly tighter level, until it fits in 2 pages.
@@ -79,6 +83,9 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         Response.AddHeader("X-Content-Type-Options", "nosniff");
         Response.Cache.SetCacheability(System.Web.HttpCacheability.NoCache);
         Response.Cache.SetNoStore();
+
+        // ENG / HIN (needs a Devanagari font on the server - see HindiFamily(); without one the PDF stays English)
+        hindi = ExamAcceptanceHindi.IsHindi(Request) && HindiFamily() != null;
 
         // BLANK FORM: ?mode=blank - completely empty form, no data and no acceptance id needed.
         if (string.Equals(Request.QueryString["mode"], "blank", StringComparison.OrdinalIgnoreCase))
@@ -272,19 +279,9 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             BaseColor noteBg = new BaseColor(255, 253, 231);
 
             // ===== TITLE =====
-            Paragraph pAnnexure = new Paragraph("ANNEXURE 13", fontAnnexure);
-            pAnnexure.Alignment = Element.ALIGN_RIGHT;
-            doc.Add(pAnnexure);
-
-            Paragraph pTitle = new Paragraph("PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES)", fontTitle);
-            pTitle.Alignment = Element.ALIGN_CENTER;
-            pTitle.SpacingBefore = 2;
-            doc.Add(pTitle);
-
-            Paragraph pSubtitle = new Paragraph("NIELIT O | A | B | C & CHMT - O LEVEL EXAMINATION", fontSubtitle);
-            pSubtitle.Alignment = Element.ALIGN_CENTER;
-            pSubtitle.SpacingAfter = 5;
-            doc.Add(pSubtitle);
+            AddLine(doc, "ANNEXURE 13", fontAnnexure, Element.ALIGN_RIGHT, 0f, 0f);
+            AddLine(doc, "PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES)", fontTitle, Element.ALIGN_CENTER, 2f, 0f);
+            AddLine(doc, "NIELIT O | A | B | C & CHMT - O LEVEL EXAMINATION", fontSubtitle, Element.ALIGN_CENTER, 0f, 5f);
 
             // ===== 1-2. CITY NAME & CENTRE CODE (2 separate fields on the form; stored together as "CITY - CODE") =====
             string cityName, centreCode;
@@ -338,9 +335,10 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             AddRow(doc, "6.7. ADDRESS LINE 2", V(row, "dispatch_address2"), fontLabel, fontValue, lightGray);
             AddRow(doc, "6.8. PERMANENT LAND MARK", V(row, "dispatch_landmark"), fontLabel, fontValue, lightGray);
             string statusText = V(row, "dispatch_venue_status");
+            string statusShown = Tx(statusText);
             if (statusText == "Others" && !string.IsNullOrEmpty(V(row, "dispatch_venue_status_others")))
-                statusText += " (" + V(row, "dispatch_venue_status_others") + ")";
-            AddRow(doc, "6.9. STATUS OF VENUE", statusText, fontLabel, fontValue, lightGray);
+                statusShown += " (" + V(row, "dispatch_venue_status_others") + ")";
+            AddRow(doc, "6.9. STATUS OF VENUE", statusShown, fontLabel, fontValue, lightGray);
             AddGeo(doc, "6.10.", V(row, "dispatch_city"), V(row, "dispatch_state"), V(row, "dispatch_district"), V(row, "dispatch_pincode"), fontLabel, fontValue, lightGray);
 
             // ===== 7. VENUE WHERE THE EXAMINATION WOULD BE HELD =====
@@ -392,10 +390,9 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             fontSmallBold.SetStyle(Font.BOLD);
 
             PdfPCell cellNote = new PdfPCell();
-            Paragraph nFull = new Paragraph();
-            nFull.Add(new Chunk("IN CASE WHERE THE EXAMINATION SUPERINTENDENT ", fontSmall));
-            nFull.Add(new Chunk("DOES NOT BELONG TO THE SAME ORGANIZATION / INSTITUTE, ", fontSmallBold));
-            nFull.Add(new Chunk(
+            const string note1 = "IN CASE WHERE THE EXAMINATION SUPERINTENDENT ";
+            const string note2 = "DOES NOT BELONG TO THE SAME ORGANIZATION / INSTITUTE, ";
+            const string note3 =
                 "WHERE EXAMINATION ARE TO BE CONDUCTED, THEN A PERMISSION LETTER OR A NO OBJECTION CERTIFICATE (NOC) " +
                 "MUST BE OBTAINED FROM THE COMPETENT AUTHORITY OF THE ORGANIZATION / INSTITUTE WHERE EXAMINATION " +
                 "WILL BE SCHEDULED. " +
@@ -403,9 +400,24 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
                 "SUPERINTENDENT WHOSE BANK DETAILS ARE TO BE MENTIONED AT POINT 12. " +
                 "HOWEVER PAYMENT IN RESPECT OF CENTRE CHARGES WILL BE SETTLED IN FAVOR OF EXAM. CENTRE ACCOUNT ONLY " +
                 "AND THEREFORE BANK DETAILS OF EXAM. CENTRE IS TO BE FURNISHED IN CLAIM FORM WHILE SUBMITTING THE " +
-                "FINAL CLAIM AFTER CONDUCT OF THE EXAMINATION.", fontSmall));
-            nFull.SetLeading(0f, L.NoteLead);
-            cellNote.AddElement(nFull);
+                "FINAL CLAIM AFTER CONDUCT OF THE EXAMINATION.";
+            iTextSharp.text.Image noteImg = hindi
+                ? HindiImg(Tx(note1) + " " + Tx(note2) + " " + Tx(note3), fontSmall, PageW - 12f)   // Hindi: one block (the bold part is not kept)
+                : null;
+            if (noteImg != null)
+            {
+                noteImg.Alignment = Element.ALIGN_LEFT;
+                cellNote.AddElement(noteImg);
+            }
+            else
+            {
+                Paragraph nFull = new Paragraph();
+                nFull.Add(new Chunk(note1, fontSmall));
+                nFull.Add(new Chunk(note2, fontSmallBold));
+                nFull.Add(new Chunk(note3, fontSmall));
+                nFull.SetLeading(0f, L.NoteLead);
+                cellNote.AddElement(nFull);
+            }
             cellNote.Padding = 6;
             cellNote.BackgroundColor = noteBg;
             tblNote.AddCell(cellNote);
@@ -415,7 +427,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             AddBlueHeader(doc, "12. PROVIDE COMPLETE DETAILS FOR ELECTRONIC TRANSFER OF FUND (CORE BANKING SYSTEM) ALONG WITH A COPY OF CANCELLED CHEQUE OR COPY OF PASSBOOK OF EXAMINATION SUPERINTENDENT (ES).", navy, fontSectionHeader);
             AddRow(doc, "12.1. NAME OF A/C HOLDER", V(row, "bank_ac_holder_name"), fontLabel, fontValue, lightGray);
             AddRow(doc, "12.2. PAN CARD NUMBER", V(row, "bank_pan_number"), fontLabel, fontValue, lightGray);
-            AddRow(doc, "12.3. ACCOUNT TYPE (SB/CURRENT)", V(row, "bank_account_type"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "12.3. ACCOUNT TYPE (SB/CURRENT)", Tx(V(row, "bank_account_type")), fontLabel, fontValue, lightGray);
             AddRow(doc, "12.4. ACCOUNT NUMBER", V(row, "bank_account_number"), fontLabel, fontValue, lightGray);
             AddRow(doc, "12.5. NAME OF THE BANK", V(row, "bank_name"), fontLabel, fontValue, lightGray);
             AddRow(doc, "12.6. BRANCH NAME", V(row, "bank_branch_name"), fontLabel, fontValue, lightGray);
@@ -455,7 +467,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
     private string Tag(string label, string value)
     {
-        return string.IsNullOrWhiteSpace(value) ? "" : label + ": " + value;
+        return string.IsNullOrWhiteSpace(value) ? "" : Tx(label) + ": " + value;
     }
 
     // joins the non-empty parts, one per line
@@ -473,10 +485,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         tbl.WidthPercentage = 100;
         tbl.SpacingBefore = L.HdrGap;
         tbl.KeepTogether = true;
-        PdfPCell cell = new PdfPCell(new Phrase(text, font));
-        cell.SetLeading(0f, L.Leading);
+        PdfPCell cell = TextCell(Tx(text), font, PageW, L.HdrPad, 0f, Element.ALIGN_LEFT);
         cell.BackgroundColor = bg;
-        cell.Padding = L.HdrPad;
         cell.Border = Rectangle.BOX;
         tbl.AddCell(cell);
         doc.Add(tbl);
@@ -489,16 +499,12 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         tbl.WidthPercentage = 100;
         tbl.SetWidths(new float[] { 38, 62 });     // 38% label column: long labels wrap less
 
-        PdfPCell cL = new PdfPCell(new Phrase(label, fontLabel));
-        cL.SetLeading(0f, L.Leading);
+        PdfPCell cL = TextCell(Tx(label), fontLabel, ColW(38), L.Pad, 0f, Element.ALIGN_LEFT);
         cL.BackgroundColor = gray;
-        cL.Padding = L.Pad;
         ApplyBlankHeight(cL, 0f);
         tbl.AddCell(cL);
 
-        PdfPCell cV = new PdfPCell(new Phrase(value ?? "", fontValue));
-        cV.SetLeading(0f, L.Leading);
-        cV.Padding = L.Pad;
+        PdfPCell cV = TextCell(value ?? "", fontValue, ColW(62), L.Pad, 0f, Element.ALIGN_LEFT);
         ApplyBlankHeight(cV, 0f);
         tbl.AddCell(cV);
 
@@ -509,28 +515,27 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
     private void AddGeo(Document doc, string number, string city, string state, string district, string pin,
         Font fontLabel, Font fontValue, BaseColor gray)
     {
+        float[] w = new float[] { 6, 6, 19, 7, 18, 9, 16, 8, 11 };
         PdfPTable tbl = new PdfPTable(9);
         tbl.WidthPercentage = 100;
-        tbl.SetWidths(new float[] { 6, 6, 19, 7, 18, 9, 16, 8, 11 });
+        tbl.SetWidths(w);
 
-        tbl.AddCell(Cell(number, fontLabel, true, gray));
-        tbl.AddCell(Cell("CITY", fontLabel, true, gray));
-        tbl.AddCell(Cell(city, fontValue, false, gray));
-        tbl.AddCell(Cell("STATE", fontLabel, true, gray));
-        tbl.AddCell(Cell(state, fontValue, false, gray));
-        tbl.AddCell(Cell("DISTRICT", fontLabel, true, gray));
-        tbl.AddCell(Cell(district, fontValue, false, gray));
-        tbl.AddCell(Cell("PINCODE", fontLabel, true, gray));
-        tbl.AddCell(Cell(pin, fontValue, false, gray));
+        tbl.AddCell(Cell(number, fontLabel, true, gray, w[0]));
+        tbl.AddCell(Cell("CITY", fontLabel, true, gray, w[1]));
+        tbl.AddCell(Cell(city, fontValue, false, gray, w[2]));
+        tbl.AddCell(Cell("STATE", fontLabel, true, gray, w[3]));
+        tbl.AddCell(Cell(state, fontValue, false, gray, w[4]));
+        tbl.AddCell(Cell("DISTRICT", fontLabel, true, gray, w[5]));
+        tbl.AddCell(Cell(district, fontValue, false, gray, w[6]));
+        tbl.AddCell(Cell("PINCODE", fontLabel, true, gray, w[7]));
+        tbl.AddCell(Cell(pin, fontValue, false, gray, w[8]));
 
         doc.Add(tbl);
     }
 
-    private PdfPCell Cell(string text, Font font, bool isLabel, BaseColor gray)
+    private PdfPCell Cell(string text, Font font, bool isLabel, BaseColor gray, float widthPercent)
     {
-        PdfPCell c = new PdfPCell(new Phrase(text ?? "", font));
-        c.SetLeading(0f, L.Leading);
-        c.Padding = L.Pad;
+        PdfPCell c = TextCell(isLabel ? Tx(text) : text, font, ColW(widthPercent), L.Pad, 0f, Element.ALIGN_LEFT);
         if (isLabel) c.BackgroundColor = gray;
         ApplyBlankHeight(c, 0f);
         return c;
@@ -551,12 +556,11 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         tbl.SetWidths(new float[] { 34, 33, 33 });
 
         string[] heads = { "MAXIMUM CAPACITY", "FN (CANDIDATES)", "AN (CANDIDATES)" };
-        foreach (string h in heads)
+        float[] headPct = { 34, 33, 33 };
+        for (int hx = 0; hx < heads.Length; hx++)
         {
-            PdfPCell ch = new PdfPCell(new Phrase(h, fontLabel));
-            ch.SetLeading(0f, L.Leading);
-            ch.BackgroundColor = bg; ch.Padding = L.Pad;
-            ch.HorizontalAlignment = Element.ALIGN_CENTER;
+            PdfPCell ch = TextCell(Tx(heads[hx]), fontLabel, ColW(headPct[hx]), L.Pad, 0f, Element.ALIGN_CENTER);
+            ch.BackgroundColor = bg;
             ApplyBlankHeight(ch, 0f);
             tbl.AddCell(ch);
         }
@@ -617,11 +621,9 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         cBox.CellEvent = new CheckBoxEvent(ticked);
         t.AddCell(cBox);
 
-        PdfPCell cText = new PdfPCell(new Phrase(text, font));
-        cText.SetLeading(0f, L.Leading);
+        // text column = 96% of the box (page width - 8 pt box padding)
+        PdfPCell cText = TextCell(Tx(text), font, (PageW - 8f) * 0.96f, 2f, 0f, Element.ALIGN_JUSTIFIED);
         cText.Border = Rectangle.NO_BORDER;
-        cText.Padding = 2f;
-        cText.HorizontalAlignment = Element.ALIGN_JUSTIFIED;
         t.AddCell(cText);
         return t;
     }
@@ -649,9 +651,19 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
         {
             Font fontTickBold = new Font(fontBody);
             fontTickBold.SetStyle(Font.BOLD);
-            Paragraph pTick = new Paragraph("PLEASE TICK BOTH UNDERTAKING POINTS MANUALLY.", fontTickBold);
-            pTick.SpacingBefore = 4f;
-            cell.AddElement(pTick);
+            iTextSharp.text.Image tickImg = hindi ? HindiImg(Tx("PLEASE TICK BOTH UNDERTAKING POINTS MANUALLY."), fontTickBold, PageW - 16f) : null;
+            if (tickImg != null)
+            {
+                tickImg.Alignment = Element.ALIGN_LEFT;
+                tickImg.SpacingBefore = 4f;
+                cell.AddElement(tickImg);
+            }
+            else
+            {
+                Paragraph pTick = new Paragraph("PLEASE TICK BOTH UNDERTAKING POINTS MANUALLY.", fontTickBold);
+                pTick.SpacingBefore = 4f;
+                cell.AddElement(pTick);
+            }
         }
 
         tbl.AddCell(cell);
@@ -671,9 +683,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
         for (int i = 0; i < labels.Length; i++)
         {
-            PdfPCell cL = new PdfPCell(new Phrase(labels[i], fontLabel));
+            PdfPCell cL = TextCell(Tx(labels[i]), fontLabel, ColW(25), L.Pad, heights[i], Element.ALIGN_LEFT);
             cL.BackgroundColor = gray;
-            cL.Padding = L.Pad;
             cL.MinimumHeight = heights[i];
             cL.VerticalAlignment = Element.ALIGN_MIDDLE;
             tblSign.AddCell(cL);
@@ -687,9 +698,146 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
         doc.Add(tblSign);
 
-        Paragraph pNote = new Paragraph("NOTE: It is Mandatory to fill each column of Acceptance Proforma.",
-            new Font(Font.FontFamily.HELVETICA, L.Font, Font.BOLD));
-        pNote.SpacingBefore = 3;
-        doc.Add(pNote);
+        AddLine(doc, "NOTE: It is Mandatory to fill each column of Acceptance Proforma.",
+            new Font(Font.FontFamily.HELVETICA, L.Font, Font.BOLD), Element.ALIGN_LEFT, 3f, 0f);
+    }
+
+    // =====================================================================================================
+    // HINDI (DEVANAGARI) TEXT
+    // iTextSharp 5 cannot join Devanagari letters (matras, conjuncts), so Hindi text is NOT written as normal PDF text.
+    // Each Hindi text is drawn by Windows (GDI+ + a Devanagari font, which does the joining correctly) into a transparent
+    // high-resolution picture (288 dpi) and that picture is placed in the cell. English text and numbers stay normal PDF text.
+    // The same also prints any Hindi that the user typed into a field (it would otherwise come out blank).
+    // Font: first the font named in web.config <appSettings><add key="PdfHindiFont" value="..."/>, else Nirmala UI, Mangal ...
+    // =====================================================================================================
+    private const float PageW = 535f;      // width of the A4 page inside the 30 pt left / right margins
+    private const float HiScale = 4f;      // picture pixels per PDF point
+
+    private static readonly object hiLock = new object();
+    private static System.Drawing.FontFamily hiFamily;
+    private static bool hiFamilyLooked;
+
+    private string Tx(string english) { return hindi ? ExamAcceptanceHindi.Tr(english) : english; }
+
+    private static float ColW(float percentOfPage) { return PageW * percentOfPage / 100f; }
+
+    private static bool HasDevanagari(string s)
+    {
+        foreach (char ch in s) if (ch >= '\u0900' && ch <= '\u097F') return true;
+        return false;
+    }
+
+    private static System.Drawing.FontFamily HindiFamily()
+    {
+        lock (hiLock)
+        {
+            if (hiFamilyLooked) return hiFamily;
+            hiFamilyLooked = true;
+            List<string> names = new List<string>();
+            string cfg = ConfigurationManager.AppSettings["PdfHindiFont"];
+            if (!string.IsNullOrEmpty(cfg)) names.Add(cfg);
+            names.AddRange(new string[] { "Nirmala UI", "Mangal", "Arial Unicode MS", "Kokila", "Utsaah", "Aparajita", "Noto Sans Devanagari" });
+            foreach (string n in names)
+                foreach (System.Drawing.FontFamily ff in System.Drawing.FontFamily.Families)
+                    if (string.Equals(ff.Name, n, StringComparison.OrdinalIgnoreCase)) { hiFamily = ff; return hiFamily; }
+            System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance_Pdf: no Devanagari font (Nirmala UI / Mangal) installed - Hindi PDF is not available.");
+            return null;
+        }
+    }
+
+    // Picture of the text (wrapped to widthPt), or null when the text has no Devanagari / no font / something failed.
+    private iTextSharp.text.Image HindiImg(string text, Font font, float widthPt)
+    {
+        if (string.IsNullOrEmpty(text) || !HasDevanagari(text)) return null;
+        System.Drawing.FontFamily fam = HindiFamily();
+        if (fam == null) return null;
+        try
+        {
+            float sizePt = (font.Size > 0 ? font.Size : 8f) + 0.6f;      // Devanagari looks smaller than Latin at the same size
+            System.Drawing.FontStyle style = font.IsBold() ? System.Drawing.FontStyle.Bold : System.Drawing.FontStyle.Regular;
+            if (!fam.IsStyleAvailable(style)) style = System.Drawing.FontStyle.Regular;
+            BaseColor bc = font.Color ?? BaseColor.BLACK;
+            int maxW = Math.Max(24, (int)Math.Floor(widthPt * HiScale));
+
+            using (System.Drawing.Font gf = new System.Drawing.Font(fam, sizePt * HiScale, style, System.Drawing.GraphicsUnit.Pixel))
+            using (System.Drawing.StringFormat sf = new System.Drawing.StringFormat())
+            using (System.Drawing.SolidBrush br = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(bc.R, bc.G, bc.B)))
+            {
+                System.Drawing.SizeF size;
+                using (System.Drawing.Bitmap probe = new System.Drawing.Bitmap(1, 1))
+                using (System.Drawing.Graphics g0 = System.Drawing.Graphics.FromImage(probe))
+                {
+                    g0.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+                    size = g0.MeasureString(text, gf, maxW, sf);
+                }
+                int w = Math.Min(maxW, (int)Math.Ceiling(size.Width) + 6);
+                int h = (int)Math.Ceiling(size.Height) + 2;
+
+                using (System.Drawing.Bitmap bmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(bmp))
+                {
+                    g.Clear(System.Drawing.Color.Transparent);
+                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+                    g.DrawString(text, gf, br, new System.Drawing.RectangleF(0f, 0f, maxW, h), sf);
+                    using (MemoryStream ms = new MemoryStream())
+                    {
+                        bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                        iTextSharp.text.Image img = iTextSharp.text.Image.GetInstance(ms.ToArray());
+                        img.ScaleAbsolute(w / HiScale, h / HiScale);
+                        return img;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ExamSuperintendentAcceptance_Pdf Hindi text: " + ex.Message);
+            return null;
+        }
+    }
+
+    // One table cell: normal PDF text, or (Hindi) the picture of the text. colWidth = width of the whole column in pt.
+    private PdfPCell TextCell(string text, Font font, float colWidth, float pad, float minH, int align)
+    {
+        text = text ?? "";
+        iTextSharp.text.Image img = HindiImg(text, font, colWidth - 2f * pad);
+        PdfPCell c;
+        if (img != null)
+        {
+            img.Alignment = (align == Element.ALIGN_JUSTIFIED) ? Element.ALIGN_LEFT : align;
+            c = new PdfPCell();
+            c.AddElement(img);
+            c.Padding = pad;
+            float want = Math.Max(minH, blankMode ? MinH : 0f);
+            if (want > 0f) c.PaddingTop = Math.Max(pad, (want - img.ScaledHeight) / 2f);   // centre it in the box (pictures ignore VerticalAlignment)
+        }
+        else
+        {
+            c = new PdfPCell(new Phrase(text, font));
+            c.SetLeading(0f, L.Leading);
+            c.Padding = pad;
+            c.HorizontalAlignment = align;
+        }
+        return c;
+    }
+
+    // One line of text outside a table (titles, the NOTE line).
+    private void AddLine(Document doc, string text, Font font, int align, float before, float after)
+    {
+        text = Tx(text);
+        iTextSharp.text.Image img = HindiImg(text, font, PageW);
+        if (img != null)
+        {
+            img.Alignment = align;
+            img.SpacingBefore = before;
+            img.SpacingAfter = after;
+            doc.Add(img);
+            return;
+        }
+        Paragraph p = new Paragraph(text, font);
+        p.Alignment = align;
+        p.SpacingBefore = before;
+        p.SpacingAfter = after;
+        doc.Add(p);
     }
 }
