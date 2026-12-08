@@ -165,10 +165,55 @@ public partial class ExamCentreConsent : System.Web.UI.Page
     private bool BlockIfFrozen(int venueId)
     {
         string msg;
-        if (!ConsentFreezeGuard.IsBlocked(venueId, out msg)) return false;
+        if (!TryGetFreezeBlockMessage(venueId, out msg)) return false;
         lblBlockMessage.Text = HttpUtility.HtmlEncode(msg);
         pnlVerify.Visible = false;
         return true;
+    }
+
+    private bool TryGetFreezeBlockMessage(int venueId, out string message)
+    {
+        message = "";
+
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            @"SELECT TOP 1 v.Exam_Month, v.Exam_Year, h.ID AS FreezeId, h.Edit_User_Name, h.Created_On
+              FROM Exam_Venues v
+              LEFT JOIN OABC_History h
+                     ON h.Action_Type = 'FREEZE_CONFIRM'
+                    AND h.Exam_Month = v.Exam_Month
+                    AND h.Exam_Year = v.Exam_Year
+              WHERE v.venue_id = @venue_id AND v.RC_IsActive = 1
+              ORDER BY h.ID DESC", conn))
+        {
+            cmd.Parameters.AddWithValue("@venue_id", venueId);
+            conn.Open();
+            using (SqlDataReader rdr = cmd.ExecuteReader())
+            {
+                if (!rdr.Read() || rdr["FreezeId"] == DBNull.Value)
+                    return false;
+
+                int examMonth = rdr["Exam_Month"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["Exam_Month"]);
+                int examYear = rdr["Exam_Year"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["Exam_Year"]);
+                string period = (examMonth >= 1 && examMonth <= 12 && examYear > 0)
+                    ? new DateTime(examYear, examMonth, 1).ToString("MMMM yyyy")
+                    : "the selected exam sitting";
+
+                message = "This consent form is closed because this exam sitting has been frozen by HO for " + period + ".";
+
+                string by = rdr["Edit_User_Name"] == DBNull.Value ? "" : rdr["Edit_User_Name"].ToString().Trim();
+                if (by.Length > 0)
+                    message += " Frozen by: " + by + ".";
+
+                if (rdr["Created_On"] != DBNull.Value)
+                {
+                    DateTime frozenOn = Convert.ToDateTime(rdr["Created_On"]);
+                    message += " On: " + frozenOn.ToString("dd-MMM-yyyy HH:mm") + ".";
+                }
+
+                return true;
+            }
+        }
     }
 
     private bool SessionFlag(string key)
