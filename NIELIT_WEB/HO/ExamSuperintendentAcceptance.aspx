@@ -166,15 +166,6 @@
         @media screen and (max-width: 420px) {
             .form-table .geo-grid { grid-template-columns: minmax(0, 1fr); }
         }
-        /* ---- ENG / HIN language bar ---- */
-        .lang-bar { text-align: right; margin: 6px 0 4px 0; }
-        .lang-bar .lang-label { font-size: 12px; color: #555; margin-right: 6px; }
-        .lang-bar .lang-btn { padding: 5px 16px; border: 1px solid #003366; background: #fff; color: #003366; font-weight: bold; cursor: pointer; margin-left: -1px; }
-        .lang-bar .lang-btn:first-of-type { border-radius: 3px 0 0 3px; margin-left: 0; }
-        .lang-bar .lang-btn:last-of-type { border-radius: 0 3px 3px 0; }
-        .lang-bar .lang-btn.active { background: #003366; color: #fff; }
-        body.es-hindi .form-table, body.es-hindi .cap-table, body.es-hindi .form-section-header, body.es-hindi h2, body.es-hindi h4,
-        body.es-hindi .btn-submit { font-family: "Nirmala UI", "Mangal", "Noto Sans Devanagari", "Kohinoor Devanagari", Arial, sans-serif; }
     </style>
     <script type="text/javascript">
         function mirrorCapacity(input) {
@@ -222,7 +213,7 @@
     </script>
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
-    Annexure 13 &mdash; Acceptance by Examination Superintendent (ES)
+    Annexure 13 &mdash; Acceptance by Examination Superintendent (ES) / अनुलग्नक 13 &mdash; परीक्षा अधीक्षक (ES) द्वारा स्वीकृति
     <br />
     <asp:Label ID="lblVersion" runat="server" Visible="false" Font-Size="11px" Font-Bold="false"></asp:Label>
 </asp:Content>
@@ -235,21 +226,14 @@
 
 <asp:Content ID="Content5" ContentPlaceHolderID="cphContents" runat="Server">
 
-    <%-- ENG / HIN: ENG = the page exactly as it was; HIN = the whole form (labels, headings, notes, placeholders, drop-down texts,
-         error messages, buttons) is shown in Hindi. Nothing is posted to the server when the button is clicked; the choice is kept in the
-         cookie "esLang" so that it also survives the postbacks (state / district, "same as section 6", Submit errors) and is used by
-         ExamSuperintendentAcceptance_Pdf.aspx to print the PDF in the same language. --%>
-    <div class="lang-bar">
-        <span class="lang-label">Language / भाषा:</span><button type="button" id="btnLangEn" class="lang-btn active" onclick="esSetLang('en'); return false;">ENG</button><button type="button" id="btnLangHi" class="lang-btn" onclick="esSetLang('hi'); return false;">HIN</button>
-    </div>
-
-    <%-- "Download Blank Form": completely empty PDF of this form (nothing prefilled). --%>
+    <%-- "Download Blank Form": opens the blank form (same layout as the filled PDF) in a new tab. It is made by
+         ExamSuperintendentAcceptance_Pdf.aspx?mode=blank; City Name, Centre Code and NIELIT Regional Centre come prefilled. --%>
     <div style="text-align: right; margin: 6px 0 10px 0;">
-        <a id="lnkBlankForm" href='ExamSuperintendentAcceptance_Pdf.aspx?mode=blank'
-            style="display: inline-block; padding: 7px 16px; background-color: #003366; color: #fff; font-weight: bold; text-decoration: none; border-radius: 3px;">&#11015; Download Blank Form</a>
+        <a id="lnkBlankForm" href="ExamSuperintendentAcceptance_Pdf.aspx?mode=blank" target="_blank"
+            style="display: inline-block; padding: 7px 16px; background-color: #003366; color: #fff; font-weight: bold; text-decoration: none; border-radius: 3px;">&#11015; Download Blank Form / खाली प्रपत्र डाउनलोड करें</a>
     </div>
-    <h2 style="text-align: center;">ANNEXURE 13 &ndash; PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES)</h2>
-    <h4 style="text-align: center;">NIELIT O | A | B | C &amp; CHMT - O LEVEL EXAMINATION</h4>
+    <h2 style="text-align: center;">ANNEXURE 13 &ndash; PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES) / अनुलग्नक 13 &ndash; परीक्षा अधीक्षक (ES) द्वारा स्वीकृति का प्रपत्र</h2>
+    <h4 style="text-align: center;">NIELIT O | A | B | C &amp; CHMT - O LEVEL EXAMINATION / नाइलिट ओ | ए | बी | सी और सीएचएमटी - ओ लेवल परीक्षा</h4>
     <%-- Signed consent form: hidden until "Submit and Generate PDF" was clicked once; then Upload, or Replace + Download --%>
     <uc:ConsentUploadPanel ID="ucConsentUpload" runat="server" />
 
@@ -258,287 +242,287 @@
     <asp:Label ID="lblMessage" runat="server" Font-Bold="true"></asp:Label>
 
     <%-- NOTE POINT 1: Every field of this form is MANDATORY, except SIGNATURE, NAME, PLACE and DATE of section 14. --%>
-    <div class="form-section-header">1-2. CITY NAME &amp; CENTRE CODE</div>
+    <div class="form-section-header">1-2. CITY NAME &amp; CENTRE CODE / शहर का नाम और केंद्र कोड</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">1. CITY NAME <span class="required">*</span></td>
+            <td class="field-label">1. CITY NAME / शहर का नाम <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtCityName" runat="server" MaxLength="100" ReadOnly="true" CssClass="field-icon icon-city"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCityName" runat="server" ControlToValidate="txtCityName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvCityName" runat="server" ControlToValidate="txtCityName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">2. CENTRE CODE <span class="required">*</span></td>
+            <td class="field-label">2. CENTRE CODE / केंद्र कोड <span class="required">*</span></td>
             <td>
                 <%-- Centre code is 5 characters (Exam_Center.Code). --%>
                 <asp:TextBox ID="txtCentreCode" runat="server" MaxLength="5" ReadOnly="true" CssClass="field-icon icon-id-number"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCentreCode" runat="server" ControlToValidate="txtCentreCode" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvCentreCode" runat="server" ControlToValidate="txtCentreCode" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">3. NAME OF NIELIT REGIONAL CENTRE</div>
+    <div class="form-section-header">3. NAME OF NIELIT REGIONAL CENTRE / नाइलिट क्षेत्रीय केंद्र का नाम</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">3.1. NAME OF NIELIT REGIONAL CENTRE <span class="required">*</span></td>
+            <td class="field-label">3.1. NAME OF NIELIT REGIONAL CENTRE / नाइलिट क्षेत्रीय केंद्र का नाम <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtNielitRcNameComm" runat="server" MaxLength="250"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvNielitRcNameComm" runat="server" ControlToValidate="txtNielitRcNameComm" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvNielitRcNameComm" runat="server" ControlToValidate="txtNielitRcNameComm" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">4. EXAMINATION SUPERINTENDENT (ES) DETAILS</div>
+    <div class="form-section-header">4. EXAMINATION SUPERINTENDENT (ES) DETAILS / परीक्षा अधीक्षक (ES) का विवरण</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">4.1. NAME OF EXAMINATION SUPERINTENDENT (ES) <span class="required">*</span></td>
+            <td class="field-label">4.1. NAME OF EXAMINATION SUPERINTENDENT (ES) / परीक्षा अधीक्षक (ES) का नाम <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtEsName" runat="server" MaxLength="100" placeholder="Name of Examination Superintendent (ES)"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvEsName" runat="server" ControlToValidate="txtEsName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtEsName" runat="server" MaxLength="100" placeholder="Name of Examination Superintendent (ES) / परीक्षा अधीक्षक (ES) का नाम"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvEsName" runat="server" ControlToValidate="txtEsName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">4.2. DESIGNATION OF ES <span class="required">*</span></td>
+            <td class="field-label">4.2. DESIGNATION OF ES / ES का पदनाम <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtEsDesignation" runat="server" MaxLength="50"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvEsDesignation" runat="server" ControlToValidate="txtEsDesignation" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvEsDesignation" runat="server" ControlToValidate="txtEsDesignation" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">4.3. NAME AND NUMBER OF ES IDENTITY CARD <span class="required">*</span></td>
+            <td class="field-label">4.3. NAME AND NUMBER OF ES IDENTITY CARD / ES के पहचान पत्र का नाम और संख्या <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtEsIdCardName" runat="server" MaxLength="50" placeholder="Type of ID Card like Aadhaar, PAN, etc." CssClass="field-icon icon-id-card"></asp:TextBox>
-                <asp:TextBox ID="txtEsIdCardNumber" runat="server" MaxLength="30" placeholder="ID Card Number" CssClass="address-line field-icon icon-id-number" onkeyup="keepAlphaNumeric(this, 30);" onchange="keepAlphaNumeric(this, 30);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvEsIdCardName" runat="server" ControlToValidate="txtEsIdCardName" ErrorMessage="ID CARD NAME IS REQUIRED" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RequiredFieldValidator ID="rfvEsIdCardNumber" runat="server" ControlToValidate="txtEsIdCardNumber" ErrorMessage="ID CARD NUMBER IS REQUIRED" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtEsIdCardName" runat="server" MaxLength="50" placeholder="Type of ID Card like Aadhaar, PAN, etc. / पहचान पत्र का प्रकार जैसे आधार, पैन आदि" CssClass="field-icon icon-id-card"></asp:TextBox>
+                <asp:TextBox ID="txtEsIdCardNumber" runat="server" MaxLength="30" placeholder="ID Card Number / पहचान पत्र संख्या" CssClass="address-line field-icon icon-id-number" onkeyup="keepAlphaNumeric(this, 30);" onchange="keepAlphaNumeric(this, 30);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvEsIdCardName" runat="server" ControlToValidate="txtEsIdCardName" ErrorMessage="ID CARD NAME IS REQUIRED / पहचान पत्र का नाम आवश्यक है" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvEsIdCardNumber" runat="server" ControlToValidate="txtEsIdCardNumber" ErrorMessage="ID CARD NUMBER IS REQUIRED / पहचान पत्र संख्या आवश्यक है" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">4.4. MOBILE OF ES <span class="required">*</span></td>
-            <td>
-                <%-- Prefilled (read-only) from the saved venue record. --%>
-                <asp:TextBox ID="txtTelMobile" runat="server" MaxLength="10" ReadOnly="true" placeholder="10-digit Mobile Number" CssClass="field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelMobile" runat="server" ControlToValidate="txtTelMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTelMobile" runat="server" ControlToValidate="txtTelMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">4.5. ALTERNATE MOBILE OF ES <span class="required">*</span></td>
-            <td>
-                <asp:TextBox ID="txtTelAltMobile" runat="server" MaxLength="10" placeholder="10-digit Alternate Mobile" CssClass="field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelAltMobile" runat="server" ControlToValidate="txtTelAltMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTelAltMobile" runat="server" ControlToValidate="txtTelAltMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtTelAltMobileConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelAltMobileConfirm" runat="server" ControlToValidate="txtTelAltMobileConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpTelAltMobileConfirm" runat="server" ControlToValidate="txtTelAltMobileConfirm" ControlToCompare="txtTelAltMobile" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">4.6. WHATSAPP NUMBER OF ES <span class="required">*</span></td>
-            <td>
-                <asp:TextBox ID="txtTelWhatsapp" runat="server" MaxLength="10" placeholder="10-digit WhatsApp Number" CssClass="field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelWhatsapp" runat="server" ControlToValidate="txtTelWhatsapp" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTelWhatsapp" runat="server" ControlToValidate="txtTelWhatsapp" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtTelWhatsappConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelWhatsappConfirm" runat="server" ControlToValidate="txtTelWhatsappConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpTelWhatsappConfirm" runat="server" ControlToValidate="txtTelWhatsappConfirm" ControlToCompare="txtTelWhatsapp" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
-            </td>
-        </tr>
-        <tr>
-            <td class="field-label">4.7. EMAIL OF ES <span class="required">*</span></td>
+            <td class="field-label">4.4. MOBILE OF ES / ES का मोबाइल नंबर <span class="required">*</span></td>
             <td>
                 <%-- Prefilled (read-only) from the saved venue record. --%>
-                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" ReadOnly="true" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelEmail" runat="server" ControlToValidate="txtTelEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTelEmail" runat="server" ControlToValidate="txtTelEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtTelMobile" runat="server" MaxLength="10" ReadOnly="true" placeholder="10-digit Mobile Number / 10 अंकों का मोबाइल नंबर" CssClass="field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelMobile" runat="server" ControlToValidate="txtTelMobile" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revTelMobile" runat="server" ControlToValidate="txtTelMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile / मान्य 10 अंकों का मोबाइल नंबर दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">4.8. ALTERNATE EMAIL OF ES <span class="required">*</span></td>
+            <td class="field-label">4.5. ALTERNATE MOBILE OF ES / ES का वैकल्पिक मोबाइल नंबर <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Alternate Email Address" CssClass="field-icon icon-email"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:CustomValidator ID="cvTelAltEmailDiff" runat="server" ControlToValidate="txtTelAltEmail" ErrorMessage="Alternate Email must be different from Email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit" ClientValidationFunction="validateAltEmailDiff" OnServerValidate="cvTelAltEmailDiff_ServerValidate"></asp:CustomValidator>
-                <asp:TextBox ID="txtTelAltEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTelAltEmailConfirm" runat="server" ControlToValidate="txtTelAltEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpTelAltEmailConfirm" runat="server" ControlToValidate="txtTelAltEmailConfirm" ControlToCompare="txtTelAltEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtTelAltMobile" runat="server" MaxLength="10" placeholder="10-digit Alternate Mobile / 10 अंकों का वैकल्पिक मोबाइल" CssClass="field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelAltMobile" runat="server" ControlToValidate="txtTelAltMobile" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revTelAltMobile" runat="server" ControlToValidate="txtTelAltMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile / मान्य 10 अंकों का मोबाइल नंबर दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtTelAltMobileConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm / पुष्टि हेतु नंबर पुनः दर्ज करें" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelAltMobileConfirm" runat="server" ControlToValidate="txtTelAltMobileConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpTelAltMobileConfirm" runat="server" ControlToValidate="txtTelAltMobileConfirm" ControlToCompare="txtTelAltMobile" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+            </td>
+        </tr>
+        <tr>
+            <td class="field-label">4.6. WHATSAPP NUMBER OF ES / ES का व्हाट्सऐप नंबर <span class="required">*</span></td>
+            <td>
+                <asp:TextBox ID="txtTelWhatsapp" runat="server" MaxLength="10" placeholder="10-digit WhatsApp Number / 10 अंकों का व्हाट्सऐप नंबर" CssClass="field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelWhatsapp" runat="server" ControlToValidate="txtTelWhatsapp" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revTelWhatsapp" runat="server" ControlToValidate="txtTelWhatsapp" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile / मान्य 10 अंकों का मोबाइल नंबर दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtTelWhatsappConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm / पुष्टि हेतु नंबर पुनः दर्ज करें" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelWhatsappConfirm" runat="server" ControlToValidate="txtTelWhatsappConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpTelWhatsappConfirm" runat="server" ControlToValidate="txtTelWhatsappConfirm" ControlToCompare="txtTelWhatsapp" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+            </td>
+        </tr>
+        <tr>
+            <td class="field-label">4.7. EMAIL OF ES / ES का ईमेल <span class="required">*</span></td>
+            <td>
+                <%-- Prefilled (read-only) from the saved venue record. --%>
+                <asp:TextBox ID="txtTelEmail" runat="server" MaxLength="150" ReadOnly="true" placeholder="Email Address / ईमेल पता" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelEmail" runat="server" ControlToValidate="txtTelEmail" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revTelEmail" runat="server" ControlToValidate="txtTelEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email / मान्य ईमेल दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+            </td>
+        </tr>
+        <tr>
+            <td class="field-label">4.8. ALTERNATE EMAIL OF ES / ES का वैकल्पिक ईमेल <span class="required">*</span></td>
+            <td>
+                <asp:TextBox ID="txtTelAltEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Alternate Email Address / वैकल्पिक ईमेल पता" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revTelAltEmail" runat="server" ControlToValidate="txtTelAltEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email / मान्य ईमेल दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:CustomValidator ID="cvTelAltEmailDiff" runat="server" ControlToValidate="txtTelAltEmail" ErrorMessage="Alternate Email must be different from Email / वैकल्पिक ईमेल, ईमेल से भिन्न होना चाहिए" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit" ClientValidationFunction="validateAltEmailDiff" OnServerValidate="cvTelAltEmailDiff_ServerValidate"></asp:CustomValidator>
+                <asp:TextBox ID="txtTelAltEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm / पुष्टि हेतु ईमेल पुनः दर्ज करें" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTelAltEmailConfirm" runat="server" ControlToValidate="txtTelAltEmailConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpTelAltEmailConfirm" runat="server" ControlToValidate="txtTelAltEmailConfirm" ControlToCompare="txtTelAltEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">5. NAME OF THE ASSISTANT EXAMINATION SUPERINTENDENT (AES) WHO WILL BE LOOKING AFTER EXAMINATION IN THE ABSENCE OF THE EXAMINATION SUPERINTENDENT.</div>
+    <div class="form-section-header">5. NAME OF THE ASSISTANT EXAMINATION SUPERINTENDENT (AES) WHO WILL BE LOOKING AFTER EXAMINATION IN THE ABSENCE OF THE EXAMINATION SUPERINTENDENT. / सहायक परीक्षा अधीक्षक (AES) का नाम, जो परीक्षा अधीक्षक की अनुपस्थिति में परीक्षा का कार्य देखेंगे।</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">5.1. NAME OF AES <span class="required">*</span></td>
+            <td class="field-label">5.1. NAME OF AES / AES का नाम <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtAesName" runat="server" MaxLength="150"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesName" runat="server" ControlToValidate="txtAesName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvAesName" runat="server" ControlToValidate="txtAesName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">5.2. DESIGNATION OF AES <span class="required">*</span></td>
+            <td class="field-label">5.2. DESIGNATION OF AES / AES का पदनाम <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtAesDesignation" runat="server" MaxLength="150"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesDesignation" runat="server" ControlToValidate="txtAesDesignation" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvAesDesignation" runat="server" ControlToValidate="txtAesDesignation" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">5.3. ID CARD NAME AND ID CARD NUMBER OF AES <span class="required">*</span></td>
+            <td class="field-label">5.3. ID CARD NAME AND ID CARD NUMBER OF AES / AES के पहचान पत्र का नाम और संख्या <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtAesIdCardName" runat="server" MaxLength="50" placeholder="Type of ID Card like Aadhaar, PAN, etc." CssClass="field-icon icon-id-card"></asp:TextBox>
-                <asp:TextBox ID="txtAesIdCardNumber" runat="server" MaxLength="30" placeholder="ID Card Number" CssClass="address-line field-icon icon-id-number" onkeyup="keepAlphaNumeric(this, 30);" onchange="keepAlphaNumeric(this, 30);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesIdCardName" runat="server" ControlToValidate="txtAesIdCardName" ErrorMessage="ID CARD NAME IS REQUIRED" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RequiredFieldValidator ID="rfvAesIdCardNumber" runat="server" ControlToValidate="txtAesIdCardNumber" ErrorMessage="ID CARD NUMBER IS REQUIRED" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtAesIdCardName" runat="server" MaxLength="50" placeholder="Type of ID Card like Aadhaar, PAN, etc. / पहचान पत्र का प्रकार जैसे आधार, पैन आदि" CssClass="field-icon icon-id-card"></asp:TextBox>
+                <asp:TextBox ID="txtAesIdCardNumber" runat="server" MaxLength="30" placeholder="ID Card Number / पहचान पत्र संख्या" CssClass="address-line field-icon icon-id-number" onkeyup="keepAlphaNumeric(this, 30);" onchange="keepAlphaNumeric(this, 30);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesIdCardName" runat="server" ControlToValidate="txtAesIdCardName" ErrorMessage="ID CARD NAME IS REQUIRED / पहचान पत्र का नाम आवश्यक है" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvAesIdCardNumber" runat="server" ControlToValidate="txtAesIdCardNumber" ErrorMessage="ID CARD NUMBER IS REQUIRED / पहचान पत्र संख्या आवश्यक है" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">5.4. MOBILE OF AES <span class="required">*</span></td>
+            <td class="field-label">5.4. MOBILE OF AES / AES का मोबाइल नंबर <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtAesMobile" runat="server" MaxLength="10" placeholder="10-digit Mobile Number" CssClass="field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesMobile" runat="server" ControlToValidate="txtAesMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revAesMobile" runat="server" ControlToValidate="txtAesMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtAesMobileConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesMobileConfirm" runat="server" ControlToValidate="txtAesMobileConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpAesMobileConfirm" runat="server" ControlToValidate="txtAesMobileConfirm" ControlToCompare="txtAesMobile" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtAesMobile" runat="server" MaxLength="10" placeholder="10-digit Mobile Number / 10 अंकों का मोबाइल नंबर" CssClass="field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesMobile" runat="server" ControlToValidate="txtAesMobile" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revAesMobile" runat="server" ControlToValidate="txtAesMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile / मान्य 10 अंकों का मोबाइल नंबर दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtAesMobileConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm / पुष्टि हेतु नंबर पुनः दर्ज करें" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesMobileConfirm" runat="server" ControlToValidate="txtAesMobileConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpAesMobileConfirm" runat="server" ControlToValidate="txtAesMobileConfirm" ControlToCompare="txtAesMobile" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">5.5. ALTERNATE MOBILE OF AES <span class="required">*</span></td>
+            <td class="field-label">5.5. ALTERNATE MOBILE OF AES / AES का वैकल्पिक मोबाइल नंबर <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtAesAltMobile" runat="server" MaxLength="10" placeholder="10-digit Alternate Mobile" CssClass="field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesAltMobile" runat="server" ControlToValidate="txtAesAltMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revAesAltMobile" runat="server" ControlToValidate="txtAesAltMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtAesAltMobileConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesAltMobileConfirm" runat="server" ControlToValidate="txtAesAltMobileConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpAesAltMobileConfirm" runat="server" ControlToValidate="txtAesAltMobileConfirm" ControlToCompare="txtAesAltMobile" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtAesAltMobile" runat="server" MaxLength="10" placeholder="10-digit Alternate Mobile / 10 अंकों का वैकल्पिक मोबाइल" CssClass="field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesAltMobile" runat="server" ControlToValidate="txtAesAltMobile" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revAesAltMobile" runat="server" ControlToValidate="txtAesAltMobile" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile / मान्य 10 अंकों का मोबाइल नंबर दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtAesAltMobileConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm / पुष्टि हेतु नंबर पुनः दर्ज करें" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesAltMobileConfirm" runat="server" ControlToValidate="txtAesAltMobileConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpAesAltMobileConfirm" runat="server" ControlToValidate="txtAesAltMobileConfirm" ControlToCompare="txtAesAltMobile" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">5.6. WHATSAPP NUMBER OF AES <span class="required">*</span></td>
+            <td class="field-label">5.6. WHATSAPP NUMBER OF AES / AES का व्हाट्सऐप नंबर <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtAesWhatsapp" runat="server" MaxLength="10" placeholder="10-digit WhatsApp Number" CssClass="field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesWhatsapp" runat="server" ControlToValidate="txtAesWhatsapp" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revAesWhatsapp" runat="server" ControlToValidate="txtAesWhatsapp" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtAesWhatsappConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesWhatsappConfirm" runat="server" ControlToValidate="txtAesWhatsappConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpAesWhatsappConfirm" runat="server" ControlToValidate="txtAesWhatsappConfirm" ControlToCompare="txtAesWhatsapp" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtAesWhatsapp" runat="server" MaxLength="10" placeholder="10-digit WhatsApp Number / 10 अंकों का व्हाट्सऐप नंबर" CssClass="field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesWhatsapp" runat="server" ControlToValidate="txtAesWhatsapp" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revAesWhatsapp" runat="server" ControlToValidate="txtAesWhatsapp" ValidationExpression="^\d{10}$" ErrorMessage="Enter valid 10-digit mobile / मान्य 10 अंकों का मोबाइल नंबर दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtAesWhatsappConfirm" runat="server" MaxLength="10" placeholder="Re-enter number to confirm / पुष्टि हेतु नंबर पुनः दर्ज करें" CssClass="address-line field-icon icon-phone" onkeyup="keepDigitsOnly(this, 10);" onchange="keepDigitsOnly(this, 10);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesWhatsappConfirm" runat="server" ControlToValidate="txtAesWhatsappConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpAesWhatsappConfirm" runat="server" ControlToValidate="txtAesWhatsappConfirm" ControlToCompare="txtAesWhatsapp" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">5.7. EMAIL OF AES <span class="required">*</span></td>
+            <td class="field-label">5.7. EMAIL OF AES / AES का ईमेल <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesEmail" runat="server" ControlToValidate="txtAesEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revAesEmail" runat="server" ControlToValidate="txtAesEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtAesEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesEmailConfirm" runat="server" ControlToValidate="txtAesEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpAesEmailConfirm" runat="server" ControlToValidate="txtAesEmailConfirm" ControlToCompare="txtAesEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtAesEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address / ईमेल पता" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesEmail" runat="server" ControlToValidate="txtAesEmail" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revAesEmail" runat="server" ControlToValidate="txtAesEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email / मान्य ईमेल दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtAesEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm / पुष्टि हेतु ईमेल पुनः दर्ज करें" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesEmailConfirm" runat="server" ControlToValidate="txtAesEmailConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpAesEmailConfirm" runat="server" ControlToValidate="txtAesEmailConfirm" ControlToCompare="txtAesEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">5.8. ALTERNATE EMAIL OF AES <span class="required">*</span></td>
+            <td class="field-label">5.8. ALTERNATE EMAIL OF AES / AES का वैकल्पिक ईमेल <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtAesAltEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Alternate Email Address" CssClass="field-icon icon-email"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesAltEmail" runat="server" ControlToValidate="txtAesAltEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revAesAltEmail" runat="server" ControlToValidate="txtAesAltEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:CustomValidator ID="cvAesAltEmailDiff" runat="server" ControlToValidate="txtAesAltEmail" ErrorMessage="Alternate Email must be different from Email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit" ClientValidationFunction="validateAltEmailDiff" OnServerValidate="cvAesAltEmailDiff_ServerValidate"></asp:CustomValidator>
-                <asp:TextBox ID="txtAesAltEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvAesAltEmailConfirm" runat="server" ControlToValidate="txtAesAltEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpAesAltEmailConfirm" runat="server" ControlToValidate="txtAesAltEmailConfirm" ControlToCompare="txtAesAltEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtAesAltEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Alternate Email Address / वैकल्पिक ईमेल पता" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesAltEmail" runat="server" ControlToValidate="txtAesAltEmail" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revAesAltEmail" runat="server" ControlToValidate="txtAesAltEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email / मान्य ईमेल दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:CustomValidator ID="cvAesAltEmailDiff" runat="server" ControlToValidate="txtAesAltEmail" ErrorMessage="Alternate Email must be different from Email / वैकल्पिक ईमेल, ईमेल से भिन्न होना चाहिए" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit" ClientValidationFunction="validateAltEmailDiff" OnServerValidate="cvAesAltEmailDiff_ServerValidate"></asp:CustomValidator>
+                <asp:TextBox ID="txtAesAltEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm / पुष्टि हेतु ईमेल पुनः दर्ज करें" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvAesAltEmailConfirm" runat="server" ControlToValidate="txtAesAltEmailConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpAesAltEmailConfirm" runat="server" ControlToValidate="txtAesAltEmailConfirm" ControlToCompare="txtAesAltEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">6. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS)</div>
+    <div class="form-section-header">6. FOR COMMUNICATION WHERE EXAMINATION MATERIAL ARE TO BE DISPATCHED (PERMANENT DETAILS) / पत्राचार हेतु, जहाँ परीक्षा सामग्री भेजी जानी है (स्थायी विवरण)</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">6.1. NAME TO ES <span class="required">*</span></td>
+            <td class="field-label">6.1. NAME TO ES / ES का नाम <span class="required">*</span></td>
             <td>
                 <%-- mirrors 4.1 (Name of ES) live in the browser; NON-EDITABLE (set again from 4.1 in the code-behind on every request) --%>
-                <asp:TextBox ID="txtCommEsName" runat="server" MaxLength="100" ReadOnly="true" placeholder="Name to ES"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCommEsName" runat="server" ControlToValidate="txtCommEsName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtCommEsName" runat="server" MaxLength="100" ReadOnly="true" placeholder="Name to ES / ES का नाम"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvCommEsName" runat="server" ControlToValidate="txtCommEsName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">6.2. DESIGNATION <span class="required">*</span></td>
+            <td class="field-label">6.2. DESIGNATION / पदनाम <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtCommDesignation" runat="server" MaxLength="100" placeholder="Designation"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCommDesignation" runat="server" ControlToValidate="txtCommDesignation" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtCommDesignation" runat="server" MaxLength="100" placeholder="Designation / पदनाम"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvCommDesignation" runat="server" ControlToValidate="txtCommDesignation" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">6.3. EXAM CENTER NAME <span class="required">*</span></td>
+            <td class="field-label">6.3. EXAM CENTER NAME / परीक्षा केंद्र का नाम <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtCommOrgName" runat="server" MaxLength="100"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCommOrgName" runat="server" ControlToValidate="txtCommOrgName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvCommOrgName" runat="server" ControlToValidate="txtCommOrgName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">6.4. CONTACT NUMBER <span class="required">*</span></td>
+            <td class="field-label">6.4. CONTACT NUMBER / संपर्क नंबर <span class="required">*</span></td>
             <td>
                 <%-- prefilled from the venue record (es_phone); NON-EDITABLE; no re-enter box needed --%>
-                <asp:TextBox ID="txtCommPhone" runat="server" MaxLength="15" ReadOnly="true" placeholder="Contact Number" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCommPhone" runat="server" ControlToValidate="txtCommPhone" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revCommPhone" runat="server" ControlToValidate="txtCommPhone" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtCommPhone" runat="server" MaxLength="15" ReadOnly="true" placeholder="Contact Number / संपर्क नंबर" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvCommPhone" runat="server" ControlToValidate="txtCommPhone" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revCommPhone" runat="server" ControlToValidate="txtCommPhone" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between / अधिकतम 14 अंक, बीच में एक हाइफ़न (-) मान्य" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">6.5. EMAIL ID <span class="required">*</span></td>
+            <td class="field-label">6.5. EMAIL ID / ईमेल आईडी <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtCommEmail" runat="server" MaxLength="150" ReadOnly="true" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCommEmail" runat="server" ControlToValidate="txtCommEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revCommEmail" runat="server" ControlToValidate="txtCommEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtCommEmail" runat="server" MaxLength="150" ReadOnly="true" autocomplete="email" placeholder="Email Address / ईमेल पता" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvCommEmail" runat="server" ControlToValidate="txtCommEmail" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revCommEmail" runat="server" ControlToValidate="txtCommEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email / मान्य ईमेल दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">6.6. ADDRESS LINE 1 <span class="required">*</span></td>
+            <td class="field-label">6.6. ADDRESS LINE 1 / पता पंक्ति 1 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtCommAddress" runat="server" MaxLength="250" placeholder="Address Line 1" OnTextChanged="txtCommAddress_TextChanged"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCommAddress" runat="server" ControlToValidate="txtCommAddress" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtCommAddress" runat="server" MaxLength="250" placeholder="Address Line 1 / पता पंक्ति 1" OnTextChanged="txtCommAddress_TextChanged"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvCommAddress" runat="server" ControlToValidate="txtCommAddress" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">6.7. ADDRESS LINE 2 <span class="required">*</span></td>
+            <td class="field-label">6.7. ADDRESS LINE 2 / पता पंक्ति 2 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtCommAddress2" runat="server" MaxLength="250" placeholder="Address Line 2"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCommAddress2" runat="server" ControlToValidate="txtCommAddress2" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtCommAddress2" runat="server" MaxLength="250" placeholder="Address Line 2 / पता पंक्ति 2"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvCommAddress2" runat="server" ControlToValidate="txtCommAddress2" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">6.8. PERMANENT LAND MARK <span class="required">*</span></td>
+            <td class="field-label">6.8. PERMANENT LAND MARK / स्थायी लैंडमार्क (प्रमुख स्थल) <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtCommLandmark" runat="server" MaxLength="250" placeholder="Landmark"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvCommLandmark" runat="server" ControlToValidate="txtCommLandmark" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtCommLandmark" runat="server" MaxLength="250" placeholder="Landmark / लैंडमार्क"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvCommLandmark" runat="server" ControlToValidate="txtCommLandmark" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">6.9. STATUS OF VENUE <span class="required">*</span></td>
+            <td class="field-label">6.9. STATUS OF VENUE / स्थल की स्थिति <span class="required">*</span></td>
             <td>
                 <asp:DropDownList ID="ddlVenueStatus" runat="server" OnSelectedIndexChanged="ddlVenueStatus_SelectedIndexChanged" onchange="toggleVenueStatusOther();">
-                    <asp:ListItem Text="-- Select --" Value=""></asp:ListItem>
-                    <asp:ListItem Text="NIELIT Regional Center" Value="NIELIT Regional Center"></asp:ListItem>
-                    <asp:ListItem Text="Govt." Value="Govt."></asp:ListItem>
-                    <asp:ListItem Text="Semi-Govt." Value="Semi-Govt."></asp:ListItem>
-                    <asp:ListItem Text="Aided" Value="Aided"></asp:ListItem>
-                    <asp:ListItem Text="Autonomous Body" Value="Autonomous Body"></asp:ListItem>
-                    <asp:ListItem Text="Private" Value="Private"></asp:ListItem>
-                    <asp:ListItem Text="Others" Value="Others"></asp:ListItem>
+                    <asp:ListItem Text="-- Select / चुनें --" Value=""></asp:ListItem>
+                    <asp:ListItem Text="NIELIT Regional Center / नाइलिट क्षेत्रीय केंद्र" Value="NIELIT Regional Center"></asp:ListItem>
+                    <asp:ListItem Text="Govt. / सरकारी" Value="Govt."></asp:ListItem>
+                    <asp:ListItem Text="Semi-Govt. / अर्ध-सरकारी" Value="Semi-Govt."></asp:ListItem>
+                    <asp:ListItem Text="Aided / सहायता प्राप्त" Value="Aided"></asp:ListItem>
+                    <asp:ListItem Text="Autonomous Body / स्वायत्त निकाय" Value="Autonomous Body"></asp:ListItem>
+                    <asp:ListItem Text="Private / निजी" Value="Private"></asp:ListItem>
+                    <asp:ListItem Text="Others / अन्य" Value="Others"></asp:ListItem>
                 </asp:DropDownList>
-                <asp:RequiredFieldValidator ID="rfvVenueStatus" runat="server" ControlToValidate="ddlVenueStatus" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvVenueStatus" runat="server" ControlToValidate="ddlVenueStatus" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                 <%-- shown only when "Others" is selected (toggled in the browser; the server also sets it on every request) --%>
                 <div id="divVenueStatusOther" runat="server" style="display: none;">
-                    <asp:TextBox ID="txtVenueStatusOther" runat="server" MaxLength="100" placeholder="Please specify other status of venue"></asp:TextBox>
-                    <asp:CustomValidator ID="cvVenueStatusOther" runat="server" ControlToValidate="txtVenueStatusOther" ValidateEmptyText="true" ErrorMessage="Please specify the status of venue" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit" ClientValidationFunction="validateVenueStatusOther" OnServerValidate="cvVenueStatusOther_ServerValidate"></asp:CustomValidator>
+                    <asp:TextBox ID="txtVenueStatusOther" runat="server" MaxLength="100" placeholder="Please specify other status of venue / कृपया स्थल की अन्य स्थिति बताएँ"></asp:TextBox>
+                    <asp:CustomValidator ID="cvVenueStatusOther" runat="server" ControlToValidate="txtVenueStatusOther" ValidateEmptyText="true" ErrorMessage="Please specify the status of venue / कृपया स्थल की स्थिति बताएँ" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit" ClientValidationFunction="validateVenueStatusOther" OnServerValidate="cvVenueStatusOther_ServerValidate"></asp:CustomValidator>
                 </div>
             </td>
         </tr>
         <tr>
-            <td class="field-label">6.10. CITY | STATE | DISTRICT | PINCODE <span class="required">*</span></td>
+            <td class="field-label">6.10. CITY | STATE | DISTRICT | PINCODE / शहर | राज्य | जिला | पिनकोड <span class="required">*</span></td>
             <td>
                 <div class="geo-grid">
                 <%-- CITY: free text, max length 100. --%>
-                <asp:TextBox ID="txtCommCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
+                <asp:TextBox ID="txtCommCity" runat="server" MaxLength="100" placeholder="City / शहर" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: drop down from USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
                 <asp:DropDownList ID="ddlCommState" runat="server" CssClass="geo4" AutoPostBack="true"
                     OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
@@ -548,101 +532,101 @@
                 <%-- DISTRICT: drop down from USP_GetDistrictsByState (depends on the selected STATE). --%>
                 <asp:DropDownList ID="ddlCommDistrict" runat="server" CssClass="geo4" AutoPostBack="true" OnSelectedIndexChanged="ddlCommDistrict_SelectedIndexChanged"></asp:DropDownList>
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
-                <asp:TextBox ID="txtCommPincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="geo4 field-icon icon-pincode"
+                <asp:TextBox ID="txtCommPincode" runat="server" MaxLength="6" placeholder="Pincode / पिनकोड" CssClass="geo4 field-icon icon-pincode"
                     onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
                 </div>
                 <div>
-                    <asp:RequiredFieldValidator ID="rfvCommCity" runat="server" ControlToValidate="txtCommCity" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvCommState" runat="server" ControlToValidate="ddlCommState" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvCommDistrict" runat="server" ControlToValidate="ddlCommDistrict" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvCommPincode" runat="server" ControlToValidate="txtCommPincode" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RegularExpressionValidator ID="revCommPincode" runat="server" ControlToValidate="txtCommPincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                    <asp:RequiredFieldValidator ID="rfvCommCity" runat="server" ControlToValidate="txtCommCity" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvCommState" runat="server" ControlToValidate="ddlCommState" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvCommDistrict" runat="server" ControlToValidate="ddlCommDistrict" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvCommPincode" runat="server" ControlToValidate="txtCommPincode" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RegularExpressionValidator ID="revCommPincode" runat="server" ControlToValidate="txtCommPincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits / पिनकोड ठीक 6 अंकों का होना चाहिए" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 </div>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">7. DETAILS OF VENUE WHERE THE EXAMINATION WOULD BE HELD (PERMANENT DETAILS)</div>
+    <div class="form-section-header">7. DETAILS OF VENUE WHERE THE EXAMINATION WOULD BE HELD (PERMANENT DETAILS) / उस स्थल का विवरण जहाँ परीक्षा आयोजित की जाएगी (स्थायी विवरण)</div>
     <table class="form-table">
         <tr>
-            <td class="field-label same-as-row">SAME AS SECTION 6</td>
+            <td class="field-label same-as-row">SAME AS SECTION 6 / खंड 6 के समान</td>
             <td class="same-as-row">
                 <%-- Ticked by default (section 7 = locked copy of section 6). Untick it to edit section 7. Ticking it copies all fields of section 6 into section 7 and makes them non-editable. --%>
                 <asp:CheckBox ID="chkSameAsComm" runat="server" Checked="true" AutoPostBack="true" CausesValidation="false"
                     OnCheckedChanged="chkSameAsComm_CheckedChanged"
-                    Text=" VENUE NAME AND ADDRESS IS THE SAME AS THE COMMUNICATION ADDRESS GIVEN IN SECTION 6 (COPY ALL DETAILS)" />
+                    Text=" VENUE NAME AND ADDRESS IS THE SAME AS THE COMMUNICATION ADDRESS GIVEN IN SECTION 6 (COPY ALL DETAILS) / स्थल का नाम और पता खंड 6 में दिए गए संचार पते के समान है (सभी विवरण कॉपी करें)" />
             </td>
         </tr>
         <tr>
-            <td class="field-label">7.1. NAME OF CONTACT PERSON <span class="required">*</span></td>
+            <td class="field-label">7.1. NAME OF CONTACT PERSON / संपर्क व्यक्ति का नाम <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtVenueEsName" runat="server" MaxLength="100" placeholder="Name of Contact Person"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvVenueEsName" runat="server" ControlToValidate="txtVenueEsName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtVenueEsName" runat="server" MaxLength="100" placeholder="Name of Contact Person / संपर्क व्यक्ति का नाम"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvVenueEsName" runat="server" ControlToValidate="txtVenueEsName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">7.2. DESIGNATION <span class="required">*</span></td>
+            <td class="field-label">7.2. DESIGNATION / पदनाम <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtVenueDesignation" runat="server" MaxLength="100" placeholder="Designation"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvVenueDesignation" runat="server" ControlToValidate="txtVenueDesignation" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtVenueDesignation" runat="server" MaxLength="100" placeholder="Designation / पदनाम"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvVenueDesignation" runat="server" ControlToValidate="txtVenueDesignation" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">7.3. EXAM CENTER NAME <span class="required">*</span></td>
+            <td class="field-label">7.3. EXAM CENTER NAME / परीक्षा केंद्र का नाम <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtVenueOrgName" runat="server" MaxLength="100"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvVenueOrgName" runat="server" ControlToValidate="txtVenueOrgName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvVenueOrgName" runat="server" ControlToValidate="txtVenueOrgName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">7.4. CONTACT NUMBER <span class="required">*</span></td>
+            <td class="field-label">7.4. CONTACT NUMBER / संपर्क नंबर <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtVenuePhone" runat="server" MaxLength="15" placeholder="Contact Number" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvVenuePhone" runat="server" ControlToValidate="txtVenuePhone" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revVenuePhone" runat="server" ControlToValidate="txtVenuePhone" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtVenuePhoneConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvVenuePhoneConfirm" runat="server" ControlToValidate="txtVenuePhoneConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpVenuePhoneConfirm" runat="server" ControlToValidate="txtVenuePhoneConfirm" ControlToCompare="txtVenuePhone" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtVenuePhone" runat="server" MaxLength="15" placeholder="Contact Number / संपर्क नंबर" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvVenuePhone" runat="server" ControlToValidate="txtVenuePhone" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revVenuePhone" runat="server" ControlToValidate="txtVenuePhone" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between / अधिकतम 14 अंक, बीच में एक हाइफ़न (-) मान्य" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtVenuePhoneConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm / पुष्टि हेतु नंबर पुनः दर्ज करें" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvVenuePhoneConfirm" runat="server" ControlToValidate="txtVenuePhoneConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpVenuePhoneConfirm" runat="server" ControlToValidate="txtVenuePhoneConfirm" ControlToCompare="txtVenuePhone" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">7.5. EMAIL ID <span class="required">*</span></td>
+            <td class="field-label">7.5. EMAIL ID / ईमेल आईडी <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtVenueEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvVenueEmail" runat="server" ControlToValidate="txtVenueEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revVenueEmail" runat="server" ControlToValidate="txtVenueEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtVenueEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvVenueEmailConfirm" runat="server" ControlToValidate="txtVenueEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpVenueEmailConfirm" runat="server" ControlToValidate="txtVenueEmailConfirm" ControlToCompare="txtVenueEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtVenueEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address / ईमेल पता" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvVenueEmail" runat="server" ControlToValidate="txtVenueEmail" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revVenueEmail" runat="server" ControlToValidate="txtVenueEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email / मान्य ईमेल दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtVenueEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm / पुष्टि हेतु ईमेल पुनः दर्ज करें" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvVenueEmailConfirm" runat="server" ControlToValidate="txtVenueEmailConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpVenueEmailConfirm" runat="server" ControlToValidate="txtVenueEmailConfirm" ControlToCompare="txtVenueEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">7.6. ADDRESS LINE 1 <span class="required">*</span></td>
+            <td class="field-label">7.6. ADDRESS LINE 1 / पता पंक्ति 1 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtVenueAddress" runat="server" MaxLength="250" placeholder="Address Line 1"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvVenueAddress" runat="server" ControlToValidate="txtVenueAddress" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtVenueAddress" runat="server" MaxLength="250" placeholder="Address Line 1 / पता पंक्ति 1"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvVenueAddress" runat="server" ControlToValidate="txtVenueAddress" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">7.7. ADDRESS LINE 2 <span class="required">*</span></td>
+            <td class="field-label">7.7. ADDRESS LINE 2 / पता पंक्ति 2 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtVenueAddress2" runat="server" MaxLength="250" placeholder="Address Line 2"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvVenueAddress2" runat="server" ControlToValidate="txtVenueAddress2" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtVenueAddress2" runat="server" MaxLength="250" placeholder="Address Line 2 / पता पंक्ति 2"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvVenueAddress2" runat="server" ControlToValidate="txtVenueAddress2" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">7.8. PERMANENT LAND MARK <span class="required">*</span></td>
+            <td class="field-label">7.8. PERMANENT LAND MARK / स्थायी लैंडमार्क (प्रमुख स्थल) <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtVenueLandmark" runat="server" MaxLength="250" placeholder="Landmark"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvVenueLandmark" runat="server" ControlToValidate="txtVenueLandmark" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtVenueLandmark" runat="server" MaxLength="250" placeholder="Landmark / लैंडमार्क"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvVenueLandmark" runat="server" ControlToValidate="txtVenueLandmark" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">7.9. CITY | STATE | DISTRICT | PINCODE <span class="required">*</span></td>
+            <td class="field-label">7.9. CITY | STATE | DISTRICT | PINCODE / शहर | राज्य | जिला | पिनकोड <span class="required">*</span></td>
             <td>
                 <div class="geo-grid">
                 <%-- CITY: free text, max length 100. --%>
-                <asp:TextBox ID="txtVenueCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
+                <asp:TextBox ID="txtVenueCity" runat="server" MaxLength="100" placeholder="City / शहर" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: drop down from USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
                 <asp:DropDownList ID="ddlVenueState" runat="server" CssClass="geo4" AutoPostBack="true"
                     OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
@@ -652,71 +636,71 @@
                 <%-- DISTRICT: drop down from USP_GetDistrictsByState (depends on the selected STATE). --%>
                 <asp:DropDownList ID="ddlVenueDistrict" runat="server" CssClass="geo4"></asp:DropDownList>
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
-                <asp:TextBox ID="txtVenuePincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="geo4 field-icon icon-pincode"
+                <asp:TextBox ID="txtVenuePincode" runat="server" MaxLength="6" placeholder="Pincode / पिनकोड" CssClass="geo4 field-icon icon-pincode"
                     onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
                 </div>
                 <div>
-                    <asp:RequiredFieldValidator ID="rfvVenueCity" runat="server" ControlToValidate="txtVenueCity" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvVenueState" runat="server" ControlToValidate="ddlVenueState" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvVenueDistrict" runat="server" ControlToValidate="ddlVenueDistrict" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvVenuePincode" runat="server" ControlToValidate="txtVenuePincode" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RegularExpressionValidator ID="revVenuePincode" runat="server" ControlToValidate="txtVenuePincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                    <asp:RequiredFieldValidator ID="rfvVenueCity" runat="server" ControlToValidate="txtVenueCity" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvVenueState" runat="server" ControlToValidate="ddlVenueState" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvVenueDistrict" runat="server" ControlToValidate="ddlVenueDistrict" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvVenuePincode" runat="server" ControlToValidate="txtVenuePincode" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RegularExpressionValidator ID="revVenuePincode" runat="server" ControlToValidate="txtVenuePincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits / पिनकोड ठीक 6 अंकों का होना चाहिए" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 </div>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">8. DETAILS OF DISTRICT MAGISTRATE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS</div>
+    <div class="form-section-header">8. DETAILS OF DISTRICT MAGISTRATE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS / जिला मजिस्ट्रेट का विवरण, जिनके अधिकार क्षेत्र में परीक्षा स्थल आता है</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">8.1. NAME OF DISTRICT MAGISTRATE <span class="required">*</span></td>
+            <td class="field-label">8.1. NAME OF DISTRICT MAGISTRATE / जिला मजिस्ट्रेट का नाम <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtDmName" runat="server" MaxLength="100" placeholder="Name of District Magistrate"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvDmName" runat="server" ControlToValidate="txtDmName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtDmName" runat="server" MaxLength="100" placeholder="Name of District Magistrate / जिला मजिस्ट्रेट का नाम"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvDmName" runat="server" ControlToValidate="txtDmName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">8.2. CONTACT NUMBER <span class="required">*</span></td>
+            <td class="field-label">8.2. CONTACT NUMBER / संपर्क नंबर <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtDmContact" runat="server" MaxLength="15" placeholder="Contact Number" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvDmContact" runat="server" ControlToValidate="txtDmContact" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revDmContact" runat="server" ControlToValidate="txtDmContact" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtDmContactConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvDmContactConfirm" runat="server" ControlToValidate="txtDmContactConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpDmContactConfirm" runat="server" ControlToValidate="txtDmContactConfirm" ControlToCompare="txtDmContact" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtDmContact" runat="server" MaxLength="15" placeholder="Contact Number / संपर्क नंबर" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvDmContact" runat="server" ControlToValidate="txtDmContact" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revDmContact" runat="server" ControlToValidate="txtDmContact" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between / अधिकतम 14 अंक, बीच में एक हाइफ़न (-) मान्य" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtDmContactConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm / पुष्टि हेतु नंबर पुनः दर्ज करें" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvDmContactConfirm" runat="server" ControlToValidate="txtDmContactConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpDmContactConfirm" runat="server" ControlToValidate="txtDmContactConfirm" ControlToCompare="txtDmContact" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">8.3. EMAIL ID <span class="required">*</span></td>
+            <td class="field-label">8.3. EMAIL ID / ईमेल आईडी <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtDmEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvDmEmail" runat="server" ControlToValidate="txtDmEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revDmEmail" runat="server" ControlToValidate="txtDmEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtDmEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvDmEmailConfirm" runat="server" ControlToValidate="txtDmEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpDmEmailConfirm" runat="server" ControlToValidate="txtDmEmailConfirm" ControlToCompare="txtDmEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtDmEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address / ईमेल पता" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvDmEmail" runat="server" ControlToValidate="txtDmEmail" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revDmEmail" runat="server" ControlToValidate="txtDmEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email / मान्य ईमेल दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtDmEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm / पुष्टि हेतु ईमेल पुनः दर्ज करें" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvDmEmailConfirm" runat="server" ControlToValidate="txtDmEmailConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpDmEmailConfirm" runat="server" ControlToValidate="txtDmEmailConfirm" ControlToCompare="txtDmEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">8.4. ADDRESS LINE 1 <span class="required">*</span></td>
+            <td class="field-label">8.4. ADDRESS LINE 1 / पता पंक्ति 1 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtDmOfficeAddress" runat="server" MaxLength="250" placeholder="Address Line 1"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvDmOfficeAddress" runat="server" ControlToValidate="txtDmOfficeAddress" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtDmOfficeAddress" runat="server" MaxLength="250" placeholder="Address Line 1 / पता पंक्ति 1"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvDmOfficeAddress" runat="server" ControlToValidate="txtDmOfficeAddress" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">8.5. ADDRESS LINE 2 <span class="required">*</span></td>
+            <td class="field-label">8.5. ADDRESS LINE 2 / पता पंक्ति 2 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtDmAddress2" runat="server" MaxLength="250" placeholder="Address Line 2"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvDmAddress2" runat="server" ControlToValidate="txtDmAddress2" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtDmAddress2" runat="server" MaxLength="250" placeholder="Address Line 2 / पता पंक्ति 2"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvDmAddress2" runat="server" ControlToValidate="txtDmAddress2" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">8.6. CITY | STATE | DISTRICT | PINCODE <span class="required">*</span></td>
+            <td class="field-label">8.6. CITY | STATE | DISTRICT | PINCODE / शहर | राज्य | जिला | पिनकोड <span class="required">*</span></td>
             <td>
                 <div class="geo-grid">
                 <%-- CITY: free text, max length 100. --%>
-                <asp:TextBox ID="txtDmCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
+                <asp:TextBox ID="txtDmCity" runat="server" MaxLength="100" placeholder="City / शहर" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: drop down from USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
                 <asp:DropDownList ID="ddlDmState" runat="server" CssClass="geo4" AutoPostBack="true"
                     OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
@@ -726,71 +710,71 @@
                 <%-- DISTRICT: drop down from USP_GetDistrictsByState (depends on the selected STATE). --%>
                 <asp:DropDownList ID="ddlDmDistrict" runat="server" CssClass="geo4"></asp:DropDownList>
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
-                <asp:TextBox ID="txtDmPincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="geo4 field-icon icon-pincode"
+                <asp:TextBox ID="txtDmPincode" runat="server" MaxLength="6" placeholder="Pincode / पिनकोड" CssClass="geo4 field-icon icon-pincode"
                     onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
                 </div>
                 <div>
-                    <asp:RequiredFieldValidator ID="rfvDmCity" runat="server" ControlToValidate="txtDmCity" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvDmState" runat="server" ControlToValidate="ddlDmState" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvDmDistrict" runat="server" ControlToValidate="ddlDmDistrict" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvDmPincode" runat="server" ControlToValidate="txtDmPincode" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RegularExpressionValidator ID="revDmPincode" runat="server" ControlToValidate="txtDmPincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                    <asp:RequiredFieldValidator ID="rfvDmCity" runat="server" ControlToValidate="txtDmCity" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvDmState" runat="server" ControlToValidate="ddlDmState" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvDmDistrict" runat="server" ControlToValidate="ddlDmDistrict" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvDmPincode" runat="server" ControlToValidate="txtDmPincode" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RegularExpressionValidator ID="revDmPincode" runat="server" ControlToValidate="txtDmPincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits / पिनकोड ठीक 6 अंकों का होना चाहिए" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 </div>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">9. DETAILS OF NEAREST POLICE STATION UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS</div>
+    <div class="form-section-header">9. DETAILS OF NEAREST POLICE STATION UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS / निकटतम पुलिस थाने का विवरण, जिसके अधिकार क्षेत्र में परीक्षा स्थल आता है</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">9.1. NAME OF CONTACT PERSON <span class="required">*</span></td>
+            <td class="field-label">9.1. NAME OF CONTACT PERSON / संपर्क व्यक्ति का नाम <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtPoliceName" runat="server" MaxLength="100" placeholder="Name of Contact Person"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvPoliceName" runat="server" ControlToValidate="txtPoliceName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtPoliceName" runat="server" MaxLength="100" placeholder="Name of Contact Person / संपर्क व्यक्ति का नाम"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvPoliceName" runat="server" ControlToValidate="txtPoliceName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">9.2. CONTACT NUMBER <span class="required">*</span></td>
+            <td class="field-label">9.2. CONTACT NUMBER / संपर्क नंबर <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtPoliceContact" runat="server" MaxLength="15" placeholder="Contact Number" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvPoliceContact" runat="server" ControlToValidate="txtPoliceContact" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revPoliceContact" runat="server" ControlToValidate="txtPoliceContact" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtPoliceContactConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvPoliceContactConfirm" runat="server" ControlToValidate="txtPoliceContactConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpPoliceContactConfirm" runat="server" ControlToValidate="txtPoliceContactConfirm" ControlToCompare="txtPoliceContact" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtPoliceContact" runat="server" MaxLength="15" placeholder="Contact Number / संपर्क नंबर" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvPoliceContact" runat="server" ControlToValidate="txtPoliceContact" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revPoliceContact" runat="server" ControlToValidate="txtPoliceContact" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between / अधिकतम 14 अंक, बीच में एक हाइफ़न (-) मान्य" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtPoliceContactConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm / पुष्टि हेतु नंबर पुनः दर्ज करें" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvPoliceContactConfirm" runat="server" ControlToValidate="txtPoliceContactConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpPoliceContactConfirm" runat="server" ControlToValidate="txtPoliceContactConfirm" ControlToCompare="txtPoliceContact" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">9.3. EMAIL ID <span class="required">*</span></td>
+            <td class="field-label">9.3. EMAIL ID / ईमेल आईडी <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtPoliceEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvPoliceEmailConfirm" runat="server" ControlToValidate="txtPoliceEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpPoliceEmailConfirm" runat="server" ControlToValidate="txtPoliceEmailConfirm" ControlToCompare="txtPoliceEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtPoliceEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address / ईमेल पता" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revPoliceEmail" runat="server" ControlToValidate="txtPoliceEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email / मान्य ईमेल दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtPoliceEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm / पुष्टि हेतु ईमेल पुनः दर्ज करें" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvPoliceEmailConfirm" runat="server" ControlToValidate="txtPoliceEmailConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpPoliceEmailConfirm" runat="server" ControlToValidate="txtPoliceEmailConfirm" ControlToCompare="txtPoliceEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">9.4. ADDRESS LINE 1 <span class="required">*</span></td>
+            <td class="field-label">9.4. ADDRESS LINE 1 / पता पंक्ति 1 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtPoliceAddress" runat="server" MaxLength="250" placeholder="Address Line 1"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvPoliceAddress" runat="server" ControlToValidate="txtPoliceAddress" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtPoliceAddress" runat="server" MaxLength="250" placeholder="Address Line 1 / पता पंक्ति 1"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvPoliceAddress" runat="server" ControlToValidate="txtPoliceAddress" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">9.5. ADDRESS LINE 2 <span class="required">*</span></td>
+            <td class="field-label">9.5. ADDRESS LINE 2 / पता पंक्ति 2 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtPoliceAddress2" runat="server" MaxLength="250" placeholder="Address Line 2"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvPoliceAddress2" runat="server" ControlToValidate="txtPoliceAddress2" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtPoliceAddress2" runat="server" MaxLength="250" placeholder="Address Line 2 / पता पंक्ति 2"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvPoliceAddress2" runat="server" ControlToValidate="txtPoliceAddress2" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">9.6. CITY | STATE | DISTRICT | PINCODE <span class="required">*</span></td>
+            <td class="field-label">9.6. CITY | STATE | DISTRICT | PINCODE / शहर | राज्य | जिला | पिनकोड <span class="required">*</span></td>
             <td>
                 <div class="geo-grid">
                 <%-- CITY: free text, max length 100. --%>
-                <asp:TextBox ID="txtPoliceCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
+                <asp:TextBox ID="txtPoliceCity" runat="server" MaxLength="100" placeholder="City / शहर" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: drop down from USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
                 <asp:DropDownList ID="ddlPoliceState" runat="server" CssClass="geo4" AutoPostBack="true"
                     OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
@@ -800,89 +784,89 @@
                 <%-- DISTRICT: drop down from USP_GetDistrictsByState (depends on the selected STATE). --%>
                 <asp:DropDownList ID="ddlPoliceDistrict" runat="server" CssClass="geo4"></asp:DropDownList>
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
-                <asp:TextBox ID="txtPolicePincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="geo4 field-icon icon-pincode"
+                <asp:TextBox ID="txtPolicePincode" runat="server" MaxLength="6" placeholder="Pincode / पिनकोड" CssClass="geo4 field-icon icon-pincode"
                     onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
                 </div>
                 <div>
-                    <asp:RequiredFieldValidator ID="rfvPoliceCity" runat="server" ControlToValidate="txtPoliceCity" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvPoliceState" runat="server" ControlToValidate="ddlPoliceState" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvPoliceDistrict" runat="server" ControlToValidate="ddlPoliceDistrict" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvPolicePincode" runat="server" ControlToValidate="txtPolicePincode" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RegularExpressionValidator ID="revPolicePincode" runat="server" ControlToValidate="txtPolicePincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                    <asp:RequiredFieldValidator ID="rfvPoliceCity" runat="server" ControlToValidate="txtPoliceCity" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvPoliceState" runat="server" ControlToValidate="ddlPoliceState" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvPoliceDistrict" runat="server" ControlToValidate="ddlPoliceDistrict" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvPolicePincode" runat="server" ControlToValidate="txtPolicePincode" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RegularExpressionValidator ID="revPolicePincode" runat="server" ControlToValidate="txtPolicePincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits / पिनकोड ठीक 6 अंकों का होना चाहिए" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 </div>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">10. DETAILS OF NEAREST POST OFFICE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS</div>
+    <div class="form-section-header">10. DETAILS OF NEAREST POST OFFICE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS / निकटतम डाकघर का विवरण, जिसके अधिकार क्षेत्र में परीक्षा स्थल आता है</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">10.1. NAME OF CONTACT PERSON <span class="required">*</span></td>
+            <td class="field-label">10.1. NAME OF CONTACT PERSON / संपर्क व्यक्ति का नाम <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTopName" runat="server" MaxLength="100" placeholder="Name of Contact Person"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTopName" runat="server" ControlToValidate="txtTopName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtTopName" runat="server" MaxLength="100" placeholder="Name of Contact Person / संपर्क व्यक्ति का नाम"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTopName" runat="server" ControlToValidate="txtTopName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">10.2. BOOKING OFFICE <span class="required">*</span></td>
+            <td class="field-label">10.2. BOOKING OFFICE / बुकिंग कार्यालय <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtPostOfficeBooking" runat="server" MaxLength="300"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvPostOfficeBooking" runat="server" ControlToValidate="txtPostOfficeBooking" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvPostOfficeBooking" runat="server" ControlToValidate="txtPostOfficeBooking" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">10.3. CONTACT NUMBER <span class="required">*</span></td>
+            <td class="field-label">10.3. CONTACT NUMBER / संपर्क नंबर <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTopMobile" runat="server" MaxLength="15" placeholder="Contact Number" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTopMobile" runat="server" ControlToValidate="txtTopMobile" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTopMobile" runat="server" ControlToValidate="txtTopMobile" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtTopMobileConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTopMobileConfirm" runat="server" ControlToValidate="txtTopMobileConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpTopMobileConfirm" runat="server" ControlToValidate="txtTopMobileConfirm" ControlToCompare="txtTopMobile" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtTopMobile" runat="server" MaxLength="15" placeholder="Contact Number / संपर्क नंबर" CssClass="field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTopMobile" runat="server" ControlToValidate="txtTopMobile" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revTopMobile" runat="server" ControlToValidate="txtTopMobile" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between / अधिकतम 14 अंक, बीच में एक हाइफ़न (-) मान्य" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtTopMobileConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm / पुष्टि हेतु नंबर पुनः दर्ज करें" CssClass="address-line field-icon icon-phone" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTopMobileConfirm" runat="server" ControlToValidate="txtTopMobileConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpTopMobileConfirm" runat="server" ControlToValidate="txtTopMobileConfirm" ControlToCompare="txtTopMobile" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">10.4. TELEPHONE NO. (LANDLINE) <span class="required">*</span></td>
+            <td class="field-label">10.4. TELEPHONE NO. (LANDLINE) / टेलीफोन नंबर (लैंडलाइन) <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="15" placeholder="Telephone Number" CssClass="field-icon icon-landline" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvLandlineNo" runat="server" ControlToValidate="txtLandlineNo" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revLandlineNo" runat="server" ControlToValidate="txtLandlineNo" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtLandlineNoConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm" CssClass="address-line field-icon icon-landline" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvLandlineNoConfirm" runat="server" ControlToValidate="txtLandlineNoConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpLandlineNoConfirm" runat="server" ControlToValidate="txtLandlineNoConfirm" ControlToCompare="txtLandlineNo" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtLandlineNo" runat="server" MaxLength="15" placeholder="Telephone Number / टेलीफोन नंबर" CssClass="field-icon icon-landline" onkeyup="keepPhone(this);" onchange="keepPhone(this);"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvLandlineNo" runat="server" ControlToValidate="txtLandlineNo" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revLandlineNo" runat="server" ControlToValidate="txtLandlineNo" ValidationExpression="^(?=[0-9-]{1,15}$)(?=(?:[^0-9]*[0-9]){1,14}[^0-9]*$)[0-9]+(?:-[0-9]+)?$" ErrorMessage="Max 14 digits, one hyphen (-) allowed in between / अधिकतम 14 अंक, बीच में एक हाइफ़न (-) मान्य" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtLandlineNoConfirm" runat="server" MaxLength="15" placeholder="Re-enter number to confirm / पुष्टि हेतु नंबर पुनः दर्ज करें" CssClass="address-line field-icon icon-landline" onkeyup="keepPhone(this);" onchange="keepPhone(this);" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvLandlineNoConfirm" runat="server" ControlToValidate="txtLandlineNoConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpLandlineNoConfirm" runat="server" ControlToValidate="txtLandlineNoConfirm" ControlToCompare="txtLandlineNo" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">10.5. EMAIL ID <span class="required">*</span></td>
+            <td class="field-label">10.5. EMAIL ID / ईमेल आईडी <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTopEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address" CssClass="field-icon icon-email"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTopEmail" runat="server" ControlToValidate="txtTopEmail" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revTopEmail" runat="server" ControlToValidate="txtTopEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
-                <asp:TextBox ID="txtTopEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTopEmailConfirm" runat="server" ControlToValidate="txtTopEmailConfirm" ErrorMessage="Please re-enter to confirm" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:CompareValidator ID="cmpTopEmailConfirm" runat="server" ControlToValidate="txtTopEmailConfirm" ControlToCompare="txtTopEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
+                <asp:TextBox ID="txtTopEmail" runat="server" MaxLength="150" autocomplete="email" placeholder="Email Address / ईमेल पता" CssClass="field-icon icon-email"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTopEmail" runat="server" ControlToValidate="txtTopEmail" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revTopEmail" runat="server" ControlToValidate="txtTopEmail" ValidationExpression="^(?=\S+$)(?=.*@)(?=.*\.)[^\s.@]\S*[^\s.@]$" ErrorMessage="Enter valid email / मान्य ईमेल दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:TextBox ID="txtTopEmailConfirm" runat="server" MaxLength="150" placeholder="Re-enter email address to confirm / पुष्टि हेतु ईमेल पुनः दर्ज करें" CssClass="address-line field-icon icon-email" onpaste="return false;" ondrop="return false;" autocomplete="off"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTopEmailConfirm" runat="server" ControlToValidate="txtTopEmailConfirm" ErrorMessage="Please re-enter to confirm / कृपया पुष्टि हेतु पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:CompareValidator ID="cmpTopEmailConfirm" runat="server" ControlToValidate="txtTopEmailConfirm" ControlToCompare="txtTopEmail" Operator="Equal" Type="String" ErrorMessage="Does not match - please re-enter / मेल नहीं खाता - कृपया पुनः दर्ज करें" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:CompareValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">10.6. ADDRESS LINE 1 <span class="required">*</span></td>
+            <td class="field-label">10.6. ADDRESS LINE 1 / पता पंक्ति 1 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTopAddress" runat="server" MaxLength="250" placeholder="Address Line 1"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTopAddress" runat="server" ControlToValidate="txtTopAddress" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtTopAddress" runat="server" MaxLength="250" placeholder="Address Line 1 / पता पंक्ति 1"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTopAddress" runat="server" ControlToValidate="txtTopAddress" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">10.7. ADDRESS LINE 2 <span class="required">*</span></td>
+            <td class="field-label">10.7. ADDRESS LINE 2 / पता पंक्ति 2 <span class="required">*</span></td>
             <td>
-                <asp:TextBox ID="txtTopAddress2" runat="server" MaxLength="250" placeholder="Address Line 2"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvTopAddress2" runat="server" ControlToValidate="txtTopAddress2" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:TextBox ID="txtTopAddress2" runat="server" MaxLength="250" placeholder="Address Line 2 / पता पंक्ति 2"></asp:TextBox>
+                <asp:RequiredFieldValidator ID="rfvTopAddress2" runat="server" ControlToValidate="txtTopAddress2" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">10.8. CITY | STATE | DISTRICT | PINCODE <span class="required">*</span></td>
+            <td class="field-label">10.8. CITY | STATE | DISTRICT | PINCODE / शहर | राज्य | जिला | पिनकोड <span class="required">*</span></td>
             <td>
                 <div class="geo-grid">
                 <%-- CITY: free text, max length 100. --%>
-                <asp:TextBox ID="txtTopCity" runat="server" MaxLength="100" placeholder="City" CssClass="geo4 field-icon icon-city"></asp:TextBox>
+                <asp:TextBox ID="txtTopCity" runat="server" MaxLength="100" placeholder="City / शहर" CssClass="geo4 field-icon icon-city"></asp:TextBox>
                 <%-- STATE: drop down from USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
                 <asp:DropDownList ID="ddlTopState" runat="server" CssClass="geo4" AutoPostBack="true"
                     OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
@@ -892,21 +876,21 @@
                 <%-- DISTRICT: drop down from USP_GetDistrictsByState (depends on the selected STATE). --%>
                 <asp:DropDownList ID="ddlTopDistrict" runat="server" CssClass="geo4"></asp:DropDownList>
                 <%-- PINCODE: numeric only, exactly 6 digits. --%>
-                <asp:TextBox ID="txtTopPincode" runat="server" MaxLength="6" placeholder="Pincode" CssClass="geo4 field-icon icon-pincode"
+                <asp:TextBox ID="txtTopPincode" runat="server" MaxLength="6" placeholder="Pincode / पिनकोड" CssClass="geo4 field-icon icon-pincode"
                     onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
                 </div>
                 <div>
-                    <asp:RequiredFieldValidator ID="rfvTopCity" runat="server" ControlToValidate="txtTopCity" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvTopState" runat="server" ControlToValidate="ddlTopState" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvTopDistrict" runat="server" ControlToValidate="ddlTopDistrict" InitialValue="" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RequiredFieldValidator ID="rfvTopPincode" runat="server" ControlToValidate="txtTopPincode" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                    <asp:RegularExpressionValidator ID="revTopPincode" runat="server" ControlToValidate="txtTopPincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                    <asp:RequiredFieldValidator ID="rfvTopCity" runat="server" ControlToValidate="txtTopCity" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvTopState" runat="server" ControlToValidate="ddlTopState" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvTopDistrict" runat="server" ControlToValidate="ddlTopDistrict" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RequiredFieldValidator ID="rfvTopPincode" runat="server" ControlToValidate="txtTopPincode" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    <asp:RegularExpressionValidator ID="revTopPincode" runat="server" ControlToValidate="txtTopPincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits / पिनकोड ठीक 6 अंकों का होना चाहिए" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 </div>
             </td>
         </tr>
     </table>
 
-<div class="form-section-header">11. NOTE</div>
+<div class="form-section-header">11. NOTE / नोट</div>
 <table class="form-table">
         <tr>
         <td style="padding: 12px; line-height: 1.4; background-color: #fffde7; text-transform: uppercase;">
@@ -919,86 +903,88 @@
             RESPECT OF CENTRE CHARGES WILL BE SETTLED IN FAVOR OF EXAM. CENTRE ACCOUNT ONLY AND THEREFORE 
             BANK DETAILS OF EXAM. CENTRE IS TO BE FURNISHED IN CLAIM FORM WHILE SUBMITTING THE FINAL CLAIM 
             AFTER CONDUCT OF THE EXAMINATION.
+            <br /><br />
+            <span style="text-transform: none;">जिन मामलों में परीक्षा अधीक्षक उसी संगठन / संस्थान से संबंधित नहीं है जहाँ परीक्षा आयोजित की जानी है, वहाँ परीक्षा जिस संगठन / संस्थान में निर्धारित है, उसके सक्षम प्राधिकारी से अनुमति पत्र या अनापत्ति प्रमाणपत्र (NOC) प्राप्त करना अनिवार्य है। ऐसी स्थिति में अग्रिम राशि और अंतिम भुगतान परीक्षा अधीक्षक के बैंक विवरण पर किया जाएगा, जिनका विवरण बिंदु 12 में दिया जाना है। हालांकि, केंद्र शुल्क का भुगतान केवल परीक्षा केंद्र के खाते में ही किया जाएगा, इसलिए परीक्षा के आयोजन के बाद अंतिम दावा प्रस्तुत करते समय दावा प्रपत्र में परीक्षा केंद्र का बैंक विवरण देना होगा।</span>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">12. PROVIDE COMPLETE DETAILS FOR ELECTRONIC TRANSFER OF FUND (CORE BANKING SYSTEM) ALONG WITH A COPY OF CANCELLED CHEQUE OR COPY OF PASSBOOK OF EXAMINATION SUPERINTENDENT (ES).</div>
+    <div class="form-section-header">12. PROVIDE COMPLETE DETAILS FOR ELECTRONIC TRANSFER OF FUND (CORE BANKING SYSTEM) ALONG WITH A COPY OF CANCELLED CHEQUE OR COPY OF PASSBOOK OF EXAMINATION SUPERINTENDENT (ES). / इलेक्ट्रॉनिक फंड ट्रांसफर (कोर बैंकिंग सिस्टम) का पूरा विवरण दें, साथ में परीक्षा अधीक्षक (ES) के रद्द किए गए चेक या पासबुक की प्रति संलग्न करें।</div>
     <table class="form-table">
         <tr>
-            <td class="field-label">12.1. NAME OF A/C HOLDER <span class="required">*</span></td>
+            <td class="field-label">12.1. NAME OF A/C HOLDER / खाताधारक का नाम <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtBankAcHolderName" runat="server" MaxLength="200"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvBankAcHolderName" runat="server" ControlToValidate="txtBankAcHolderName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvBankAcHolderName" runat="server" ControlToValidate="txtBankAcHolderName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">12.2. PAN CARD NUMBER <span class="required">*</span></td>
+            <td class="field-label">12.2. PAN CARD NUMBER / पैन कार्ड नंबर <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtBankPanNumber" runat="server" MaxLength="10" Style="text-transform: uppercase;" onkeyup="keepAlphaNumeric(this, 10);" onchange="keepAlphaNumeric(this, 10);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvPanRequired" runat="server" ControlToValidate="txtBankPanNumber" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revPan" runat="server" ControlToValidate="txtBankPanNumber" ValidationExpression="^[A-Z]{5}[0-9]{4}[A-Z]{1}$" ErrorMessage="Enter Valid PAN Card Number(e.g. AAAAA0000A)" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:RequiredFieldValidator ID="rfvPanRequired" runat="server" ControlToValidate="txtBankPanNumber" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revPan" runat="server" ControlToValidate="txtBankPanNumber" ValidationExpression="^[A-Z]{5}[0-9]{4}[A-Z]{1}$" ErrorMessage="Enter Valid PAN Card Number(e.g. AAAAA0000A) / मान्य पैन कार्ड नंबर दर्ज करें (जैसे AAAAA0000A)" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">12.3. ACCOUNT TYPE (SB/CURRENT) <span class="required">*</span></td>
+            <td class="field-label">12.3. ACCOUNT TYPE (SB/CURRENT) / खाते का प्रकार (बचत/चालू) <span class="required">*</span></td>
             <td>
                 <asp:DropDownList ID="ddlAccountType" runat="server">
-                    <asp:ListItem Text="-- Select --" Value=""></asp:ListItem>
-                    <asp:ListItem Text="SB" Value="SB"></asp:ListItem>
-                    <asp:ListItem Text="CURRENT" Value="CURRENT"></asp:ListItem>
+                    <asp:ListItem Text="-- Select / चुनें --" Value=""></asp:ListItem>
+                    <asp:ListItem Text="SB / बचत" Value="SB"></asp:ListItem>
+                    <asp:ListItem Text="CURRENT / चालू" Value="CURRENT"></asp:ListItem>
                 </asp:DropDownList>
-                <asp:RequiredFieldValidator ID="rfvAccountType" runat="server" ControlToValidate="ddlAccountType" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvAccountType" runat="server" ControlToValidate="ddlAccountType" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">12.4. ACCOUNT NUMBER <span class="required">*</span></td>
+            <td class="field-label">12.4. ACCOUNT NUMBER / खाता संख्या <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtBankAccountNumber" runat="server" MaxLength="30"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvBankAccountNumber" runat="server" ControlToValidate="txtBankAccountNumber" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvBankAccountNumber" runat="server" ControlToValidate="txtBankAccountNumber" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">12.5. NAME OF THE BANK <span class="required">*</span></td>
+            <td class="field-label">12.5. NAME OF THE BANK / बैंक का नाम <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtBankName" runat="server" MaxLength="150"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvBankName" runat="server" ControlToValidate="txtBankName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvBankName" runat="server" ControlToValidate="txtBankName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">12.6. BRANCH NAME <span class="required">*</span></td>
+            <td class="field-label">12.6. BRANCH NAME / शाखा का नाम <span class="required">*</span></td>
             <td>
                 <asp:TextBox ID="txtBankBranchName" runat="server" MaxLength="200"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvBankBranchName" runat="server" ControlToValidate="txtBankBranchName" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RequiredFieldValidator ID="rfvBankBranchName" runat="server" ControlToValidate="txtBankBranchName" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
         <tr>
-            <td class="field-label">12.7. IFSC CODE <span class="required">*</span></td>
+            <td class="field-label">12.7. IFSC CODE / आईएफएससी कोड <span class="required">*</span></td>
             <td>
                 <%-- IFSC (Indian Financial System Code) in India is exactly 11 characters long. --%>
                 <asp:TextBox ID="txtBankIfscCode" runat="server" MaxLength="11" Style="text-transform: uppercase;" onkeyup="keepAlphaNumeric(this, 11);" onchange="keepAlphaNumeric(this, 11);"></asp:TextBox>
-                <asp:RequiredFieldValidator ID="rfvIfscRequired" runat="server" ControlToValidate="txtBankIfscCode" ErrorMessage="Required" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
-                <asp:RegularExpressionValidator ID="revIfsc" runat="server" ControlToValidate="txtBankIfscCode" ValidationExpression="^[A-Z]{4}0[A-Z0-9]{6}$" ErrorMessage="Enter Valid IFSC Code (exactly 11 characters)" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
+                <asp:RequiredFieldValidator ID="rfvIfscRequired" runat="server" ControlToValidate="txtBankIfscCode" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                <asp:RegularExpressionValidator ID="revIfsc" runat="server" ControlToValidate="txtBankIfscCode" ValidationExpression="^[A-Z]{4}0[A-Z0-9]{6}$" ErrorMessage="Enter Valid IFSC Code (exactly 11 characters) / मान्य IFSC कोड दर्ज करें (ठीक 11 अक्षर)" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
             </td>
         </tr>
     </table>
 
-    <div class="form-section-header">13. MAXIMUM NUMBER OF CANDIDATES WHICH CAN BE ACCOMMODATED EACH DAY (SESSION WISE COMPULSORY)</div>
+    <div class="form-section-header">13. MAXIMUM NUMBER OF CANDIDATES WHICH CAN BE ACCOMMODATED EACH DAY (SESSION WISE COMPULSORY) / प्रतिदिन समायोजित किए जा सकने वाले अभ्यर्थियों की अधिकतम संख्या (सत्रवार अनिवार्य)</div>
     
     <table class="cap-table">
         <tr>
-            <th>MAXIMUM CAPACITY</th>
-            <th>FN (CANDIDATES)</th>
-            <th>AN (CANDIDATES)</th>
+            <th>MAXIMUM CAPACITY / अधिकतम क्षमता</th>
+            <th>FN (CANDIDATES) / पूर्वाह्न (FN) (अभ्यर्थी)</th>
+            <th>AN (CANDIDATES) / अपराह्न (AN) (अभ्यर्थी)</th>
         </tr>
         <tr>
             <td>
                 <%-- ONLY this box is typed by the user --%>
-                <asp:TextBox ID="txtMaxCapacity" runat="server" MaxLength="4" placeholder="Max. Capacity"
+                <asp:TextBox ID="txtMaxCapacity" runat="server" MaxLength="4" placeholder="Max. Capacity / अधिकतम क्षमता"
                     onkeyup="mirrorCapacity(this);" onchange="mirrorCapacity(this);"></asp:TextBox>
                 <br />
                 <asp:RequiredFieldValidator ID="rfvMaxCapacity" runat="server" ControlToValidate="txtMaxCapacity"
-                    ErrorMessage="MAXIMUM CAPACITY IS REQUIRED" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
+                    ErrorMessage="MAXIMUM CAPACITY IS REQUIRED / अधिकतम क्षमता आवश्यक है" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
             <td>
                 <%-- shown only: same value as Maximum Capacity (server also re-sets it, the browser value is never trusted) --%>
@@ -1010,21 +996,21 @@
         </tr>
     </table>
 
-    <div class="form-section-header">14. UNDERTAKING</div>
+    <div class="form-section-header">14. UNDERTAKING / वचनपत्र</div>
     <table class="form-table">
         <tr>
             <td colspan="2" style="padding: 12px; line-height: 1.7;">
                 <%-- BOTH checkboxes MUST be ticked (checked on the browser and again on the server). --%>
                 <asp:CheckBox ID="chkUndertaking1" runat="server"
-                    Text=" I DO NOT HAVE ANY PERSONAL INTEREST IN ANY INSTITUTE(S) OR STUDENT(S) CONNECTED WITH NIELIT EXAMINATIONS TO BE HELD IN THE CURRENT EXAMINATION CYCLE. IN THE EVENT OF HAVING ANY PERSONAL INTEREST, IN ANY INSTITUTE(S) OR STUDENT(S), CONNECTED WITH THE EXAMINATION, I SHALL INFORM NIELIT AND FORTHWITH NOT SERVE WITH THE SAID EXAMINATION." />
+                    Text=" I DO NOT HAVE ANY PERSONAL INTEREST IN ANY INSTITUTE(S) OR STUDENT(S) CONNECTED WITH NIELIT EXAMINATIONS TO BE HELD IN THE CURRENT EXAMINATION CYCLE. IN THE EVENT OF HAVING ANY PERSONAL INTEREST, IN ANY INSTITUTE(S) OR STUDENT(S), CONNECTED WITH THE EXAMINATION, I SHALL INFORM NIELIT AND FORTHWITH NOT SERVE WITH THE SAID EXAMINATION. / वर्तमान परीक्षा चक्र में आयोजित होने वाली नाइलिट परीक्षाओं से जुड़े किसी भी संस्थान या छात्र में मेरी कोई व्यक्तिगत रुचि नहीं है। परीक्षा से जुड़े किसी भी संस्थान या छात्र में व्यक्तिगत रुचि होने की स्थिति में, मैं नाइलिट को सूचित करूँगा/करूँगी और तुरंत उक्त परीक्षा में सेवा नहीं दूँगा/दूँगी।" />
                 <br />
                 <br />
                 <asp:CheckBox ID="chkUndertaking2" runat="server"
-                    Text=" IN CASE, ANY EVENT OF UNFAIR MEANS AS INDICATED IN THE SOP FOR THE CONDUCT OF THEORY EXAMINATIONS TOOK PLACE AT MY INSTITUTE, THE PENALTIES AS MENTIONED IN THE SOP MAY BE IMPOSED ON THE INSTITUTE. ALSO, IF ANY STAFF OF EXAMINATION CENTRE IS FOUND INDULGED IN MALPRACTICES/IRREGULARITIES AT EXAMINATION CENTRE DIRECTLY/INDIRECTLY DURING EXAMINATION, I UNDERTAKE THAT I SHALL REFUND THE ENTIRE ADVANCE AMOUNT AND ACCEPT THE PENALTY AS DECIDED BY NIELIT WITHOUT FAIL. NIELIT SHALL HAVE FULL RIGHT TO INITIATE ACTION AS DEEMED FIT UNDER LAW OF LAND." />
+                    Text=" IN CASE, ANY EVENT OF UNFAIR MEANS AS INDICATED IN THE SOP FOR THE CONDUCT OF THEORY EXAMINATIONS TOOK PLACE AT MY INSTITUTE, THE PENALTIES AS MENTIONED IN THE SOP MAY BE IMPOSED ON THE INSTITUTE. ALSO, IF ANY STAFF OF EXAMINATION CENTRE IS FOUND INDULGED IN MALPRACTICES/IRREGULARITIES AT EXAMINATION CENTRE DIRECTLY/INDIRECTLY DURING EXAMINATION, I UNDERTAKE THAT I SHALL REFUND THE ENTIRE ADVANCE AMOUNT AND ACCEPT THE PENALTY AS DECIDED BY NIELIT WITHOUT FAIL. NIELIT SHALL HAVE FULL RIGHT TO INITIATE ACTION AS DEEMED FIT UNDER LAW OF LAND. / यदि मेरे संस्थान में थ्योरी परीक्षा के संचालन हेतु SOP में बताए गए किसी भी प्रकार के अनुचित साधनों की घटना होती है, तो SOP में वर्णित दंड संस्थान पर लगाया जा सकता है। साथ ही, यदि परीक्षा केंद्र का कोई भी स्टाफ परीक्षा के दौरान प्रत्यक्ष/अप्रत्यक्ष रूप से परीक्षा केंद्र पर किसी कदाचार/अनियमितता में संलिप्त पाया जाता है, तो मैं वचन देता/देती हूँ कि मैं पूरी अग्रिम राशि वापस कर दूँगा/दूँगी और नाइलिट द्वारा तय किया गया दंड बिना किसी चूक के स्वीकार करूँगा/करूँगी। नाइलिट को देश के कानून के तहत उचित कार्रवाई शुरू करने का पूर्ण अधिकार होगा।" />
                 <br />
                 <br />
                 <asp:CustomValidator ID="cvUndertaking" runat="server"
-                    ErrorMessage="Please accept both Undertaking points"
+                    ErrorMessage="Please accept both Undertaking points / कृपया वचनपत्र के दोनों बिंदु स्वीकार करें"
                     ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"
                     ClientValidationFunction="validateUndertaking"
                     OnServerValidate="cvUndertaking_ServerValidate"></asp:CustomValidator>
@@ -1034,7 +1020,7 @@
         <%-- SIGNATURE, NAME, PLACE, DATE below are NON-MANDATORY (Note point 1). --%>
 
         <tr>
-            <td class="field-label">SIGNATURE</td>
+            <td class="field-label">SIGNATURE / हस्ताक्षर</td>
             <td>
                 <span style="font-size: 12px; color: #555;"></span>
                 <%-- NON-EDITABLE: the signature is put by hand on the printed PDF --%>
@@ -1043,32 +1029,32 @@
         </tr>
 
         <tr>
-            <td class="field-label">NAME</td>
+            <td class="field-label">NAME / नाम</td>
             <td>
                 <asp:TextBox ID="txtUndertakingName" runat="server" MaxLength="200"></asp:TextBox>
             </td>
         </tr>
 
         <tr>
-            <td class="field-label">PLACE</td>
+            <td class="field-label">PLACE / स्थान</td>
             <td>
                 <asp:TextBox ID="txtUndertakingPlace" runat="server" MaxLength="100"></asp:TextBox>
             </td>
         </tr>
 
         <tr>
-            <td class="field-label">DATE</td>
+            <td class="field-label">DATE / दिनांक</td>
             <td>
-                <asp:TextBox ID="txtUndertakingDate" runat="server" MaxLength="100" placeholder="dd/mm/yyyy" OnTextChanged="txtUndertakingDate_TextChanged"></asp:TextBox>
+                <asp:TextBox ID="txtUndertakingDate" runat="server" MaxLength="100" placeholder="dd/mm/yyyy / दिन/माह/वर्ष" OnTextChanged="txtUndertakingDate_TextChanged"></asp:TextBox>
             </td>
         </tr>
     </table>
 
     <div style="text-align: center;">
         <%-- Button text: "Submit & Generate PDF" the first time; "Re-Submit & Generate PDF" once the form was submitted before (set in code-behind). --%>
-        <asp:Button ID="btnSubmit" runat="server" Text="Submit &amp; Generate PDF" CssClass="btn-submit"
+        <asp:Button ID="btnSubmit" runat="server" Text="Submit &amp; Generate PDF / जमा करें और PDF बनाएँ" CssClass="btn-submit"
             ValidationGroup="vgSubmit" OnClick="btnSubmit_Click" />
-        <asp:Button ID="btnClear" runat="server" Text="Clear Form" CssClass="btn-submit"
+        <asp:Button ID="btnClear" runat="server" Text="Clear Form / प्रपत्र साफ़ करें" CssClass="btn-submit"
             Style="background-color: #888;" CausesValidation="false" OnClick="btnClear_Click" />
     </div>
 
@@ -1233,7 +1219,6 @@
                 if (!s) return;
                 s.textContent = t;
                 s.style.color = red ? 'red' : '';
-                if (window.esRefresh) window.esRefresh(s);      // HIN: translate the status text
             }
 
             function tick() {
@@ -1262,106 +1247,6 @@
                 last = collect();
                 setInterval(tick, ASF.sec * 1000);
             });
-        })();
-    </script>
-
-    <script type="text/javascript">
-        /* =====================================================================================================
-           ENG / HIN switch (client side only - no postback).
-           - ES_HI (English text -> Hindi text) comes from App_Code/ExamAcceptanceHindi.cs (written by the code-behind).
-           - Cookie "esLang" = en | hi. The code-behind sets it to "en" whenever the form is opened fresh; the buttons change it.
-           - Only the SHOWN text changes. Field names, values posted to the server and validators are untouched
-             (drop-down items keep their Value, only the visible text is translated).
-           ===================================================================================================== */
-        (function () {
-            var HI = (typeof ES_HI !== 'undefined') ? ES_HI : {};
-            var NUM = /^(\d+(?:[-.]\d+)*\.?)\s+([\s\S]+)$/;
-            var SKIP = /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/;
-
-            function norm(s) { return String(s).replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').replace(/^ | $/g, '').toUpperCase(); }
-            function has(k) { return Object.prototype.hasOwnProperty.call(HI, k); }
-
-            function trLabel(n) {                                   // "4.1 NAME OF ..." or "NAME OF ..."
-                if (has(n)) return HI[n];
-                var m = n.match(NUM);
-                return (m && has(m[2])) ? m[1] + ' ' + HI[m[2]] : null;
-            }
-
-            // English text -> Hindi text, or null when there is nothing to translate.
-            function tr(text) {
-                var n = norm(text);
-                if (!n) return null;
-                var r = trLabel(n);
-                if (r !== null) return r;
-                var raw = String(text).replace(/^\s+/, '');
-                if (raw.indexOf('Draft auto-saved at ') === 0) return 'ड्राफ्ट स्वतः सहेजा गया: ' + raw.substring(20);
-                var m = n.match(/^(.*) IS REQUIRED\.$/);            // server messages such as "6.9 Status of Venue is required."
-                if (m && (r = trLabel(m[1])) !== null) return r + ' आवश्यक है।';
-                m = n.match(/^(.*) CANNOT EXCEED (\d+) CHARACTERS\.$/);
-                if (m && (r = trLabel(m[1])) !== null) return r + ' ' + m[2] + ' अक्षरों से अधिक नहीं हो सकता।';
-                return null;
-            }
-
-            function inBar(el) { while (el) { if (el.className && String(el.className).indexOf('lang-bar') > -1) return true; el = el.parentNode; } return false; }
-
-            function setAttr(el, attr, hi) {                        // placeholder / button value, original kept in a data- attribute
-                var key = 'data-en-' + attr, cur = el.getAttribute(attr);
-                if (hi) {
-                    var en = el.hasAttribute(key) ? el.getAttribute(key) : cur;
-                    var t = en ? tr(en) : null;
-                    if (t !== null) { if (!el.hasAttribute(key)) el.setAttribute(key, cur); el.setAttribute(attr, t); }
-                } else if (el.hasAttribute(key)) { el.setAttribute(attr, el.getAttribute(key)); el.removeAttribute(key); }
-            }
-
-            function apply(root, hi) {
-                var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false), n, nodes = [], i;
-                while ((n = w.nextNode())) nodes.push(n);
-                for (i = 0; i < nodes.length; i++) {
-                    n = nodes[i];
-                    var p = n.parentNode;
-                    if (!p || SKIP.test(p.nodeName) || inBar(p)) continue;
-                    if (hi) {
-                        var src = (n.__en !== undefined) ? n.__en : n.nodeValue, t = tr(src);
-                        if (t !== null) {
-                            if (n.__en === undefined) n.__en = n.nodeValue;
-                            n.nodeValue = src.match(/^\s*/)[0] + t + src.match(/\s*$/)[0];
-                        }
-                    } else if (n.__en !== undefined) { n.nodeValue = n.__en; n.__en = undefined; }
-                }
-                var el, list = root.querySelectorAll ? root.querySelectorAll('[placeholder]') : [];
-                for (i = 0; i < list.length; i++) setAttr(list[i], 'placeholder', hi);
-                list = root.querySelectorAll ? root.querySelectorAll('input[type=submit], input[type=button]') : [];
-                for (i = 0; i < list.length; i++) setAttr(list[i], 'value', hi);
-                list = root.querySelectorAll ? root.querySelectorAll('option') : [];
-                for (i = 0; i < list.length; i++) {
-                    el = list[i];
-                    if (hi) {
-                        var e2 = (el.__en !== undefined) ? el.__en : el.text, t2 = tr(e2);
-                        if (t2 !== null) { if (el.__en === undefined) el.__en = el.text; el.text = t2; }
-                    } else if (el.__en !== undefined) { el.text = el.__en; el.__en = undefined; }
-                }
-            }
-
-            function getLang() { var m = document.cookie.match(/(?:^|;\s*)esLang=(hi|en)/); return m ? m[1] : 'en'; }
-            function putLang(l) { document.cookie = 'esLang=' + l + '; path=/' + (location.protocol === 'https:' ? '; Secure' : ''); }
-
-            function show(lang) {
-                var hi = lang === 'hi';
-                apply(document.body, hi);
-                document.body.className = document.body.className.replace(/\s*es-hindi/g, '') + (hi ? ' es-hindi' : '');
-                document.documentElement.setAttribute('lang', hi ? 'hi' : 'en');
-                var be = document.getElementById('btnLangEn'), bh = document.getElementById('btnLangHi');
-                if (be) be.className = 'lang-btn' + (hi ? '' : ' active');
-                if (bh) bh.className = 'lang-btn' + (hi ? ' active' : '');
-                var a = document.getElementById('lnkBlankForm');    // blank PDF in the chosen language
-                if (a) a.href = 'ExamSuperintendentAcceptance_Pdf.aspx?mode=blank' + (hi ? '&lang=hi' : '');
-            }
-
-            window.esSetLang = function (lang) { lang = (lang === 'hi') ? 'hi' : 'en'; putLang(lang); show(lang); };
-            window.esRefresh = function (el) { if (getLang() === 'hi' && el) apply(el, true); };
-
-            function init() { show(getLang()); }
-            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
         })();
     </script>
 

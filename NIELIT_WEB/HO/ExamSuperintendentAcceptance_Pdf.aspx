@@ -54,7 +54,7 @@
 </asp:Content>
 
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
-    Annexure 13 &mdash; Submitted Acceptance Forms
+    Annexure 13 &mdash; Submitted Acceptance Forms / अनुलग्नक 13 &mdash; जमा किए गए स्वीकृति प्रपत्र
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="cphAddNew" runat="Server">

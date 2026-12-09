@@ -23,8 +23,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     // ---------------------------------------------------------------------------------------------
     // AUTO SAVE + PREFILL SETTINGS
     // ---------------------------------------------------------------------------------------------
-    private const string SubmitText = "Submit & Generate PDF";
-    private const string ReSubmitText = "Re-Submit & Generate PDF";
+    private const string SubmitText = "Submit & Generate PDF / जमा करें और PDF बनाएँ";
+    private const string ReSubmitText = "Re-Submit & Generate PDF / पुनः जमा करें और PDF बनाएँ";
     private const int AutoSaveSeconds = 15;                       // draft is saved every 15 seconds (allowed range 10-20)
     // JSON copy of every submit is saved under <JsonBasePath>\YYYY\MMM\RC_Name\City_Code\Venue_Code\
     // YYYY and MMM are NOT fixed here any more: they are the Exam Year / Exam Month that the RC selected on
@@ -359,9 +359,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             if (kv.Value is CheckBox) c[kv.Key] = kv.Value.ClientID;
             else v[kv.Key] = kv.Value.ClientID;
         }
-        // ENG / HIN switch: English -> Hindi text for the page script (see App_Code/ExamAcceptanceHindi.cs)
-        ClientScript.RegisterClientScriptBlock(GetType(), "esHiMap", "var ES_HI=" + ExamAcceptanceHindi.ToJson() + ";", true);
-
         Dictionary<string, object> cfg = new Dictionary<string, object>();
         cfg["v"] = v; cfg["c"] = c; cfg["sec"] = AutoSaveSeconds;
         ClientScript.RegisterStartupScript(GetType(), "autosaveCfg",
@@ -408,10 +405,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
             hdnVenueId.Value = venueId.ToString();
 
-            // The form always opens in English (ENG). The ENG / HIN buttons change the cookie; it is kept on postbacks
-            // and read by ExamSuperintendentAcceptance_Pdf.aspx so the PDF comes out in the language chosen here.
-            ExamAcceptanceHindi.SetLang(Context, "en");
-
             // City/centre, Regional Center name, ES mobile and ES email come from the saved venue record.
             LoadVenuePrefillData(venueId);
 
@@ -434,6 +427,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             // fields existed) is filled again from the venue record; point 1 always shows the Regional Centre of the venue.
             PrefillFromVenueRecord();
             if (chkSameAsComm.Checked) { CopyCommToVenue(); SetVenueLock(true); }
+
+            // values for the "Download Blank Form" PDF (ExamSuperintendentAcceptance_Pdf.aspx?mode=blank):
+            // City Name, Centre Code and NIELIT Regional Centre exactly as they are prefilled on this form.
+            Session["BlankPrefill_" + venueId.ToString()] = new string[] { txtCityName.Text.Trim(), txtCentreCode.Text.Trim(), txtNielitRcNameComm.Text.Trim() };
 
             // first time = "Submit & Generate PDF"; once the form was submitted (any time) = "Re-Submit & Generate PDF".
             btnSubmit.Text = HasSubmittedBefore(venueId) ? ReSubmitText : SubmitText;
@@ -1525,7 +1522,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         foreach (DropDownList ddlState in AllStateDropDowns())
         {
             ddlState.Items.Clear();
-            ddlState.Items.Add(new ListItem("-- Select State --", ""));
+            ddlState.Items.Add(new ListItem("-- Select State / राज्य चुनें --", ""));
             foreach (DataRow row in dt.Rows)
                 ddlState.Items.Add(new ListItem(row["Name"].ToString(), row["ID"].ToString()));
 
@@ -1578,7 +1575,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
     private void BindDistricts(DropDownList ddlDistrict, string stateIdText)
     {
         ddlDistrict.Items.Clear();
-        ddlDistrict.Items.Add(new ListItem("-- Select District --", ""));
+        ddlDistrict.Items.Add(new ListItem("-- Select District / जिला चुनें --", ""));
 
         int stateId;
         if (!int.TryParse(stateIdText, out stateId) || stateId <= 0) return;
@@ -1766,129 +1763,129 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         List<ReqField> req = new List<ReqField>();
 
         // Sections 1-2: City Name and Centre Code (centre code = 5 characters)
-        Req(req, txtCityName, "City Name", 100);
-        Req(req, txtCentreCode, "Centre Code", 5);
+        Req(req, txtCityName, "City Name / शहर का नाम", 100);
+        Req(req, txtCentreCode, "Centre Code / केंद्र कोड", 5);
 
         // Section 3
-        Req(req, txtNielitRcNameComm, "Name of NIELIT Regional Centre", 250);
+        Req(req, txtNielitRcNameComm, "Name of NIELIT Regional Centre / नाइलिट क्षेत्रीय केंद्र का नाम", 250);
 
         // Section 4 - ES details
-        Req(req, txtEsName, "4.1 Name of Examination Superintendent", 100);
-        Req(req, txtEsDesignation, "4.2 Designation of ES", 50);                 // max 50 characters (spaces counted)
-        Req(req, txtEsIdCardName, "4.3 ES Identity Card Name", 50);
-        Req(req, txtEsIdCardNumber, "4.3 ES Identity Card Number", 30);
-        Req(req, txtTelMobile, "4.4 Mobile of ES", 10);
-        Req(req, txtTelAltMobile, "4.5 Alternate Mobile of ES", 10);
-        Req(req, txtTelWhatsapp, "4.6 WhatsApp Number of ES", 10);
-        Req(req, txtTelEmail, "4.7 Email of ES", 150);
-        Req(req, txtTelAltEmail, "4.8 Alternate Email of ES", 150);
+        Req(req, txtEsName, "4.1 Name of Examination Superintendent / 4.1 परीक्षा अधीक्षक (ES) का नाम", 100);
+        Req(req, txtEsDesignation, "4.2 Designation of ES / 4.2 ES का पदनाम", 50);                 // max 50 characters (spaces counted)
+        Req(req, txtEsIdCardName, "4.3 ES Identity Card Name / 4.3 ES के पहचान पत्र का नाम", 50);
+        Req(req, txtEsIdCardNumber, "4.3 ES Identity Card Number / 4.3 ES के पहचान पत्र की संख्या", 30);
+        Req(req, txtTelMobile, "4.4 Mobile of ES / 4.4 ES का मोबाइल नंबर", 10);
+        Req(req, txtTelAltMobile, "4.5 Alternate Mobile of ES / 4.5 ES का वैकल्पिक मोबाइल नंबर", 10);
+        Req(req, txtTelWhatsapp, "4.6 WhatsApp Number of ES / 4.6 ES का व्हाट्सऐप नंबर", 10);
+        Req(req, txtTelEmail, "4.7 Email of ES / 4.7 ES का ईमेल", 150);
+        Req(req, txtTelAltEmail, "4.8 Alternate Email of ES / 4.8 ES का वैकल्पिक ईमेल", 150);
 
         // Section 5 - AES details
-        Req(req, txtAesName, "5.1 Name of AES", 150);
-        Req(req, txtAesDesignation, "5.2 Designation of AES", 150);
-        Req(req, txtAesIdCardName, "5.3 AES ID Card Name", 50);
-        Req(req, txtAesIdCardNumber, "5.3 AES ID Card Number", 30);
-        Req(req, txtAesMobile, "5.4 Mobile of AES", 10);
-        Req(req, txtAesAltMobile, "5.5 Alternate Mobile of AES", 10);
-        Req(req, txtAesWhatsapp, "5.6 WhatsApp Number of AES", 10);
-        Req(req, txtAesEmail, "5.7 Email of AES", 150);
-        Req(req, txtAesAltEmail, "5.8 Alternate Email of AES", 150);
+        Req(req, txtAesName, "5.1 Name of AES / 5.1 AES का नाम", 150);
+        Req(req, txtAesDesignation, "5.2 Designation of AES / 5.2 AES का पदनाम", 150);
+        Req(req, txtAesIdCardName, "5.3 AES ID Card Name / 5.3 AES के पहचान पत्र का नाम", 50);
+        Req(req, txtAesIdCardNumber, "5.3 AES ID Card Number / 5.3 AES के पहचान पत्र की संख्या", 30);
+        Req(req, txtAesMobile, "5.4 Mobile of AES / 5.4 AES का मोबाइल नंबर", 10);
+        Req(req, txtAesAltMobile, "5.5 Alternate Mobile of AES / 5.5 AES का वैकल्पिक मोबाइल नंबर", 10);
+        Req(req, txtAesWhatsapp, "5.6 WhatsApp Number of AES / 5.6 AES का व्हाट्सऐप नंबर", 10);
+        Req(req, txtAesEmail, "5.7 Email of AES / 5.7 AES का ईमेल", 150);
+        Req(req, txtAesAltEmail, "5.8 Alternate Email of AES / 5.8 AES का वैकल्पिक ईमेल", 150);
 
         // Section 6 - dispatch address
-        Req(req, txtCommEsName, "6.1 Name to ES", 100);
-        Req(req, txtCommDesignation, "6.2 Designation", 100);
-        Req(req, txtCommOrgName, "6.3 Exam Center Name", 100);
-        Req(req, txtCommPhone, "6.4 Contact Number", 15);
-        Req(req, txtCommEmail, "6.5 Email ID", 150);
-        Req(req, txtCommAddress, "6.6 Address Line 1", 250);
-        Req(req, txtCommAddress2, "6.7 Address Line 2", 250);                   // now mandatory
-        Req(req, txtCommLandmark, "6.8 Permanent Land Mark", 250);
-        Req(req, ddlVenueStatus, "6.9 Status of Venue", 0);
-        if (ddlVenueStatus.SelectedValue == "Others") Req(req, txtVenueStatusOther, "6.9 Status of Venue (Others)", 100);
-        Req(req, txtCommCity, "6.10 City", 100);
-        Req(req, ddlCommState, "6.10 State", 0);
-        Req(req, ddlCommDistrict, "6.10 District", 0);
-        Req(req, txtCommPincode, "6.10 Pincode", 6);
+        Req(req, txtCommEsName, "6.1 Name to ES / 6.1 ES का नाम", 100);
+        Req(req, txtCommDesignation, "6.2 Designation / 6.2 पदनाम", 100);
+        Req(req, txtCommOrgName, "6.3 Exam Center Name / 6.3 परीक्षा केंद्र का नाम", 100);
+        Req(req, txtCommPhone, "6.4 Contact Number / 6.4 संपर्क नंबर", 15);
+        Req(req, txtCommEmail, "6.5 Email ID / 6.5 ईमेल आईडी", 150);
+        Req(req, txtCommAddress, "6.6 Address Line 1 / 6.6 पता पंक्ति 1", 250);
+        Req(req, txtCommAddress2, "6.7 Address Line 2 / 6.7 पता पंक्ति 2", 250);                   // now mandatory
+        Req(req, txtCommLandmark, "6.8 Permanent Land Mark / 6.8 स्थायी लैंडमार्क (प्रमुख स्थल)", 250);
+        Req(req, ddlVenueStatus, "6.9 Status of Venue / 6.9 स्थल की स्थिति", 0);
+        if (ddlVenueStatus.SelectedValue == "Others") Req(req, txtVenueStatusOther, "6.9 Status of Venue (Others) / 6.9 स्थल की स्थिति (अन्य)", 100);
+        Req(req, txtCommCity, "6.10 City / 6.10 शहर", 100);
+        Req(req, ddlCommState, "6.10 State / 6.10 राज्य", 0);
+        Req(req, ddlCommDistrict, "6.10 District / 6.10 जिला", 0);
+        Req(req, txtCommPincode, "6.10 Pincode / 6.10 पिनकोड", 6);
 
         // Section 7 - venue
-        Req(req, txtVenueEsName, "7.1 Name of Contact Person", 100);
-        Req(req, txtVenueDesignation, "7.2 Designation", 100);
-        Req(req, txtVenueOrgName, "7.3 Exam Center Name", 100);
-        Req(req, txtVenuePhone, "7.4 Contact Number", 15);
-        Req(req, txtVenueEmail, "7.5 Email ID", 150);
-        Req(req, txtVenueAddress, "7.6 Address Line 1", 250);
-        Req(req, txtVenueAddress2, "7.7 Address Line 2", 250);                  // now mandatory
-        Req(req, txtVenueLandmark, "7.8 Permanent Land Mark", 250);
-        Req(req, txtVenueCity, "7.9 City", 100);
-        Req(req, ddlVenueState, "7.9 State", 0);
-        Req(req, ddlVenueDistrict, "7.9 District", 0);
-        Req(req, txtVenuePincode, "7.9 Pincode", 6);
+        Req(req, txtVenueEsName, "7.1 Name of Contact Person / 7.1 संपर्क व्यक्ति का नाम", 100);
+        Req(req, txtVenueDesignation, "7.2 Designation / 7.2 पदनाम", 100);
+        Req(req, txtVenueOrgName, "7.3 Exam Center Name / 7.3 परीक्षा केंद्र का नाम", 100);
+        Req(req, txtVenuePhone, "7.4 Contact Number / 7.4 संपर्क नंबर", 15);
+        Req(req, txtVenueEmail, "7.5 Email ID / 7.5 ईमेल आईडी", 150);
+        Req(req, txtVenueAddress, "7.6 Address Line 1 / 7.6 पता पंक्ति 1", 250);
+        Req(req, txtVenueAddress2, "7.7 Address Line 2 / 7.7 पता पंक्ति 2", 250);                  // now mandatory
+        Req(req, txtVenueLandmark, "7.8 Permanent Land Mark / 7.8 स्थायी लैंडमार्क (प्रमुख स्थल)", 250);
+        Req(req, txtVenueCity, "7.9 City / 7.9 शहर", 100);
+        Req(req, ddlVenueState, "7.9 State / 7.9 राज्य", 0);
+        Req(req, ddlVenueDistrict, "7.9 District / 7.9 जिला", 0);
+        Req(req, txtVenuePincode, "7.9 Pincode / 7.9 पिनकोड", 6);
 
         // Section 8 - District Magistrate
-        Req(req, txtDmName, "8.1 Name of District Magistrate", 100);
-        Req(req, txtDmContact, "8.2 Contact Number", 15);
-        Req(req, txtDmEmail, "8.3 Email ID", 150);
-        Req(req, txtDmOfficeAddress, "8.4 Address Line 1", 250);
-        Req(req, txtDmAddress2, "8.5 Address Line 2", 250);                     // now mandatory
-        Req(req, txtDmCity, "8.6 City", 100);
-        Req(req, ddlDmState, "8.6 State", 0);
-        Req(req, ddlDmDistrict, "8.6 District", 0);
-        Req(req, txtDmPincode, "8.6 Pincode", 6);
+        Req(req, txtDmName, "8.1 Name of District Magistrate / 8.1 जिला मजिस्ट्रेट का नाम", 100);
+        Req(req, txtDmContact, "8.2 Contact Number / 8.2 संपर्क नंबर", 15);
+        Req(req, txtDmEmail, "8.3 Email ID / 8.3 ईमेल आईडी", 150);
+        Req(req, txtDmOfficeAddress, "8.4 Address Line 1 / 8.4 पता पंक्ति 1", 250);
+        Req(req, txtDmAddress2, "8.5 Address Line 2 / 8.5 पता पंक्ति 2", 250);                     // now mandatory
+        Req(req, txtDmCity, "8.6 City / 8.6 शहर", 100);
+        Req(req, ddlDmState, "8.6 State / 8.6 राज्य", 0);
+        Req(req, ddlDmDistrict, "8.6 District / 8.6 जिला", 0);
+        Req(req, txtDmPincode, "8.6 Pincode / 8.6 पिनकोड", 6);
 
         // Section 9 - Police Station
-        Req(req, txtPoliceName, "9.1 Name of Contact Person", 100);
-        Req(req, txtPoliceContact, "9.2 Contact Number", 15);
-        Req(req, txtPoliceEmail, "9.3 Email ID", 150);
-        Req(req, txtPoliceAddress, "9.4 Address Line 1", 250);
-        Req(req, txtPoliceAddress2, "9.5 Address Line 2", 250);                  // now mandatory
-        Req(req, txtPoliceCity, "9.6 City", 100);
-        Req(req, ddlPoliceState, "9.6 State", 0);
-        Req(req, ddlPoliceDistrict, "9.6 District", 0);
-        Req(req, txtPolicePincode, "9.6 Pincode", 6);
+        Req(req, txtPoliceName, "9.1 Name of Contact Person / 9.1 संपर्क व्यक्ति का नाम", 100);
+        Req(req, txtPoliceContact, "9.2 Contact Number / 9.2 संपर्क नंबर", 15);
+        Req(req, txtPoliceEmail, "9.3 Email ID / 9.3 ईमेल आईडी", 150);
+        Req(req, txtPoliceAddress, "9.4 Address Line 1 / 9.4 पता पंक्ति 1", 250);
+        Req(req, txtPoliceAddress2, "9.5 Address Line 2 / 9.5 पता पंक्ति 2", 250);                  // now mandatory
+        Req(req, txtPoliceCity, "9.6 City / 9.6 शहर", 100);
+        Req(req, ddlPoliceState, "9.6 State / 9.6 राज्य", 0);
+        Req(req, ddlPoliceDistrict, "9.6 District / 9.6 जिला", 0);
+        Req(req, txtPolicePincode, "9.6 Pincode / 9.6 पिनकोड", 6);
 
         // Section 10 - Post Office
-        Req(req, txtTopName, "10.1 Name of Contact Person", 100);
-        Req(req, txtPostOfficeBooking, "10.2 Booking Office", 300);
-        Req(req, txtTopMobile, "10.3 Contact Number", 15);
-        Req(req, txtLandlineNo, "10.4 Telephone No. (Landline)", 15);
-        Req(req, txtTopEmail, "10.5 Email ID", 150);
-        Req(req, txtTopAddress, "10.6 Address Line 1", 250);
-        Req(req, txtTopAddress2, "10.7 Address Line 2", 250);                    // now mandatory
-        Req(req, txtTopCity, "10.8 City", 100);
-        Req(req, ddlTopState, "10.8 State", 0);
-        Req(req, ddlTopDistrict, "10.8 District", 0);
-        Req(req, txtTopPincode, "10.8 Pincode", 6);
+        Req(req, txtTopName, "10.1 Name of Contact Person / 10.1 संपर्क व्यक्ति का नाम", 100);
+        Req(req, txtPostOfficeBooking, "10.2 Booking Office / 10.2 बुकिंग कार्यालय", 300);
+        Req(req, txtTopMobile, "10.3 Contact Number / 10.3 संपर्क नंबर", 15);
+        Req(req, txtLandlineNo, "10.4 Telephone No. (Landline) / 10.4 टेलीफोन नंबर (लैंडलाइन)", 15);
+        Req(req, txtTopEmail, "10.5 Email ID / 10.5 ईमेल आईडी", 150);
+        Req(req, txtTopAddress, "10.6 Address Line 1 / 10.6 पता पंक्ति 1", 250);
+        Req(req, txtTopAddress2, "10.7 Address Line 2 / 10.7 पता पंक्ति 2", 250);                    // now mandatory
+        Req(req, txtTopCity, "10.8 City / 10.8 शहर", 100);
+        Req(req, ddlTopState, "10.8 State / 10.8 राज्य", 0);
+        Req(req, ddlTopDistrict, "10.8 District / 10.8 जिला", 0);
+        Req(req, txtTopPincode, "10.8 Pincode / 10.8 पिनकोड", 6);
 
         // Section 12 - Bank
-        Req(req, txtBankAcHolderName, "12.1 Name of A/C Holder", 200);
-        Req(req, txtBankPanNumber, "12.2 PAN Card Number", 10);
-        Req(req, ddlAccountType, "12.3 Account Type", 0);
-        Req(req, txtBankAccountNumber, "12.4 Account Number", 30);
-        Req(req, txtBankName, "12.5 Name of the Bank", 150);
-        Req(req, txtBankBranchName, "12.6 Branch Name", 200);
-        Req(req, txtBankIfscCode, "12.7 IFSC Code", 11);
+        Req(req, txtBankAcHolderName, "12.1 Name of A/C Holder / 12.1 खाताधारक का नाम", 200);
+        Req(req, txtBankPanNumber, "12.2 PAN Card Number / 12.2 पैन कार्ड नंबर", 10);
+        Req(req, ddlAccountType, "12.3 Account Type / 12.3 खाते का प्रकार (बचत/चालू)", 0);
+        Req(req, txtBankAccountNumber, "12.4 Account Number / 12.4 खाता संख्या", 30);
+        Req(req, txtBankName, "12.5 Name of the Bank / 12.5 बैंक का नाम", 150);
+        Req(req, txtBankBranchName, "12.6 Branch Name / 12.6 शाखा का नाम", 200);
+        Req(req, txtBankIfscCode, "12.7 IFSC Code / 12.7 आईएफएससी कोड", 11);
 
         foreach (ReqField r in req)
         {
             if (IsBlank(r.Control))
             {
                 if (r.Optional) continue;
-                return r.Label + " is required.";
+                return r.Label + " is required. / आवश्यक है।";
             }
 
             TextBox tb = r.Control as TextBox;
             if (tb != null && r.MaxLength > 0 && tb.Text.Trim().Length > r.MaxLength)
-                return r.Label + " cannot exceed " + r.MaxLength + " characters.";
+                return r.Label + " cannot exceed " + r.MaxLength + " characters. / अधिकतम " + r.MaxLength + " अक्षरों से अधिक नहीं हो सकता।";
         }
 
         // Section 13 - Maximum Capacity (FN / AN are mirrored from it)
         SyncCapacityFromMax();
         if (string.IsNullOrEmpty(txtMaxCapacity.Text) || !IsValidDigitsMax(txtMaxCapacity.Text, 4))
-            return "Maximum Capacity is required and must be a number (maximum 4 digits).";
+            return "Maximum Capacity is required and must be a number (maximum 4 digits). / अधिकतम क्षमता आवश्यक है और संख्या होनी चाहिए (अधिकतम 4 अंक).";
 
         // Section 14 - BOTH undertaking checkboxes must be ticked
         if (!chkUndertaking1.Checked || !chkUndertaking2.Checked)
-            return "Please accept both Undertaking points in section 14.";
+            return "Please accept both Undertaking points in section 14. / कृपया खंड 14 के वचनपत्र के दोनों बिंदु स्वीकार करें.";
 
         // ----- Format checks -----
 

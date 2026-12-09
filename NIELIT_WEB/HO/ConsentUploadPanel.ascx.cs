@@ -9,7 +9,7 @@ using System.Web.UI.WebControls;
 /// <summary>
 /// Upload / Replace / Download of the signed consent form PDF of ONE venue.
 /// Stored at:  [ConsentRootPath] \ Year \ Month \ RC name \ City code \ Venue code \ [Venue code].pdf
-/// Replacing deletes the old PDF (only the newest PDF of a venue is kept).
+/// Every upload is also kept as [Venue code]_v1.pdf, _v2.pdf ...; [Venue code].pdf is a copy of the newest one.
 /// The box is shown only after "Submit and Generate PDF" was clicked at least once for the venue
 /// (table Exam_Venue_Consent_Submit, filled by RecordSubmit) - or when a PDF already exists.
 /// Usage:  set VenueId on every request (the pages do this in Page_Load).
@@ -18,8 +18,7 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
 {
     private readonly string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
 
-    private const int MaxFileMb = 10;
-    private const string DefaultRoot = @"\\172.16.60.76\ESConsentForm";   // used only if web.config has no ConsentRootPath
+    private const int MaxFileMb = 1;
 
     public int VenueId
     {
@@ -47,6 +46,139 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
         return VenueId > 0 && o != null && o.ToString() == VenueId.ToString();
     }
 
+    private bool Frozen()
+    {
+        string m;
+        return ConsentFreezeGuard.IsBlocked(VenueId, out m);
+    }
+
+    // ===================== Form version tracking (all in Exam_Venue_Consent_Submit, one row per venue) =====================
+    //   Form_Version       : +1 on every Submit of a CHANGED form (RecordSubmit gets a new acceptance ID)
+    //   Signed_Version     : Form_Version at the moment the signed PDF was uploaded (RecordSigned)
+    //   Signed_Uploaded_On : upload time
+    // Re-upload needed = a signed PDF exists AND Form_Version > Signed_Version  (see IsOutdated).
+
+    // The ONE rule used everywhere (ES page, ConsentUpload page, RC dashboard).
+    // signedVersion 0 = unknown (signed PDF from before this tracking) -> treated as version 1.
+    public static bool IsOutdated(int formVersion, int signedVersion)
+    {
+        int signedAs = signedVersion > 0 ? signedVersion : 1;
+        return formVersion > signedAs;
+    }
+
+    // Latest saved form of the venue (for the system PDF) + Form_Version + Signed_Version. ONE query.
+    // Never throws: a missing table / column gives 0 (nothing is shown, nothing breaks).
+    public static void GetConsentInfo(int venueId, out int acceptanceId, out int latestVersion, out int signedVersion)
+    {
+        acceptanceId = 0; latestVersion = 0; signedVersion = 0;
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(ConnString()))
+            using (SqlCommand cmd = new SqlCommand(
+                @"SELECT TOP 1
+                         ISNULL(cs.Last_Acceptance_ID, (SELECT MAX(a.ID) FROM dbo.Venue_ES_Acceptance a WHERE a.venue_id = @v)) AS acc_id,
+                         ISNULL(cs.Form_Version, 0)   AS form_ver,
+                         ISNULL(cs.Signed_Version, 0) AS signed_ver
+                  FROM (SELECT 1 AS x) d
+                  LEFT JOIN dbo.Exam_Venue_Consent_Submit cs ON cs.Venue_ID = @v
+                  ORDER BY cs.Last_Submit_On DESC", conn))
+            {
+                cmd.Parameters.AddWithValue("@v", venueId);
+                conn.Open();
+                using (SqlDataReader r = cmd.ExecuteReader())
+                {
+                    if (r.Read())
+                    {
+                        if (r["acc_id"] != DBNull.Value) int.TryParse(r["acc_id"].ToString(), out acceptanceId);
+                        latestVersion = Convert.ToInt32(r["form_ver"]);
+                        signedVersion = Convert.ToInt32(r["signed_ver"]);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            // e.g. the SQL script is not run yet: still find the latest form, so the System PDF keeps working
+            System.Diagnostics.Trace.TraceError("ConsentUploadPanel.GetConsentInfo: " + ex);
+            latestVersion = 0; signedVersion = 0;
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(ConnString()))
+                using (SqlCommand cmd = new SqlCommand("SELECT MAX(ID) FROM dbo.Venue_ES_Acceptance WHERE venue_id = @v", conn))
+                {
+                    cmd.Parameters.AddWithValue("@v", venueId);
+                    conn.Open();
+                    object o = cmd.ExecuteScalar();
+                    if (o != null && o != DBNull.Value) int.TryParse(o.ToString(), out acceptanceId);
+                }
+            }
+            catch { acceptanceId = 0; }
+        }
+    }
+
+    // Saves which form version the uploaded signed PDF belongs to (+ upload time). Never throws.
+    private static void RecordSigned(int venueId, int uploadNo, string filePath, int fileKb, string ip)
+    {
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(ConnString()))
+            using (SqlCommand cmd = new SqlCommand(
+                @"IF EXISTS (SELECT 1 FROM dbo.Exam_Venue_Consent_Submit WHERE Venue_ID = @v)
+                      UPDATE dbo.Exam_Venue_Consent_Submit
+                      SET Signed_Version = CASE WHEN ISNULL(Form_Version, 0) > 0 THEN Form_Version ELSE 1 END,
+                          Signed_Uploaded_On = GETDATE(),
+                          Upload_On = GETDATE(), Upload_Count = @n, Upload_File_Path = @p, Upload_File_KB = @kb, Upload_IP = @ip
+                      WHERE Venue_ID = @v;
+                  ELSE
+                      INSERT INTO dbo.Exam_Venue_Consent_Submit (Venue_ID, Last_Acceptance_ID, Form_Version, Signed_Version, Signed_Uploaded_On,
+                                                                 Upload_On, Upload_Count, Upload_File_Path, Upload_File_KB, Upload_IP)
+                      VALUES (@v, NULL, 1, 1, GETDATE(), GETDATE(), @n, @p, @kb, @ip);", conn))
+            {
+                cmd.Parameters.AddWithValue("@v", venueId);
+                cmd.Parameters.AddWithValue("@n", uploadNo);
+                cmd.Parameters.AddWithValue("@p", (filePath ?? "").Length > 500 ? filePath.Substring(0, 500) : (filePath ?? ""));
+                cmd.Parameters.AddWithValue("@kb", fileKb);
+                cmd.Parameters.AddWithValue("@ip", string.IsNullOrEmpty(ip) ? (object)DBNull.Value : (ip.Length > 50 ? ip.Substring(0, 50) : ip));
+                conn.Open();
+                cmd.ExecuteNonQuery();
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ConsentUploadPanel.RecordSigned: " + ex);
+        }
+    }
+
+    // Highest N of the saved <code>_v<N>.pdf files in the venue folder (0 = none yet).
+    public static int MaxUploadVersion(string folder, string code)
+    {
+        int max = 0;
+        if (!Directory.Exists(folder)) return 0;
+        foreach (string p in Directory.GetFiles(folder, code + "_v*.pdf"))
+        {
+            string n = Path.GetFileNameWithoutExtension(p).Substring(code.Length + 2);
+            int v;
+            if (int.TryParse(n, out v) && v > max) max = v;
+        }
+        return max;
+    }
+
+    // true when a signed PDF exists but the ES submitted a changed form after uploading it.
+    public bool IsSignedOutdated()
+    {
+        if (!Authorized()) return false;
+        try
+        {
+            Target t; string err;
+            if (!TryGetTarget(out t, out err) || !File.Exists(t.FilePath)) return false;
+        }
+        catch { return false; }
+
+        int accId, latestVer, signedVer;
+        GetConsentInfo(VenueId, out accId, out latestVer, out signedVer);
+        return IsOutdated(latestVer, signedVer);
+    }
+
     #region "Submit and Generate PDF was clicked" marker
 
     private static string ConnString()
@@ -61,12 +193,20 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
         {
             using (SqlConnection conn = new SqlConnection(ConnString()))
             using (SqlCommand cmd = new SqlCommand(
+                // Form_Version goes up only when the form really changed = a NEW acceptance ID was saved.
+                // "Submit without any change" re-uses the last acceptance ID -> version stays the same.
                 @"IF EXISTS (SELECT 1 FROM Exam_Venue_Consent_Submit WHERE Venue_ID = @v)
                       UPDATE Exam_Venue_Consent_Submit
-                      SET Last_Submit_On = GETDATE(), Last_Acceptance_ID = @a, Submit_Count = Submit_Count + 1
+                      SET Form_Version = ISNULL(Form_Version, 0) +
+                              CASE WHEN ISNULL(Form_Version, 0) = 0 THEN 1
+                                   WHEN @a IS NOT NULL AND ISNULL(Last_Acceptance_ID, 0) <> @a THEN 1
+                                   ELSE 0 END,
+                          Last_Submit_On = GETDATE(),
+                          Last_Acceptance_ID = ISNULL(@a, Last_Acceptance_ID),
+                          Submit_Count = Submit_Count + 1
                       WHERE Venue_ID = @v;
                   ELSE
-                      INSERT INTO Exam_Venue_Consent_Submit (Venue_ID, Last_Acceptance_ID) VALUES (@v, @a);", conn))
+                      INSERT INTO Exam_Venue_Consent_Submit (Venue_ID, Last_Acceptance_ID, Form_Version) VALUES (@v, @a, 1);", conn))
             {
                 cmd.Parameters.AddWithValue("@v", venueId);
                 cmd.Parameters.AddWithValue("@a", acceptanceId > 0 ? (object)acceptanceId : DBNull.Value);
@@ -95,7 +235,7 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Trace.TraceError("ConsentUploadPanel.HasSubmitted (was 02_Exam_Venue_Consent_Submit.sql run?): " + ex.Message);
+            System.Diagnostics.Trace.TraceError("ConsentUploadPanel.HasSubmitted: " + ex.Message);
             return false;
         }
     }
@@ -107,7 +247,7 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
     private static string RootPath()
     {
         string root = ConfigurationManager.AppSettings["ConsentRootPath"];
-        return string.IsNullOrWhiteSpace(root) ? DefaultRoot : root.Trim();
+        return string.IsNullOrWhiteSpace(root) ? "" : root.Trim();
     }
 
     // Removes everything that is not allowed in a folder / file name.
@@ -159,10 +299,16 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
         }
 
         string root = RootPath();
+        if (root.Length == 0)
+        {
+            System.Diagnostics.Trace.TraceError("ConsentUploadPanel: ConsentRootPath is not set in web.config appSettings.");
+            error = "The consent form storage is not configured. Please contact the administrator.";
+            return false;
+        }
         string code = Clean(venueCode, "VENUE-" + VenueId);
         string folder = Path.Combine(root,
             year.ToString(),
-            month.ToString("00"),                      // month folder: 01 ... 12  (change here if you want the month name)
+            month.ToString("00"),
             Clean(rcName, "RC"),
             Clean(cityCode, "CITY"),
             code);
@@ -189,10 +335,20 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
         litMaxMb.Text = MaxFileMb.ToString();
         pnlExisting.Visible = false;
         pnlUpload.Visible = false;
+        pnlSystem.Visible = false;
+        lblOutdated.Visible = false;
 
         if (!Authorized())
         {
             lblStatus.Text = "Your verification has expired. Please open the link again and verify the OTP.";
+            lblStatus.CssClass = "cup-status-no";
+            return;
+        }
+
+        string frozenMsg;
+        if (ConsentFreezeGuard.IsBlocked(VenueId, out frozenMsg))
+        {
+            lblStatus.Text = frozenMsg;
             lblStatus.CssClass = "cup-status-no";
             return;
         }
@@ -210,6 +366,17 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
                 return;
             }
 
+            // system generated (unsigned) PDF of the last saved form
+            int accId, latestVer, signedVer;
+            GetConsentInfo(VenueId, out accId, out latestVer, out signedVer);
+            if (accId > 0)
+            {
+                pnlSystem.Visible = true;
+                hlSystemPdf.NavigateUrl = ResolveUrl("~/HO/ExamSuperintendentAcceptance_Pdf.aspx") + "?id=" +
+                    HttpUtility.UrlEncode(EncryptDecrypt.EncryptString(accId.ToString())) + "&mode=download";
+                lblSysInfo.Text = latestVer > 0 ? "Latest saved form: version " + latestVer + "." : "Latest saved form.";
+            }
+
             if (!gotTarget)
             {
                 lblStatus.Text = err;
@@ -220,9 +387,15 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
             if (exists)
             {
                 FileInfo fi = new FileInfo(t.FilePath);
+                int upNo = MaxUploadVersion(t.Folder, t.VenueCode);
                 lblStatus.Text = "Consent form uploaded on " + fi.LastWriteTime.ToString("dd-MMM-yyyy hh:mm tt") +
-                                 " (" + Math.Max(1, fi.Length / 1024) + " KB).";
+                                 " (" + Math.Max(1, fi.Length / 1024) + " KB)" + (upNo > 0 ? " - upload no. " + upNo : "") + ".";
                 lblStatus.CssClass = "cup-status-yes";
+                if (IsOutdated(latestVer, signedVer))
+                {
+                    lblStatus.CssClass = "cup-status-no";
+                    lblOutdated.Visible = true;
+                }
                 pnlExisting.Visible = !ReplaceMode;
                 pnlUpload.Visible = ReplaceMode;
                 btnUpload.Text = "Upload new PDF";
@@ -247,20 +420,14 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
 
     private void Msg(string text, bool ok)
     {
-        lblMsg.Text = text;
+        lblMsg.Text = HttpUtility.HtmlEncode(text);
         lblMsg.CssClass = ok ? "cup-msg-ok" : "cup-msg-err";
     }
 
-    // Real error goes to App_Data\upload_error.log and the trace - never to the page.
+    // The real error goes to the trace only - never to the page.
     private void LogUploadError(string where, string path, Exception ex)
     {
-        System.Diagnostics.Trace.TraceError("ConsentUploadPanel " + where + " (" + path + "): " + ex);
-        try
-        {
-            File.AppendAllText(Server.MapPath("~/App_Data/upload_error.log"),
-                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " | venue " + VenueId + " | " + where + " | " + path + " | " + ex + Environment.NewLine);
-        }
-        catch { }
+        System.Diagnostics.Trace.TraceError("ConsentUploadPanel " + where + " (venue " + VenueId + ", " + path + "): " + ex);
     }
 
     #endregion
@@ -269,7 +436,7 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
 
     protected void btnReplace_Click(object sender, EventArgs e)
     {
-        if (!Authorized()) return;
+        if (!Authorized() || Frozen()) return;
         lblMsg.Text = "";
         ReplaceMode = true;
     }
@@ -287,6 +454,11 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
         if (!Authorized())
         {
             Msg("Your verification has expired. Please open the link again and verify the OTP.", false);
+            return;
+        }
+        if (Frozen())
+        {
+            Msg(ConsentFreezeGuard.FrozenMessage, false);
             return;
         }
 
@@ -335,31 +507,43 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
             return;
         }
 
-        // ---- save: write to a temp file first, then replace the old PDF (the old PDF is never lost on a failed save) ----
+        // ---- save: EVERY upload is kept as <code>_v<N>.pdf (never overwritten / deleted);
+        //      <code>.pdf is always a copy of the newest upload (dashboard + download read this one) ----
         string tmp = t.FilePath + ".tmp";
+        int newVer = 0; long savedKb = 0;
         try
         {
             Directory.CreateDirectory(t.Folder);          // creates Year\Month\RC\City\Venue when missing (no error if it exists)
-            f.SaveAs(tmp);
 
-            if (File.Exists(t.FilePath)) File.Delete(t.FilePath);
-            File.Move(tmp, t.FilePath);
+            // PDF uploaded before versioning existed: keep it as v1 first
+            if (MaxUploadVersion(t.Folder, t.VenueCode) == 0 && File.Exists(t.FilePath))
+                File.Copy(t.FilePath, Path.Combine(t.Folder, t.VenueCode + "_v1.pdf"), false);
+
+            newVer = MaxUploadVersion(t.Folder, t.VenueCode) + 1;
+            string verPath = Path.Combine(t.Folder, t.VenueCode + "_v" + newVer + ".pdf");
+
+            f.SaveAs(tmp);
+            File.Move(tmp, verPath);                      // versioned file: new name every time, old ones stay
+            File.Copy(verPath, t.FilePath, true);         // latest copy
+            savedKb = Math.Max(1, new FileInfo(verPath).Length / 1024);
         }
         catch (Exception ex)
         {
             LogUploadError("Save", t.FilePath, ex);
             try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
-            Msg("DEBUG: " + ex.Message + " | PATH: " + t.FilePath, false);      // TEMPORARY - remove after fixing
+            Msg("The file could not be saved on the server. Please try again or contact the administrator.", false);
             return;
         }
 
+        RecordSigned(VenueId, newVer, Path.Combine(t.Folder, t.VenueCode + "_v" + newVer + ".pdf"), (int)savedKb,
+            Request.UserHostAddress);
         ReplaceMode = false;
-        Msg("Consent form uploaded successfully.", true);
+        Msg("Consent form uploaded successfully (upload no. " + newVer + ").", true);
     }
 
     protected void btnDownload_Click(object sender, EventArgs e)
     {
-        if (!Authorized()) return;
+        if (!Authorized() || Frozen()) return;
 
         Target t; string err;
         try
@@ -374,6 +558,7 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
             r.AddHeader("Content-Length", new FileInfo(t.FilePath).Length.ToString());
             r.TransmitFile(t.FilePath);
             r.Flush();
+            r.SuppressContent = true;
             HttpContext.Current.ApplicationInstance.CompleteRequest();
         }
         catch (Exception ex)

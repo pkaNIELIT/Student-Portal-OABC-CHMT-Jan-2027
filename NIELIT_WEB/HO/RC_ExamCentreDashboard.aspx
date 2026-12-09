@@ -1,7 +1,9 @@
 <%@ Page Language="C#" AutoEventWireup="true" CodeFile="RC_ExamCentreDashboard.aspx.cs"
-    Inherits="RC_ExamCentreDashboard" MasterPageFile="~/MasterPages/MyInfo.master" Debug="false" %>
+    Inherits="RC_ExamCentreDashboard" MasterPageFile="~/MasterPages/FullInfo.master" Debug="false" MaintainScrollPositionOnPostBack="true" %>
 
 <%@ Register Src="../UserControl/BreadCrumb.ascx" TagName="BreadCrumb" TagPrefix="uc1" %>
+<%-- the code-behind calls ConsentUploadPanel.GetConsentInfo(): this makes the ascx class available to this page --%>
+<%@ Reference Control="~/HO/ConsentUploadPanel.ascx" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,8 +11,8 @@
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
     Exam Centre Identification &mdash;<asp:Literal ID="litRCName" runat="server" />
 </asp:Content>
-<asp:Content ID="Content3" ContentPlaceHolderID="cphAddNew" runat="Server">
-</asp:Content>
+<%--<asp:Content ID="Content3" ContentPlaceHolderID="cphAddNew" runat="Server">
+</asp:Content>--%>
 <asp:Content ID="Content4" ContentPlaceHolderID="cphBreadScrum" runat="Server">
     <uc1:BreadCrumb ID="BreadCrumb1" runat="server" />
 </asp:Content>
@@ -56,20 +58,125 @@
                 fallback();
             }
         }
+        // ---- per-venue consent link (Send Link column): Copy / Open ----
+        function copyVenueLink(btn) {
+            var url = btn.getAttribute('data-link');
+            if (!url) return false;
+            function done() {
+                showConsentToast('Consent link copied to clipboard.');
+                var old = btn.innerHTML;
+                btn.innerHTML = '&#10003; Copied';
+                setTimeout(function () { btn.innerHTML = old; }, 1500);
+            }
+            function fallback() {
+                // older browsers / plain http
+                var ta = document.createElement('textarea');
+                ta.value = url;
+                ta.setAttribute('readonly', '');
+                ta.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0;';
+                document.body.appendChild(ta);
+                ta.select();
+                var ok = false;
+                try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+                document.body.removeChild(ta);
+                if (ok) done(); else window.prompt('Copy this link (Ctrl+C):', url);
+            }
+            if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, fallback);
+            else fallback();
+            return false;
+        }
+        function openVenueLink(btn) {
+            var url = btn.getAttribute('data-link');
+            if (!url || !/^https?:\/\//i.test(url)) return false;
+            window.open(url, '_blank', 'noopener');
+            return false;
+        }
+
         // Open Link: opens the consent form link in a new tab.
         function openConsentLink() {
             var input = getConsentBox();
-            if (!input || !input.value) return;
+            if (!input || !/^https?:\/\//i.test(input.value)) return;
             window.open(input.value, '_blank', 'noopener');
         }
-        // Show the popup: it is moved to <body> (so no parent element can push it away from the screen)
-        // and the page scrolls to the top, so the person sees it straight after "Save Venue".
-        function showConsentModal() {
-            var o = document.getElementById('consentOverlay');
+        // ---- overlays (loader / consent popup / delete popup) ----
+        // Always pinned to the screen the RC is looking at. Each overlay is moved straight under <body>, so no parent
+        // (table, div with transform / zoom / overflow from the site theme) can break position:fixed.
+        var RC_OVERLAYS = ['sendLoader', 'consentOverlay', 'deleteOverlay'];
+        function rcVisibleBand(w) {
+            // The part of window w's viewport the user can really see, in w's own coordinates.
+            // This page runs inside Mainpage.aspx (a frame that is as tall as the whole page), so the frame's own
+            // viewport is the whole page; the real visible part is decided by the outer window's scroll position.
+            var t = 0, b = w.innerHeight || w.document.documentElement.clientHeight;
+            try {
+                var fe = w.frameElement;
+                if (fe && w.parent && w.parent !== w) {
+                    var pb = rcVisibleBand(w.parent);
+                    var r = fe.getBoundingClientRect();
+                    t = Math.max(t, pb.top - r.top);
+                    b = Math.min(b, pb.bottom - r.top);
+                }
+            } catch (e) { /* outer page on another domain: use own viewport */ }
+            return { top: t, bottom: b };
+        }
+        function rcInFrame() {
+            try { return window.parent !== window && !!window.frameElement; } catch (e) { return false; }
+        }
+        function rcPlace(o) {
+            // Puts the overlay exactly over the part of the page the user is looking at (follows the outer scroll).
+            var de = document.documentElement;
+            var band = rcVisibleBand(window);
+            var h = band.bottom - band.top;
+            if (h < 80) { band = { top: 0, bottom: window.innerHeight || de.clientHeight }; h = band.bottom - band.top; }
+            var sy = window.pageYOffset || de.scrollTop || 0;
+            var sx = window.pageXOffset || de.scrollLeft || 0;
+            o.style.setProperty('position', 'absolute', 'important');
+            o.style.setProperty('left', sx + 'px', 'important');
+            o.style.setProperty('right', 'auto', 'important');
+            o.style.setProperty('bottom', 'auto', 'important');
+            o.style.setProperty('width', de.clientWidth + 'px', 'important');
+            o.style.setProperty('height', h + 'px', 'important');
+            o.style.setProperty('top', (sy + band.top) + 'px', 'important');
+            // self-correct if body / html is positioned and shifts the overlay
+            var diff = o.getBoundingClientRect().top - band.top;
+            if (Math.abs(diff) > 1) o.style.setProperty('top', (sy + band.top - diff) + 'px', 'important');
+        }
+        function rcListen(o, on) {
+            var w = window, fn = on ? 'addEventListener' : 'removeEventListener';
+            for (var i = 0; i < 6 && w; i++) {
+                try { w[fn]('scroll', o._rcFollow); w[fn]('resize', o._rcFollow); } catch (e) { break; }
+                try { if (w.parent === w) break; w = w.parent; } catch (e) { break; }
+            }
+        }
+        function rcOpenOverlay(o) {
             if (!o) return;
             if (o.parentNode !== document.body) document.body.appendChild(o);
-            window.scrollTo(0, 0);
-            o.style.display = 'block';
+            o.style.display = 'flex';                       // flex + CSS = centred on the visible screen
+            var r = o.getBoundingClientRect();
+            // inside the portal frame (or if position:fixed is not honoured) place it by script and keep it in view
+            if (rcInFrame() || Math.abs(r.top) > 1 || Math.abs(r.left) > 1) {
+                rcPlace(o);
+                o._rcFollow = function () { if (!o.parentNode) { rcCloseOverlay(o); return; } if (o.style.display !== 'none') rcPlace(o); };
+                rcListen(o, true);
+                o._rcTimer = setInterval(o._rcFollow, 250);   // the frame may grow / shrink while it is open
+            }
+        }
+        function rcCloseOverlay(o) {
+            if (!o) return;
+            o.style.display = 'none';
+            if (o._rcFollow) { rcListen(o, false); o._rcFollow = null; }
+            if (o._rcTimer) { clearInterval(o._rcTimer); o._rcTimer = null; }
+            // back to plain fixed positioning for the next time
+            ['position', 'top', 'left', 'right', 'bottom', 'width', 'height'].forEach(function (k) { o.style.removeProperty(k); });
+        }
+        function rcMoveOverlaysToBody() {
+            for (var i = 0; i < RC_OVERLAYS.length; i++) {
+                var o = document.getElementById(RC_OVERLAYS[i]);
+                if (o && o.parentNode !== document.body) document.body.appendChild(o);
+            }
+        }
+        // Show the popup (after "Save Venue"): centred on the current screen, the page is NOT scrolled.
+        function showConsentModal() {
+            rcOpenOverlay(document.getElementById('consentOverlay'));
         }
         // Loader while the e-mail / SMS is being sent (the page reloads when the postback finishes)
         function showLoader(text) {
@@ -77,7 +184,7 @@
             if (!o) return;
             var t = document.getElementById('sendLoaderText');
             if (t && text) t.innerHTML = text;
-            o.style.display = 'block';
+            rcOpenOverlay(o);
         }
         function confirmSend() {
             if (!confirm('Send consent link by Email and SMS?')) return false;
@@ -92,8 +199,32 @@
         }
         // Back button can bring the page back from cache with the loader still on - hide it
         window.addEventListener('pageshow', function (e) {
-            if (e.persisted) { var o = document.getElementById('sendLoader'); if (o) o.style.display = 'none'; }
+            if (e.persisted) rcCloseOverlay(document.getElementById('sendLoader'));
         });
+
+        // ---- city grid: click a level (O / A / B / C) to open or close its module-wise counts ----
+        // Each level opens and closes on its own: opening B keeps A open; clicking A again closes only A.
+        function toggleLvl(a) {
+            var tr = a.parentNode;
+            while (tr && tr.tagName !== 'TR') tr = tr.parentNode;
+            if (!tr) return false;
+            var det = tr.nextSibling;
+            while (det && det.nodeType !== 1) det = det.nextSibling;
+            var box = det ? det.getElementsByTagName('div')[0] : null;   // .lt-box (starts closed: inline display:none)
+            if (!box) return false;
+            var open = box.style.display === 'none';
+            box.style.display = open ? 'block' : 'none';
+            tr.className = open ? 'lt-row lt-sel' : 'lt-row';
+            var car = a.getElementsByTagName('span')[0];
+            if (car) car.innerHTML = open ? '&#9662;' : '&#9656;';
+            return false;
+        }
+        // "Show all modules" tick: also lists the modules that have no candidates
+        function toggleAllMods(cb) {
+            var w = cb.parentNode;
+            while (w && (' ' + w.className + ' ').indexOf(' mod-wrap ') < 0) w = w.parentNode;
+            if (w) w.className = cb.checked ? 'mod-wrap showall' : 'mod-wrap';
+        }
 
         // ---- delete venue popup ----
         // The grid delete icon only opens this popup (returns false = no postback).
@@ -105,13 +236,11 @@
             if (n) n.textContent = venueText || '';
             var o = document.getElementById('deleteOverlay');
             if (!o) return false;
-            if (o.parentNode !== document.body) document.body.appendChild(o);
-            o.style.display = 'block';
+            rcOpenOverlay(o);
             return false;
         }
         function closeDeleteModal() {
-            var o = document.getElementById('deleteOverlay');
-            if (o) o.style.display = 'none';
+            rcCloseOverlay(document.getElementById('deleteOverlay'));
         }
         function confirmDeleteVenue() {
             var b = document.querySelector("input[id$='btnConfirmDelete']");
@@ -121,19 +250,31 @@
             b.click();
         }
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') closeDeleteModal();
+            if (e.key === 'Escape') { closeDeleteModal(); closeConsentModal(); }
         });
-        function closeConsentModal() {
-            var o = document.getElementById('consentOverlay');
-            if (o) o.style.display = 'none';
+        // "View Detail" button inside the level table -> sets the city, clicks the hidden server button
+        function openCandDetail(cityCode, level) {
+            var h = document.querySelector("input[id$='hdnDetailCity']");
+            var b = document.querySelector("input[id$='btnCandDetailHidden']");
+            if (!h || !b) return false;
+            h.value = cityCode + '|' + level;
+            showLoader('Loading candidate detail, please wait...');
+            b.click();
+            return false;
         }
-        window.addEventListener('load', function () {
+        function closeConsentModal() {
+            rcCloseOverlay(document.getElementById('consentOverlay'));
+        }
+        function rcInitOverlays() {
+            rcMoveOverlaysToBody();
             var flagBoxes = document.querySelectorAll("input[id$='hdnShowConsentPopup']");
             if (flagBoxes.length > 0 && flagBoxes[0].value === '1') {
                 showConsentModal();
                 flagBoxes[0].value = '0';
             }
-        });
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', rcInitOverlays);
+        else rcInitOverlays();
     </script>
 
     <style type="text/css">
@@ -148,7 +289,7 @@
         /* ---- reset: the site theme can float / widen caption labels; keep them in normal flow ---- */
         .rcx span, .rcx label { float: none !important; }
         .rcx .rc-panel-title span, .rcx .rc-form-title span, .rcx .field > span,
-        .rcx [id$="lblActiveCityCode"], .rcx [id$="lblPrevCityCode"], .rcx [id$="lblPriorityCity"], .rcx [id$="lblDeletedCityCode"] { width: auto !important; }
+        .rcx [id$="lblActiveCityCode"], .rcx [id$="lblPriorityCity"], .rcx [id$="lblDeletedCityCode"] { width: auto !important; }
         .rcx .rc-panel-title, .rcx .rc-form-title { display: flow-root; clear: both; }
         .rcx .rc-filter, .rcx .rc-form-grid { clear: both; }
         .rcx .table-scroll { display: block; clear: both; width: 100%; max-width: 100%; }
@@ -175,7 +316,7 @@
 
         /* ---- messages ---- */
         .rcx [id$="lblSendLinkMsg"], .rcx [id$="lblNoData"], .rcx [id$="lblNoVenues"],
-        .rcx [id$="lblNoPrevCentres"], .rcx [id$="lblPriorityMsg"], .rcx [id$="lblDeletedMsg"], .rcx [id$="lblNoDeleted"], .rcx [id$="lblDeletedSummary"] {
+        .rcx [id$="lblPriorityMsg"], .rcx [id$="lblDeletedMsg"], .rcx [id$="lblNoDeleted"], .rcx [id$="lblDeletedSummary"] {
             display: block; margin: 8px 0; padding: 9px 12px; background: #eef3f7; border: 1px solid #cdd8e2; border-left: 4px solid #2a5d86; }
 
         /* ---- grids / tables ---- */
@@ -185,51 +326,72 @@
                                  border: 1px solid #1f4d75; text-shadow: 0 1px 0 rgba(0,0,0,.35);
                                  background: linear-gradient(#8fb4d3, #2a5d86); }
         .rcx table.sample2 td { padding: 7px 6px; border: 1px solid #c3d1dc; vertical-align: middle; font-size: 12.5px; word-wrap: break-word; }
-        .rcx table.sample2 tr:nth-child(odd) td  { background: #f7fafc; }
-        .rcx table.sample2 tr:nth-child(even) td { background: #e9f0f5; }
-        .rcx table.sample2 tr:hover td { background: #dbe8f2; }
-        .rcx table.sample2 tr:first-child:hover th { background: inherit; }
+        .rcx table.sample2 tr:nth-child(odd) > td  { background: #f7fafc; }
+        .rcx table.sample2 tr:nth-child(even) > td { background: #e9f0f5; }
+        .rcx table.sample2 tr:hover > td { background: #dbe8f2; }
+        .rcx table.sample2 tr:first-child:hover th { background: linear-gradient(#8fb4d3, #2a5d86); }
         .rcx .t-venues table.sample2 { min-width: 0; width: 100%; table-layout: auto; }
         .rcx .t-venues table.sample2 th, .rcx .t-venues table.sample2 td { padding: 5px 3px; font-size: 11.5px; }
         .rcx .t-venues th:nth-child(5), .rcx .t-venues td:nth-child(5) { min-width: 84px; word-break: break-all; }    /* long e-mail: wraps */
         .rcx .t-venues .pdf-na { white-space: normal; text-align: center; }
-        .rcx .t-city table.sample2, .rcx .t-prev table.sample2 { min-width: 520px; }
+        .rcx .t-city table.sample2 { min-width: 520px; }
         .rcx .t-venues .col-center { text-align: center; }
         .rcx .t-venues .col-left { text-align: left; }
-        .rcx .t-city td, .rcx .t-venues td:nth-child(n+8), .rcx .t-del td:nth-child(n+7) { text-align: center; }
+        .rcx td.cty-cell, .rcx .t-venues td:nth-child(n+8), .rcx .t-del td:nth-child(n+7) { text-align: center; }
+        /* ---- level-wise (O, A, B, C, CHMT) table inside the city row ---- */
+        .rcx table.lvl-tbl { width: 100%; table-layout: fixed; border-collapse: collapse; }
+        .rcx table.lvl-tbl th, .rcx table.lvl-tbl td { padding: 4px 6px; font-size: 12px; text-align: center; }
+        .rcx table.lvl-tbl td.lvl-name { font-weight: bold; }
+        .rcx table.lvl-tbl td.lvl-over { color: #b00020; font-weight: bold; }
+        /* click a level (O/A/B/C) -> its module-wise table opens under it; each level opens/closes on its own */
+        .rcx table.lvl-tbl a.lvl-tg { font-weight: bold; text-decoration: underline; cursor: pointer; white-space: nowrap; }
+        .rcx table.lvl-tbl tr.lt-sel > td { background: #dbeaf5 !important; }
+        .rcx table.lvl-tbl td.lt-det-cell { padding: 0 !important; border: 0 !important; background: #f4f7fa !important; }
+      
+        .rcx .lt-box { padding: 6px; max-height: 240px; overflow-y: auto; }
+        .rcx .mod-cap { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 4px; }
+        .rcx .mod-note { font-size: 11px; color: #666; margin-top: 4px; text-align: left; }
+        .rcx table.lvl-tbl tr.mod-zero { display: none; }
+        .rcx .mod-wrap.showall table.lvl-tbl tr.mod-zero { display: table-row; }
+        .rcx table.lvl-tbl tr.mod-total > td { font-weight: bold; }
 
-        /* ---- action links inside grids = small pill buttons ---- */
-        .rcx .t-venues td a, .rcx .t-prev td a, .rcx .t-city td a {
+        /* View Detail button (level table) */
+        .rcx table.lvl-tbl a.lvl-detail {
+            display: inline-block; margin: 2px 0; padding: 4px 14px; border: 1px solid #2a5d86; border-radius: 12px;
+            background: #fff; color: #1f4d75; font-size: 11.5px; font-weight: bold; text-decoration: none; cursor: pointer; }
+        .rcx table.lvl-tbl a.lvl-detail:hover { background: #2a5d86; color: #fff; }
+
+        /* ---- action links inside grids = small pill buttons (venue grid) ---- */
+        .rcx .t-venues td a {
             display: inline-block; margin: 2px 0; padding: 3px 10px; border: 1px solid #2a5d86; border-radius: 12px;
             background: #fff; color: #1f4d75; font-size: 11.5px; font-weight: bold; text-decoration: none; white-space: nowrap; }
         .rcx .t-venues td a { white-space: normal; padding: 3px 6px; max-width: 100%; }
         .rcx .t-venues table.sample2 th { font-size: 11px; }
-        .rcx .t-venues td a:hover, .rcx .t-prev td a:hover, .rcx .t-city td a:hover { background: #2a5d86; color: #fff; }
-        /* ---- the 3 buttons under "Venues" (city grid): View / Add Venues, Previous Venues, Set Priority ---- */
-        .rcx .t-city td br { display: none; }
-        .rcx .t-city td:last-child { width: 200px; padding: 8px 10px; }
-        .rcx .t-city td a {
-            display: block; width: 100%; max-width: 190px; margin: 6px auto; padding: 8px 12px;
-            border: 1px solid transparent; border-radius: 4px; text-align: center; text-decoration: none;
-            font-size: 12.5px; font-weight: bold; line-height: 1.2; white-space: nowrap; cursor: pointer;
-            box-shadow: 0 1px 2px rgba(0,0,0,.28); transition: transform .08s ease, box-shadow .08s ease, filter .12s ease; }
-        .rcx .t-city td a:hover { transform: translateY(-1px); box-shadow: 0 3px 6px rgba(0,0,0,.30); filter: brightness(1.08); }
-        .rcx .t-city td a:active { transform: translateY(0); box-shadow: inset 0 2px 3px rgba(0,0,0,.35); filter: brightness(.95); }
-        /* main action: navy */
-        .rcx .t-city td a[id$="btnToggle"], .rcx .t-city td a[id$="btnToggle"]:hover {
-            color: #fff !important; border-color: #0e3556; text-shadow: 0 1px 0 rgba(0,0,0,.35);
-            background: linear-gradient(#3a6f9c, #153b5c); }
-        /* secondary: light */
-        .rcx .t-city td a[id$="btnPrevCentres"], .rcx .t-city td a[id$="btnPrevCentres"]:hover {
-            color: #14344f !important; border-color: #9aaebf; background: linear-gradient(#ffffff, #d3dde6); }
-        /* priority: teal */
-        .rcx .t-city td a[id$="btnSetPriority"], .rcx .t-city td a[id$="btnSetPriority"]:hover {
-            color: #fff !important; border-color: #1b5e63; text-shadow: 0 1px 0 rgba(0,0,0,.35);
-            background: linear-gradient(#3b9aa0, #1f6f76); }
-        /* Deleted Venues: maroon */
-        .rcx .t-city td a[id$="btnDeleted"], .rcx .t-city td a[id$="btnDeleted"]:hover {
-            color: #fff !important; border-color: #7f1d1d; text-shadow: 0 1px 0 rgba(0,0,0,.35);
-            background: linear-gradient(#d86a6a, #a32626); }
+        .rcx .t-venues td a:hover { background: #2a5d86; color: #fff; }
+
+        /* ---- city grid, column "Venues": 4 clear buttons (td.cty-cell / td.cty-venues classes are set by gvCityPreference_RowCreated,
+                so these rules never leak into the venue grid that opens inside the city row) ---- */
+        .rcx td.cty-cell > br { display: none; }
+        .rcx td.cty-venues { width: 210px; padding: 8px 12px; }
+        .rcx td.cty-cell > a {
+            display: block; width: 100%; max-width: 190px; margin: 6px auto; padding: 9px 12px;
+            background: #ffffff; color: #1f4d75 !important; border: 1px solid #c3d1dd; border-radius: 5px;
+            text-align: center; text-decoration: none; font-size: 12.5px; font-weight: bold; line-height: 1.25; white-space: nowrap; cursor: pointer;
+            box-shadow: 0 1px 3px rgba(0,0,0,.20);
+            transition: background .12s ease, color .12s ease, box-shadow .12s ease, transform .08s ease; }
+        /* hover / keyboard focus: navy fill, white text */
+        .rcx td.cty-cell > a:hover, .rcx td.cty-cell > a:focus {
+            background: #2a5d86; color: #ffffff !important; border-color: #1d4a6e; outline: none;
+            box-shadow: 0 3px 8px rgba(0,0,0,.30); transform: translateY(-1px); }
+        .rcx td.cty-cell > a:active { transform: none; box-shadow: inset 0 2px 4px rgba(0,0,0,.40); }
+        /* main action: stronger navy border */
+        .rcx td.cty-cell > a[id$="btnToggle"] { border: 2px solid #2a5d86; padding: 8px 12px; }
+        /* the city whose venue panel is open: its View / Add Venues button stays filled */
+        .rcx tr.city-open td.cty-cell > a[id$="btnToggle"] { background: #2a5d86; color: #ffffff !important; }
+        /* Deleted Venues: maroon text, maroon fill on hover */
+        .rcx td.cty-cell > a[id$="btnDeleted"] { color: #8f2a2a !important; border-color: #d9b4b4; }
+        .rcx td.cty-cell > a[id$="btnDeleted"]:hover, .rcx td.cty-cell > a[id$="btnDeleted"]:focus {
+            background: #a32626; color: #ffffff !important; border-color: #7f1d1d; }
 
         /* ---- Edit / Send / Send to HQ / Restore = same look as the Show button ---- */
         .rcx .t-venues td a.btn-act, .rcx .t-del td a.btn-act {
@@ -269,7 +431,7 @@
         .rcx input[type="submit"]:hover, .rcx input[type="button"]:hover { background: linear-gradient(#7aa6c9, #1f4d75); }
         .rcx input[type="submit"]:focus-visible, .rcx input[type="button"]:focus-visible,
         .rcx a:focus-visible, .rcx input.pdf-icon:focus-visible { outline: 2px solid #12304d; outline-offset: 2px; }
-        .rcx input[id$="btnCancelVenue"], .rcx input[id$="btnClosePrevCentres"], .rcx input[id$="btnClosePriority"],
+        .rcx input[id$="btnCancelVenue"], .rcx input[id$="btnClosePriority"],
         #consentOverlay input[value="Close"] {
             color: #14344f; text-shadow: none; border-color: #9aaebf; background: linear-gradient(#f7fafc, #d3dde6); }
         .rc-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
@@ -277,7 +439,17 @@
         /* ---- consent-link popup ---- */
         #consentOverlay > div { border-top: 4px solid #2a5d86; box-shadow: 0 8px 30px rgba(0,0,0,.3); }
         /* the popup is moved to <body> when shown, so it is styled here and not through .rcx */
-        #consentOverlay { overflow-y: auto; }
+    
+
+
+/* ---- all overlays (loader, consent link, delete): fixed to the visible screen, centred, above everything ---- */
+        #sendLoader, #consentOverlay, #deleteOverlay, #candDetailOverlay {
+            position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+            width: 100% !important; height: 100% !important; margin: 0 !important; padding: 12px; box-sizing: border-box;
+            align-items: center; justify-content: center; overflow-y: auto; z-index: 100000 !important;
+            transform: none !important; }
+        #consentOverlay > div { margin: auto !important; max-height: 100%; overflow-y: auto; }
+        #candDetailOverlay { display: none; background: rgba(0,0,0,.45); }
         #consentOverlay input[type="button"] {
             padding: 7px 18px; border: 1px solid #0e3556; border-radius: 3px; cursor: pointer; font-size: 13px; font-weight: bold;
             color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.35); background: linear-gradient(#8fb4d3, #2a5d86); }
@@ -291,9 +463,10 @@
         #consentOverlay .rc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
         /* ---- delete-venue popup (moved to <body> when shown, so styled by id) ---- */
-        #deleteOverlay { overflow-y: auto; font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #1c2b39; }
-        #deleteOverlay .del-box { background: #fff; max-width: 440px; width: 90%; margin: 80px auto 0; padding: 20px; border-radius: 4px;
-                                  border-top: 4px solid #b71c1c; box-shadow: 0 8px 30px rgba(0,0,0,.3); box-sizing: border-box; }
+     #deleteOverlay { font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #1c2b39; }
+#deleteOverlay .del-box { background: #fff; max-width: 440px; width: 90%; margin: auto; padding: 20px; border-radius: 4px;
+                          border-top: 4px solid #b71c1c; box-shadow: 0 8px 30px rgba(0,0,0,.3); box-sizing: border-box;
+                          max-height: 100%; overflow-y: auto; }
         #deleteOverlay .del-title { font-size: 15px; font-weight: bold; color: #8e1414; margin-bottom: 10px; }
         #deleteOverlay .del-name { margin: 10px 0; padding: 8px 10px; background: #f4f8fb; border: 1px solid #cdd8e2; font-weight: bold; color: #12304d; word-wrap: break-word; }
         #deleteOverlay .del-note { margin: 0 0 4px; color: #5b6b7a; font-size: 12px; }
@@ -347,6 +520,7 @@
         .rcx .t-venues td a.btn-st-on  { background: linear-gradient(#4caf50, #2e7d32); border: 1px solid #1f5a22; }
         .rcx .t-venues td a.btn-st-grey { background: linear-gradient(#a3a3a3, #6b6b6b); border: 1px solid #505050; }
         .rcx table.sample2 tr.row-sent td { background: #e8f5e9 !important; }
+        .rcx table.sample2 tr.row-rejected td { background: #fdecea !important; }
         .rcx table.sample2 tr.row-off td { background: #e4e4e4 !important; color: #6f6f6f; }
         .rcx .t-venues td a.btn-edit { }
 
@@ -354,6 +528,19 @@
         .rcx .t-venues .hq-pill { display: block; width: -moz-fit-content; width: fit-content; margin: 0 auto 4px; padding: 2px 9px;
                                   border-radius: 10px; font-size: 11px; font-weight: bold; white-space: nowrap; }
         .st-pill-idle { background: #fff4d6; color: #8a5a00; border: 1px solid #e6c84f; }
+        .st-pill-na { background: #eef2f6; color: #6b7c8c; border: 1px solid #d3dde6; }
+        .rcx .t-venues .pdf-ver { display: block; margin-top: 3px; font-size: 10.5px; color: #6b7c8c; }
+        .rcx .t-venues .pdf-ver-old { color: #a11b1b; text-decoration: line-through; }
+
+        /* ---- Copy / Open consent link (Send Link column) ---- */
+        .rcx .lnk-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 5px; }
+        .rcx .lnk-tools button.lnk-btn {
+            padding: 3px 8px; border: 1px solid #2a5d86; border-radius: 12px; background: #fff; color: #1f4d75;
+            font: bold 11px Arial, Helvetica, sans-serif; white-space: nowrap; cursor: pointer; }
+        .rcx .lnk-tools button.lnk-btn:hover { background: #2a5d86; color: #fff; }
+        .rcx .last-sent { display: block; margin-top: 4px; font-size: 11px; color: #2e7d32; font-weight: bold; }
+        .rcx .lnk-closed { display: inline-block; margin-top: 5px; padding: 2px 8px; border: 1px solid #d3dde6; border-radius: 10px;
+                           background: #eef2f6; color: #6b7c8c; font-size: 11px; white-space: nowrap; }
 
         /* ---- delete icon ---- */
         .rcx input.del-icon { width: 22px; height: 22px; vertical-align: middle; border: 0; padding: 0; background: none; cursor: pointer; }
@@ -369,6 +556,19 @@
         .rcx .t-venues td a.btn-submit:hover { filter: brightness(1.12); color: #fff !important; }
         .pdf-done { display: block; margin-top: 4px; padding: 2px 8px; border: 1px solid #a9d6ac; border-radius: 10px;
                     background: #e3f4e4; color: #1f6b24 !important; font-size: 11px; font-weight: bold; }
+
+        /* ---- Venues table: its own horizontal scroll bar ----
+           The venue panel sits INSIDE a cell of the city table, and a table cell grows to fit its content, so the
+           table never scrolled (it was cut off on the right). width:0 + min-width:100% keeps the cell at the page width,
+           and the venue table scrolls left / right inside it. Phones (<= 768px) keep the card view below. */
+        @media (min-width: 769px) {
+            .rcx .table-scroll.t-venues { display: block; width: 0; min-width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+            .rcx .t-venues table.sample2 { min-width: 1250px; }
+            .rcx .t-venues::-webkit-scrollbar { height: 12px; }
+            .rcx .t-venues::-webkit-scrollbar-track { background: #eef2f6; }
+            .rcx .t-venues::-webkit-scrollbar-thumb { background: #8fb4d3; border-radius: 6px; border: 2px solid #eef2f6; }
+            .rcx .t-venues::-webkit-scrollbar-thumb:hover { background: #2a5d86; }
+        }
 
         /* ---- phones / small tablets: every table row becomes a card, column name shown beside each value ---- */
         @media (max-width: 768px) {
@@ -386,17 +586,34 @@
                 font-weight: bold; color: #14344f; }
             .rcx table.sample2:not(.pri-table) td > * { max-width: 62%; }
             .rcx .t-venues td a.btn-st, .rcx .t-venues td a.btn-submit, .rcx .t-venues td a.btn-act, .rcx .t-del td a.btn-act { margin: 0 0 0 auto; max-width: 140px; }
-            .rcx .t-city td:last-child { width: 100% !important; flex-direction: column; align-items: stretch; }
-            .rcx .t-city td:last-child:before { flex: none; }
-            .rcx .t-city td a { max-width: none; margin: 4px 0; }
-            .rcx .t-city td > * { max-width: 100%; }
+            .rcx td.cty-venues { width: 100% !important; flex-direction: column; align-items: stretch; }
+            .rcx td.cty-venues:before { flex: none; }
+            .rcx td.cty-cell > a { max-width: none; margin: 4px 0; }
+            .rcx td.cty-cell > * { max-width: 100%; }
+            .rcx table.lvl-tbl { display: table !important; max-width: 100% !important; width: 100% !important; }
+            .rcx table.lvl-tbl tr { display: table-row !important; margin: 0 !important; border: 0 !important; }
+            .rcx table.lvl-tbl td { display: table-cell !important; width: auto !important; padding: 4px 6px !important;
+                                    text-align: center !important; border: 1px solid #c3d1dc !important; }
+            .rcx table.lvl-tbl td:before { content: none !important; display: none !important; }
+            .rcx table.lvl-tbl tr.mod-zero { display: none !important; }
+            .rcx table.lvl-tbl td.lt-det-cell { padding: 0 !important; border: 0 !important; }
+            .rcx .mod-wrap.showall table.lvl-tbl tr.mod-zero { display: table-row !important; }
             .rcx table.pri-table { display: block; overflow-x: auto; }
         }
 
+        /* ---- venue panel opened INSIDE the city row (the script below the panel moves it there) ---- */
+        .rcx tr.city-open > td { border-bottom-color: #2a5d86; }
+        .rcx .t-city table.sample2 td.inl-cell {
+            display: table-cell !important; width: auto !important; padding: 4px 14px 16px !important; text-align: left !important;
+            background: #f4f8fb !important; border: 2px solid #2a5d86; border-top: 0; font-size: 12.5px; }
+        .rcx tr.venue-inline-row:hover > td.inl-cell { background: #f4f8fb !important; }
+        .rcx .t-city table.sample2 td.inl-cell:before { content: none !important; display: none !important; }
+        .rcx .venue-inline-row .rc-panel-title { margin-top: 6px; }
+        .rcx tr.city-open-pri > td, .rcx tr.city-open-del > td { border-bottom-color: #2a5d86; }
+
         /* ---- send loader ---- */
-        #sendLoader { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-                      background: rgba(18,48,77,.55); z-index: 10000; }
-        #sendLoader .box { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #fff;
+        #sendLoader { display: none; background: rgba(18,48,77,.55); }
+        #sendLoader .box { margin: auto; background: #fff;
                            padding: 24px 32px; border-radius: 6px; border-top: 4px solid #2a5d86; text-align: center;
                            box-shadow: 0 8px 30px rgba(0,0,0,.35); font-weight: bold; color: #14344f; max-width: 90%; }
         #sendLoader .spin { width: 42px; height: 42px; margin: 0 auto 12px; border: 5px solid #d3dde6;
@@ -406,6 +623,18 @@
         /* ---- View by HQ button states ---- */
         .rcx .t-venues td a.btn-st.aspNetDisabled { opacity: .55; cursor: not-allowed; pointer-events: none; }
         .rcx .t-venues td a.btn-st.btn-st-done { opacity: 1; cursor: default; }
+
+        /* ---- Exam Centre for (Levels) checkboxes ---- */
+        .rcx .lvl-row { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 6px 0; }
+        .rcx .lvl-row span { display: inline-block; white-space: nowrap; }
+        .rcx .lvl-row input[type="checkbox"] { margin: 0 5px 0 0; vertical-align: middle; }
+        .rcx .lvl-row label { font-weight: bold; color: #14344f; vertical-align: middle; }
+        .rcx .lvl-row span[disabled] label, .rcx .lvl-row span[disabled] { color: #6b7c8c; }
+
+        /* levels the RC selected (venue grid column) */
+        .rcx .lv-badge { display: inline-block; margin: 1px 2px; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: bold;
+                         background: #e6eef6; color: #1f4d75; border: 1px solid #b7cbe0; white-space: nowrap; }
+        .rcx .lv-none { color: #8a96a3; font-size: 11.5px; }
 
         .rcx .pri-field-hint { display: block; margin-top: 3px; font-size: 11.5px; color: #5c7690; }
         /* Course Level / Exam Cycle banner: asp:Label renders as an inline <span>, so a long text wrapped
@@ -421,13 +650,6 @@
 
     <div class="rcx">
 
-   <%-- <ul class="rc-steps">
-        <li>Choose Exam Month and Exam Year, then click Show</li>
-        <li>Click View / Add Venues for your city</li>
-        <li>Fill in the venue details (enter a Priority number, or leave it empty to put the venue last) and click Save Venue</li>
-        <li>Click Send to email the consent link and OTP to the ES</li>
-        <li>When the ES has uploaded the signed form, download and review it from PDF Download, then click View by HQ (Inactive) to send it to HQ</li>
-    </ul>--%>
 
     <asp:Label ID="lblCycleBanner" runat="server" CssClass="cycle-banner" Visible="false" />
 
@@ -453,7 +675,17 @@
         <div class="field">
             <asp:Button ID="btnLoad" runat="server" Text="Show" OnClick="btnLoad_Click" CausesValidation="false" OnClientClick="showLoader('Loading, please wait...');" />
         </div>
+        <div class="field">
+            <%-- RC freezes its OWN venues for the shown exam. Shown by the code only after Show and while nothing is frozen. --%>
+            <asp:Button ID="btnFreezeRc" runat="server" Text="Freeze" Visible="false"
+                CausesValidation="false" OnClick="btnFreezeRc_Click"
+                ToolTip="After freezing you can only view the data. Only HO can unfreeze."
+                OnClientClick="return confirmBusy('Freeze all your venues for this exam? After freezing you cannot add, edit, delete or send anything - you can only view. The consent links already sent to the ES and RC will stop working. Only HO can unfreeze. Do you want to continue?', 'Freezing, please wait...');"
+                style="background:#c62828; color:#ffffff; border:1px solid #a01f1f; font-weight:bold;" />
+        </div>
     </div>
+
+    <asp:Label ID="lblFreezeMsg" runat="server" SkinID="CaptionLabel" Font-Bold="true" Visible="false" />
 
     <asp:Label ID="lblNoData" runat="server" SkinID="CaptionLabel" Text="No city preference data found for this RC." Visible="false" />
 
@@ -461,42 +693,34 @@
         <asp:GridView ID="gvCityPreference" runat="server" AutoGenerateColumns="false" AllowPaging="false"
             CssClass="sample2 gv-city" Width="100%" DataKeyNames="pref_id"
             OnRowCommand="gvCityPreference_RowCommand"
+            OnRowCreated="gvCityPreference_RowCreated"
             OnRowDataBound="gvCityPreference_RowDataBound">
             <Columns>
-                <asp:TemplateField HeaderText="City Code">
+                <asp:TemplateField HeaderText="City Name(City Code)">
                     <ItemTemplate>
-                        <%# Eval("city_name") %>&nbsp;(<%# Eval("city_code") %>)
+                        <span class="city-name" data-city='<%# Server.HtmlEncode(Convert.ToString(Eval("city_code"))) %>'><%# Server.HtmlEncode(Convert.ToString(Eval("city_name"))) %>&nbsp;(<%# Server.HtmlEncode(Convert.ToString(Eval("city_code"))) %>)</span>
                     </ItemTemplate>
 
-                    <%-- <ItemTemplate>
-    <%# Eval("city_name") %>
- </ItemTemplate>--%>
                 </asp:TemplateField>
-                <asp:TemplateField HeaderText="Per Session (Max) - Last 3 Exams">
+                <asp:TemplateField HeaderText="Per Session (Max) - Level wise">
                     <ItemTemplate>
-                        <%# Eval("PerSessionMaxLast3") %>
-                    </ItemTemplate>
-                </asp:TemplateField>
-                <asp:TemplateField HeaderText="Per Session (Max) - Current, Filled">
-                    <ItemTemplate>
-                        <%# Eval("PerSessionMaxCurrent") %>
+                        <%# Eval("LevelHtml") %>
                     </ItemTemplate>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Venues">
                     <ItemTemplate>
                         <asp:LinkButton ID="btnToggle" runat="server"
+                            ToolTip="Open this city: view, add or edit its venues (click again to close)"
                             CommandName="ToggleVenues"
                             CommandArgument='<%# Eval("pref_id").ToString() + "|" + Eval("city_code").ToString() %>'
                             Text="View / Add Venues" CausesValidation="false" OnClientClick="showLoader('Loading venues, please wait...');" /><br />
-                        <asp:LinkButton ID="btnPrevCentres" runat="server"
-                            CommandName="TogglePrevCentres"
-                            CommandArgument='<%# Eval("pref_id").ToString() + "|" + Eval("city_code").ToString() %>'
-                            Text="Previous Venues" CausesValidation ="false" OnClientClick="showLoader('Loading previous venues, please wait...');" /><br />
                         <asp:LinkButton ID="btnSetPriority" runat="server"
+                            ToolTip="Set the priority order of the venues of this city"
                             CommandName="SetPriority"
                             CommandArgument='<%# Eval("pref_id").ToString() + "|" + Eval("city_code").ToString() %>'
                             Text="Set Priority" CausesValidation="false" OnClientClick="showLoader('Loading priority, please wait...');" /><br />
                         <asp:LinkButton ID="btnDeleted" runat="server"
+                            ToolTip="Venues deleted from this city (can be restored)"
                             CommandName="DeletedVenues"
                             CommandArgument='<%# Eval("pref_id").ToString() + "|" + Eval("city_code").ToString() %>'
                             Text="Deleted Venues (0)" CausesValidation="false" OnClientClick="showLoader('Loading deleted venues, please wait...');" />
@@ -505,43 +729,6 @@
             </Columns>
         </asp:GridView>
     </div>
-
-    <asp:Panel ID="phPrevCentresPanel" runat="server" Visible="false">
-        <br />
-        <div class="rc-panel-title"><asp:Label ID="Label3" runat="server" SkinID="CaptionLabel" Text="Previous Venues &mdash; City Code:" />
-                    <asp:Label ID="lblPrevCityCode" runat="server" SkinID="CaptionLabel" /></div>
-
-        <div class="table-scroll t-prev">
-        <asp:GridView ID="gvPrevCentres" runat="server" AutoGenerateColumns="false" AllowPaging="false"
-            CssClass="sample2 gv-prev" Width="100%" DataKeyNames="venue_id"
-            OnRowCommand="gvPrevCentres_RowCommand"
-            OnRowDataBound="gvPrevCentres_RowDataBound">
-            <Columns>
-                <asp:BoundField HeaderText="ES Name" DataField="es_name" />
-                <asp:BoundField HeaderText="ES Phone" DataField="es_phone" />
-                <asp:BoundField HeaderText="ES Email" DataField="es_mail" />
-                <asp:BoundField HeaderText="Centre Name" DataField="centre_name" />
-                <asp:BoundField HeaderText="District" DataField="district_name" />
-                <asp:BoundField HeaderText="State" DataField="state_name" />
-                <asp:BoundField HeaderText="Exam Cycle" DataField="exam_cycle" />
-              <%--  <asp:BoundField HeaderText="Exam Month" DataField="exam_month" />
-<asp:BoundField HeaderText="Exam Year" DataField="exam_year" />--%>
-                <asp:TemplateField HeaderText="Action">
-                    <ItemTemplate>
-                        <asp:LinkButton ID="lnkUseCentre" runat="server"
-                            CommandName="UsePrevCentre" CommandArgument='<%# Eval("venue_id") %>'
-                            Text="Add Venue" CausesValidation ="false" OnClientClick="showLoader('Loading venue details, please wait...');" />
-                    </ItemTemplate>
-                </asp:TemplateField>
-            </Columns>
-        </asp:GridView>
-        </div>
-        <asp:Label ID="lblNoPrevCentres" runat="server" SkinID="CaptionLabel" Text="No previous venues found for this city code." Visible="false" />
-
-        <div class="rc-actions">
-            <asp:Button ID="btnClosePrevCentres" runat="server" Text="Close" OnClick="btnClosePrevCentres_Click" CausesValidation="false" />
-        </div>
-    </asp:Panel>
 
     <asp:Panel ID="phPriorityPanel" runat="server" Visible="false">
         <br />
@@ -639,7 +826,7 @@
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
 
         <asp:BoundField HeaderText="Email" DataField="es_mail"
-            ItemStyle-Width="13%" HeaderStyle-Width="13%"
+            ItemStyle-Width="11%" HeaderStyle-Width="11%"
             ItemStyle-CssClass="col-left" HeaderStyle-CssClass="col-left"
             ItemStyle-HorizontalAlign="Left" HeaderStyle-HorizontalAlign="Left" />
 
@@ -654,6 +841,22 @@
             ItemStyle-Width="6%" HeaderStyle-Width="6%"
             ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
+            
+                    <asp:BoundField HeaderText="Final Capacity By ES" DataField="Final_Capacity"
+            NullDisplayText="Consent form not uploaded"
+            ItemStyle-Width="7%" HeaderStyle-Width="7%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
+            ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
+
+        <%-- Levels the RC ticked when it created / edited the venue (Exam_Venues.RC_Allowed_Level). View only. --%>
+        <asp:TemplateField HeaderText="Levels (selected by RC)"
+            ItemStyle-Width="9%" HeaderStyle-Width="9%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
+            ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
+            <ItemTemplate>
+                <asp:Literal ID="litRcLevels" runat="server" />
+            </ItemTemplate>
+        </asp:TemplateField>
 
         <asp:TemplateField HeaderText="Edit"
             ItemStyle-Width="6%" HeaderStyle-Width="6%"
@@ -669,9 +872,10 @@
         <%-- HQ Status: one clear status badge + one action button.
              Is_Finalized 0 / 1 = "Not sent to HQ"  -> button [Send to HQ]  (sets 2)
              Is_Finalized 2     = "Sent to HQ"      -> button [Withdraw]    (sets 1, or 0 without PDF)
-             Is_Finalized 3 / 4 = "Accepted by HO"  (locked, no button)
+             Is_Finalized 3     = "Accepted by HO"  (locked, no button)
+             Is_Finalized 4     = "Finalized by HO" (HO finalized + saved, locked, no button)
              Is_Finalized -3    = "Rejected by HO"  (locked, ES must upload a new PDF) --%>
-        <asp:TemplateField HeaderText="HQ Status"
+        <asp:TemplateField HeaderText="HQ Status to view"
             ItemStyle-Width="10%" HeaderStyle-Width="10%"
             ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
@@ -689,19 +893,36 @@
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
             <ItemTemplate>
                 <asp:LinkButton ID="lnkSendLink" runat="server"
-                    Text="Send"
+                    Text="Send link (SMS/Email)"
                     CssClass="lnkSendLink btn-act"
                     CommandName="SendLink"
                     CommandArgument='<%# Container.DataItemIndex %>'
                     CausesValidation="false"
                     OnClientClick="return confirmSend();" />
+                <asp:Label ID="lblLastSent" runat="server" CssClass="last-sent" Visible="false" />
+                <%-- Copy / Open the consent form link of THIS venue (filled in gvVenues_RowDataBound, no postback) --%>
+                <asp:Literal ID="litLinkTools" runat="server" />
             </ItemTemplate>
         </asp:TemplateField>
 
         <%-- Signed consent PDF uploaded by the ES (Is_Finalized = 1).
              RC downloads it, then the Submit button appears; Submit sets Is_Finalized = 2. --%>
-        <asp:TemplateField HeaderText="PDF Download"
-            ItemStyle-Width="10%" HeaderStyle-Width="10%"
+        <asp:TemplateField HeaderText="System PDF (unsigned)"
+            ItemStyle-Width="8%" HeaderStyle-Width="8%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
+            ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
+            <ItemTemplate>
+                <asp:LinkButton ID="lnkSysPdf" runat="server" Text="Download"
+                    CommandName="DownloadSysPdf"
+                    CommandArgument='<%# Container.DataItemIndex %>'
+                    CausesValidation="false" Visible="false" />
+                <asp:Label ID="lblSysPdfNA" runat="server" Text="Not available" CssClass="pdf-na" />
+                <asp:Label ID="lblSysVer" runat="server" CssClass="pdf-ver" Visible="false" />
+            </ItemTemplate>
+        </asp:TemplateField>
+
+        <asp:TemplateField HeaderText="Signed PDF"
+            ItemStyle-Width="9%" HeaderStyle-Width="9%"
             ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
             ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
             <ItemTemplate>
@@ -718,6 +939,20 @@
                         CausesValidation="false" Visible="false" />
                 </span>
                 <asp:Label ID="lblPdfNA" runat="server" Text="Not available" CssClass="pdf-na" />
+                <%-- upload date + form version of the signed PDF, e.g. "27-Nov-2026 (v2)" (set in gvVenues_RowDataBound) --%>
+                <asp:Label ID="lblSignedInfo" runat="server" CssClass="pdf-ver" Visible="false" />
+                <asp:Label ID="lblSignedNote" runat="server" Text="Re-upload needed" Visible="false"
+                    CssClass="st-pill st-pill-off" ToolTip="The form was changed after this signed PDF was uploaded. The ES must upload a new signed PDF." />
+            </ItemTemplate>
+        </asp:TemplateField>
+
+        <%-- Consent form status of this venue (set in gvVenues_RowDataBound) --%>
+        <asp:TemplateField HeaderText="Consent Status"
+            ItemStyle-Width="8%" HeaderStyle-Width="8%"
+            ItemStyle-CssClass="col-center" HeaderStyle-CssClass="col-center"
+            ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center">
+            <ItemTemplate>
+                <asp:Label ID="lblConsentState" runat="server" CssClass="st-pill" />
             </ItemTemplate>
         </asp:TemplateField>
 
@@ -762,6 +997,16 @@
             </div>
 
             <div class="field">
+                <asp:Label ID="lblEsPhoneConfirm" runat="server" SkinID="CaptionLabel" Text="Confirm Phone &lt;b class='mandatory'&gt;*&lt;/b&gt;" />
+                <asp:TextBox ID="txtEsPhoneConfirm" runat="server" MaxLength="10" SkinID="txt248" />
+                <asp:RequiredFieldValidator ID="rfvEsPhoneConfirm" runat="server" ControlToValidate="txtEsPhoneConfirm"
+                    ErrorMessage="Please re-enter the phone number." CssClass="error" Display="Dynamic" ValidationGroup="VenueForm" />
+                <asp:CompareValidator ID="cvEsPhone" runat="server" ControlToValidate="txtEsPhoneConfirm" ControlToCompare="txtEsPhone"
+                    Operator="Equal" Type="String" ErrorMessage="Phone numbers do not match."
+                    CssClass="error" Display="Dynamic" ValidationGroup="VenueForm" />
+            </div>
+
+            <div class="field">
                 <asp:Label ID="Label7" runat="server" SkinID="CaptionLabel" Text="Email &lt;b class='mandatory'&gt;*&lt;/b&gt;" />
                 <asp:TextBox ID="txtEsMail" runat="server" MaxLength="150" SkinID="txt248" />
                 <asp:RequiredFieldValidator ID="rfvEsMail" runat="server" ControlToValidate="txtEsMail"
@@ -769,6 +1014,16 @@
                 <asp:RegularExpressionValidator ID="revEsMail" runat="server" ControlToValidate="txtEsMail"
                     ValidationExpression="^[\w\.\-]+@[a-zA-Z\d\-]+(\.[a-zA-Z\d\-]+)*\.[a-zA-Z]{2,}$"
                     ErrorMessage="Enter a valid email like name@example.com." CssClass="error" Display="Dynamic" ValidationGroup="VenueForm" />
+            </div>
+
+            <div class="field">
+                <asp:Label ID="lblEsMailConfirm" runat="server" SkinID="CaptionLabel" Text="Confirm Email &lt;b class='mandatory'&gt;*&lt;/b&gt;" />
+                <asp:TextBox ID="txtEsMailConfirm" runat="server" MaxLength="150" SkinID="txt248" />
+                <asp:RequiredFieldValidator ID="rfvEsMailConfirm" runat="server" ControlToValidate="txtEsMailConfirm"
+                    ErrorMessage="Please re-enter the email." CssClass="error" Display="Dynamic" ValidationGroup="VenueForm" />
+                <asp:CompareValidator ID="cvEsMail" runat="server" ControlToValidate="txtEsMailConfirm" ControlToCompare="txtEsMail"
+                    Operator="Equal" Type="String" ErrorMessage="Email addresses do not match."
+                    CssClass="error" Display="Dynamic" ValidationGroup="VenueForm" />
             </div>
 
             <div class="field">
@@ -801,7 +1056,7 @@
             </div>
 
             <div class="field">
-                <asp:Label ID="Label2" runat="server" SkinID="CaptionLabel" Text="Tent. Capacity &lt;b class='mandatory'&gt;*&lt;/b&gt;" />
+                <asp:Label ID="Label2" runat="server" SkinID="CaptionLabel" Text="Tentative Capacity &lt;b class='mandatory'&gt;*&lt;/b&gt;" />
                 <asp:TextBox ID="txtCapacity" runat="server" MaxLength="200" SkinID="txt248" />
                 <asp:RequiredFieldValidator ID="RequiredFieldValidator1" runat="server" ControlToValidate="txtCapacity"
                     ErrorMessage="Capacity is required." CssClass="error" Display="Dynamic" ValidationGroup="VenueForm" />
@@ -825,32 +1080,31 @@
 
             <div class="field">
                 <asp:Label ID="Label13" runat="server" SkinID="CaptionLabel" Text="Exam Centre Type &lt;b class='mandatory'&gt;*&lt;/b&gt;" />
-                <asp:DropDownList ID="ddlExamCentreType" runat="server">
-                    <asp:ListItem Text="-- Select --" Value="0" />
-                    <asp:ListItem Text="Theory" Value="1" />
-                    <asp:ListItem Text="Practical" Value="2" />
-                    <asp:ListItem Text="Both" Value="3" />
-                </asp:DropDownList>
+                <%-- items come from the Exam_Centre_Type table (BindExamCentreTypeDropdown) - nothing is hard coded here --%>
+                <asp:DropDownList ID="ddlExamCentreType" runat="server"
+                    AutoPostBack="true" OnSelectedIndexChanged="ddlExamCentreType_SelectedIndexChanged"
+                    onchange="showLoader('Please wait...');" />
                 <asp:RequiredFieldValidator ID="rfvExamCentreType" runat="server"
                     ControlToValidate="ddlExamCentreType" InitialValue="0"
                     ErrorMessage="Exam Centre Type is required."
                     CssClass="error" Display="Dynamic" ValidationGroup="VenueForm" />
             </div>
 
-            <div class="field">
-                <asp:Label ID="Label14" runat="server" SkinID="CaptionLabel" Text="Exam Centre for &lt;b class='mandatory'&gt;*&lt;/b&gt;" />
-                <asp:DropDownList ID="ddlExamCentreFor" runat="server">
-                    <asp:ListItem Text="-- Select --" Value="0" />
-                    <asp:ListItem Text="O Level" Value="1" />
-                    <asp:ListItem Text="A Level" Value="2" />
-                    <asp:ListItem Text="CHMT-O" Value="3" />
-                    <asp:ListItem Text="All" Value="4" />
-                </asp:DropDownList>
-                <asp:RequiredFieldValidator ID="rfvExamCentreFor" runat="server"
-                    ControlToValidate="ddlExamCentreFor" InitialValue="0"
-                    ErrorMessage="Exam Centre for is required."
-                    CssClass="error" Display="Dynamic" ValidationGroup="VenueForm" />
-            </div>
+            <%-- Exam Centre for (Levels): hidden until an Exam Centre Type is chosen (ApplyLevelRules in the .cs shows it).
+                 A Level is split: A (1-4) and A (5-10) can be ticked separately or both. --%>
+            <asp:Panel ID="pnlLevels" runat="server" CssClass="field" style="display:none">
+                <asp:Label ID="LabelLevels" runat="server" SkinID="CaptionLabel" Text="Exam Centre for (Levels)" />
+                <div class="lvl-row">
+                    <asp:CheckBox ID="chkLevelO"    runat="server" Text="O"        Enabled="false" />
+                    <asp:CheckBox ID="chkLevelA14"  runat="server" Text="A (1-4)"  Enabled="false" />
+                    <asp:CheckBox ID="chkLevelA510" runat="server" Text="A (5-10)" Enabled="false" />
+                    <asp:CheckBox ID="chkLevelB"    runat="server" Text="B"        Enabled="false" />
+                    <asp:CheckBox ID="chkLevelC"    runat="server" Text="C"        Enabled="false" />
+                    <asp:CheckBox ID="chkLevelT"    runat="server" Text="T (CHMT 'O' Level)" Enabled="false" />
+                </div>
+                <asp:Label ID="lblNoLevels" runat="server" CssClass="pri-field-hint" Visible="false"
+                    Text="No level is enabled for this Exam Centre Type." />
+            </asp:Panel>
 
         </div>
 
@@ -860,6 +1114,126 @@
                 OnClientClick="if (typeof(Page_ClientValidate) === 'function') { if (!Page_ClientValidate('VenueForm')) return false; } showLoader('Saving venue, please wait...');" />
         </div>
     </asp:Panel>
+
+    <script type="text/javascript">
+        // VENUE PANEL INSIDE THE CITY: the panel (venue list + Add / Edit form) is rendered here, but the script puts it into a
+        // new row directly under the city the RC clicked ("View / Add Venues"), like a dropdown of that city.
+        // It stays in the same <form>, so Save / Edit / validators work exactly as before.
+        (function () {
+            var panel = document.getElementById('<%= phVenuePanel.ClientID %>');
+            if (!panel) return;
+
+            var hc = panel.querySelector("input[id$='hdnCityCode']");
+            var code = hc ? hc.value : '';
+            var row = null;
+            if (code) {
+                var marks = document.querySelectorAll('.t-city span.city-name');
+                for (var i = 0; i < marks.length; i++) {
+                    if (marks[i].getAttribute('data-city') === code) { row = marks[i].closest('tr'); break; }
+                }
+            }
+
+            if (row) {
+                var tr = document.createElement('tr');
+                tr.className = 'venue-inline-row';
+                var td = document.createElement('td');
+                td.className = 'inl-cell';
+                td.colSpan = row.children.length;
+                tr.appendChild(td);
+                row.parentNode.insertBefore(tr, row.nextSibling);
+                td.appendChild(panel);
+                row.className = (row.className + ' city-open').replace(/^\s+/, '');
+            }
+
+            // After the page is shown (the browser has restored the scroll position): bring the Edit form, or the
+            // "link sent" message, into view so the RC never has to scroll to find it.
+            window.addEventListener('load', function () {
+                setTimeout(function () {
+                    var hv = panel.querySelector("input[id$='hdnVenueId']");
+                    var msg = panel.querySelector("span[id$='lblSendLinkMsg']");
+                    var target = null;
+                    if (hv && hv.value && hv.value !== '0') target = panel.querySelector('.rc-form-title');
+                    else if (msg && msg.textContent) target = msg;
+                    if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
+                }, 60);
+            });
+        })();
+    </script>
+
+    <script type="text/javascript">
+        // SET PRIORITY INSIDE THE CITY: same idea as the venue panel above - the priority panel is rendered at the bottom,
+        // the script puts it into a new row directly under the city whose "Set Priority" was clicked.
+        (function () {
+            var panel = document.getElementById('<%= phPriorityPanel.ClientID %>');
+            if (!panel) return;
+
+            var hc = panel.querySelector("input[id$='hdnPriCityCode']");
+            var code = hc ? hc.value : '';
+            var row = null;
+            if (code) {
+                var marks = document.querySelectorAll('.t-city span.city-name');
+                for (var i = 0; i < marks.length; i++) {
+                    if (marks[i].getAttribute('data-city') === code) { row = marks[i].closest('tr'); break; }
+                }
+            }
+            if (!row) return;
+
+            var tr = document.createElement('tr');
+            tr.className = 'venue-inline-row';
+            var td = document.createElement('td');
+            td.className = 'inl-cell';
+            td.colSpan = row.children.length;
+            tr.appendChild(td);
+            row.parentNode.insertBefore(tr, row.nextSibling);
+            td.appendChild(panel);
+            row.className = (row.className + ' city-open-pri').replace(/^\s+/, '');
+
+            window.addEventListener('load', function () {
+                setTimeout(function () {
+                    var t = panel.querySelector('.rc-panel-title');
+                    if (t && t.scrollIntoView) t.scrollIntoView({ block: 'center' });
+                }, 60);
+            });
+        })();
+    </script>
+
+    <script type="text/javascript">
+        // DELETED VENUES INSIDE THE CITY: same idea as the venue panel above - the priority panel is rendered at the bottom,
+        // the script puts it into a new row directly under the city whose "Deleted Venues" was clicked.
+        (function () {
+            var panel = document.getElementById('<%= phDeletedPanel.ClientID %>');
+            if (!panel) return;
+
+            var lb = panel.querySelector("span[id$='lblDeletedCityCode']");
+            var mm = lb ? lb.textContent.match(/\(([^()]*)\)\s*$/) : null;
+            var code = mm ? mm[1] : '';
+            var row = null;
+            if (code) {
+                var marks = document.querySelectorAll('.t-city span.city-name');
+                for (var i = 0; i < marks.length; i++) {
+                    if (marks[i].getAttribute('data-city') === code) { row = marks[i].closest('tr'); break; }
+                }
+            }
+            if (!row) return;
+
+            var tr = document.createElement('tr');
+            tr.className = 'venue-inline-row';
+            var td = document.createElement('td');
+            td.className = 'inl-cell';
+            td.colSpan = row.children.length;
+            tr.appendChild(td);
+            row.parentNode.insertBefore(tr, row.nextSibling);
+            td.appendChild(panel);
+            row.className = (row.className + ' city-open-del').replace(/^\s+/, '');
+
+            window.addEventListener('load', function () {
+                setTimeout(function () {
+                    var t = panel.querySelector('.rc-panel-title');
+                    if (t && t.scrollIntoView) t.scrollIntoView({ block: 'center' });
+                }, 60);
+            });
+        })();
+    </script>
 
     <script type="text/javascript">
         // VENUE PRIORITY: drag & drop + swap (browser side). The database is written by "Save Priority".
@@ -970,6 +1344,8 @@
     <%-- Delete venue: the popup's Delete button clicks this hidden server button (venue id is in hdnDeleteVenueId) --%>
     <asp:HiddenField ID="hdnDeleteVenueId" runat="server" Value="0" />
     <asp:Button ID="btnConfirmDelete" runat="server" Text="Delete" OnClick="btnConfirmDelete_Click" CausesValidation="false" style="display:none" />
+    <asp:HiddenField ID="hdnDetailCity" runat="server" />
+    <asp:Button ID="btnCandDetailHidden" runat="server" OnClick="btnCandDetailHidden_Click" CausesValidation="false" style="display:none" />
 
     <div id="deleteOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.45); z-index:9999;">
         <div class="del-box">
@@ -989,7 +1365,7 @@
     </div>
 
     <div id="consentOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.45); z-index:9999;">
-        <div style="background:#fff; max-width:460px; width:90%; margin:60px auto 0; padding:20px; border-radius:4px;">
+        <div style="background:#fff; max-width:460px; width:90%; margin:auto; padding:20px; border-radius:4px;">
             <asp:Label ID="Label10" runat="server" SkinID="CaptionLabel" Text="Venue Saved" Font-Bold="true" /><br /><br />
             <asp:Label ID="Label11" runat="server" SkinID="CaptionLabel" Text="Copy this consent form link and send it to the concerned ES:" /><br /><br />
             <asp:TextBox ID="txtConsentLink" runat="server" ReadOnly="true" EnableTheming="false" CssClass="consent-url" />
@@ -1006,7 +1382,7 @@
     </div>
 
 </asp:Content>
-<asp:Content ID="Content6" ContentPlaceHolderID="cphNavigation" runat="Server">
+<%--<asp:Content ID="Content6" ContentPlaceHolderID="cphNavigation" runat="Server">
 </asp:Content>
 <asp:Content ID="Content7" ContentPlaceHolderID="cthRightPannel" runat="Server">
-</asp:Content>
+</asp:Content>--%>
