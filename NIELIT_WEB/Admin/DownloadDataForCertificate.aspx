@@ -17,6 +17,17 @@
 
     <script type="text/javascript" language="javascript">
 
+        function isSelected(ctrl = "", msg = "") {
+            var control = document.getElementById(ctrl);
+            var value = control ? Reflect.get(control, "value") : null;
+            if (control && value == "0") {
+                alert("Please Select " + msg);
+                control.focus();
+                return false;
+            }
+            return true;
+        }
+
         function OpenWindow() {
 
             //Course Category
@@ -25,6 +36,7 @@
             if (!isSelected("<%=ddlDataDownloadedSequence.ClientID %>", "Data Download Sequence Number"))
                 return false;
 
+            return true;
         }
     </script>
      <style type="text/css">
@@ -145,6 +157,59 @@
             onclick="btnView_Click" />
                        
         <asp:button id="btnReset" runat="server" text="Reset" onclick="btnReset_Click" /></div>
+
+    <%-- ================= CCC DUPLICATE PHOTO / SIGNATURE / THUMB CHECK (MD5) ================= --%>
+    <script type="text/javascript" language="javascript">
+        function ValidateDupExam() {
+            if (!isSelected("<%=ddlDupExamID.ClientID %>", "Exam ID"))
+                return false;
+
+            return true;
+        }
+    </script>
+    <fieldset style="margin-top: 20px; padding: 10px;">
+        <legend><b>CCC Exam &ndash; Duplicate Photo / Signature / Thumb Check (MD5)</b></legend>
+        <table class="sample2" width="100%" border="0" cellpadding="2" cellspacing="0">
+            <tr>
+                <td>
+                    <asp:Label ID="lblDupExamCaption" runat="server" SkinID="CaptionLabel" Text="Exam ID (Exam Cycle) &lt;b class='mandatory'&gt;*&lt;/b&gt;"></asp:Label>
+                </td>
+                <td>
+                    <asp:Label ID="lblDupFinalCaption" runat="server" SkinID="CaptionLabel" Text="Applications"></asp:Label>
+                </td>
+                <td>
+                    <asp:Label ID="lblDupModeCaption" runat="server" SkinID="CaptionLabel" Text="Duplicate Handling"></asp:Label>
+                </td>
+            </tr>
+            <tr class="even">
+                <td>
+                    <asp:DropDownList ID="ddlDupExamID" runat="server" Height="22px" SkinID="ddl250">
+                        <asp:ListItem Value="0">--Select One--</asp:ListItem>
+                    </asp:DropDownList>
+                </td>
+                <td>
+                    <asp:CheckBox ID="chkDupFinalOnly" runat="server" Checked="true" Text="Only Final Submitted" />
+                </td>
+                <td>
+                    <asp:RadioButtonList ID="rblDupMode" runat="server" RepeatLayout="Flow" RepeatDirection="Vertical">
+                        <asp:ListItem Value="0" Selected="True">Move ALL files of a duplicate group to Duplicate_Files</asp:ListItem>
+                        <asp:ListItem Value="1">Keep first (lowest Application ID) in Unique_Files, move the rest</asp:ListItem>
+                    </asp:RadioButtonList>
+                </td>
+            </tr>
+        </table>
+        <div style="text-align: right; margin-top: 10px">
+            <asp:Button ID="btnCheckDup" runat="server" Text="Check Duplicates"
+                OnClientClick="return ValidateDupExam();" OnClick="btnCheckDup_Click" />
+            <asp:Button ID="btnDownloadDup" runat="server" Text="Check &amp; Download Photos ZIP"
+                OnClientClick="return ValidateDupExam();" OnClick="btnDownloadDup_Click" />
+        </div>
+        <div style="margin-top: 10px">
+            <asp:Label ID="lblDupMsg" runat="server" Font-Bold="True"></asp:Label>
+            <asp:GridView ID="gvDupSummary" runat="server" AutoGenerateColumns="true" CellPadding="4"
+                EmptyDataText="No data. Click 'Check Duplicates'." />
+        </div>
+    </fieldset>
 </asp:content>
 <asp:content id="Content6" contentplaceholderid="cphNavigation" runat="Server">
 </asp:content>

@@ -9,6 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
+    &nbsp;&nbsp;&nbsp;
     Exam Centre Identification &mdash;<asp:Literal ID="litRCName" runat="server" />
 </asp:Content>
 <%--<asp:Content ID="Content3" ContentPlaceHolderID="cphAddNew" runat="Server">

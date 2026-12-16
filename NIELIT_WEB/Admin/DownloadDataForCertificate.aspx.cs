@@ -53,6 +53,7 @@ public partial class DownloadDataForCertificate : BasePage
                     BindCourseCategory();
                     ddlCourseCategry.SelectedValue = "6";
                     BindDataDownloadedSequence();
+                    LoadDupExamIds();   // CCC duplicate check: Exam ID dropdown
                     //  BreadCrumb1.AddNewBreadCrumbItem(new BreadCrumbItem("Download Photographs For Certificate", "Admin/DownloadImagesForCertificate.aspx", ""));
 
                     lblNoRecord.Text = "";
@@ -1044,5 +1045,372 @@ public partial class DownloadDataForCertificate : BasePage
                 connection.Close();
         }
 
+    }
+
+    // =====================================================================
+    //  CCC DUPLICATE PHOTO (LR-P) / SIGNATURE (LR-S) / THUMB (LR-T) CHECK
+    //  Compares MD5 of each document inside the same Exam_ID.
+    //  Unique files   -> Unique_Files/...
+    //  Duplicate files-> Duplicate_Files/...  + Duplicate_Report.csv
+    //  Nothing in Certificate_Exam_Application is changed or deleted.
+    //  Requires: CCC_DuplicateDocumentHash.sql (run once).
+    //  NOTE: change DupConnName to the connection-string name in Web.config
+    //        that points to the NIELIT database.
+    // =====================================================================
+    private const string DupConnName = "NIELITConnection";   // <-- CHANGE THIS
+
+    private static readonly string[] DupDocColumns = { "Photo", "Signature", "Left_Thumb" };
+    private static readonly string[] DupDocTypes   = { "LR-P", "LR-S", "LR-T" };
+    private static readonly string[] DupDocFolders = { "Photos", "Signatures", "Thumbs" };
+
+    private static string DupConnStr
+    {
+        get
+        {
+            ConnectionStringSettings cs = ConfigurationManager.ConnectionStrings[DupConnName];
+            if (cs == null)
+                throw new Exception("Connection string '" + DupConnName + "' not found in Web.config. Change DupConnName in DownloadDataForCertificate.aspx.cs.");
+            return cs.ConnectionString;
+        }
+    }
+
+    protected void LoadDupExamIds()
+    {
+        using (SqlConnection con = new SqlConnection(DupConnStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "SELECT DISTINCT Exam_ID FROM dbo.Certificate_Exam_Application " +
+            "WHERE Exam_ID IS NOT NULL ORDER BY Exam_ID DESC", con))
+        {
+            con.Open();
+            DataTable dt = new DataTable();
+            new SqlDataAdapter(cmd).Fill(dt);
+            ddlDupExamID.Items.Clear();
+            ddlDupExamID.Items.Add(new ListItem("--Select One--", "0"));
+            foreach (DataRow r in dt.Rows)
+                ddlDupExamID.Items.Add(new ListItem(r["Exam_ID"].ToString(), r["Exam_ID"].ToString()));
+        }
+    }
+
+    protected void btnCheckDup_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            Int64 examId;
+            if (!TryGetDupExamId(out examId)) return;
+
+            int hashed = RunDuplicateCheck(examId, chkDupFinalOnly.Checked, rblDupMode.SelectedValue == "1");
+            BindDupSummary(examId);
+            SetDupMessage("Check complete. " + hashed + " files hashed for Exam ID " + examId + ".", false);
+        }
+        catch (Exception ex)
+        {
+            ShowAlert(ex.Message, true);
+        }
+    }
+
+    protected void btnDownloadDup_Click(object sender, EventArgs e)
+    {
+        string tempZip = null;
+        try
+        {
+            Int64 examId;
+            if (!TryGetDupExamId(out examId)) return;
+
+            Server.ScriptTimeout = 3600;
+
+            // 1. Always re-check first so the download reflects current data.
+            RunDuplicateCheck(examId, chkDupFinalOnly.Checked, rblDupMode.SelectedValue == "1");
+            BindDupSummary(examId);
+
+            // 2. Build ZIP on disk (streamed, so photos are not all held in memory).
+            string dir = Server.MapPath("~/Download/");
+            CleanOldDupZips(dir);
+            tempZip = System.IO.Path.Combine(dir, "CCC_DupCheck_" + examId + "_" + Guid.NewGuid().ToString("N") + ".zip");
+            BuildDuplicateZip(examId, chkDupFinalOnly.Checked, tempZip);
+
+            // 3. Send to browser.
+            string downloadName = "CCC_Exam_" + examId + "_" + DateTime.Now.ToString("ddMMyyyyHHmm") + ".zip";
+            Response.Clear();
+            Response.AddHeader("content-disposition", "attachment;filename=" + downloadName);
+            Response.AddHeader("Content-Length", new System.IO.FileInfo(tempZip).Length.ToString());
+            Response.ContentType = "application/zip";
+            Response.TransmitFile(tempZip);
+            Response.Flush();
+            System.Web.HttpContext.Current.ApplicationInstance.CompleteRequest();
+        }
+        catch (Exception ex)
+        {
+            ShowAlert(ex.Message, true);
+        }
+        finally
+        {
+            try { if (tempZip != null && System.IO.File.Exists(tempZip)) System.IO.File.Delete(tempZip); } catch { }
+        }
+    }
+
+    // ---- Step 1: MD5 of LR-P / LR-S / LR-T, store, mark duplicates ----
+    private int RunDuplicateCheck(Int64 examId, bool finalOnly, bool keepFirst)
+    {
+        DataTable dt = new DataTable();
+        dt.Columns.Add("Exam_ID", typeof(Int64));
+        dt.Columns.Add("Application_ID", typeof(Int64));
+        dt.Columns.Add("Document_Type", typeof(string));
+        dt.Columns.Add("File_Hash", typeof(string));
+        dt.Columns.Add("File_Size", typeof(Int32));
+
+        string sql =
+            "SELECT ID, Photo, Signature, Left_Thumb " +
+            "FROM dbo.Certificate_Exam_Application " +
+            "WHERE Exam_ID = @Exam_ID " +
+            (finalOnly ? "AND Final_Submitted = 1 " : "");
+
+        using (SqlConnection con = new SqlConnection(DupConnStr))
+        {
+            con.Open();
+
+            using (SqlCommand cmd = new SqlCommand(sql, con))
+            {
+                cmd.CommandTimeout = 0;
+                cmd.Parameters.AddWithValue("@Exam_ID", examId);
+
+                using (SqlDataReader rd = cmd.ExecuteReader())
+                {
+                    while (rd.Read())
+                    {
+                        Int64 appId = Convert.ToInt64(rd["ID"]);
+                        for (int i = 0; i < DupDocColumns.Length; i++)
+                        {
+                            if (rd.IsDBNull(i + 1)) continue;      // missing file: never unique, never duplicate
+                            byte[] data = (byte[])rd.GetValue(i + 1);
+                            if (data == null || data.Length == 0) continue;
+
+                            dt.Rows.Add(examId, appId, DupDocTypes[i], DupMd5Hex(data), data.Length);
+                        }
+                    }
+                }
+            }
+
+            using (SqlTransaction tx = con.BeginTransaction())
+            {
+                using (SqlCommand del = new SqlCommand(
+                    "DELETE FROM dbo.CCC_Exam_Document_Hash WHERE Exam_ID = @Exam_ID", con, tx))
+                {
+                    del.Parameters.AddWithValue("@Exam_ID", examId);
+                    del.ExecuteNonQuery();
+                }
+
+                using (SqlBulkCopy bc = new SqlBulkCopy(con, SqlBulkCopyOptions.Default, tx))
+                {
+                    bc.DestinationTableName = "dbo.CCC_Exam_Document_Hash";
+                    bc.BulkCopyTimeout = 0;
+                    bc.ColumnMappings.Add("Exam_ID", "Exam_ID");
+                    bc.ColumnMappings.Add("Application_ID", "Application_ID");
+                    bc.ColumnMappings.Add("Document_Type", "Document_Type");
+                    bc.ColumnMappings.Add("File_Hash", "File_Hash");
+                    bc.ColumnMappings.Add("File_Size", "File_Size");
+                    bc.WriteToServer(dt);
+                }
+
+                using (SqlCommand mark = new SqlCommand("dbo.usp_CCC_Mark_Duplicates", con, tx))
+                {
+                    mark.CommandType = CommandType.StoredProcedure;
+                    mark.CommandTimeout = 0;
+                    mark.Parameters.AddWithValue("@Exam_ID", examId);
+                    mark.Parameters.AddWithValue("@KeepFirst", keepFirst);
+                    mark.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+            }
+        }
+        return dt.Rows.Count;
+    }
+
+    // ---- Step 2: ZIP  (Unique_Files / Duplicate_Files / Duplicate_Report.csv) ----
+    private void BuildDuplicateZip(Int64 examId, bool finalOnly, string zipPath)
+    {
+        // key "appId|LR-P" -> 0 = unique, >0 = duplicate group id
+        Dictionary<string, Int64> status = new Dictionary<string, Int64>();
+
+        using (SqlConnection con = new SqlConnection(DupConnStr))
+        {
+            con.Open();
+
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT Application_ID, Document_Type, IsDuplicate, ISNULL(DuplicateGroupID,0) " +
+                "FROM dbo.CCC_Exam_Document_Hash WHERE Exam_ID = @Exam_ID", con))
+            {
+                cmd.CommandTimeout = 0;
+                cmd.Parameters.AddWithValue("@Exam_ID", examId);
+                using (SqlDataReader rd = cmd.ExecuteReader())
+                {
+                    while (rd.Read())
+                    {
+                        bool isDup = Convert.ToBoolean(rd[2]);
+                        status[rd[0].ToString() + "|" + rd[1].ToString()] = isDup ? Convert.ToInt64(rd[3]) : 0L;
+                    }
+                }
+            }
+
+            string sql =
+                "SELECT ID, Photo, Signature, Left_Thumb, " +
+                "       Photo_File_Name, Signature_File_Name, Left_Thumb_File_Name " +
+                "FROM dbo.Certificate_Exam_Application " +
+                "WHERE Exam_ID = @Exam_ID " +
+                (finalOnly ? "AND Final_Submitted = 1 " : "");
+
+            using (System.IO.FileStream fs = new System.IO.FileStream(zipPath, System.IO.FileMode.Create))
+            using (Ionic.Zip.ZipOutputStream zos = new Ionic.Zip.ZipOutputStream(fs))
+            {
+                zos.CompressionLevel = Ionic.Zlib.CompressionLevel.None;   // photos are already compressed
+
+                using (SqlCommand cmd = new SqlCommand(sql, con))
+                {
+                    cmd.CommandTimeout = 0;
+                    cmd.Parameters.AddWithValue("@Exam_ID", examId);
+
+                    using (SqlDataReader rd = cmd.ExecuteReader())
+                    {
+                        while (rd.Read())
+                        {
+                            string appId = rd["ID"].ToString();
+
+                            for (int i = 0; i < DupDocColumns.Length; i++)
+                            {
+                                if (rd.IsDBNull(i + 1)) continue;
+                                byte[] data = (byte[])rd.GetValue(i + 1);
+                                if (data == null || data.Length == 0) continue;
+
+                                Int64 group;
+                                if (!status.TryGetValue(appId + "|" + DupDocTypes[i], out group)) continue;
+
+                                string fileName = rd.IsDBNull(i + 4) ? "" : rd.GetString(i + 4);
+                                string ext = DupSafeExtension(fileName);
+
+                                string entryPath;
+                                if (group > 0)
+                                    entryPath = "Duplicate_Files/" + DupDocFolders[i] + "/G" + group + "_" + appId + ext;
+                                else
+                                    entryPath = "Unique_Files/" + DupDocFolders[i] + "/" + appId + ext;
+
+                                zos.PutNextEntry(entryPath);
+                                zos.Write(data, 0, data.Length);
+                            }
+                        }
+                    }
+                }
+
+                // Duplicate_Report.csv
+                DataTable report = new DataTable();
+                using (SqlCommand rcmd = new SqlCommand("dbo.usp_CCC_Get_Duplicate_Report", con))
+                {
+                    rcmd.CommandType = CommandType.StoredProcedure;
+                    rcmd.CommandTimeout = 0;
+                    rcmd.Parameters.AddWithValue("@Exam_ID", examId);
+                    new SqlDataAdapter(rcmd).Fill(report);
+                }
+                byte[] csv = new System.Text.UTF8Encoding(true).GetBytes(DupToCsv(report));
+                zos.PutNextEntry("Duplicate_Report.csv");
+                zos.Write(new byte[] { 0xEF, 0xBB, 0xBF }, 0, 3);
+                zos.Write(csv, 0, csv.Length);
+            }
+        }
+    }
+
+    // ---- helpers ----
+    /// <summary>MD5 of file bytes as 32-char lowercase hex.
+    /// Replace with the existing PhotoHash helper if its output format differs.</summary>
+    private static string DupMd5Hex(byte[] data)
+    {
+        using (System.Security.Cryptography.MD5 md5 = System.Security.Cryptography.MD5.Create())
+        {
+            byte[] h = md5.ComputeHash(data);
+            StringBuilder sb = new StringBuilder(32);
+            foreach (byte b in h) sb.Append(b.ToString("x2"));
+            return sb.ToString();
+        }
+    }
+
+    private static string DupSafeExtension(string fileName)
+    {
+        string ext = "";
+        try { ext = System.IO.Path.GetExtension(fileName ?? ""); } catch { }
+        if (string.IsNullOrEmpty(ext) || ext.Length > 6) return ".jpg";
+        foreach (char c in ext.Substring(1))
+            if (!char.IsLetterOrDigit(c)) return ".jpg";
+        return ext.ToLowerInvariant();
+    }
+
+    private static string DupToCsv(DataTable dt)
+    {
+        StringBuilder sb = new StringBuilder();
+        for (int c = 0; c < dt.Columns.Count; c++)
+        {
+            if (c > 0) sb.Append(',');
+            sb.Append(DupCsvCell(dt.Columns[c].ColumnName));
+        }
+        sb.AppendLine();
+        foreach (DataRow r in dt.Rows)
+        {
+            for (int c = 0; c < dt.Columns.Count; c++)
+            {
+                if (c > 0) sb.Append(',');
+                sb.Append(DupCsvCell(r[c] == DBNull.Value ? "" : r[c].ToString()));
+            }
+            sb.AppendLine();
+        }
+        return sb.ToString();
+    }
+
+    private static string DupCsvCell(string v)
+    {
+        // guard against spreadsheet formula injection from user-entered names
+        if (v.Length > 0 && (v[0] == '=' || v[0] == '+' || v[0] == '-' || v[0] == '@')) v = "'" + v;
+        return "\"" + v.Replace("\"", "\"\"") + "\"";
+    }
+
+    private void CleanOldDupZips(string dir)
+    {
+        try
+        {
+            foreach (string f in System.IO.Directory.GetFiles(dir, "CCC_DupCheck_*.zip"))
+            {
+                if (System.IO.File.GetCreationTime(f) < DateTime.Now.AddHours(-1))
+                    System.IO.File.Delete(f);
+            }
+        }
+        catch { }
+    }
+
+    private void BindDupSummary(Int64 examId)
+    {
+        using (SqlConnection con = new SqlConnection(DupConnStr))
+        using (SqlCommand cmd = new SqlCommand("dbo.usp_CCC_Get_Duplicate_Summary", con))
+        {
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Exam_ID", examId);
+            cmd.Parameters.AddWithValue("@FinalOnly", chkDupFinalOnly.Checked);
+            DataTable dt = new DataTable();
+            new SqlDataAdapter(cmd).Fill(dt);
+            gvDupSummary.DataSource = dt;
+            gvDupSummary.DataBind();
+        }
+    }
+
+    private bool TryGetDupExamId(out Int64 examId)
+    {
+        examId = 0;
+        if (!Int64.TryParse(ddlDupExamID.SelectedValue, out examId) || examId <= 0)
+        {
+            ShowAlert("Please select an Exam ID.", true);
+            return false;
+        }
+        return true;
+    }
+
+    private void SetDupMessage(string text, bool isError)
+    {
+        lblDupMsg.ForeColor = isError ? System.Drawing.Color.Red : System.Drawing.Color.Green;
+        lblDupMsg.Text = Server.HtmlEncode(text);
     }
 }
