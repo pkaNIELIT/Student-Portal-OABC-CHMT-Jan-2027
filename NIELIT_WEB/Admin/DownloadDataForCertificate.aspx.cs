@@ -1,48 +1,42 @@
-﻿// COMPARISON WITH THE ORIGINAL FILE
-// Lines removed: none. Original code lines changed: none.
-// Added (comments marked [NEW]):
-//   1. using System.Security.Cryptography
-//   2. The "Duplicate image check" region above btnView_Click
-//   3. The call to CheckDuplicateImages inside btnView_Click
-// Blank lines, braces and already commented-out code have no extra comment.
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Web.UI.WebControls;
+using EConnect;
+using EConnect.URM;
+using EConnect.DAL;
+using EConnect.NIELIT;
+using System.IO;
+using Ionic.Zip;
+using System.Data.Objects;
+using System.Text;
+using System.Web.UI;
+using System.Data;
+using System.Data.OleDb;
+using EConnect.Utils.Data;
+using System.Data.SqlClient;
+using System.Configuration;
 
-using System;  // Basic .NET types
-using System.Collections.Generic;  // List<T>
-using System.Linq;  // LINQ queries
-using System.Web.UI.WebControls;  // Web controls such as ListItem
-using EConnect;  // Project library
-using EConnect.URM;  // User / rights classes
-using EConnect.DAL;  // Data access (EConnectContext)
-using EConnect.NIELIT;  // NIELIT classes
-using System.IO;  // File operations
-using Ionic.Zip;  // Zip library (not used on this page)
-using System.Data.Objects;  // Entity Framework types
-using System.Text;  // StringBuilder
-using System.Web.UI;  // Web page types
-using System.Data;  // DataTable, DataRow
-using System.Data.OleDb;  // Writes to the Access file
-using EConnect.Utils.Data;  // DbUtility helper
-using System.Data.SqlClient;  // SqlParameter
-using System.Configuration;  // Configuration settings
+
 using System.Security.Cryptography;  // [NEW] MD5 hashing
 
 
-public partial class DownloadDataForCertificate : BasePage  // Code-behind class of the page
+public partial class DownloadDataForCertificate : BasePage
 {
-    UserType loginUserType;  // Type of logged-in user
-    Int64 entityID = 0;  // Entity of logged-in user
-    Int32 courseTypeCertificateExam = Convert.ToInt32(enmCourseType.CertificationExam);  // Course type id for certification exams
-    Int32 currentRoleId = 0;  // Role of logged-in user
-    Int32 loginUserNo = 0;  // User number
+    UserType loginUserType;
+    Int64 entityID = 0;
+    Int32 courseTypeCertificateExam = Convert.ToInt32(enmCourseType.CertificationExam);
+    Int32 currentRoleId = 0;
+    Int32 loginUserNo = 0;
 
-    protected void Page_Load(object sender, EventArgs e)  // Runs on every page request
+    protected void Page_Load(object sender, EventArgs e)
     {
-        Lblerror.Text = "";  // Clear old error
-        Lblerror.Visible = false;  // Hide error label
-        lblNoRecord.Text = "";  // Clear message
-        lblNoRecord.Visible = false;  // Hide message
+        Lblerror.Text = "";
+        Lblerror.Visible = false;
+        lblNoRecord.Text = "";
+        lblNoRecord.Visible = false;
 
-        try  // Start of protected block
+        try
         {
             //if (IsSessionAlive() == false)
             //    Response.Redirect("../Index.aspx");
@@ -57,16 +51,16 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
             //entityID = Convert.ToInt64(Session["EntityID"]);
             //if (loginUserType == UserType.RegionalCenter || loginUserType == UserType.HeadOffice || loginUserType == UserType.Admin || loginUserType == UserType.ExternalAdmin)
             //{
-                if (!IsPostBack)  // Only on first load
-                {
-                    BindCourseCategory();  // Fill category dropdown
-                    ddlCourseCategry.SelectedValue = "6";  // Fix category to 6
-                    BindDataDownloadedSequence();  // Fill sequence dropdown
-                    //  BreadCrumb1.AddNewBreadCrumbItem(new BreadCrumbItem("Download Photographs For Certificate", "Admin/DownloadImagesForCertificate.aspx", ""));
+            if (!IsPostBack)
+            {
+                BindCourseCategory();
+                ddlCourseCategry.SelectedValue = "6";
+                BindDataDownloadedSequence();
+                //  BreadCrumb1.AddNewBreadCrumbItem(new BreadCrumbItem("Download Photographs For Certificate", "Admin/DownloadImagesForCertificate.aspx", ""));
 
-                    lblNoRecord.Text = "";  // Clear message
-                    lblNoRecord.Visible = false;  // Hide message
-                }
+                lblNoRecord.Text = "";
+                lblNoRecord.Visible = false;
+            }
             //}
             //else
             //{
@@ -79,37 +73,37 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
             //}
             // BreadCrumb1.Render();
         }
-        catch (Exception ex)  // Handle any error
+        catch (Exception ex)
         {
-            Lblerror.Text = ex.Message;  // Put error text in the label
-            Lblerror.Visible = true;  // Show the label
+            Lblerror.Text = ex.Message;
+            Lblerror.Visible = true;
         }
     }
-    protected void BindCourseCategory()  // Loads the course category
+    protected void BindCourseCategory()
     {
-        try  // Start of protected block
+        try
         {
-            using (var context = new EConnectContext())  // Open database context
+            using (var context = new EConnectContext())
             {
-                ListItem lst = new ListItem("--Select One--", "0");  // Default dropdown entry
-                var CourseList = from p in context.CourseCategories  // Query course categories
-                                 where p.ID == 6  // Filter
-                                 orderby (p.Name)  // Sort order
-                                 select new { ValueField = p.ID, TextField = p.Name };  // Value and text for the dropdown
-                CourseList = CourseList.Distinct();  // Remove duplicates
-                EConnect.Utils.Common.ControlUtility.BindListObject(ddlCourseCategry, CourseList, lst);  // Bind results to the dropdown
+                ListItem lst = new ListItem("--Select One--", "0");
+                var CourseList = from p in context.CourseCategories
+                                 where p.ID == 6
+                                 orderby (p.Name)
+                                 select new { ValueField = p.ID, TextField = p.Name };
+                CourseList = CourseList.Distinct();
+                EConnect.Utils.Common.ControlUtility.BindListObject(ddlCourseCategry, CourseList, lst);
                 //ddlCourseCategry.SelectedValue = "6";
             }
         }
-        catch (Exception ex)  // Handle any error
+        catch (Exception ex)
         {
-            throw ex;  // Pass the error to the caller (this resets the stack trace)
+            throw ex;
         }
 
     }
-    protected void ddlCourseCategry_SelectedIndexChanged(object sender, EventArgs e)  // Category change event (body is fully commented out)
+    protected void ddlCourseCategry_SelectedIndexChanged(object sender, EventArgs e)
     {
-        try  // Start of protected block
+        try
         {
             //BreadCrumb1.Render();
             //lblNoRecord.Text = "";
@@ -141,93 +135,93 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
             //};
 
         }
-        catch (Exception ex)  // Handle any error
+        catch (Exception ex)
         {
-            ShowAlert(ex.Message, true);  // Show error popup
+            ShowAlert(ex.Message, true);
         }
     }
-    protected void ddlDataDownloadedSequence_SelectedIndexChanged(object sender, EventArgs e)  // Sequence changed: reload courses
+    protected void ddlDataDownloadedSequence_SelectedIndexChanged(object sender, EventArgs e)
     {
-        try  // Start of protected block
+        try
         {
-            BreadCrumb1.Render();  // Redraw breadcrumb
-            lblNoRecord.Text = "";  // Clear message
-            int courseCatId = Convert.ToInt32(ddlCourseCategry.SelectedValue);  // Selected category id
-            int DataDownloadSequenceId = Convert.ToInt32(ddlDataDownloadedSequence.SelectedValue);  // Selected sequence number
-            using (var context = new EConnectContext())  // Open database context
+            BreadCrumb1.Render();
+            lblNoRecord.Text = "";
+            int courseCatId = Convert.ToInt32(ddlCourseCategry.SelectedValue);
+            int DataDownloadSequenceId = Convert.ToInt32(ddlDataDownloadedSequence.SelectedValue);
+            using (var context = new EConnectContext())
             {
-                ListItem lst = new ListItem("-- All --", "0");  // Default dropdown entry
-                if (courseCatId > 0 && DataDownloadSequenceId > 0)  // Only when a valid selection exists
+                ListItem lst = new ListItem("-- All --", "0");
+                if (courseCatId > 0 && DataDownloadSequenceId > 0)
                 {
-                    var courses = from p in context.NSQFCertPhasePrintDetails  // Query courses in this sequence
-                                  join c in context.CourseMappingWithNSQFCoursecodes on p.course_code equals c.NSQFCourseCode  // Join course mapping / course
-                                  join k in context.Courses on c.CourseID equals k.ID  // Join course / mapping
-                                  where k.CourseCategoryID == courseCatId && p.data_downloaded_sequence != null  // Filter
-                                  && p.data_downloaded_sequence == DataDownloadSequenceId  // Extra filter: selected sequence
-                                  select new { ValueField = c.CourseID, TextField = k.Name + " (" + c.NSQFCourseCode + ")" };  // Value and text for the dropdown
-                    courses = courses.Distinct();  // Remove duplicates
-                    EConnect.Utils.Common.ControlUtility.BindListObject(ddlCourseName, courses, lst);  // Bind results to the dropdown
+                    var courses = from p in context.NSQFCertPhasePrintDetails
+                                  join c in context.CourseMappingWithNSQFCoursecodes on p.course_code equals c.NSQFCourseCode
+                                  join k in context.Courses on c.CourseID equals k.ID
+                                  where k.CourseCategoryID == courseCatId && p.data_downloaded_sequence != null
+                                  && p.data_downloaded_sequence == DataDownloadSequenceId
+                                  select new { ValueField = c.CourseID, TextField = k.Name + " (" + c.NSQFCourseCode + ")" };
+                    courses = courses.Distinct();
+                    EConnect.Utils.Common.ControlUtility.BindListObject(ddlCourseName, courses, lst);
                 }
-                else  // Otherwise
+                else
                 {
-                    ddlCourseName.Items.Clear();  // Empty course list
-                    ddlCourseName.Items.Insert(0, lst);  // Add default entry
+                    ddlCourseName.Items.Clear();
+                    ddlCourseName.Items.Insert(0, lst);
                 }
-                ddlCourseName.SelectedValue = "0";  // Select default
-                ddlCourseName_SelectedIndexChanged(ddlCourseName, EventArgs.Empty);  // Reload phases
+                ddlCourseName.SelectedValue = "0";
+                ddlCourseName_SelectedIndexChanged(ddlCourseName, EventArgs.Empty);
             };
         }
-        catch (Exception ex)  // Handle any error
+        catch (Exception ex)
         {
-            ShowAlert(ex.Message, true);  // Show error popup
+            ShowAlert(ex.Message, true);
         }
     }
-    protected void ddlCourseName_SelectedIndexChanged(object sender, EventArgs e)  // Course changed: reload phases
+    protected void ddlCourseName_SelectedIndexChanged(object sender, EventArgs e)
     {
-        try  // Start of protected block
+        try
         {
-            BreadCrumb1.Render();  // Redraw breadcrumb
-            ddlPhaseNumber.Items.Clear();  // Empty phase list
-            lblNoRecord.Text = "";  // Clear message
-            Int32 cid = Convert.ToInt32(ddlCourseName.SelectedValue);  // Selected course id
-            int DataDownloadSequenceId = Convert.ToInt32(ddlDataDownloadedSequence.SelectedValue);  // Selected sequence number
-            ListItem lst = new ListItem("-- All --", "0");  // Default dropdown entry
-            using (EConnectContext context = new EConnectContext())  // Open database context
+            BreadCrumb1.Render();
+            ddlPhaseNumber.Items.Clear();
+            lblNoRecord.Text = "";
+            Int32 cid = Convert.ToInt32(ddlCourseName.SelectedValue);
+            int DataDownloadSequenceId = Convert.ToInt32(ddlDataDownloadedSequence.SelectedValue);
+            ListItem lst = new ListItem("-- All --", "0");
+            using (EConnectContext context = new EConnectContext())
             {
-                if (cid != null)  // Always true, an int cannot be null
+                if (cid != null)
                 {
-                    var PhaseNumberList = from p in context.NSQFCertPhasePrintDetails  // Query phases of this course
-                                          join k in context.CourseMappingWithNSQFCoursecodes on p.course_code equals k.NSQFCourseCode  // Join course / mapping
-                                          where k.CourseID == cid && p.data_downloaded_sequence != null  // Filter
-                                          && p.data_downloaded_sequence == DataDownloadSequenceId  // Extra filter: selected sequence
-                                          select new { ValueField = p.phase, TextField = p.phase };  // Value and text for the dropdown
-                    PhaseNumberList = PhaseNumberList.Distinct();  // Remove duplicates
-                    EConnect.Utils.Common.ControlUtility.BindListObject(ddlPhaseNumber, PhaseNumberList, lst);  // Bind results to the dropdown
+                    var PhaseNumberList = from p in context.NSQFCertPhasePrintDetails
+                                          join k in context.CourseMappingWithNSQFCoursecodes on p.course_code equals k.NSQFCourseCode
+                                          where k.CourseID == cid && p.data_downloaded_sequence != null
+                                          && p.data_downloaded_sequence == DataDownloadSequenceId
+                                          select new { ValueField = p.phase, TextField = p.phase };
+                    PhaseNumberList = PhaseNumberList.Distinct();
+                    EConnect.Utils.Common.ControlUtility.BindListObject(ddlPhaseNumber, PhaseNumberList, lst);
                 }
-                else  // Otherwise
+                else
                 {
-                    ddlPhaseNumber.Items.Clear();  // Empty phase list
-                    ddlPhaseNumber.Items.Insert(0, lst);  // Add default entry
+                    ddlPhaseNumber.Items.Clear();
+                    ddlPhaseNumber.Items.Insert(0, lst);
                 }
-                ddlPhaseNumber.SelectedValue = "0";  // Select default
+                ddlPhaseNumber.SelectedValue = "0";
             };
         }
-        catch (Exception ex)  // Handle any error
+        catch (Exception ex)
         {
-            ShowAlert(ex.Message, true);  // Show error popup
+            ShowAlert(ex.Message, true);
         }
     }
-    protected void BindDataDownloadedSequence()  // Loads sequence numbers
+    protected void BindDataDownloadedSequence()
     {
-        try  // Start of protected block
+        try
         {
-            int courseCatId = Convert.ToInt32(ddlCourseCategry.SelectedValue);  // Selected category id
-            BreadCrumb1.Render();  // Redraw breadcrumb
-            lblNoRecord.Text = "";  // Clear message
-            using (var context = new EConnectContext())  // Open database context
+            int courseCatId = Convert.ToInt32(ddlCourseCategry.SelectedValue);
+            BreadCrumb1.Render();
+            lblNoRecord.Text = "";
+            using (var context = new EConnectContext())
             {
-                ListItem lst = new ListItem("--Select One--", "0");  // Default dropdown entry
-                if (courseCatId > 0)  // Only when a valid selection exists
+                ListItem lst = new ListItem("--Select One--", "0");
+                if (courseCatId > 0)
                 {
 
                     var DataDownloadedSequence = from p in context.NSQFCertPhasePrintDetails  // Query download sequences
@@ -236,21 +230,56 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                                                  select new { ValueField = p.data_downloaded_sequence, TextField = p.data_downloaded_sequence };  // Value and text for the dropdown
 
                     // DataDownloadedSequence = DataDownloadedSequence.Distinct().Take(20);
-                    DataDownloadedSequence = DataDownloadedSequence.Distinct().OrderByDescending(a => a.TextField);  // Unique values, newest first
-                    EConnect.Utils.Common.ControlUtility.BindListObject(ddlDataDownloadedSequence, DataDownloadedSequence, lst);  // Bind results to the dropdown
+                    DataDownloadedSequence = DataDownloadedSequence.Distinct().OrderByDescending(a => a.TextField);
+                    EConnect.Utils.Common.ControlUtility.BindListObject(ddlDataDownloadedSequence, DataDownloadedSequence, lst);
                 }
-                else  // Otherwise
+                else
                 {
-                    ddlDataDownloadedSequence.Items.Clear();  // Empty sequence list
-                    ddlDataDownloadedSequence.Items.Insert(0, lst);  // Add default entry
+                    ddlDataDownloadedSequence.Items.Clear();
+                    ddlDataDownloadedSequence.Items.Insert(0, lst);
                 }
-                ddlDataDownloadedSequence.SelectedValue = "0";  // Select default
-                ddlDataDownloadedSequence_SelectedIndexChanged(ddlDataDownloadedSequence, EventArgs.Empty);  // Reload courses
+                ddlDataDownloadedSequence.SelectedValue = "0";
+                ddlDataDownloadedSequence_SelectedIndexChanged(ddlDataDownloadedSequence, EventArgs.Empty);
             };
         }
-        catch (Exception ex)  // Handle any error
+        catch (Exception ex)
         {
-            throw ex;  // Pass the error to the caller (this resets the stack trace)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+            //--------------------------------------------------------------------------------------------------------------------------
+
+            throw ex;
         }
     }
     protected void btnReset_Click(object sender, EventArgs e)  // Reset button: set dropdowns back to default
@@ -442,26 +471,40 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
         Lblerror.Visible = true;  // [NEW] Show the label
     }
 
-    #endregion  // [NEW] End of the new code
+    #endregion
 
-    protected void btnView_Click(object sender, EventArgs e)  // Download Data button: builds and sends the Access file
+    protected void btnView_Click(object sender, EventArgs e)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     {
 
-        OleDbConnection connection = new OleDbConnection();  // Connection to the Access file
-        OleDbCommand command = new OleDbCommand();  // Command for the Access file
-        string mdbFilePath = "";  // Server path of the output file
-        String filename = "";  // Output file name
+        OleDbConnection connection = new OleDbConnection();
+        OleDbCommand command = new OleDbCommand();
+        string mdbFilePath = "";
+        String filename = "";
 
-        try  // Start of protected block
+        try
         {
-            using (EConnectContext context = new EConnectContext())  // Open database context
+            using (EConnectContext context = new EConnectContext())
             {
 
-                int courseCatId = Convert.ToInt32(ddlCourseCategry.SelectedValue);//6  // Selected category id
-                int DataDownloadSequenceId = Convert.ToInt32(ddlDataDownloadedSequence.SelectedValue);  // Selected sequence number
-                Int32 courseID = Convert.ToInt32(ddlCourseName.SelectedValue);  // Selected course (0 = all)
-                int PhaseNumber = Convert.ToInt32(ddlPhaseNumber.SelectedValue);  // Selected phase (0 = all)
-                int CertificateType = Convert.ToInt32(ddlCertType.SelectedValue);  // 1 = NCVET, 2 or 0 = Non NCVET
+                int courseCatId = Convert.ToInt32(ddlCourseCategry.SelectedValue);//6
+                int DataDownloadSequenceId = Convert.ToInt32(ddlDataDownloadedSequence.SelectedValue);
+                Int32 courseID = Convert.ToInt32(ddlCourseName.SelectedValue);
+                int PhaseNumber = Convert.ToInt32(ddlPhaseNumber.SelectedValue);
+                int CertificateType = Convert.ToInt32(ddlCertType.SelectedValue);
                 //--Course currentCourse = context.Courses.Find(courseID);
 
                 // Duplicate Photo / Signature / Thumb check (MD5, per Exam ID).
@@ -477,59 +520,59 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                 if (CertificateType == 0 || CertificateType == 2)  // Non NCVET file setup
                 {
 
-                    filename = "Phase_Detail" + "_" + DataDownloadSequenceId + "_" + DateTime.Now.ToString("ddMMyyyyHHmm") + ".accdb";  // Build file name with sequence and time
+                    filename = "Phase_Detail" + "_" + DataDownloadSequenceId + "_" + DateTime.Now.ToString("ddMMyyyyHHmm") + ".accdb";
 
-                    mdbFilePath = Server.MapPath("~/Download/" + filename);  // Full path in the Download folder
-                    if (System.IO.File.Exists(mdbFilePath))  // If a file with this name exists
-                        System.IO.File.Delete(mdbFilePath);  // delete it
+                    mdbFilePath = Server.MapPath("~/Download/" + filename);
+                    if (System.IO.File.Exists(mdbFilePath))
+                        System.IO.File.Delete(mdbFilePath);
 
                     //System.IO.File.Copy(Server.MapPath("~/Download/nsqf_Certificate_file_format.accdb"), mdbFilePath);
-                    System.IO.File.Copy(Server.MapPath("~/Download/nsqf_Certificate_file_format.mdb"), mdbFilePath);  // Copy the empty template database
+                    System.IO.File.Copy(Server.MapPath("~/Download/nsqf_Certificate_file_format.mdb"), mdbFilePath);
 
                     //string connect = "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=" + mdbFilePath + ";Persist Security Info=False;";
-                    string connect = "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=" + mdbFilePath + ";Persist Security Info=False;";  // Access connection text (Jet needs a 32-bit app pool)
-                    connection.ConnectionString = connect;  // Set connection text
-                    connection.Open();  // Open the Access file
+                    string connect = "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=" + mdbFilePath + ";Persist Security Info=False;";
+                    connection.ConnectionString = connect;
+                    connection.Open();
                     // command = new OleDbCommand("delete from  [MS Access;Database=" + mdbFilePath + "].[CERT]", connection);
-                    command = new OleDbCommand("delete from  [CERT]", connection);  // Clear template rows from CERT
-                    command.Parameters.AddWithValue("@mdbFilePath", mdbFilePath);  // Extra parameter, not used by the delete
+                    command = new OleDbCommand("delete from  [CERT]", connection);
+                    command.Parameters.AddWithValue("@mdbFilePath", mdbFilePath);
                 }
 
-                if (CertificateType == 1)  // NCVET file setup
+                if (CertificateType == 1)
                 {
 
                     //filename = "Certificate_Detail" + "_" + DataDownloadSequenceId + "_" + DateTime.Now.ToString("ddMMyyyyHHmm") + ".accdb";
 
-                    filename = "Certificate_Detail" + "_" + DataDownloadSequenceId + "_" + DateTime.Now.ToString("ddMMyyyyHHmm") + ".mdb";  // Build file name with sequence and time
+                    filename = "Certificate_Detail" + "_" + DataDownloadSequenceId + "_" + DateTime.Now.ToString("ddMMyyyyHHmm") + ".mdb";
 
-                    mdbFilePath = Server.MapPath("~/Download/" + filename);  // Full path in the Download folder
-                    if (System.IO.File.Exists(mdbFilePath))  // If a file with this name exists
-                        System.IO.File.Delete(mdbFilePath);  // delete it
+                    mdbFilePath = Server.MapPath("~/Download/" + filename);
+                    if (System.IO.File.Exists(mdbFilePath))
+                        System.IO.File.Delete(mdbFilePath);
 
                     //System.IO.File.Copy(Server.MapPath("~/Download/Certificate_Detail_NCVET.accdb"), mdbFilePath);
-                    System.IO.File.Copy(Server.MapPath("~/Download/Certificate_Detail_NCVET.mdb"), mdbFilePath);  // Copy the empty template database
+                    System.IO.File.Copy(Server.MapPath("~/Download/Certificate_Detail_NCVET.mdb"), mdbFilePath);
 
-                   // string connect = "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=" + mdbFilePath + ";Persist Security Info=False;";
-                    string connect = "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=" + mdbFilePath + ";Persist Security Info=False;";  // Access connection text (Jet needs a 32-bit app pool)
-                    connection.ConnectionString = connect;  // Set connection text
-                    connection.Open();  // Open the Access file
-                    command = new OleDbCommand("delete from [CERT]", connection);  // Clear template rows from CERT
-                    command.Parameters.AddWithValue("@mdbFilePath", mdbFilePath);  // Extra parameter, not used by the delete
+                    // string connect = "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=" + mdbFilePath + ";Persist Security Info=False;";
+                    string connect = "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=" + mdbFilePath + ";Persist Security Info=False;";
+                    connection.ConnectionString = connect;
+                    connection.Open();
+                    command = new OleDbCommand("delete from [CERT]", connection);
+                    command.Parameters.AddWithValue("@mdbFilePath", mdbFilePath);
                 }
 
-                command.ExecuteNonQuery();  // Run the SQL on the Access file
-                command.Dispose();  // Release the command
-                
-                String sqlStr = "";  // SQL text for inserts
-                String sql = "";  // Not used
+                command.ExecuteNonQuery();
+                command.Dispose();
+
+                String sqlStr = "";
+                String sql = "";
 
 
 
-                if (DataDownloadSequenceId != 0 && courseID != 0 && PhaseNumber != 0 && (CertificateType == 2 || CertificateType == 0))  // Case: one course, one phase, Non NCVET
+                if (DataDownloadSequenceId != 0 && courseID != 0 && PhaseNumber != 0 && (CertificateType == 2 || CertificateType == 0))
                 {
-                    DataTable dtTb2 = new DataTable();  // Holds rows from the database
+                    DataTable dtTb2 = new DataTable();
 
-                    // Old SQL kept for reference. It is commented out and does not run.
+
                     /*     sql = " select application_no, registration_no, rollno,p.name,f_name,m_name,G_NAME g_name,dob d_o_b,inst_name, [grade_code] grade," +
                                  " case exam_month when 1 then 'JANUARY'when 2 then 'FEBRUARY'when 3 then 'MARCH'when 4 then 'APRIL'when 5 then 'MAY'when 6 then 'JUNE'when 7 then 'JULY'when 8 then 'AUGUST'when 9 then 'SEPTEMBER'when 10 then 'OCTOBER'when 11 then 'NOVEMBER'when 12 then 'DECEMBER' end as exam_month ," +
                                  "  exam_year,exam_type,[course_code] coursename,Aadhaar,Aadhaar_Enrl,grade_legends_desc,Remarks,regional_centre," +
@@ -540,57 +583,56 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                                  " and (( SELECT top 1  MAX(Commencement_From_Date) FROM Registration_detail  ) between Effective_From_Date and " +
                                  " isnull(Effective_To_Date,CURRENT_TIMESTAMP))) is null and Credits  is  null  ";*/
 
-                    SqlParameter[] parameters = new SqlParameter[3];  // Three stored procedure parameters
+                    SqlParameter[] parameters = new SqlParameter[3];
 
                     // Assign the parameters, ensuring compatibility with older .NET versions
-                    parameters[0] = new SqlParameter("@DataDownloadedSeq", SqlDbType.Int);  // Parameter: download sequence
-                    if (DataDownloadSequenceId != null)  // Always true for an int
+                    parameters[0] = new SqlParameter("@DataDownloadedSeq", SqlDbType.Int);
+                    if (DataDownloadSequenceId != null)
                     {
-                        parameters[0].Value = DataDownloadSequenceId;  // Pass the sequence
+                        parameters[0].Value = DataDownloadSequenceId;
                     }
-                    else  // Otherwise
+                    else
                     {
-                        parameters[0].Value = DBNull.Value;  // Pass NULL
-                    }
-
-                    parameters[1] = new SqlParameter("@courseId", SqlDbType.Int);  // Parameter: course id
-                    if (courseID != null)  // Always true for an int
-                    {
-                        parameters[1].Value = courseID;  // Pass the course
-                    }
-                    else  // Otherwise
-                    {
-                        parameters[1].Value = DBNull.Value;  // NULL means all courses
+                        parameters[0].Value = DBNull.Value;
                     }
 
-                    parameters[2] = new SqlParameter("@phaseNo", SqlDbType.Int);  // Parameter: phase number
-                    if (PhaseNumber != null)  // Always true for an int
+                    parameters[1] = new SqlParameter("@courseId", SqlDbType.Int);
+                    if (courseID != null)
                     {
-                        parameters[2].Value = PhaseNumber;  // Pass the phase
+                        parameters[1].Value = courseID;
                     }
-                    else  // Otherwise
+                    else
                     {
-                        parameters[2].Value = DBNull.Value;  // NULL means all phases
+                        parameters[1].Value = DBNull.Value;
                     }
 
-                    dtTb2 = DbUtility.GetDataTable("NSQFCertificateDataNonNCVET", new EConnect.Connections.SqlCon(), parameters, CommandType.StoredProcedure, false);  // Get Non NCVET data
-                    if (dtTb2.Rows.Count > 0)  // If rows were returned
+                    parameters[2] = new SqlParameter("@phaseNo", SqlDbType.Int);
+                    if (PhaseNumber != null)
                     {
-                        for (int i = 0; i < dtTb2.Rows.Count; i++)  // Loop over each candidate
+                        parameters[2].Value = PhaseNumber;
+                    }
+                    else
+                    {
+                        parameters[2].Value = DBNull.Value;
+                    }
+
+                    dtTb2 = DbUtility.GetDataTable("NSQFCertificateDataNonNCVET", new EConnect.Connections.SqlCon(), parameters, CommandType.StoredProcedure, false);
+                    if (dtTb2.Rows.Count > 0)
+                    {
+                        for (int i = 0; i < dtTb2.Rows.Count; i++)
                         {
 
-                            if (dtTb2.Rows[i]["affidavit_date"].ToString().Trim().Length == 0)  // If rows were returned
+                            if (dtTb2.Rows[i]["affidavit_date"].ToString().Trim().Length == 0)
                             {
-                                SqlStrSub = "NULL,'";  // Set helper text (never equals exactly "NULL")
+                                SqlStrSub = "NULL,'";
                             }
-                            else  // Otherwise
+                            else
                             {
-                                SqlStrSub = "'" + dtTb2.Rows[i]["affidavit_date"] + "','";  // Set helper text (never equals exactly "NULL")
+                                SqlStrSub = "'" + dtTb2.Rows[i]["affidavit_date"] + "','";
                             }
 
-                            string encryptedApaarID = dtTb2.Rows[i]["apaarID"].ToString();  // Encrypted APAAR ID from database
-                            string decryptedApaarID = EncryptDecrypt.DecryptString(encryptedApaarID);  // Decrypt it
-                            // Old SQL kept for reference. It is commented out and does not run.
+                            string encryptedApaarID = dtTb2.Rows[i]["apaarID"].ToString();
+                            string decryptedApaarID = EncryptDecrypt.DecryptString(encryptedApaarID);
                             /*  sqlStr = " insert into [MS Access;Database=" + mdbFilePath + "].[CERT] (application_no, registration_no,rollno,name,f_name,m_name,g_name,d_o_b,inst_name,grade,exam_month,exam_year,exam_type,coursename,Aadhaar,Aadhaar_Enrl,grade_legends_desc,Remarks,regional_centre,affidavit_srno,affidavit_date,pan_no,tp_name,sponsor,address1,address2,address3,address_city,address_state,address_pin,course_end_on";
                               sqlStr += "      ) " +
                                               " values('" + dtTb2.Rows[i]["application_no"] + "', '" + dtTb2.Rows[i]["registration_no"] + "', '" + dtTb2.Rows[i]["rollno"] + "','" + dtTb2.Rows[i]["name"].ToString().Replace("'", "''") + "','" + dtTb2.Rows[i]["f_name"].ToString().Replace("'", "''") + "','" + dtTb2.Rows[i]["m_name"].ToString().Replace("'", "''") + "','" + dtTb2.Rows[i]["g_name"].ToString().Replace("'", "''") + "',#" +
@@ -600,100 +642,99 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                                               dtTb2.Rows[i]["course_end_on"].ToString() + "#    ";
                               sqlStr += ")";*/
 
-                            sqlStr = " insert into CERT (application_no, registration_no,rollno,name,f_name,m_name,g_name,d_o_b,inst_name,grade,exam_month,exam_year,exam_type,coursename,Aadhaar,Aadhaar_Enrl,grade_legends_desc,Remarks,regional_centre,affidavit_srno,affidavit_date,pan_no,tp_name,sponsor,address1,address2,address3,address_city,address_state,address_pin,course_end_on,apaarId";  // Start of the INSERT statement
-                            sqlStr += "      ) " +  // INSERT statement continues
-                                            " values(@application_no, @registration_no, @rollno,@name,@f_name,@m_name,@g_name,@d_o_b, @inst_name,@grade,@exam_month,@exam_year,@exam_type,@coursename,@Aadhaar," +  // INSERT statement text continues
-                                            " @Aadhaar_Enrl,@grade_legends_desc,@Remarks,@regional_centre,@affidavit_srno,@affidavit_date,@pan_no,@tp_name,@sponsor,@address1,@address2,@address3" + ",@address_city,@address_state,@address_pin,@course_end_on, @decryptedApaarID  ";  // INSERT statement text continues
-                            sqlStr += ")";  // Close the statement
-                            command = new OleDbCommand(sqlStr, connection);  // Create the insert command
+                            sqlStr = " insert into CERT (application_no, registration_no,rollno,name,f_name,m_name,g_name,d_o_b,inst_name,grade,exam_month,exam_year,exam_type,coursename,Aadhaar,Aadhaar_Enrl,grade_legends_desc,Remarks,regional_centre,affidavit_srno,affidavit_date,pan_no,tp_name,sponsor,address1,address2,address3,address_city,address_state,address_pin,course_end_on,apaarId";
+                            sqlStr += "      ) " +
+                                            " values(@application_no, @registration_no, @rollno,@name,@f_name,@m_name,@g_name,@d_o_b, @inst_name,@grade,@exam_month,@exam_year,@exam_type,@coursename,@Aadhaar," +
+                                            " @Aadhaar_Enrl,@grade_legends_desc,@Remarks,@regional_centre,@affidavit_srno,@affidavit_date,@pan_no,@tp_name,@sponsor,@address1,@address2,@address3" + ",@address_city,@address_state,@address_pin,@course_end_on, @decryptedApaarID  ";
+                            sqlStr += ")";
+                            command = new OleDbCommand(sqlStr, connection);
 
-                            command.Parameters.Clear();  // Clear parameters
+                            command.Parameters.Clear();
                             // command.Parameters.AddWithValue("@mdbFilePath", mdbFilePath1);
-                            command.Parameters.AddWithValue("@application_no", dtTb2.Rows[i]["application_no"]);  // Value for @application_no
-                            command.Parameters.AddWithValue("@registration_no", dtTb2.Rows[i]["registration_no"]);  // Value for @registration_no
-                            command.Parameters.AddWithValue("@rollno", dtTb2.Rows[i]["rollno"]);  // Value for @rollno
-                            command.Parameters.AddWithValue("@name", dtTb2.Rows[i]["name"].ToString().Replace("'", "''"));  // Value for @name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@f_name", dtTb2.Rows[i]["f_name"].ToString().Replace("'", "''"));  // Value for @f_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@m_name", dtTb2.Rows[i]["m_name"].ToString().Replace("'", "''"));  // Value for @m_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@g_name", dtTb2.Rows[i]["g_name"].ToString().Replace("'", "''"));  // Value for @g_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@d_o_b", Convert.ToDateTime(dtTb2.Rows[i]["d_o_b"].ToString()));  // Value for @d_o_b
-                            command.Parameters.AddWithValue("@inst_name", dtTb2.Rows[i]["inst_name"].ToString().Replace("'", "''"));  // Value for @inst_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@grade", dtTb2.Rows[i]["grade"]);  // Value for @grade
-                            command.Parameters.AddWithValue("@exam_month", dtTb2.Rows[i]["exam_month"].ToString());  // Value for @exam_month
-                            command.Parameters.AddWithValue("@exam_year", dtTb2.Rows[i]["exam_year"].ToString());  // Value for @exam_year
-                            command.Parameters.AddWithValue("@exam_type", dtTb2.Rows[i]["exam_type"].ToString());  // Value for @exam_type
-                            command.Parameters.AddWithValue("@coursename", dtTb2.Rows[i]["coursename"].ToString());  // Value for @coursename
-                            command.Parameters.AddWithValue("@Aadhaar", dtTb2.Rows[i]["Aadhaar"].ToString());  // Value for @Aadhaar
-                            command.Parameters.AddWithValue("@Aadhaar_Enrl", dtTb2.Rows[i]["Aadhaar_Enrl"].ToString());  // Value for @Aadhaar_Enrl
-                            command.Parameters.AddWithValue("@grade_legends_desc", dtTb2.Rows[i]["grade_legends_desc"].ToString());  // Value for @grade_legends_desc
-                            command.Parameters.AddWithValue("@Remarks", dtTb2.Rows[i]["Remarks"].ToString());  // Value for @Remarks
-                            command.Parameters.AddWithValue("@regional_centre", dtTb2.Rows[i]["regional_centre"].ToString());  // Value for @regional_centre
-                            command.Parameters.AddWithValue("@affidavit_srno", dtTb2.Rows[i]["affidavit_srno"].ToString());  // Value for @affidavit_srno
-                            command.Parameters.AddWithValue("@affidavit_date", SqlStrSub == "NULL" ? (object)DBNull.Value : dtTb2.Rows[i]["affidavit_date"]); // Handle NULL condition);  // Value for @affidavit_date (the NULL test is never true here)
-                            command.Parameters.AddWithValue("@pan_no", dtTb2.Rows[i]["pan_no"].ToString());  // Value for @pan_no
-                            command.Parameters.AddWithValue("@tp_name", dtTb2.Rows[i]["tp_name"].ToString());  // Value for @tp_name
-                            command.Parameters.AddWithValue("@sponsor", dtTb2.Rows[i]["sponsor"].ToString());  // Value for @sponsor
-                            command.Parameters.AddWithValue("@address1", dtTb2.Rows[i]["address1"].ToString().Replace("'", "''"));  // Value for @address1 (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@address2", dtTb2.Rows[i]["address2"].ToString().Replace("'", "''"));  // Value for @address2 (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@address3", dtTb2.Rows[i]["address3"].ToString().Replace("'", "''"));  // Value for @address3 (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@address_city", dtTb2.Rows[i]["address_city"].ToString().Replace("'", "''"));  // Value for @address_city (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@address_state", dtTb2.Rows[i]["address_state"]);  // Value for @address_state
-                            command.Parameters.AddWithValue("@address_pin", dtTb2.Rows[i]["address_pin"]);  // Value for @address_pin
-                            command.Parameters.AddWithValue("@course_end_on", Convert.ToDateTime(dtTb2.Rows[i]["course_end_on"].ToString()));  // Value for @course_end_on
-                            command.Parameters.AddWithValue("@decryptedApaarID", decryptedApaarID);  // Decrypted APAAR ID (matched by position, not name)
-                            command.ExecuteNonQuery();  // Run the SQL on the Access file
+                            command.Parameters.AddWithValue("@application_no", dtTb2.Rows[i]["application_no"]);
+                            command.Parameters.AddWithValue("@registration_no", dtTb2.Rows[i]["registration_no"]);
+                            command.Parameters.AddWithValue("@rollno", dtTb2.Rows[i]["rollno"]);
+                            command.Parameters.AddWithValue("@name", dtTb2.Rows[i]["name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@f_name", dtTb2.Rows[i]["f_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@m_name", dtTb2.Rows[i]["m_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@g_name", dtTb2.Rows[i]["g_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@d_o_b", Convert.ToDateTime(dtTb2.Rows[i]["d_o_b"].ToString()));
+                            command.Parameters.AddWithValue("@inst_name", dtTb2.Rows[i]["inst_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@grade", dtTb2.Rows[i]["grade"]);
+                            command.Parameters.AddWithValue("@exam_month", dtTb2.Rows[i]["exam_month"].ToString());
+                            command.Parameters.AddWithValue("@exam_year", dtTb2.Rows[i]["exam_year"].ToString());
+                            command.Parameters.AddWithValue("@exam_type", dtTb2.Rows[i]["exam_type"].ToString());
+                            command.Parameters.AddWithValue("@coursename", dtTb2.Rows[i]["coursename"].ToString());
+                            command.Parameters.AddWithValue("@Aadhaar", dtTb2.Rows[i]["Aadhaar"].ToString());
+                            command.Parameters.AddWithValue("@Aadhaar_Enrl", dtTb2.Rows[i]["Aadhaar_Enrl"].ToString());
+                            command.Parameters.AddWithValue("@grade_legends_desc", dtTb2.Rows[i]["grade_legends_desc"].ToString());
+                            command.Parameters.AddWithValue("@Remarks", dtTb2.Rows[i]["Remarks"].ToString());
+                            command.Parameters.AddWithValue("@regional_centre", dtTb2.Rows[i]["regional_centre"].ToString());
+                            command.Parameters.AddWithValue("@affidavit_srno", dtTb2.Rows[i]["affidavit_srno"].ToString());
+                            command.Parameters.AddWithValue("@affidavit_date", SqlStrSub == "NULL" ? (object)DBNull.Value : dtTb2.Rows[i]["affidavit_date"]); // Handle NULL condition);
+                            command.Parameters.AddWithValue("@pan_no", dtTb2.Rows[i]["pan_no"].ToString());
+                            command.Parameters.AddWithValue("@tp_name", dtTb2.Rows[i]["tp_name"].ToString());
+                            command.Parameters.AddWithValue("@sponsor", dtTb2.Rows[i]["sponsor"].ToString());
+                            command.Parameters.AddWithValue("@address1", dtTb2.Rows[i]["address1"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@address2", dtTb2.Rows[i]["address2"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@address3", dtTb2.Rows[i]["address3"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@address_city", dtTb2.Rows[i]["address_city"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@address_state", dtTb2.Rows[i]["address_state"]);
+                            command.Parameters.AddWithValue("@address_pin", dtTb2.Rows[i]["address_pin"]);
+                            command.Parameters.AddWithValue("@course_end_on", Convert.ToDateTime(dtTb2.Rows[i]["course_end_on"].ToString()));
+                            command.Parameters.AddWithValue("@decryptedApaarID", decryptedApaarID);
+                            command.ExecuteNonQuery();
 
                         }
                     }
                 }
 
-                if (DataDownloadSequenceId != 0 && courseID != 0 && PhaseNumber != 0 && CertificateType == 1)  // Case: one course, one phase, NCVET
+                if (DataDownloadSequenceId != 0 && courseID != 0 && PhaseNumber != 0 && CertificateType == 1)
                 {
-                    DataTable dtTb3 = new DataTable();  // Holds rows from the database
-                  
-                    SqlParameter[] parameters = new SqlParameter[3];  // Three stored procedure parameters
-                    
-                    parameters[0] = new SqlParameter("@DataDownloadedSeq", SqlDbType.Int);  // Parameter: download sequence
-                    if (DataDownloadSequenceId != null)  // Always true for an int
+                    DataTable dtTb3 = new DataTable();
+
+                    SqlParameter[] parameters = new SqlParameter[3];
+
+                    parameters[0] = new SqlParameter("@DataDownloadedSeq", SqlDbType.Int);
+                    if (DataDownloadSequenceId != null)
                     {
-                        parameters[0].Value = DataDownloadSequenceId;  // Pass the sequence
+                        parameters[0].Value = DataDownloadSequenceId;
                     }
-                    else  // Otherwise
+                    else
                     {
-                        parameters[0].Value = DBNull.Value;  // Pass NULL
+                        parameters[0].Value = DBNull.Value;
                     }
 
-                    parameters[1] = new SqlParameter("@courseId", SqlDbType.Int);  // Parameter: course id
-                    if (courseID != null)  // Always true for an int
+                    parameters[1] = new SqlParameter("@courseId", SqlDbType.Int);
+                    if (courseID != null)
                     {
-                        parameters[1].Value = courseID;  // Pass the course
+                        parameters[1].Value = courseID;
                     }
-                    else  // Otherwise
+                    else
                     {
-                        parameters[1].Value = DBNull.Value;  // NULL means all courses
-                    }
-
-                    parameters[2] = new SqlParameter("@phaseNo", SqlDbType.Int);  // Parameter: phase number
-                    if (PhaseNumber != null)  // Always true for an int
-                    {
-                        parameters[2].Value = PhaseNumber;  // Pass the phase
-                    }
-                    else  // Otherwise
-                    {
-                        parameters[2].Value = DBNull.Value;  // NULL means all phases
+                        parameters[1].Value = DBNull.Value;
                     }
 
-
-                    dtTb3 = DbUtility.GetDataTable("NSQFCertificateDataNCVET", new EConnect.Connections.SqlCon(), parameters, CommandType.StoredProcedure, false);  // Get NCVET data
-                    if (dtTb3.Rows.Count > 0)  // If rows were returned
+                    parameters[2] = new SqlParameter("@phaseNo", SqlDbType.Int);
+                    if (PhaseNumber != null)
                     {
-                        for (int i = 0; i < dtTb3.Rows.Count; i++)  // Loop over each candidate
+                        parameters[2].Value = PhaseNumber;
+                    }
+                    else
+                    {
+                        parameters[2].Value = DBNull.Value;
+                    }
+
+
+                    dtTb3 = DbUtility.GetDataTable("NSQFCertificateDataNCVET", new EConnect.Connections.SqlCon(), parameters, CommandType.StoredProcedure, false);
+                    if (dtTb3.Rows.Count > 0)
+                    {
+                        for (int i = 0; i < dtTb3.Rows.Count; i++)
                         {
 
                             //SqlStrSub = " cast ((CASE LEN(LTRIM(RTRIM('" + dtTb3.Rows[i]["affidavit_date"].ToString().Replace("'", "''") + "'))) WHEN 0 THEN NULL ELSE '" + dtTb3.Rows[i]["affidavit_date"].ToString().Replace("'", "''") + "' END) as date) ";
 
                             string affidavitDateValue = dtTb3.Rows[i]["affidavit_date"].ToString().Trim().Length == 0 ? "NULL" : "#" + Convert.ToDateTime(dtTb3.Rows[i]["affidavit_date"]).ToString("MM/dd/yyyy") + "#";  // Formatted date (not used later)
-
                             string encryptedApaarID = dtTb3.Rows[i]["apaarID"].ToString();  // Encrypted APAAR ID from database
                             string decryptedApaarID = EncryptDecrypt.DecryptString(encryptedApaarID);  // Decrypt it
 
@@ -703,7 +744,7 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                                            "sectorShortCode, tp_name, inst_address, inst_name, Traning_center_name_district, Traning_center_name_state, sponsor, regional_centre, grade_legends_desc, Place_of_issue, Remarks, credits,apaarId) " +  // INSERT statement text continues
                                            "VALUES (@NCVET_sr_no, @registration_no, @rollno, @exam_type, @course_type, @coursename,@exam_month',@exam_year,@name, @d_o_b, " +  // WARNING: stray ' after @exam_month breaks this SQL
                                            "@f_name, @m_name,@g_name,@affidavit_srno,@affidavit_date,@phase,@phase_generation_date,@course_code,@Final_grade_for_qualification" +  // INSERT statement text continues
-                                           ",@overall_percentage,@application_no, @course_duration_for_qualification_in_hours, @NSQF_Framwork_Level_for_qualification, @NCVETQualCode" + "@sectorShortCode,@tp_name,@inst_address,@inst_name,@Traning_center_name_district,@Traning_center_name_state,@sponsor,@regional_centre,@grade_legends_desc, 'New Delhi',"+ "@Remarks,@credits,@decryptedApaarID );";  // WARNING: comma missing before @sectorShortCode
+                                           ",@overall_percentage,@application_no, @course_duration_for_qualification_in_hours, @NSQF_Framwork_Level_for_qualification, @NCVETQualCode" + "@sectorShortCode,@tp_name,@inst_address,@inst_name,@Traning_center_name_district,@Traning_center_name_state,@sponsor,@regional_centre,@grade_legends_desc, 'New Delhi'," + "@Remarks,@credits,@decryptedApaarID );";  // WARNING: comma missing before @sectorShortCode
 
 
                             command = new OleDbCommand(sqlStr, connection);  // Create the insert command
@@ -717,14 +758,14 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                             command.Parameters.AddWithValue("@exam_month", dtTb3.Rows[i]["exam_month"]);  // Value for @exam_month
                             command.Parameters.AddWithValue("@exam_year", dtTb3.Rows[i]["exam_year"]);  // Value for @exam_year
                             command.Parameters.AddWithValue("@name", dtTb3.Rows[i]["name"]);  // Value for @name
-                            command.Parameters.AddWithValue("@d_o_b",Convert.ToDateTime(dtTb3.Rows[i]["d_o_b"]));  // Value for @d_o_b
+                            command.Parameters.AddWithValue("@d_o_b", Convert.ToDateTime(dtTb3.Rows[i]["d_o_b"]));  // Value for @d_o_b
                             command.Parameters.AddWithValue("@f_name", dtTb3.Rows[i]["f_name"]);  // Value for @f_name
                             command.Parameters.AddWithValue("@m_name", dtTb3.Rows[i]["m_name"]);  // Value for @m_name
                             command.Parameters.AddWithValue("@g_name", dtTb3.Rows[i]["g_name"]);  // Value for @g_name
                             command.Parameters.AddWithValue("@affidavit_srno", dtTb3.Rows[i]["affidavit_srno"]);  // Value for @affidavit_srno
                             command.Parameters.AddWithValue("@affidavit_date", SqlStrSub == "NULL" ? (object)DBNull.Value : dtTb3.Rows[i]["affidavit_date"]); // Handle NULL condition);  // Value for @affidavit_date (the NULL test is never true here)
                             command.Parameters.AddWithValue("@phase", dtTb3.Rows[i]["phase"]);  // Value for @phase
-                            command.Parameters.AddWithValue("@phase_generation_date",Convert.ToDateTime(dtTb3.Rows[i]["phase_generation_date"]));  // Value for @phase_generation_date
+                            command.Parameters.AddWithValue("@phase_generation_date", Convert.ToDateTime(dtTb3.Rows[i]["phase_generation_date"]));  // Value for @phase_generation_date
                             command.Parameters.AddWithValue("@course_code", dtTb3.Rows[i]["course_code"]);  // Value for @course_code
                             command.Parameters.AddWithValue("@Final_grade_for_qualification", dtTb3.Rows[i]["Final_grade_for_qualification"]);  // Value for @Final_grade_for_qualification
                             command.Parameters.AddWithValue("@overall_percentage", dtTb3.Rows[i]["overall_percentage"]);  // Value for @overall_percentage
@@ -746,17 +787,17 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                             command.Parameters.AddWithValue("@Traning_center_name_state", dtTb3.Rows[i]["Traning_center_name_state"]);  // WARNING: added twice; OleDb goes by position, so apaarId gets this value
                             command.Parameters.AddWithValue("@decryptedApaarID", decryptedApaarID);  // Decrypted APAAR ID (matched by position, not name)
 
-                            command.ExecuteNonQuery();  // Run the SQL on the Access file
+                            command.ExecuteNonQuery();
                         }
                     }
                 }
 
 
-              
+
 
                 if (DataDownloadSequenceId != 0 && courseID != 0 && PhaseNumber == 0 && (CertificateType == 2 || CertificateType == 0))  // Case: one course, all phases, Non NCVET
                 {
-                    DataTable dtTb2 = new DataTable();  // Holds rows from the database
+                    DataTable dtTb2 = new DataTable();
 
                     // Old SQL kept for reference. It is commented out and does not run.
                     /*   sql = " select application_no, registration_no, rollno,p.name,f_name,m_name,G_NAME g_name,dob d_o_b,inst_name, [grade_code] grade," +
@@ -770,104 +811,103 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                               " isnull(Effective_To_Date,CURRENT_TIMESTAMP))) is  null and Credits  is  null  ";*/
 
 
-                    SqlParameter[] parameters = new SqlParameter[3];  // Three stored procedure parameters
+                    SqlParameter[] parameters = new SqlParameter[3];
 
                     // Assign the parameters, ensuring compatibility with older .NET versions
-                    parameters[0] = new SqlParameter("@DataDownloadedSeq", SqlDbType.Int);  // Parameter: download sequence
-                    if (DataDownloadSequenceId != null)  // Always true for an int
+                    parameters[0] = new SqlParameter("@DataDownloadedSeq", SqlDbType.Int);
+                    if (DataDownloadSequenceId != null)
                     {
-                        parameters[0].Value = DataDownloadSequenceId;  // Pass the sequence
+                        parameters[0].Value = DataDownloadSequenceId;
                     }
-                    else  // Otherwise
+                    else
                     {
-                        parameters[0].Value = DBNull.Value;  // Pass NULL
-                    }
-
-                    parameters[1] = new SqlParameter("@courseId", SqlDbType.Int);  // Parameter: course id
-                    if (courseID != null)  // Always true for an int
-                    {
-                        parameters[1].Value = courseID;  // Pass the course
-                    }
-                    else  // Otherwise
-                    {
-                        parameters[1].Value = DBNull.Value;  // NULL means all courses
+                        parameters[0].Value = DBNull.Value;
                     }
 
-                    parameters[2] = new SqlParameter("@phaseNo", SqlDbType.Int);                      // Parameter: phase number
-                    parameters[2].Value = DBNull.Value;  // NULL means all phases
-                  
+                    parameters[1] = new SqlParameter("@courseId", SqlDbType.Int);
+                    if (courseID != null)
+                    {
+                        parameters[1].Value = courseID;
+                    }
+                    else
+                    {
+                        parameters[1].Value = DBNull.Value;
+                    }
+
+                    parameters[2] = new SqlParameter("@phaseNo", SqlDbType.Int);
+                    parameters[2].Value = DBNull.Value;
+
 
                     // Call the stored procedure and pass the parameters
-                    dtTb2 = DbUtility.GetDataTable("NSQFCertificateDataNonNCVET", new EConnect.Connections.SqlCon(), parameters, CommandType.StoredProcedure, false);  // Get Non NCVET data
-                    if (dtTb2.Rows.Count > 0)  // If rows were returned
+                    dtTb2 = DbUtility.GetDataTable("NSQFCertificateDataNonNCVET", new EConnect.Connections.SqlCon(), parameters, CommandType.StoredProcedure, false);
+                    if (dtTb2.Rows.Count > 0)
                     {
-                        for (int i = 0; i < dtTb2.Rows.Count; i++)  // Loop over each candidate
+                        for (int i = 0; i < dtTb2.Rows.Count; i++)
                         {
 
-                            if (dtTb2.Rows[i]["affidavit_date"].ToString().Trim().Length == 0)  // If rows were returned
+                            if (dtTb2.Rows[i]["affidavit_date"].ToString().Trim().Length == 0)
                             {
-                                SqlStrSub = "NULL,'";  // Set helper text (never equals exactly "NULL")
+                                SqlStrSub = "NULL,'";
                             }
-                            else  // Otherwise
+                            else
                             {
-                                SqlStrSub = "'" + dtTb2.Rows[i]["affidavit_date"] + "','";  // Set helper text (never equals exactly "NULL")
+                                SqlStrSub = "'" + dtTb2.Rows[i]["affidavit_date"] + "','";
                             }
 
 
-                            string encryptedApaarID = dtTb2.Rows[i]["apaarID"].ToString();  // Encrypted APAAR ID from database
-                            string decryptedApaarID = EncryptDecrypt.DecryptString(encryptedApaarID);  // Decrypt it
-                            sqlStr = " insert into [CERT] (application_no, registration_no,rollno,name,f_name,m_name,g_name,d_o_b,inst_name,grade,exam_month,exam_year,exam_type,coursename,Aadhaar,Aadhaar_Enrl,grade_legends_desc,Remarks,regional_centre,affidavit_srno,affidavit_date,pan_no,tp_name,sponsor,address1,address2,address3,address_city,address_state,address_pin,course_end_on,apaarId";  // Start of the INSERT statement
-                            sqlStr += "      ) " +  // INSERT statement continues
-                                            " VALUES (@application_no, @registration_no, @rollno, @name, @f_name, @m_name, @g_name, @d_o_b, @inst_name, @grade, @exam_month, @exam_year, @exam_type, @coursename, " +  // INSERT statement text continues
-         "@Aadhaar, @Aadhaar_Enrl, @grade_legends_desc, @Remarks, @regional_centre, @affidavit_srno, @affidavit_date, @pan_no, @tp_name, @sponsor, @address1, @address2, @address3, " +  // INSERT statement text continues
-         "@address_city, @address_state, @address_pin, @course_end_on, @apaarId);";  // INSERT statement text continues
-                           // sqlStr += ")";
-                            command = new OleDbCommand(sqlStr, connection);  // Create the insert command
-                            command.Parameters.Clear();  // Clear parameters
-                            command.Parameters.AddWithValue("@application_no", dtTb2.Rows[i]["application_no"]);  // Value for @application_no
-                            command.Parameters.AddWithValue("@registration_no", dtTb2.Rows[i]["registration_no"]);  // Value for @registration_no
-                            command.Parameters.AddWithValue("@rollno", dtTb2.Rows[i]["rollno"]);  // Value for @rollno
-                            command.Parameters.AddWithValue("@name", dtTb2.Rows[i]["name"].ToString().Replace("'", "''"));  // Value for @name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@f_name", dtTb2.Rows[i]["f_name"].ToString().Replace("'", "''"));  // Value for @f_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@m_name", dtTb2.Rows[i]["m_name"].ToString().Replace("'", "''"));  // Value for @m_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@g_name", dtTb2.Rows[i]["g_name"].ToString().Replace("'", "''"));  // Value for @g_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@d_o_b", Convert.ToDateTime(dtTb2.Rows[i]["d_o_b"]));  // Value for @d_o_b
-                            command.Parameters.AddWithValue("@inst_name", dtTb2.Rows[i]["inst_name"].ToString().Replace("'", "''"));  // Value for @inst_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@grade", dtTb2.Rows[i]["grade"]);  // Value for @grade
-                            command.Parameters.AddWithValue("@exam_month", dtTb2.Rows[i]["exam_month"]);  // Value for @exam_month
-                            command.Parameters.AddWithValue("@exam_year", dtTb2.Rows[i]["exam_year"]);  // Value for @exam_year
-                            command.Parameters.AddWithValue("@exam_type", dtTb2.Rows[i]["exam_type"]);  // Value for @exam_type
-                            command.Parameters.AddWithValue("@coursename", dtTb2.Rows[i]["coursename"]);  // Value for @coursename
-                            command.Parameters.AddWithValue("@Aadhaar", dtTb2.Rows[i]["Aadhaar"]);  // Value for @Aadhaar
-                            command.Parameters.AddWithValue("@Aadhaar_Enrl", dtTb2.Rows[i]["Aadhaar_Enrl"]);  // Value for @Aadhaar_Enrl
-                            command.Parameters.AddWithValue("@grade_legends_desc", dtTb2.Rows[i]["grade_legends_desc"]);  // Value for @grade_legends_desc
-                            command.Parameters.AddWithValue("@Remarks", dtTb2.Rows[i]["Remarks"]);  // Value for @Remarks
-                            command.Parameters.AddWithValue("@regional_centre", dtTb2.Rows[i]["regional_centre"]);  // Value for @regional_centre
-                            command.Parameters.AddWithValue("@affidavit_srno", dtTb2.Rows[i]["affidavit_srno"]);  // Value for @affidavit_srno
-                            command.Parameters.AddWithValue("@affidavit_date", SqlStrSub == "NULL" ? (object)DBNull.Value : dtTb2.Rows[i]["affidavit_date"]);  // Value for @affidavit_date (the NULL test is never true here)
-                            command.Parameters.AddWithValue("@pan_no", dtTb2.Rows[i]["pan_no"]);  // Value for @pan_no
-                            command.Parameters.AddWithValue("@tp_name", dtTb2.Rows[i]["tp_name"]);  // Value for @tp_name
-                            command.Parameters.AddWithValue("@sponsor", dtTb2.Rows[i]["sponsor"]);  // Value for @sponsor
-                            command.Parameters.AddWithValue("@address1", dtTb2.Rows[i]["address1"].ToString().Replace("'", "''"));  // Value for @address1 (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@address2", dtTb2.Rows[i]["address2"].ToString().Replace("'", "''"));  // Value for @address2 (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@address3", dtTb2.Rows[i]["address3"].ToString().Replace("'", "''"));  // Value for @address3 (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@address_city", dtTb2.Rows[i]["address_city"].ToString().Replace("'", "''"));  // Value for @address_city (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@address_state", dtTb2.Rows[i]["address_state"]);  // Value for @address_state
-                            command.Parameters.AddWithValue("@address_pin", dtTb2.Rows[i]["address_pin"]);  // Value for @address_pin
-                            command.Parameters.AddWithValue("@course_end_on", Convert.ToDateTime(dtTb2.Rows[i]["course_end_on"]));  // Value for @course_end_on
-                            command.Parameters.AddWithValue("@apaarId", decryptedApaarID);  // Decrypted APAAR ID (matched by position, not name)
-                            command.ExecuteNonQuery();  // Run the SQL on the Access file
+                            string encryptedApaarID = dtTb2.Rows[i]["apaarID"].ToString();
+                            string decryptedApaarID = EncryptDecrypt.DecryptString(encryptedApaarID);
+                            sqlStr = " insert into [CERT] (application_no, registration_no,rollno,name,f_name,m_name,g_name,d_o_b,inst_name,grade,exam_month,exam_year,exam_type,coursename,Aadhaar,Aadhaar_Enrl,grade_legends_desc,Remarks,regional_centre,affidavit_srno,affidavit_date,pan_no,tp_name,sponsor,address1,address2,address3,address_city,address_state,address_pin,course_end_on,apaarId";
+                            sqlStr += "      ) " +
+                                            " VALUES (@application_no, @registration_no, @rollno, @name, @f_name, @m_name, @g_name, @d_o_b, @inst_name, @grade, @exam_month, @exam_year, @exam_type, @coursename, " +
+         "@Aadhaar, @Aadhaar_Enrl, @grade_legends_desc, @Remarks, @regional_centre, @affidavit_srno, @affidavit_date, @pan_no, @tp_name, @sponsor, @address1, @address2, @address3, " +
+         "@address_city, @address_state, @address_pin, @course_end_on, @apaarId);";
+                            // sqlStr += ")";
+                            command = new OleDbCommand(sqlStr, connection);
+                            command.Parameters.Clear();
+                            command.Parameters.AddWithValue("@application_no", dtTb2.Rows[i]["application_no"]);
+                            command.Parameters.AddWithValue("@registration_no", dtTb2.Rows[i]["registration_no"]);
+                            command.Parameters.AddWithValue("@rollno", dtTb2.Rows[i]["rollno"]);
+                            command.Parameters.AddWithValue("@name", dtTb2.Rows[i]["name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@f_name", dtTb2.Rows[i]["f_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@m_name", dtTb2.Rows[i]["m_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@g_name", dtTb2.Rows[i]["g_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@d_o_b", Convert.ToDateTime(dtTb2.Rows[i]["d_o_b"]));
+                            command.Parameters.AddWithValue("@inst_name", dtTb2.Rows[i]["inst_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@grade", dtTb2.Rows[i]["grade"]);
+                            command.Parameters.AddWithValue("@exam_month", dtTb2.Rows[i]["exam_month"]);
+                            command.Parameters.AddWithValue("@exam_year", dtTb2.Rows[i]["exam_year"]);
+                            command.Parameters.AddWithValue("@exam_type", dtTb2.Rows[i]["exam_type"]);
+                            command.Parameters.AddWithValue("@coursename", dtTb2.Rows[i]["coursename"]);
+                            command.Parameters.AddWithValue("@Aadhaar", dtTb2.Rows[i]["Aadhaar"]);
+                            command.Parameters.AddWithValue("@Aadhaar_Enrl", dtTb2.Rows[i]["Aadhaar_Enrl"]);
+                            command.Parameters.AddWithValue("@grade_legends_desc", dtTb2.Rows[i]["grade_legends_desc"]);
+                            command.Parameters.AddWithValue("@Remarks", dtTb2.Rows[i]["Remarks"]);
+                            command.Parameters.AddWithValue("@regional_centre", dtTb2.Rows[i]["regional_centre"]);
+                            command.Parameters.AddWithValue("@affidavit_srno", dtTb2.Rows[i]["affidavit_srno"]);
+                            command.Parameters.AddWithValue("@affidavit_date", SqlStrSub == "NULL" ? (object)DBNull.Value : dtTb2.Rows[i]["affidavit_date"]);
+                            command.Parameters.AddWithValue("@pan_no", dtTb2.Rows[i]["pan_no"]);
+                            command.Parameters.AddWithValue("@tp_name", dtTb2.Rows[i]["tp_name"]);
+                            command.Parameters.AddWithValue("@sponsor", dtTb2.Rows[i]["sponsor"]);
+                            command.Parameters.AddWithValue("@address1", dtTb2.Rows[i]["address1"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@address2", dtTb2.Rows[i]["address2"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@address3", dtTb2.Rows[i]["address3"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@address_city", dtTb2.Rows[i]["address_city"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@address_state", dtTb2.Rows[i]["address_state"]);
+                            command.Parameters.AddWithValue("@address_pin", dtTb2.Rows[i]["address_pin"]);
+                            command.Parameters.AddWithValue("@course_end_on", Convert.ToDateTime(dtTb2.Rows[i]["course_end_on"]));
+                            command.Parameters.AddWithValue("@apaarId", decryptedApaarID);
+                            command.ExecuteNonQuery();
                         }
                     }
                 }
 
-                if (DataDownloadSequenceId != 0 && courseID != 0 && PhaseNumber == 0 && CertificateType == 1)  // Case: one course, all phases, NCVET
+                if (DataDownloadSequenceId != 0 && courseID != 0 && PhaseNumber == 0 && CertificateType == 1)
                 {
-                    DataTable dtTb3 = new DataTable();  // Holds rows from the database
+                    DataTable dtTb3 = new DataTable();
 
-                  
 
-                    // Old SQL kept for reference. It is commented out and does not run.
+
                     /* sql = "select NCVET_sr_no,registration_no,rollno,exam_type, course_type,course_code coursename,exam_month,exam_year,p.name,dob d_o_b, " +
                              "f_name,m_name,G_NAME,affidavit_srno,affidavit_date,phase,phase_date phase_generation_date, course_code, " +
                              "grade_code [Final_grade_for_qualification],percentage overall_percentage,application_no,course_duration_for_qualification_in_hours, " +
@@ -876,40 +916,40 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                              "from  NSQF_Cert_Phase_Print_Detail p JOIN  CourseMappingWithNSQFCoursecode c ON p.course_code = c.NSQFCourseCode  JOIN  Course k  ON c.CourseID = k.ID   where " +
                              "phase > 10  AND data_downloaded_SEQUENCE= '" + DataDownloadSequenceId + "' and c.CourseID = '" + courseID + "'  and Credits  is  not  null ";*/
 
-                    SqlParameter[] parameters = new SqlParameter[3];  // Three stored procedure parameters
+                    SqlParameter[] parameters = new SqlParameter[3];
 
                     // Assign the parameters, ensuring compatibility with older .NET versions
-                    parameters[0] = new SqlParameter("@DataDownloadedSeq", SqlDbType.Int);  // Parameter: download sequence
-                    if (DataDownloadSequenceId != null)  // Always true for an int
+                    parameters[0] = new SqlParameter("@DataDownloadedSeq", SqlDbType.Int);
+                    if (DataDownloadSequenceId != null)
                     {
-                        parameters[0].Value = DataDownloadSequenceId;  // Pass the sequence
+                        parameters[0].Value = DataDownloadSequenceId;
                     }
-                    else  // Otherwise
+                    else
                     {
-                        parameters[0].Value = DBNull.Value;  // Pass NULL
-                    }
-
-                    parameters[1] = new SqlParameter("@courseId", SqlDbType.Int);  // Parameter: course id
-                    if (courseID != null)  // Always true for an int
-                    {
-                        parameters[1].Value = courseID;  // Pass the course
-                    }
-                    else  // Otherwise
-                    {
-                        parameters[1].Value = DBNull.Value;  // NULL means all courses
+                        parameters[0].Value = DBNull.Value;
                     }
 
-                    parameters[2] = new SqlParameter("@phaseNo", SqlDbType.Int);  // Parameter: phase number
+                    parameters[1] = new SqlParameter("@courseId", SqlDbType.Int);
+                    if (courseID != null)
+                    {
+                        parameters[1].Value = courseID;
+                    }
+                    else
+                    {
+                        parameters[1].Value = DBNull.Value;
+                    }
 
-                    parameters[2].Value = DBNull.Value;  // NULL means all phases
+                    parameters[2] = new SqlParameter("@phaseNo", SqlDbType.Int);
+
+                    parameters[2].Value = DBNull.Value;
 
 
                     // Call the stored procedure and pass the parameters
-                    dtTb3 = DbUtility.GetDataTable("NSQFCertificateDataNCVET", new EConnect.Connections.SqlCon(), parameters, CommandType.StoredProcedure, false);  // Get NCVET data
+                    dtTb3 = DbUtility.GetDataTable("NSQFCertificateDataNCVET", new EConnect.Connections.SqlCon(), parameters, CommandType.StoredProcedure, false);
 
-                    if (dtTb3.Rows.Count > 0)  // If rows were returned
+                    if (dtTb3.Rows.Count > 0)
                     {
-                        for (int i = 0; i < dtTb3.Rows.Count; i++)  // Loop over each candidate
+                        for (int i = 0; i < dtTb3.Rows.Count; i++)
                         {
 
                             //SqlStrSub = " cast ((CASE LEN(LTRIM(RTRIM('" + dtTb3.Rows[i]["affidavit_date"].ToString().Replace("'", "''") + "'))) WHEN 0 THEN NULL ELSE '" + dtTb3.Rows[i]["affidavit_date"].ToString().Replace("'", "''") + "' END) as date) ";
@@ -917,7 +957,7 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                             string affidavitDateValue = dtTb3.Rows[i]["affidavit_date"].ToString().Trim().Length == 0 ? "NULL" : "#" + Convert.ToDateTime(dtTb3.Rows[i]["affidavit_date"]).ToString("MM/dd/yyyy") + "#";  // Formatted date (not used later)
 
 
-                             string encryptedApaarID = dtTb3.Rows[i]["apaarID"].ToString();  // Encrypted APAAR ID from database
+                            string encryptedApaarID = dtTb3.Rows[i]["apaarID"].ToString();  // Encrypted APAAR ID from database
                             string decryptedApaarID = EncryptDecrypt.DecryptString(encryptedApaarID);  // Decrypt it
 
                             sqlStr = "INSERT INTO [CERT] " +  // Start of the INSERT statement
@@ -946,45 +986,44 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                             command.Parameters.AddWithValue("@affidavit_srno", dtTb3.Rows[i]["affidavit_srno"]);  // Value for @affidavit_srno
 
                             // Handle affidavit_date with conditional null
-                            if (string.IsNullOrEmpty(dtTb3.Rows[i]["affidavit_date"].ToString()))  // Is the affidavit date empty?
-                                command.Parameters.AddWithValue("@affidavit_date", DBNull.Value);  // Value for @affidavit_date
-                            else  // Otherwise
-                                command.Parameters.AddWithValue("@affidavit_date", Convert.ToDateTime(dtTb3.Rows[i]["affidavit_date"]));  // Value for @affidavit_date
+                            if (string.IsNullOrEmpty(dtTb3.Rows[i]["affidavit_date"].ToString()))
+                                command.Parameters.AddWithValue("@affidavit_date", DBNull.Value);
+                            else
+                                command.Parameters.AddWithValue("@affidavit_date", Convert.ToDateTime(dtTb3.Rows[i]["affidavit_date"]));
 
-                            command.Parameters.AddWithValue("@phase", dtTb3.Rows[i]["phase"]);  // Value for @phase
-                            command.Parameters.AddWithValue("@phase_generation_date", Convert.ToDateTime(dtTb3.Rows[i]["phase_generation_date"]));  // Value for @phase_generation_date
-                            command.Parameters.AddWithValue("@course_code", dtTb3.Rows[i]["course_code"]);  // Value for @course_code
-                            command.Parameters.AddWithValue("@Final_grade_for_qualification", dtTb3.Rows[i]["Final_grade_for_qualification"]);  // Value for @Final_grade_for_qualification
-                            command.Parameters.AddWithValue("@overall_percentage", dtTb3.Rows[i]["overall_percentage"]);  // Value for @overall_percentage
-                            command.Parameters.AddWithValue("@application_no", dtTb3.Rows[i]["application_no"]);  // Value for @application_no
-                            command.Parameters.AddWithValue("@course_duration_for_qualification_in_hours", dtTb3.Rows[i]["course_duration_for_qualification_in_hours"]);  // Value for @course_duration_for_qualification_in_hours
-                            command.Parameters.AddWithValue("@NSQF_Framwork_Level_for_qualification", dtTb3.Rows[i]["NSQF_Framwork_Level_for_qualification"]);  // Value for @NSQF_Framwork_Level_for_qualification
-                            command.Parameters.AddWithValue("@NCVETQualCode", dtTb3.Rows[i]["NCVETQualCode"]);  // Value for @NCVETQualCode
-                            command.Parameters.AddWithValue("@sectorShortCode", dtTb3.Rows[i]["sectorShortCode"]);  // Value for @sectorShortCode
-                            command.Parameters.AddWithValue("@tp_name", dtTb3.Rows[i]["tp_name"].ToString().Replace("'", "''"));  // Value for @tp_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@inst_address", dtTb3.Rows[i]["inst_address"].ToString().Replace("'", "''"));  // Value for @inst_address (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@inst_name", dtTb3.Rows[i]["inst_name"].ToString().Replace("'", "''"));  // Value for @inst_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@Traning_center_name_district", dtTb3.Rows[i]["Traning_center_name_district"]);  // Value for @Traning_center_name_district
-                            command.Parameters.AddWithValue("@Traning_center_name_state", dtTb3.Rows[i]["Traning_center_name_state"]);  // Value for @Traning_center_name_state
-                            command.Parameters.AddWithValue("@sponsor", dtTb3.Rows[i]["sponsor"]);  // Value for @sponsor
-                            command.Parameters.AddWithValue("@regional_centre", dtTb3.Rows[i]["regional_centre"]);  // Value for @regional_centre
-                            command.Parameters.AddWithValue("@grade_legends_desc", dtTb3.Rows[i]["grade_legends_desc"]);  // Value for @grade_legends_desc
-                            command.Parameters.AddWithValue("@Place_of_issue", "New Delhi");  // Value for @Place_of_issue
-                            command.Parameters.AddWithValue("@Remarks", dtTb3.Rows[i]["Remarks"]);  // Value for @Remarks
-                            command.Parameters.AddWithValue("@credits", dtTb3.Rows[i]["credits"]);  // Value for @credits
-                            command.Parameters.AddWithValue("@apaarId", decryptedApaarID);  // Decrypted APAAR ID (matched by position, not name)
+                            command.Parameters.AddWithValue("@phase", dtTb3.Rows[i]["phase"]);
+                            command.Parameters.AddWithValue("@phase_generation_date", Convert.ToDateTime(dtTb3.Rows[i]["phase_generation_date"]));
+                            command.Parameters.AddWithValue("@course_code", dtTb3.Rows[i]["course_code"]);
+                            command.Parameters.AddWithValue("@Final_grade_for_qualification", dtTb3.Rows[i]["Final_grade_for_qualification"]);
+                            command.Parameters.AddWithValue("@overall_percentage", dtTb3.Rows[i]["overall_percentage"]);
+                            command.Parameters.AddWithValue("@application_no", dtTb3.Rows[i]["application_no"]);
+                            command.Parameters.AddWithValue("@course_duration_for_qualification_in_hours", dtTb3.Rows[i]["course_duration_for_qualification_in_hours"]);
+                            command.Parameters.AddWithValue("@NSQF_Framwork_Level_for_qualification", dtTb3.Rows[i]["NSQF_Framwork_Level_for_qualification"]);
+                            command.Parameters.AddWithValue("@NCVETQualCode", dtTb3.Rows[i]["NCVETQualCode"]);
+                            command.Parameters.AddWithValue("@sectorShortCode", dtTb3.Rows[i]["sectorShortCode"]);
+                            command.Parameters.AddWithValue("@tp_name", dtTb3.Rows[i]["tp_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@inst_address", dtTb3.Rows[i]["inst_address"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@inst_name", dtTb3.Rows[i]["inst_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@Traning_center_name_district", dtTb3.Rows[i]["Traning_center_name_district"]);
+                            command.Parameters.AddWithValue("@Traning_center_name_state", dtTb3.Rows[i]["Traning_center_name_state"]);
+                            command.Parameters.AddWithValue("@sponsor", dtTb3.Rows[i]["sponsor"]);
+                            command.Parameters.AddWithValue("@regional_centre", dtTb3.Rows[i]["regional_centre"]);
+                            command.Parameters.AddWithValue("@grade_legends_desc", dtTb3.Rows[i]["grade_legends_desc"]);
+                            command.Parameters.AddWithValue("@Place_of_issue", "New Delhi");
+                            command.Parameters.AddWithValue("@Remarks", dtTb3.Rows[i]["Remarks"]);
+                            command.Parameters.AddWithValue("@credits", dtTb3.Rows[i]["credits"]);
+                            command.Parameters.AddWithValue("@apaarId", decryptedApaarID);
 
 
-                            command.ExecuteNonQuery();  // Run the SQL on the Access file
+                            command.ExecuteNonQuery();
                         }
                     }
                 }
 
-                if (DataDownloadSequenceId != 0 && courseID == 0 && PhaseNumber == 0 && (CertificateType == 2 || CertificateType == 0))  // Case: all courses, Non NCVET
+                if (DataDownloadSequenceId != 0 && courseID == 0 && PhaseNumber == 0 && (CertificateType == 2 || CertificateType == 0))
                 {
-                    DataTable dtTb2 = new DataTable();  // Holds rows from the database
+                    DataTable dtTb2 = new DataTable();
 
-                    // Old SQL kept for reference. It is commented out and does not run.
                     /* sql = " select application_no, registration_no, rollno,p.name,f_name,m_name,G_NAME g_name,dob d_o_b,inst_name, [grade_code] grade," +
                             " case exam_month when 1 then 'JANUARY'when 2 then 'FEBRUARY'when 3 then 'MARCH'when 4 then 'APRIL'when 5 then 'MAY'when 6 then 'JUNE'when 7 then 'JULY'when 8 then 'AUGUST'when 9 then 'SEPTEMBER'when 10 then 'OCTOBER'when 11 then 'NOVEMBER'when 12 then 'DECEMBER' end as exam_month ," +
                             "  exam_year,exam_type,[course_code] coursename,Aadhaar,Aadhaar_Enrl,grade_legends_desc,Remarks,regional_centre," +
@@ -994,101 +1033,100 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                             " and (select top 1 d.credits from NIELIT.dbo.CourseLevelDuration d where Course_ID =c.CourseID   " +
                             "  and (( SELECT top 1  MAX(Commencement_From_Date) FROM Registration_detail  ) between Effective_From_Date and " +
                             " isnull(Effective_To_Date,CURRENT_TIMESTAMP))) is  null and Credits  is  null  ";*/
-                    SqlParameter[] parameters = new SqlParameter[3];  // Three stored procedure parameters
+                    SqlParameter[] parameters = new SqlParameter[3];
 
                     // Assign the parameters, ensuring compatibility with older .NET versions
-                    parameters[0] = new SqlParameter("@DataDownloadedSeq", SqlDbType.Int);  // Parameter: download sequence
-                    if (DataDownloadSequenceId != null)  // Always true for an int
+                    parameters[0] = new SqlParameter("@DataDownloadedSeq", SqlDbType.Int);
+                    if (DataDownloadSequenceId != null)
                     {
-                        parameters[0].Value = DataDownloadSequenceId;  // Pass the sequence
+                        parameters[0].Value = DataDownloadSequenceId;
                     }
-                    else  // Otherwise
+                    else
                     {
-                        parameters[0].Value = DBNull.Value;  // Pass NULL
+                        parameters[0].Value = DBNull.Value;
                     }
 
-                    parameters[1] = new SqlParameter("@courseId", SqlDbType.Int);  // Parameter: course id
+                    parameters[1] = new SqlParameter("@courseId", SqlDbType.Int);
 
-                    parameters[1].Value = DBNull.Value;  // NULL means all courses
+                    parameters[1].Value = DBNull.Value;
 
 
-                    parameters[2] = new SqlParameter("@phaseNo", SqlDbType.Int);  // Parameter: phase number
+                    parameters[2] = new SqlParameter("@phaseNo", SqlDbType.Int);
 
-                    parameters[2].Value = DBNull.Value;  // NULL means all phases
+                    parameters[2].Value = DBNull.Value;
 
 
                     // Call the stored procedure and pass the parameters
-                    dtTb2 = DbUtility.GetDataTable("NSQFCertificateDataNonNCVET", new EConnect.Connections.SqlCon(), parameters, CommandType.StoredProcedure, false);  // Get Non NCVET data
-                    if (dtTb2.Rows.Count > 0)  // If rows were returned
+                    dtTb2 = DbUtility.GetDataTable("NSQFCertificateDataNonNCVET", new EConnect.Connections.SqlCon(), parameters, CommandType.StoredProcedure, false);
+                    if (dtTb2.Rows.Count > 0)
                     {
-                        for (int i = 0; i < dtTb2.Rows.Count; i++)  // Loop over each candidate
+                        for (int i = 0; i < dtTb2.Rows.Count; i++)
                         {
 
-                            if (dtTb2.Rows[i]["affidavit_date"].ToString().Trim().Length == 0)  // If rows were returned
+                            if (dtTb2.Rows[i]["affidavit_date"].ToString().Trim().Length == 0)
                             {
-                                SqlStrSub = "NULL,'";  // Set helper text (never equals exactly "NULL")
+                                SqlStrSub = "NULL,'";
                             }
-                            else  // Otherwise
+                            else
                             {
-                                SqlStrSub = "'" + dtTb2.Rows[i]["affidavit_date"] + "','";  // Set helper text (never equals exactly "NULL")
+                                SqlStrSub = "'" + dtTb2.Rows[i]["affidavit_date"] + "','";
                             }
 
 
-                            string encryptedApaarID = dtTb2.Rows[i]["apaarID"].ToString().Trim();  // Encrypted APAAR ID from database
-                            string decryptedApaarID = EncryptDecrypt.DecryptString(encryptedApaarID);  // Decrypt it
-                            sqlStr = " insert into  [CERT] (application_no, registration_no,rollno,name,f_name,m_name,g_name,d_o_b,inst_name,grade,exam_month,exam_year,exam_type,coursename,Aadhaar,Aadhaar_Enrl,grade_legends_desc,Remarks,regional_centre,affidavit_srno,affidavit_date,pan_no,tp_name,sponsor,address1,address2,address3,address_city,address_state,address_pin,course_end_on,apaarId";  // Start of the INSERT statement
-                            sqlStr += "      ) " +  // INSERT statement continues
-                                            "VALUES (@application_no, @registration_no, @rollno, @name, @f_name, @m_name, @g_name, @d_o_b, @inst_name, @grade, @exam_month, @exam_year, @exam_type, @coursename, @Aadhaar, @Aadhaar_Enrl, @grade_legends_desc, @Remarks, @regional_centre, @affidavit_srno, @affidavit_date, @pan_no, @tp_name, @sponsor, @address1, @address2, @address3, @address_city, @address_state, @address_pin, @course_end_on, @apaarId);";  // INSERT statement text continues
+                            string encryptedApaarID = dtTb2.Rows[i]["apaarID"].ToString().Trim();
+                            string decryptedApaarID = EncryptDecrypt.DecryptString(encryptedApaarID);
+                            sqlStr = " insert into  [CERT] (application_no, registration_no,rollno,name,f_name,m_name,g_name,d_o_b,inst_name,grade,exam_month,exam_year,exam_type,coursename,Aadhaar,Aadhaar_Enrl,grade_legends_desc,Remarks,regional_centre,affidavit_srno,affidavit_date,pan_no,tp_name,sponsor,address1,address2,address3,address_city,address_state,address_pin,course_end_on,apaarId";
+                            sqlStr += "      ) " +
+                                            "VALUES (@application_no, @registration_no, @rollno, @name, @f_name, @m_name, @g_name, @d_o_b, @inst_name, @grade, @exam_month, @exam_year, @exam_type, @coursename, @Aadhaar, @Aadhaar_Enrl, @grade_legends_desc, @Remarks, @regional_centre, @affidavit_srno, @affidavit_date, @pan_no, @tp_name, @sponsor, @address1, @address2, @address3, @address_city, @address_state, @address_pin, @course_end_on, @apaarId);";
 
-                            command = new OleDbCommand(sqlStr, connection);  // Create the insert command
-                            command.Parameters.AddWithValue("@application_no", dtTb2.Rows[i]["application_no"]);  // Value for @application_no
-                            command.Parameters.AddWithValue("@registration_no", dtTb2.Rows[i]["registration_no"]);  // Value for @registration_no
-                            command.Parameters.AddWithValue("@rollno", dtTb2.Rows[i]["rollno"]);  // Value for @rollno
-                            command.Parameters.AddWithValue("@name", dtTb2.Rows[i]["name"].ToString().Replace("'", "''"));  // Value for @name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@f_name", dtTb2.Rows[i]["f_name"].ToString().Replace("'", "''"));  // Value for @f_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@m_name", dtTb2.Rows[i]["m_name"].ToString().Replace("'", "''"));  // Value for @m_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@g_name", dtTb2.Rows[i]["g_name"].ToString().Replace("'", "''"));  // Value for @g_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@d_o_b", Convert.ToDateTime(dtTb2.Rows[i]["d_o_b"]));  // Value for @d_o_b
-                            command.Parameters.AddWithValue("@inst_name", dtTb2.Rows[i]["inst_name"].ToString().Replace("'", "''"));  // Value for @inst_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@grade", dtTb2.Rows[i]["grade"]);  // Value for @grade
-                            command.Parameters.AddWithValue("@exam_month", dtTb2.Rows[i]["exam_month"]);  // Value for @exam_month
-                            command.Parameters.AddWithValue("@exam_year", dtTb2.Rows[i]["exam_year"]);  // Value for @exam_year
-                            command.Parameters.AddWithValue("@exam_type", dtTb2.Rows[i]["exam_type"]);  // Value for @exam_type
-                            command.Parameters.AddWithValue("@coursename", dtTb2.Rows[i]["coursename"]);  // Value for @coursename
-                            command.Parameters.AddWithValue("@Aadhaar", dtTb2.Rows[i]["Aadhaar"]);  // Value for @Aadhaar
-                            command.Parameters.AddWithValue("@Aadhaar_Enrl", dtTb2.Rows[i]["Aadhaar_Enrl"]);  // Value for @Aadhaar_Enrl
-                            command.Parameters.AddWithValue("@grade_legends_desc", dtTb2.Rows[i]["grade_legends_desc"]);  // Value for @grade_legends_desc
-                            command.Parameters.AddWithValue("@Remarks", dtTb2.Rows[i]["Remarks"]);  // Value for @Remarks
-                            command.Parameters.AddWithValue("@regional_centre", dtTb2.Rows[i]["regional_centre"]);  // Value for @regional_centre
-                            command.Parameters.AddWithValue("@affidavit_srno", dtTb2.Rows[i]["affidavit_srno"]);  // Value for @affidavit_srno
+                            command = new OleDbCommand(sqlStr, connection);
+                            command.Parameters.AddWithValue("@application_no", dtTb2.Rows[i]["application_no"]);
+                            command.Parameters.AddWithValue("@registration_no", dtTb2.Rows[i]["registration_no"]);
+                            command.Parameters.AddWithValue("@rollno", dtTb2.Rows[i]["rollno"]);
+                            command.Parameters.AddWithValue("@name", dtTb2.Rows[i]["name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@f_name", dtTb2.Rows[i]["f_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@m_name", dtTb2.Rows[i]["m_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@g_name", dtTb2.Rows[i]["g_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@d_o_b", Convert.ToDateTime(dtTb2.Rows[i]["d_o_b"]));
+                            command.Parameters.AddWithValue("@inst_name", dtTb2.Rows[i]["inst_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@grade", dtTb2.Rows[i]["grade"]);
+                            command.Parameters.AddWithValue("@exam_month", dtTb2.Rows[i]["exam_month"]);
+                            command.Parameters.AddWithValue("@exam_year", dtTb2.Rows[i]["exam_year"]);
+                            command.Parameters.AddWithValue("@exam_type", dtTb2.Rows[i]["exam_type"]);
+                            command.Parameters.AddWithValue("@coursename", dtTb2.Rows[i]["coursename"]);
+                            command.Parameters.AddWithValue("@Aadhaar", dtTb2.Rows[i]["Aadhaar"]);
+                            command.Parameters.AddWithValue("@Aadhaar_Enrl", dtTb2.Rows[i]["Aadhaar_Enrl"]);
+                            command.Parameters.AddWithValue("@grade_legends_desc", dtTb2.Rows[i]["grade_legends_desc"]);
+                            command.Parameters.AddWithValue("@Remarks", dtTb2.Rows[i]["Remarks"]);
+                            command.Parameters.AddWithValue("@regional_centre", dtTb2.Rows[i]["regional_centre"]);
+                            command.Parameters.AddWithValue("@affidavit_srno", dtTb2.Rows[i]["affidavit_srno"]);
 
                             // Handle affidavit_date with conditional null
-                            if (string.IsNullOrEmpty(dtTb2.Rows[i]["affidavit_date"].ToString()))  // Is the affidavit date empty?
-                                command.Parameters.AddWithValue("@affidavit_date", DBNull.Value);  // Value for @affidavit_date
-                            else  // Otherwise
-                                command.Parameters.AddWithValue("@affidavit_date", Convert.ToDateTime(dtTb2.Rows[i]["affidavit_date"]));  // Value for @affidavit_date
+                            if (string.IsNullOrEmpty(dtTb2.Rows[i]["affidavit_date"].ToString()))
+                                command.Parameters.AddWithValue("@affidavit_date", DBNull.Value);
+                            else
+                                command.Parameters.AddWithValue("@affidavit_date", Convert.ToDateTime(dtTb2.Rows[i]["affidavit_date"]));
 
-                            command.Parameters.AddWithValue("@pan_no", dtTb2.Rows[i]["pan_no"]);  // Value for @pan_no
-                            command.Parameters.AddWithValue("@tp_name", dtTb2.Rows[i]["tp_name"]);  // Value for @tp_name
-                            command.Parameters.AddWithValue("@sponsor", dtTb2.Rows[i]["sponsor"]);  // Value for @sponsor
-                            command.Parameters.AddWithValue("@address1", dtTb2.Rows[i]["address1"].ToString().Replace("'", "''"));  // Value for @address1 (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@address2", dtTb2.Rows[i]["address2"].ToString().Replace("'", "''"));  // Value for @address2 (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@address3", dtTb2.Rows[i]["address3"].ToString().Replace("'", "''"));  // Value for @address3 (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@address_city", dtTb2.Rows[i]["address_city"].ToString().Replace("'", "''"));  // Value for @address_city (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@address_state", dtTb2.Rows[i]["address_state"]);  // Value for @address_state
-                            command.Parameters.AddWithValue("@address_pin", dtTb2.Rows[i]["address_pin"]);  // Value for @address_pin
-                            command.Parameters.AddWithValue("@course_end_on", Convert.ToDateTime(dtTb2.Rows[i]["course_end_on"]));  // Value for @course_end_on
-                            command.Parameters.AddWithValue("@apaarId", decryptedApaarID);  // Decrypted APAAR ID (matched by position, not name)
-                            command.ExecuteNonQuery();  // Run the SQL on the Access file
+                            command.Parameters.AddWithValue("@pan_no", dtTb2.Rows[i]["pan_no"]);
+                            command.Parameters.AddWithValue("@tp_name", dtTb2.Rows[i]["tp_name"]);
+                            command.Parameters.AddWithValue("@sponsor", dtTb2.Rows[i]["sponsor"]);
+                            command.Parameters.AddWithValue("@address1", dtTb2.Rows[i]["address1"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@address2", dtTb2.Rows[i]["address2"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@address3", dtTb2.Rows[i]["address3"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@address_city", dtTb2.Rows[i]["address_city"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@address_state", dtTb2.Rows[i]["address_state"]);
+                            command.Parameters.AddWithValue("@address_pin", dtTb2.Rows[i]["address_pin"]);
+                            command.Parameters.AddWithValue("@course_end_on", Convert.ToDateTime(dtTb2.Rows[i]["course_end_on"]));
+                            command.Parameters.AddWithValue("@apaarId", decryptedApaarID);
+                            command.ExecuteNonQuery();
                         }
                     }
                 }
 
-                if (DataDownloadSequenceId != 0 && courseID == 0 && PhaseNumber == 0 && CertificateType == 1)  // Case: all courses, NCVET
+                if (DataDownloadSequenceId != 0 && courseID == 0 && PhaseNumber == 0 && CertificateType == 1)
                 {
-                    DataTable dtTb3 = new DataTable();  // Holds rows from the database
-             
-                    // Old SQL kept for reference. It is commented out and does not run.
+                    DataTable dtTb3 = new DataTable();
+
                     /*sql = "select NCVET_sr_no,registration_no,rollno,exam_type, course_type,course_code coursename,exam_month,exam_year,p.name,dob d_o_b, " +
                             "f_name,m_name,G_NAME,affidavit_srno,affidavit_date,phase,phase_date phase_generation_date, course_code, " +
                             "grade_code [Final_grade_for_qualification],percentage overall_percentage,application_no,course_duration_for_qualification_in_hours, " +
@@ -1099,36 +1137,36 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
 
 
 
-                    SqlParameter[] parameters = new SqlParameter[3];  // Three stored procedure parameters
+                    SqlParameter[] parameters = new SqlParameter[3];
 
                     // Assign the parameters, ensuring compatibility with older .NET versions
-                    parameters[0] = new SqlParameter("@DataDownloadedSeq", SqlDbType.Int);  // Parameter: download sequence
-                    if (DataDownloadSequenceId != null)  // Always true for an int
+                    parameters[0] = new SqlParameter("@DataDownloadedSeq", SqlDbType.Int);
+                    if (DataDownloadSequenceId != null)
                     {
-                        parameters[0].Value = DataDownloadSequenceId;  // Pass the sequence
+                        parameters[0].Value = DataDownloadSequenceId;
                     }
-                    else  // Otherwise
+                    else
                     {
-                        parameters[0].Value = DBNull.Value;  // Pass NULL
+                        parameters[0].Value = DBNull.Value;
                     }
 
-                    parameters[1] = new SqlParameter("@courseId", SqlDbType.Int);  // Parameter: course id
-                    if (courseID != null)  // Always true for an int
+                    parameters[1] = new SqlParameter("@courseId", SqlDbType.Int);
+                    if (courseID != null)
 
-                        parameters[1].Value = DBNull.Value;  // NULL means all courses
+                        parameters[1].Value = DBNull.Value;
 
 
-                    parameters[2] = new SqlParameter("@phaseNo", SqlDbType.Int);  // Parameter: phase number
-                    if (PhaseNumber != null)  // Always true for an int
+                    parameters[2] = new SqlParameter("@phaseNo", SqlDbType.Int);
+                    if (PhaseNumber != null)
 
-                        parameters[2].Value = DBNull.Value;  // NULL means all phases
+                        parameters[2].Value = DBNull.Value;
 
 
                     // Call the stored procedure and pass the parameters
-                    dtTb3 = DbUtility.GetDataTable("NSQFCertificateDataNCVET", new EConnect.Connections.SqlCon(), parameters, CommandType.StoredProcedure, false);  // Get NCVET data
-                    if (dtTb3.Rows.Count > 0)  // If rows were returned
+                    dtTb3 = DbUtility.GetDataTable("NSQFCertificateDataNCVET", new EConnect.Connections.SqlCon(), parameters, CommandType.StoredProcedure, false);
+                    if (dtTb3.Rows.Count > 0)
                     {
-                        for (int i = 0; i < dtTb3.Rows.Count; i++)  // Loop over each candidate
+                        for (int i = 0; i < dtTb3.Rows.Count; i++)
                         {
 
                             //SqlStrSub = " cast ((CASE LEN(LTRIM(RTRIM('" + dtTb3.Rows[i]["affidavit_date"].ToString().Replace("'", "''") + "'))) WHEN 0 THEN NULL ELSE '" + dtTb3.Rows[i]["affidavit_date"].ToString().Replace("'", "''") + "' END) as date) ";
@@ -1146,100 +1184,100 @@ public partial class DownloadDataForCertificate : BasePage  // Code-behind class
                             //    SqlStrSub = dtTb3.Rows[i]["affidavit_date"].ToString();
                             //}
 
-                            DateTime parsedAffidavitDate;  // Holds parsed date
-                            object affidavitDateValue;  // Date or NULL
+                            DateTime parsedAffidavitDate;
+                            object affidavitDateValue;
 
-                            if (DateTime.TryParse(dtTb3.Rows[i]["affidavit_date"].ToString(), out parsedAffidavitDate))  // Try to read the date
+                            if (DateTime.TryParse(dtTb3.Rows[i]["affidavit_date"].ToString(), out parsedAffidavitDate))
                             {
-                                affidavitDateValue = parsedAffidavitDate;  // Use the date
+                                affidavitDateValue = parsedAffidavitDate;
                             }
-                            else  // Otherwise
+                            else
                             {
-                                affidavitDateValue = DBNull.Value;  // Use NULL
+                                affidavitDateValue = DBNull.Value;
                             }
 
-                            string encryptedApaarID = dtTb3.Rows[i]["apaarID"].ToString();  // Encrypted APAAR ID from database
-                            string decryptedApaarID = EncryptDecrypt.DecryptString(encryptedApaarID);  // Decrypt it
-                            sqlStr = "INSERT INTO [CERT] " +  // Start of the INSERT statement
-                                           "(NCVET_sr_no, registration_no, rollno, exam_type, course_type, coursename, exam_month, exam_year, name, d_o_b, f_name, m_name, g_name, affidavit_srno,affidavit_date, " +  // INSERT statement text continues
-                                           "phase, phase_generation_date, course_code, Final_grade_for_qualification, overall_percentage, application_no, course_duration_for_qualification_in_hours, NSQF_Framwork_Level_for_qualification, NCVETQualCode, " +  // INSERT statement text continues
-                                           "sectorShortCode, tp_name, inst_address, inst_name, Traning_center_name_district, Traning_center_name_state, sponsor, regional_centre, grade_legends_desc, Place_of_issue, Remarks, credits,apaarId) " +  // INSERT statement text continues
-                                           "VALUES (@NCVET_sr_no, @registration_no, @rollno, @exam_type, @course_type, @coursename, @exam_month, @exam_year, @name, @d_o_b, @f_name, @m_name, @g_name, @affidavit_srno,@affidavit_date, " +  // INSERT statement text continues
-                "@phase, @phase_generation_date, @course_code, @Final_grade_for_qualification, @overall_percentage, @application_no, @course_duration_for_qualification_in_hours, @NSQF_Framwork_Level_for_qualification, @NCVETQualCode, " +  // INSERT statement text continues
-                "@sectorShortCode, @tp_name, @inst_address, @inst_name, @Traning_center_name_district, @Traning_center_name_state, @sponsor, @regional_centre, @grade_legends_desc, @Place_of_issue, @Remarks, @credits, @apaarId);";  // INSERT statement text continues
+                            string encryptedApaarID = dtTb3.Rows[i]["apaarID"].ToString();
+                            string decryptedApaarID = EncryptDecrypt.DecryptString(encryptedApaarID);
+                            sqlStr = "INSERT INTO [CERT] " +
+                                           "(NCVET_sr_no, registration_no, rollno, exam_type, course_type, coursename, exam_month, exam_year, name, d_o_b, f_name, m_name, g_name, affidavit_srno,affidavit_date, " +
+                                           "phase, phase_generation_date, course_code, Final_grade_for_qualification, overall_percentage, application_no, course_duration_for_qualification_in_hours, NSQF_Framwork_Level_for_qualification, NCVETQualCode, " +
+                                           "sectorShortCode, tp_name, inst_address, inst_name, Traning_center_name_district, Traning_center_name_state, sponsor, regional_centre, grade_legends_desc, Place_of_issue, Remarks, credits,apaarId) " +
+                                           "VALUES (@NCVET_sr_no, @registration_no, @rollno, @exam_type, @course_type, @coursename, @exam_month, @exam_year, @name, @d_o_b, @f_name, @m_name, @g_name, @affidavit_srno,@affidavit_date, " +
+                "@phase, @phase_generation_date, @course_code, @Final_grade_for_qualification, @overall_percentage, @application_no, @course_duration_for_qualification_in_hours, @NSQF_Framwork_Level_for_qualification, @NCVETQualCode, " +
+                "@sectorShortCode, @tp_name, @inst_address, @inst_name, @Traning_center_name_district, @Traning_center_name_state, @sponsor, @regional_centre, @grade_legends_desc, @Place_of_issue, @Remarks, @credits, @apaarId);";
 
 
 
-                            command = new OleDbCommand(sqlStr, connection);  // Create the insert command
-                            command.Parameters.AddWithValue("@NCVET_sr_no", dtTb3.Rows[i]["NCVET_sr_no"]);  // Value for @NCVET_sr_no
-                            command.Parameters.AddWithValue("@registration_no", dtTb3.Rows[i]["registration_no"]);  // Value for @registration_no
-                            command.Parameters.AddWithValue("@rollno", dtTb3.Rows[i]["rollno"]);  // Value for @rollno
-                            command.Parameters.AddWithValue("@exam_type", dtTb3.Rows[i]["exam_type"].ToString().Replace("'", "''"));  // Value for @exam_type (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@course_type", dtTb3.Rows[i]["course_type"].ToString().Replace("'", "''"));  // Value for @course_type (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@coursename", dtTb3.Rows[i]["coursename"].ToString().Replace("'", "''"));  // Value for @coursename (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@exam_month", dtTb3.Rows[i]["exam_month"]);  // Value for @exam_month
-                            command.Parameters.AddWithValue("@exam_year", dtTb3.Rows[i]["exam_year"]);  // Value for @exam_year
-                            command.Parameters.AddWithValue("@name", dtTb3.Rows[i]["name"].ToString().Replace("'", "''"));  // Value for @name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@d_o_b", Convert.ToDateTime(dtTb3.Rows[i]["d_o_b"]));  // Value for @d_o_b
-                            command.Parameters.AddWithValue("@f_name", dtTb3.Rows[i]["f_name"].ToString().Replace("'", "''"));  // Value for @f_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@m_name", dtTb3.Rows[i]["m_name"].ToString().Replace("'", "''"));  // Value for @m_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@g_name", dtTb3.Rows[i]["g_name"].ToString().Replace("'", "''"));  // Value for @g_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@affidavit_srno", dtTb3.Rows[i]["affidavit_srno"]);  // Value for @affidavit_srno
-                           // command.Parameters.AddWithValue("@affidavit_date", Convert.ToDateTime(SqlStrSub));
-                             //Handle affidavit_date with conditional null
+                            command = new OleDbCommand(sqlStr, connection);
+                            command.Parameters.AddWithValue("@NCVET_sr_no", dtTb3.Rows[i]["NCVET_sr_no"]);
+                            command.Parameters.AddWithValue("@registration_no", dtTb3.Rows[i]["registration_no"]);
+                            command.Parameters.AddWithValue("@rollno", dtTb3.Rows[i]["rollno"]);
+                            command.Parameters.AddWithValue("@exam_type", dtTb3.Rows[i]["exam_type"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@course_type", dtTb3.Rows[i]["course_type"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@coursename", dtTb3.Rows[i]["coursename"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@exam_month", dtTb3.Rows[i]["exam_month"]);
+                            command.Parameters.AddWithValue("@exam_year", dtTb3.Rows[i]["exam_year"]);
+                            command.Parameters.AddWithValue("@name", dtTb3.Rows[i]["name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@d_o_b", Convert.ToDateTime(dtTb3.Rows[i]["d_o_b"]));
+                            command.Parameters.AddWithValue("@f_name", dtTb3.Rows[i]["f_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@m_name", dtTb3.Rows[i]["m_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@g_name", dtTb3.Rows[i]["g_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@affidavit_srno", dtTb3.Rows[i]["affidavit_srno"]);
+                            // command.Parameters.AddWithValue("@affidavit_date", Convert.ToDateTime(SqlStrSub));
+                            //Handle affidavit_date with conditional null
                             //if (string.IsNullOrEmpty(dtTb3.Rows[i]["affidavit_date"].ToString()))
                             //    command.Parameters.AddWithValue("@affidavit_date", DBNull.Value);
                             //else
                             //    command.Parameters.AddWithValue("@affidavit_date", Convert.ToDateTime(dtTb3.Rows[i]["affidavit_date"]));
-                            command.Parameters.Add("@affidavit_date", OleDbType.Date).Value = affidavitDateValue;  // Pass affidavit date as a Date type
-                            command.Parameters.AddWithValue("@phase", dtTb3.Rows[i]["phase"]);  // Value for @phase
-                            command.Parameters.AddWithValue("@phase_generation_date", Convert.ToDateTime(dtTb3.Rows[i]["phase_generation_date"]));  // Value for @phase_generation_date
-                            command.Parameters.AddWithValue("@course_code", dtTb3.Rows[i]["course_code"]);  // Value for @course_code
-                            command.Parameters.AddWithValue("@Final_grade_for_qualification", dtTb3.Rows[i]["Final_grade_for_qualification"]);  // Value for @Final_grade_for_qualification
-                            command.Parameters.AddWithValue("@overall_percentage", dtTb3.Rows[i]["overall_percentage"]);  // Value for @overall_percentage
-                            command.Parameters.AddWithValue("@application_no", dtTb3.Rows[i]["application_no"]);  // Value for @application_no
-                            command.Parameters.AddWithValue("@course_duration_for_qualification_in_hours", dtTb3.Rows[i]["course_duration_for_qualification_in_hours"]);  // Value for @course_duration_for_qualification_in_hours
-                            command.Parameters.AddWithValue("@NSQF_Framwork_Level_for_qualification", dtTb3.Rows[i]["NSQF_Framwork_Level_for_qualification"]);  // Value for @NSQF_Framwork_Level_for_qualification
-                            command.Parameters.AddWithValue("@NCVETQualCode", dtTb3.Rows[i]["NCVETQualCode"]);  // Value for @NCVETQualCode
-                            command.Parameters.AddWithValue("@sectorShortCode", dtTb3.Rows[i]["sectorShortCode"]);  // Value for @sectorShortCode
-                            command.Parameters.AddWithValue("@tp_name", dtTb3.Rows[i]["tp_name"].ToString().Replace("'", "''"));  // Value for @tp_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@inst_address", dtTb3.Rows[i]["inst_address"].ToString().Replace("'", "''"));  // Value for @inst_address (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@inst_name", dtTb3.Rows[i]["inst_name"].ToString().Replace("'", "''"));  // Value for @inst_name (doubles apostrophes; not needed with parameters)
-                            command.Parameters.AddWithValue("@Traning_center_name_district", dtTb3.Rows[i]["Traning_center_name_district"]);  // Value for @Traning_center_name_district
-                            command.Parameters.AddWithValue("@Traning_center_name_state", dtTb3.Rows[i]["Traning_center_name_state"]);  // Value for @Traning_center_name_state
-                            command.Parameters.AddWithValue("@sponsor", dtTb3.Rows[i]["sponsor"]);  // Value for @sponsor
-                            command.Parameters.AddWithValue("@regional_centre", dtTb3.Rows[i]["regional_centre"]);  // Value for @regional_centre
-                            command.Parameters.AddWithValue("@grade_legends_desc", dtTb3.Rows[i]["grade_legends_desc"]);  // Value for @grade_legends_desc
-                            command.Parameters.AddWithValue("@Place_of_issue", "New Delhi");  // Value for @Place_of_issue
-                            command.Parameters.AddWithValue("@Remarks", dtTb3.Rows[i]["Remarks"]);  // Value for @Remarks
-                            command.Parameters.AddWithValue("@credits", dtTb3.Rows[i]["credits"]);  // Value for @credits
-                            command.Parameters.AddWithValue("@apaarId", decryptedApaarID);  // Decrypted APAAR ID (matched by position, not name)
+                            command.Parameters.Add("@affidavit_date", OleDbType.Date).Value = affidavitDateValue;
+                            command.Parameters.AddWithValue("@phase", dtTb3.Rows[i]["phase"]);
+                            command.Parameters.AddWithValue("@phase_generation_date", Convert.ToDateTime(dtTb3.Rows[i]["phase_generation_date"]));
+                            command.Parameters.AddWithValue("@course_code", dtTb3.Rows[i]["course_code"]);
+                            command.Parameters.AddWithValue("@Final_grade_for_qualification", dtTb3.Rows[i]["Final_grade_for_qualification"]);
+                            command.Parameters.AddWithValue("@overall_percentage", dtTb3.Rows[i]["overall_percentage"]);
+                            command.Parameters.AddWithValue("@application_no", dtTb3.Rows[i]["application_no"]);
+                            command.Parameters.AddWithValue("@course_duration_for_qualification_in_hours", dtTb3.Rows[i]["course_duration_for_qualification_in_hours"]);
+                            command.Parameters.AddWithValue("@NSQF_Framwork_Level_for_qualification", dtTb3.Rows[i]["NSQF_Framwork_Level_for_qualification"]);
+                            command.Parameters.AddWithValue("@NCVETQualCode", dtTb3.Rows[i]["NCVETQualCode"]);
+                            command.Parameters.AddWithValue("@sectorShortCode", dtTb3.Rows[i]["sectorShortCode"]);
+                            command.Parameters.AddWithValue("@tp_name", dtTb3.Rows[i]["tp_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@inst_address", dtTb3.Rows[i]["inst_address"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@inst_name", dtTb3.Rows[i]["inst_name"].ToString().Replace("'", "''"));
+                            command.Parameters.AddWithValue("@Traning_center_name_district", dtTb3.Rows[i]["Traning_center_name_district"]);
+                            command.Parameters.AddWithValue("@Traning_center_name_state", dtTb3.Rows[i]["Traning_center_name_state"]);
+                            command.Parameters.AddWithValue("@sponsor", dtTb3.Rows[i]["sponsor"]);
+                            command.Parameters.AddWithValue("@regional_centre", dtTb3.Rows[i]["regional_centre"]);
+                            command.Parameters.AddWithValue("@grade_legends_desc", dtTb3.Rows[i]["grade_legends_desc"]);
+                            command.Parameters.AddWithValue("@Place_of_issue", "New Delhi");
+                            command.Parameters.AddWithValue("@Remarks", dtTb3.Rows[i]["Remarks"]);
+                            command.Parameters.AddWithValue("@credits", dtTb3.Rows[i]["credits"]);
+                            command.Parameters.AddWithValue("@apaarId", decryptedApaarID);
 
 
-                            command.ExecuteNonQuery();  // Run the SQL on the Access file
-                            command.Dispose();  // Release the command
+                            command.ExecuteNonQuery();
+                            command.Dispose();
                         }
                     }
                 }
 
 
-               
-               // command.Dispose();
-                connection.Close();  // Close the Access file
-                connection.Dispose();  // Release the connection
-                Response.AddHeader("content-disposition", "attachment;filename=" + filename);  // Tell browser to download with this name
-                Response.ContentType = "application/octet-stream";  // Binary file
-                Response.Charset = "UTF-8";  // Character set
-                Response.WriteFile(mdbFilePath);  // Send the file (no Response.End, so page HTML follows it)
+
+                // command.Dispose();
+                connection.Close();
+                connection.Dispose();
+                Response.AddHeader("content-disposition", "attachment;filename=" + filename);
+                Response.ContentType = "application/octet-stream";
+                Response.Charset = "UTF-8";
+                Response.WriteFile(mdbFilePath);
             }
         }
 
 
-        catch (Exception ex)  // Handle any error
+        catch (Exception ex)
         {
-            ShowAlert(ex.Message, true);  // Show error popup
-            if (connection.State == ConnectionState.Open)  // If still open
-                connection.Close();  // Close the Access file
+            ShowAlert(ex.Message, true);
+            if (connection.State == ConnectionState.Open)
+                connection.Close();
         }
 
     }
