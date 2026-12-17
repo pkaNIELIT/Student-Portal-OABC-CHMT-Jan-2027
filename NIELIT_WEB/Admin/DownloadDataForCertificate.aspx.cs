@@ -190,11 +190,11 @@ public partial class DownloadDataForCertificate : BasePage
             {
                 if (cid != null)
                 {
-                    var PhaseNumberList = from p in context.NSQFCertPhasePrintDetails
-                                          join k in context.CourseMappingWithNSQFCoursecodes on p.course_code equals k.NSQFCourseCode
-                                          where k.CourseID == cid && p.data_downloaded_sequence != null
-                                          && p.data_downloaded_sequence == DataDownloadSequenceId
-                                          select new { ValueField = p.phase, TextField = p.phase };
+                        var PhaseNumberList = from p in context.NSQFCertPhasePrintDetails
+                                              join k in context.CourseMappingWithNSQFCoursecodes on p.course_code equals k.NSQFCourseCode
+                                              where k.CourseID == cid && p.data_downloaded_sequence != null
+                                              && p.data_downloaded_sequence == DataDownloadSequenceId
+                                              select new { ValueField = p.phase, TextField = p.phase };
                     PhaseNumberList = PhaseNumberList.Distinct();
                     EConnect.Utils.Common.ControlUtility.BindListObject(ddlPhaseNumber, PhaseNumberList, lst);
                 }
