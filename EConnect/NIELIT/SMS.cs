@@ -714,7 +714,7 @@ namespace EConnect.NIELIT
         /// <param name="secureKey">Department generate key by login to services portal</param>
         public void sendOTPMSG(out Int32 numberOfSentSMS)
         {
-            NIELIT.SmsResponse enmSmsResponse = SmsResponse.MessagesSubmittedSuccessfully;
+                NIELIT.SmsResponse enmSmsResponse = SmsResponse.MessagesSubmittedSuccessfully;
             numberOfSentSMS = 0;
             SentSMS sentSms;
             ValidateSMSParameters();

@@ -22,8 +22,8 @@ using System.Xml.Linq;
 ///  - "Download Excel Sheet" gives a template with two sheets: Format (headings) and Map (column -> database column).
 ///  - Rows are validated and saved by dbo.usp_ExamVenueViaExcelUpload_InsertFromXml.
 ///    Invalid rows are not saved and are listed with Excel row number and column name.
-///  - No third-party library: .xlsx is read/written with System.IO.Compression (add the assembly reference
-///    in web.config if your site does not already have it - see notes delivered with this file).
+///  - No third-party library and no extra assembly reference: .xlsx (a zip file) is read and written by the
+///    built-in SimpleZipReader / SimpleZipWriter classes at the bottom of this file.
 /// </summary>
 public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
 {
@@ -285,8 +285,7 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
     // =====================================================================
     private static List<ExcelRowData> ReadUploadSheet(byte[] fileBytes)
     {
-        using (MemoryStream ms = new MemoryStream(fileBytes))
-        using (ZipArchive zip = new ZipArchive(ms, ZipArchiveMode.Read))
+        SimpleZipReader zip = new SimpleZipReader(fileBytes);
         {
             XDocument workbook = LoadEntry(zip, "xl/workbook.xml");
             if (workbook == null)
@@ -328,20 +327,20 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
         }
     }
 
-    private static XDocument LoadEntry(ZipArchive zip, string path)
+    private static XDocument LoadEntry(SimpleZipReader zip, string path)
     {
-        ZipArchiveEntry entry = zip.GetEntry(path);
-        if (entry == null)
+        byte[] bytes = zip.GetBytes(path);
+        if (bytes == null)
         {
             return null;
         }
-        using (Stream s = entry.Open())
+        using (MemoryStream ms = new MemoryStream(bytes))
         {
-            return XDocument.Load(s);
+            return XDocument.Load(ms);
         }
     }
 
-    private static List<string> ReadSharedStrings(ZipArchive zip)
+    private static List<string> ReadSharedStrings(SimpleZipReader zip)
     {
         List<string> list = new List<string>();
         XDocument doc = LoadEntry(zip, "xl/sharedStrings.xml");
@@ -534,7 +533,7 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
                 foreach (ColumnDef col in Columns)
                 {
                     string val;
-                    if (row.Cells.TryGetValue(headingIndex[col.Name], out val) && !string.IsNullOrWhiteSpace(val))
+                    if (row.Cells.TryGetValue(headingIndex[col.Name], out val) && !IsBlank(val))
                     {
                         blank = false;
                         break;
@@ -556,7 +555,7 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
                 foreach (ColumnDef col in Columns)
                 {
                     string val;
-                    if (row.Cells.TryGetValue(headingIndex[col.Name], out val) && !string.IsNullOrWhiteSpace(val))
+                    if (row.Cells.TryGetValue(headingIndex[col.Name], out val) && !IsBlank(val))
                     {
                         w.WriteElementString(col.Name, CleanXmlText(val.Trim()));
                     }
@@ -597,9 +596,8 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
             });
         }
 
-        using (MemoryStream ms = new MemoryStream())
+        SimpleZipWriter zip = new SimpleZipWriter();
         {
-            using (ZipArchive zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
             {
                 AddEntry(zip, "[Content_Types].xml",
                     "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
@@ -649,7 +647,7 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
                 AddEntry(zip, "xl/worksheets/sheet1.xml", BuildSheetXml(formatRows, 22));
                 AddEntry(zip, "xl/worksheets/sheet2.xml", BuildSheetXml(mapRows, 30));
             }
-            return ms.ToArray();
+            return zip.ToBytes();
         }
     }
 
@@ -678,13 +676,272 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
         return sb.ToString();
     }
 
-    private static void AddEntry(ZipArchive zip, string name, string content)
+    private static void AddEntry(SimpleZipWriter zip, string name, string content)
     {
-        ZipArchiveEntry entry = zip.CreateEntry(name);
-        using (Stream s = entry.Open())
+        zip.Add(name, content);
+    }
+
+    private static bool IsBlank(string s)
+    {
+        return s == null || s.Trim().Length == 0;
+    }
+
+    // =====================================================================
+    //  Minimal zip reader / writer (enough for .xlsx files)
+    // =====================================================================
+    private class SimpleZipReader
+    {
+        private class Item
         {
-            byte[] bytes = new UTF8Encoding(false).GetBytes(content);
-            s.Write(bytes, 0, bytes.Length);
+            public int Method;
+            public int CompressedSize;
+            public int UncompressedSize;
+            public int LocalOffset;
+        }
+
+        private const int MaxUncompressedBytes = 100 * 1024 * 1024;
+        private readonly byte[] _data;
+        private readonly Dictionary<string, Item> _items = new Dictionary<string, Item>(StringComparer.Ordinal);
+
+        public SimpleZipReader(byte[] data)
+        {
+            _data = data;
+
+            // locate "end of central directory" record
+            int eocd = -1;
+            int lowest = Math.Max(0, data.Length - 22 - 65535);
+            for (int i = data.Length - 22; i >= lowest; i--)
+            {
+                if (U32(i) == 0x06054B50u)
+                {
+                    eocd = i;
+                    break;
+                }
+            }
+            if (eocd < 0)
+            {
+                throw new InvalidDataException();
+            }
+
+            int count = U16(eocd + 10);
+            long cdOffset = U32(eocd + 16);
+            if (cdOffset >= data.Length)
+            {
+                throw new InvalidDataException();
+            }
+
+            int p = (int)cdOffset;
+            for (int n = 0; n < count; n++)
+            {
+                if (p + 46 > data.Length || U32(p) != 0x02014B50u)
+                {
+                    throw new InvalidDataException();
+                }
+
+                Item it = new Item();
+                it.Method = U16(p + 10);
+                long comp = U32(p + 20);
+                long uncomp = U32(p + 24);
+                int nameLen = U16(p + 28);
+                int extraLen = U16(p + 30);
+                int commentLen = U16(p + 32);
+                long local = U32(p + 42);
+
+                if (comp > int.MaxValue || uncomp > MaxUncompressedBytes || local >= data.Length || p + 46 + nameLen > data.Length)
+                {
+                    throw new InvalidDataException();
+                }
+                it.CompressedSize = (int)comp;
+                it.UncompressedSize = (int)uncomp;
+                it.LocalOffset = (int)local;
+
+                string name = Encoding.UTF8.GetString(data, p + 46, nameLen).Replace('\\', '/');
+                _items[name] = it;
+
+                p += 46 + nameLen + extraLen + commentLen;
+            }
+        }
+
+        /// <summary>Returns the uncompressed bytes of an entry, or null if the entry does not exist.</summary>
+        public byte[] GetBytes(string name)
+        {
+            Item it;
+            if (!_items.TryGetValue(name, out it))
+            {
+                return null;
+            }
+
+            int lp = it.LocalOffset;
+            if (lp + 30 > _data.Length || U32(lp) != 0x04034B50u)
+            {
+                throw new InvalidDataException();
+            }
+            int start = lp + 30 + U16(lp + 26) + U16(lp + 28);
+            if (start < 0 || start + it.CompressedSize > _data.Length)
+            {
+                throw new InvalidDataException();
+            }
+
+            if (it.Method == 0)
+            {
+                byte[] copy = new byte[it.CompressedSize];
+                System.Buffer.BlockCopy(_data, start, copy, 0, it.CompressedSize);
+                return copy;
+            }
+
+            if (it.Method == 8)
+            {
+                using (MemoryStream input = new MemoryStream(_data, start, it.CompressedSize))
+                using (DeflateStream ds = new DeflateStream(input, CompressionMode.Decompress))
+                using (MemoryStream output = new MemoryStream())
+                {
+                    byte[] buffer = new byte[16384];
+                    int read;
+                    while ((read = ds.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        output.Write(buffer, 0, read);
+                        if (output.Length > MaxUncompressedBytes)
+                        {
+                            throw new InvalidDataException();
+                        }
+                    }
+                    return output.ToArray();
+                }
+            }
+
+            throw new InvalidDataException();
+        }
+
+        private int U16(int pos)
+        {
+            if (pos < 0 || pos + 2 > _data.Length) { throw new InvalidDataException(); }
+            return _data[pos] | (_data[pos + 1] << 8);
+        }
+
+        private uint U32(int pos)
+        {
+            if (pos < 0 || pos + 4 > _data.Length) { throw new InvalidDataException(); }
+            return (uint)(_data[pos] | (_data[pos + 1] << 8) | (_data[pos + 2] << 16) | (_data[pos + 3] << 24));
+        }
+    }
+
+    private class SimpleZipWriter
+    {
+        private class Item
+        {
+            public byte[] Name;
+            public uint Crc;
+            public int Size;
+            public int Offset;
+        }
+
+        private static uint[] _crcTable;
+        private readonly MemoryStream _ms = new MemoryStream();
+        private readonly List<Item> _items = new List<Item>();
+
+        public void Add(string name, string content)
+        {
+            byte[] nameBytes = Encoding.ASCII.GetBytes(name);
+            byte[] data = new UTF8Encoding(false).GetBytes(content);
+
+            Item it = new Item();
+            it.Name = nameBytes;
+            it.Crc = Crc32(data);
+            it.Size = data.Length;
+            it.Offset = (int)_ms.Length;
+            _items.Add(it);
+
+            // local file header, "stored" (no compression)
+            WriteU32(_ms, 0x04034B50u);
+            WriteU16(_ms, 20);          // version needed
+            WriteU16(_ms, 0);           // flags
+            WriteU16(_ms, 0);           // method: stored
+            WriteU16(_ms, 0);           // time
+            WriteU16(_ms, 0x21);        // date 1980-01-01
+            WriteU32(_ms, it.Crc);
+            WriteU32(_ms, (uint)it.Size);
+            WriteU32(_ms, (uint)it.Size);
+            WriteU16(_ms, (ushort)nameBytes.Length);
+            WriteU16(_ms, 0);           // extra length
+            _ms.Write(nameBytes, 0, nameBytes.Length);
+            _ms.Write(data, 0, data.Length);
+        }
+
+        public byte[] ToBytes()
+        {
+            int cdStart = (int)_ms.Length;
+            foreach (Item it in _items)
+            {
+                WriteU32(_ms, 0x02014B50u);
+                WriteU16(_ms, 20);      // version made by
+                WriteU16(_ms, 20);      // version needed
+                WriteU16(_ms, 0);       // flags
+                WriteU16(_ms, 0);       // method: stored
+                WriteU16(_ms, 0);       // time
+                WriteU16(_ms, 0x21);    // date
+                WriteU32(_ms, it.Crc);
+                WriteU32(_ms, (uint)it.Size);
+                WriteU32(_ms, (uint)it.Size);
+                WriteU16(_ms, (ushort)it.Name.Length);
+                WriteU16(_ms, 0);       // extra
+                WriteU16(_ms, 0);       // comment
+                WriteU16(_ms, 0);       // disk number
+                WriteU16(_ms, 0);       // internal attributes
+                WriteU32(_ms, 0);       // external attributes
+                WriteU32(_ms, (uint)it.Offset);
+                _ms.Write(it.Name, 0, it.Name.Length);
+            }
+            int cdSize = (int)_ms.Length - cdStart;
+
+            WriteU32(_ms, 0x06054B50u);
+            WriteU16(_ms, 0);
+            WriteU16(_ms, 0);
+            WriteU16(_ms, (ushort)_items.Count);
+            WriteU16(_ms, (ushort)_items.Count);
+            WriteU32(_ms, (uint)cdSize);
+            WriteU32(_ms, (uint)cdStart);
+            WriteU16(_ms, 0);           // comment length
+
+            return _ms.ToArray();
+        }
+
+        private static void WriteU16(Stream s, ushort v)
+        {
+            s.WriteByte((byte)(v & 0xFF));
+            s.WriteByte((byte)((v >> 8) & 0xFF));
+        }
+
+        private static void WriteU32(Stream s, uint v)
+        {
+            s.WriteByte((byte)(v & 0xFF));
+            s.WriteByte((byte)((v >> 8) & 0xFF));
+            s.WriteByte((byte)((v >> 16) & 0xFF));
+            s.WriteByte((byte)((v >> 24) & 0xFF));
+        }
+
+        private static uint Crc32(byte[] data)
+        {
+            if (_crcTable == null)
+            {
+                uint[] table = new uint[256];
+                for (uint i = 0; i < 256; i++)
+                {
+                    uint c = i;
+                    for (int k = 0; k < 8; k++)
+                    {
+                        c = (c & 1) != 0 ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+                    }
+                    table[i] = c;
+                }
+                _crcTable = table;
+            }
+
+            uint crc = 0xFFFFFFFFu;
+            for (int i = 0; i < data.Length; i++)
+            {
+                crc = _crcTable[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
+            }
+            return crc ^ 0xFFFFFFFFu;
         }
     }
 }
