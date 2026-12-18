@@ -1,3 +1,4 @@
+using EConnect.DAL;
 using System;
 using System.Collections.Generic;
 using System.Configuration;
@@ -18,8 +19,11 @@ using System.Xml.Linq;
 
 /// <summary>
 /// Exam venue upload via Excel.
-///  - Upload workbook must contain exactly one sheet named "Sheet1"; row 1 = column headings, data from row 2.
-///  - "Download Excel Sheet" gives a template with two sheets: Format (headings) and Map (column -> database column).
+///  - Upload workbook must contain exactly one sheet named "Sheet1"; data starts at row 2.
+///  - Data is read by COLUMN POSITION (same order as the Format sheet). Row 1 headings are not checked,
+///    so users never need to know the database column names.
+///  - "Download Excel Sheet" gives a template with two sheets: Format (readable headings) and
+///    Map ("Name in Format" -> "Actual Column Name" of Exam_Venues).
 ///  - Rows are validated and saved by dbo.usp_ExamVenueViaExcelUpload_InsertFromXml.
 ///    Invalid rows are not saved and are listed with Excel row number and column name.
 ///  - No third-party library and no extra assembly reference: .xlsx (a zip file) is read and written by the
@@ -41,37 +45,39 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
     // ---------- Column definitions (order = Format sheet order) ----------
     private class ColumnDef
     {
-        public string Name;
+        public string Name;          // actual column name in Exam_Venues (also the XML element name sent to SQL)
+        public string FormatName;    // heading shown to the user in the Format sheet
         public bool Required;
         public string Rule;
         public string Example;
-        public ColumnDef(string name, bool required, string rule, string example)
+        public ColumnDef(string name, string formatName, bool required, string rule, string example)
         {
-            Name = name; Required = required; Rule = rule; Example = example;
+            Name = name; FormatName = formatName; Required = required; Rule = rule; Example = example;
         }
     }
 
+    // Order here = column order of the Format sheet (A, B, C ...), same as the supplied Excel format
     private static readonly ColumnDef[] Columns = new ColumnDef[]
     {
-        new ColumnDef("ES_Name",             false, "Text",                              "Rajesh Kumar"),
-        new ColumnDef("ES_Phone",            false, "Text",                              "9876543210"),
-        new ColumnDef("ES_Mail",             false, "Text",                              "name@example.com"),
-        new ColumnDef("Venue_Name",          true,  "Text. Unique per Exam_Centre_ID, Exam_Month and Exam_Year within the file", "ABC Public School"),
-        new ColumnDef("District_Name",       false, "Text",                              "New Delhi"),
-        new ColumnDef("Exam_Month",          true,  "Whole number: 1 (January) or 7 (July)", "7"),
-        new ColumnDef("Exam_Year",           true,  "Whole number between 2000 and 2100", "2026"),
-        new ColumnDef("Final_Capacity",      false, "Whole number",                      "500"),
-        new ColumnDef("Tent_Capacity",       false, "Whole number",                      "100"),
-        new ColumnDef("State_Id",            false, "Whole number",                      "7"),
-        new ColumnDef("Is_Finalized",        true,  "Whole number: 0, 1 or 2",           "0"),
-        new ColumnDef("City",                true,  "Text",                              "New Delhi"),
-        new ColumnDef("District_Id",         false, "Whole number",                      "110"),
-        new ColumnDef("Exam_Centre_Type_Id", false, "Whole number",                      "1"),
-        new ColumnDef("Exam_Centre_ID",      true,  "Whole number",                      "101"),
-        new ColumnDef("Venue_Add1",          false, "Text",                              "Plot 5, Sector 3"),
-        new ColumnDef("Venue_Add2",          false, "Text",                              ""),
-        new ColumnDef("Venue_Add3",          false, "Text",                              ""),
-        new ColumnDef("RC_Allowed_Level",    false, "Text",                              "")
+        new ColumnDef("ES_Name",             "Examination Superintendent Name",   false, "Text, maximum 500 characters",               "Rajesh Kumar"),
+        new ColumnDef("ES_Mail",             "Examination Superintendent Email",  false, "Text, maximum 200 characters",               "name@example.com"),
+        new ColumnDef("ES_Phone",            "Examination Superintendent Phone",  false, "Digits only, maximum 18 digits",             "9876543210"),
+        new ColumnDef("Venue_Name",          "Venue Name",                        true,  "Text, maximum 200 characters. Must be unique per Exam Centre Id, Exam Month and Exam Year within the file", "ABC Public School"),
+        new ColumnDef("District_Name",       "District Name",                     false, "Text, maximum 200 characters",               "New Delhi"),
+        new ColumnDef("Exam_Month",          "Exam Month(1/7)",                   true,  "Whole number: 1 (January) or 7 (July)",      "7"),
+        new ColumnDef("Exam_Year",           "Exam Year(YYYY)",                   true,  "Whole number between 2000 and 2100",         "2026"),
+        new ColumnDef("Final_Capacity",      "Final Capacity(Number)",            false, "Whole number",                               "500"),
+        new ColumnDef("Tent_Capacity",       "Tentative Capacity(Number)",        false, "Whole number",                               "100"),
+        new ColumnDef("State_Id",            "State Id(Number)",                  false, "Whole number",                               "7"),
+        new ColumnDef("Is_Finalized",        "Venue Finalized Status(0/1/2)",     true,  "Whole number: 0, 1 or 2",                    "0"),
+        new ColumnDef("City",                "City",                              true,  "Text, maximum 200 characters",               "New Delhi"),
+        new ColumnDef("District_Id",         "District Id",                       false, "Whole number",                               "110"),
+        new ColumnDef("Exam_Centre_Type_Id", "Exam Centre Type Id",               false, "Whole number",                               "1"),
+        new ColumnDef("Exam_Centre_ID",      "Exam Centre Id",                    true,  "Whole number",                               "101"),
+        new ColumnDef("Venue_Add1",          "Venue Address Line 1",              false, "Text, maximum 500 characters",               "Plot 5, Sector 3"),
+        new ColumnDef("Venue_Add2",          "Venue Address Line 2",              false, "Text, maximum 500 characters",               ""),
+        new ColumnDef("Venue_Add3",          "Venue Address Line 3",              false, "Text, maximum 500 characters",               ""),
+        new ColumnDef("RC_Allowed_Level",    "Regional Center Allowed Level",     false, "Text, maximum 20 characters",                "")
     };
 
     private static readonly XNamespace MainNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -84,7 +90,7 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
         public Dictionary<int, string> Cells = new Dictionary<int, string>();
     }
 
-    /// <summary>Problem with the workbook itself (wrong sheet, bad headings...). Shown as a message.</summary>
+    /// <summary>Problem with the workbook itself (wrong sheet, too many rows...). Shown as a message.</summary>
     private class UploadFormatException : Exception
     {
         public UploadFormatException(string message) : base(message) { }
@@ -138,12 +144,11 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
 
         string rowsXml;
         int rowCount;
-        DataTable fileErrors = CreateErrorTable();
 
         try
         {
             List<ExcelRowData> rows = ReadUploadSheet(fuExamVenues.FileBytes);
-            rowsXml = BuildRowsXml(rows, fileErrors, out rowCount);
+            rowsXml = BuildRowsXml(rows, out rowCount);
         }
         catch (UploadFormatException ex)
         {
@@ -158,13 +163,6 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
         catch (XmlException)
         {
             ShowMessage("The selected file is not a valid .xlsx workbook.", true);
-            return;
-        }
-
-        if (fileErrors.Rows.Count > 0)
-        {
-            ShowMessage("The column headings in row 1 of " + UploadSheetName + " do not match the Excel format. Nothing was uploaded.", true);
-            ShowErrors(fileErrors);
             return;
         }
 
@@ -184,7 +182,7 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
 
         try
         {
-            string cs = ConfigurationManager.ConnectionStrings[ConnectionStringName].ConnectionString;
+            string cs = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
             using (SqlConnection con = new SqlConnection(cs))
             using (SqlCommand cmd = new SqlCommand(StoredProcName, con))
             {
@@ -230,7 +228,32 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
                 text = "No records were saved because " + badRows + " row(s) failed validation. Correct them and upload again.";
             }
             ShowMessage(text, true);
+            UseFormatNames(errors);
             ShowErrors(errors);
+        }
+    }
+
+    /// <summary>
+    /// The stored procedure reports database column names. Users only know the headings of the Format sheet,
+    /// so replace them (in the Column Name and in the message) by "Name in Format" + Excel column letter.
+    /// </summary>
+    private static void UseFormatNames(DataTable errors)
+    {
+        foreach (DataRow r in errors.Rows)
+        {
+            string dbName = Convert.ToString(r["ColumnName"], CultureInfo.InvariantCulture);
+            int idx = Array.FindIndex(Columns, c => string.Equals(c.Name, dbName, StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0)
+            {
+                r["ColumnName"] = Columns[idx].FormatName + " (Excel column " + ColumnLetter(idx) + ")";
+            }
+
+            string msg = Convert.ToString(r["Message"], CultureInfo.InvariantCulture);
+            foreach (ColumnDef c in Columns.OrderByDescending(x => x.Name.Length))
+            {
+                msg = msg.Replace(c.Name, c.FormatName);
+            }
+            r["Message"] = msg;
         }
     }
 
@@ -485,38 +508,9 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
     // =====================================================================
     //  Build the XML payload for the stored procedure
     // =====================================================================
-    private static string BuildRowsXml(List<ExcelRowData> rows, DataTable errors, out int rowCount)
+    private static string BuildRowsXml(List<ExcelRowData> rows, out int rowCount)
     {
         rowCount = 0;
-
-        ExcelRowData header = rows.FirstOrDefault(r => r.Number == 1);
-        if (header == null)
-        {
-            throw new UploadFormatException("Row 1 of " + UploadSheetName + " must contain the column headings given in the Format sheet.");
-        }
-
-        // heading text -> Excel column index
-        Dictionary<string, int> headingIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (KeyValuePair<int, string> cell in header.Cells)
-        {
-            string h = (cell.Value ?? "").Trim();
-            if (h.Length > 0)
-            {
-                headingIndex[h] = cell.Key;
-            }
-        }
-
-        foreach (ColumnDef col in Columns)
-        {
-            if (!headingIndex.ContainsKey(col.Name))
-            {
-                errors.Rows.Add(1, col.Name, "Column heading '" + col.Name + "' was not found in row 1.");
-            }
-        }
-        if (errors.Rows.Count > 0)
-        {
-            return null;
-        }
 
         StringBuilder sb = new StringBuilder();
         XmlWriterSettings settings = new XmlWriterSettings();
@@ -527,13 +521,14 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
         {
             w.WriteStartElement("Rows");
 
+            // Data starts at row 2 (row 1 = headings, not checked). Column i of the sheet = Columns[i].
             foreach (ExcelRowData row in rows.Where(r => r.Number >= 2).OrderBy(r => r.Number))
             {
                 bool blank = true;
-                foreach (ColumnDef col in Columns)
+                for (int i = 0; i < Columns.Length; i++)
                 {
                     string val;
-                    if (row.Cells.TryGetValue(headingIndex[col.Name], out val) && !IsBlank(val))
+                    if (row.Cells.TryGetValue(i, out val) && !IsBlank(val))
                     {
                         blank = false;
                         break;
@@ -552,12 +547,12 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
 
                 w.WriteStartElement("Row");
                 w.WriteAttributeString("ExcelRow", row.Number.ToString(CultureInfo.InvariantCulture));
-                foreach (ColumnDef col in Columns)
+                for (int i = 0; i < Columns.Length; i++)
                 {
                     string val;
-                    if (row.Cells.TryGetValue(headingIndex[col.Name], out val) && !IsBlank(val))
+                    if (row.Cells.TryGetValue(i, out val) && !IsBlank(val))
                     {
-                        w.WriteElementString(col.Name, CleanXmlText(val.Trim()));
+                        w.WriteElementString(Columns[i].Name, CleanXmlText(val.Trim()));
                     }
                 }
                 w.WriteEndElement();
@@ -581,18 +576,18 @@ public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
     // =====================================================================
     private static byte[] BuildTemplateWorkbook()
     {
-        // Format sheet: headings only
+        // Format sheet: readable headings only (users enter their data under these headings)
         List<string[]> formatRows = new List<string[]>();
-        formatRows.Add(Columns.Select(c => c.Name).ToArray());
+        formatRows.Add(Columns.Select(c => c.FormatName).ToArray());
 
-        // Map sheet: which Excel column maps to which database column
+        // Map sheet: heading used in the Format sheet -> actual column of Exam_Venues
         List<string[]> mapRows = new List<string[]>();
-        mapRows.Add(new string[] { "Excel Column", "Database Column", "Required", "Rule", "Example" });
+        mapRows.Add(new string[] { "Excel Column", "Name in Format", "Actual Column Name", "Required", "Rule", "Example" });
         for (int i = 0; i < Columns.Length; i++)
         {
             mapRows.Add(new string[]
             {
-                ColumnLetter(i), Columns[i].Name, Columns[i].Required ? "Yes" : "No", Columns[i].Rule, Columns[i].Example
+                ColumnLetter(i), Columns[i].FormatName, Columns[i].Name, Columns[i].Required ? "Yes" : "No", Columns[i].Rule, Columns[i].Example
             });
         }
 

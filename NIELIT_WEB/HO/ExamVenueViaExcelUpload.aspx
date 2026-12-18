@@ -24,8 +24,8 @@
     <div class="venue-upload-help">
         Select the Excel workbook supplied to upload data into the <b>Exam_Venues</b> table. The workbook must contain only one sheet, named <b>Sheet1</b>.
         To get the template, click the <b>Download Excel Sheet</b> button. The downloaded file has two sheets: <b>Format</b> and <b>Map</b>.
-        Enter the data in the same column order as the <b>Format</b> sheet. The <b>Map</b> sheet shows which Excel column maps to each database column.
-        Data must begin from row 2 of <b>Sheet1</b>. The uploaded data is validated and saved to <b>Exam_Venues</b>.
+        Enter the data in the same column order as the <b>Format</b> sheet. The <b>Map</b> sheet lists each heading of the Format sheet (<b>Name in Format</b>) against the <b>Exam_Venues</b> column it is saved to (<b>Actual Column Name</b>).
+        Data must begin from row 2 of <b>Sheet1</b>; row 1 is kept for headings. The uploaded data is validated and saved to <b>Exam_Venues</b>.
         If a row fails validation, that row is not saved and is listed below with its Excel row number and column name.
     </div>
 

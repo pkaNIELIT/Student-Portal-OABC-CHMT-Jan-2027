@@ -192,13 +192,38 @@ BEGIN
 	SELECT P.RowNo, P.ExcelRow, N'Is_Finalized', N'Is_Finalized must be 0, 1 or 2.'
 	FROM @Parsed P WHERE P.Is_Finalized IS NOT NULL AND P.Is_Finalized NOT BETWEEN 0 AND 2;
 
+	-- 3c-2. ES_Phone is numeric(18,0) in Exam_Venues: digits only, max 18 digits
+	INSERT INTO @Errors (RowNo, ExcelRow, ColumnName, ErrorMessage)
+	SELECT P.RowNo, P.ExcelRow, N'ES_Phone', N'ES_Phone must contain digits only (maximum 18 digits).'
+	FROM @Parsed P
+	WHERE P.ES_Phone IS NOT NULL AND (P.ES_Phone LIKE '%[^0-9]%' OR LEN(P.ES_Phone) > 18);
+
+	-- 3c-3. Text length limits (same as the Exam_Venues column sizes)
+	INSERT INTO @Errors (RowNo, ExcelRow, ColumnName, ErrorMessage)
+	SELECT
+		P.RowNo, P.ExcelRow, V.ColumnName,
+		V.ColumnName + N' is too long (maximum ' + CONVERT(NVARCHAR(10), V.MaxLen) + N' characters).'
+	FROM @Parsed P
+	CROSS APPLY (VALUES
+		(N'ES_Name',          P.ES_Name,          500),
+		(N'ES_Mail',          P.ES_Mail,          200),
+		(N'Venue_Name',       P.Venue_Name,       200),
+		(N'District_Name',    P.District_Name,    200),
+		(N'City',             P.City,             200),
+		(N'Venue_Add1',       P.Venue_Add1,       500),
+		(N'Venue_Add2',       P.Venue_Add2,       500),
+		(N'Venue_Add3',       P.Venue_Add3,       500),
+		(N'RC_Allowed_Level', P.RC_Allowed_Level, 20)
+	) V(ColumnName, Val, MaxLen)
+	WHERE LEN(V.Val) > V.MaxLen;
+
 	-- 3d. Duplicates inside the file (2nd and later occurrences are flagged)
 	;WITH D AS
 	(
 		SELECT
 			P.RowNo, P.ExcelRow,
-			FirstExcelRow = FIRST_VALUE(P.ExcelRow) OVER
-				(PARTITION BY P.Venue_Name, P.Exam_Centre_ID, P.Exam_Month, P.Exam_Year ORDER BY P.RowNo),
+			FirstExcelRow = MIN(P.ExcelRow) OVER
+				(PARTITION BY P.Venue_Name, P.Exam_Centre_ID, P.Exam_Month, P.Exam_Year),
 			Rn = ROW_NUMBER() OVER
 				(PARTITION BY P.Venue_Name, P.Exam_Centre_ID, P.Exam_Month, P.Exam_Year ORDER BY P.RowNo)
 		FROM @Parsed P
@@ -231,7 +256,7 @@ BEGIN
 			Venue_Add1, Venue_Add2, Venue_Add3, RC_Allowed_Level
 		)
 		SELECT
-			@StartVenueId + ROW_NUMBER() OVER (ORDER BY P.RowNo), 1, @CreatedBy, P.ES_Name, P.ES_Phone, P.ES_Mail, P.Venue_Name,
+			@StartVenueId + ROW_NUMBER() OVER (ORDER BY P.RowNo), 1, @CreatedBy, P.ES_Name, CASE WHEN P.ES_Phone IS NOT NULL AND P.ES_Phone NOT LIKE '%[^0-9]%' AND LEN(P.ES_Phone) <= 18 THEN CONVERT(NUMERIC(18, 0), P.ES_Phone) END, P.ES_Mail, P.Venue_Name,
 			P.District_Name, P.Exam_Month, P.Exam_Year, P.Final_Capacity, P.Tent_Capacity, P.State_Id,
 			P.Is_Finalized, P.City, P.District_Id, P.Exam_Centre_Type_Id, P.Exam_Centre_ID,
 			P.Venue_Add1, P.Venue_Add2, P.Venue_Add3, P.RC_Allowed_Level
