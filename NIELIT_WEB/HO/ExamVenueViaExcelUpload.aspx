@@ -22,9 +22,11 @@
 
 <asp:Content ID="Content5" ContentPlaceHolderID="cphContents" runat="server">
     <div class="venue-upload-help">
-        Select the Excel workbook supplied for venue upload. It must contain the <b>Format</b> and <b>Map</b> sheets.
-        The <b>Map</b> sheet defines which Excel column maps to each database column. Data must begin from row 2 of the <b>Format</b> sheet.
-        The uploaded data is validated and saved to <b>Exam_Venues</b> through a stored procedure. If any row fails validation, no records are saved.
+        Select the Excel workbook supplied to upload data into the <b>Exam_Venues</b> table. The workbook must contain only one sheet, named <b>Sheet1</b>.
+        To get the template, click the <b>Download Excel Sheet</b> button. The downloaded file has two sheets: <b>Format</b> and <b>Map</b>.
+        Enter the data in the same column order as the <b>Format</b> sheet. The <b>Map</b> sheet shows which Excel column maps to each database column.
+        Data must begin from row 2 of <b>Sheet1</b>. The uploaded data is validated and saved to <b>Exam_Venues</b>.
+        If a row fails validation, that row is not saved and is listed below with its Excel row number and column name.
     </div>
 
     <asp:Label ID="lblMessage" runat="server" Width="100%" CssClass="error" Visible="false"></asp:Label>
@@ -37,15 +39,16 @@
             <td>
                 <asp:FileUpload ID="fuExamVenues" runat="server" Width="500px" />
                 <asp:Button ID="btnUpload" runat="server" Text="Validate and Upload" OnClick="btnUpload_Click" />
-                <asp:Button ID="btnDownloadFormat" runat="server" Text="Download Excel Format" OnClick="btnDownloadFormat_Click" />
+                <asp:Button ID="btnDownloadFormat" runat="server" Text="Download Excel Sheet" OnClick="btnDownloadFormat_Click" />
             </td>
         </tr>
     </table>
 
     <div class="venue-upload-errors">
-        <asp:GridView ID="gvErrors" runat="server" AutoGenerateColumns="false" Width="100%" Visible="false">
+        <asp:GridView ID="gvErrors" runat="server" AutoGenerateColumns="false" Width="100%" Visible="false" EmptyDataText="No validation errors.">
             <Columns>
-                <asp:BoundField DataField="RowNumber" HeaderText="Excel Row" />
+                <asp:BoundField DataField="RowNumber" HeaderText="Excel Row No." />
+                <asp:BoundField DataField="ColumnName" HeaderText="Column Name" />
                 <asp:BoundField DataField="Message" HeaderText="Validation Error" />
             </Columns>
         </asp:GridView>

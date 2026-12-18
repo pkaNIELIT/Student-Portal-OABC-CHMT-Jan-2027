@@ -1,4 +1,3 @@
-using ClosedXML.Excel;
 using System;
 using System.Collections.Generic;
 using System.Configuration;
@@ -6,426 +5,686 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Security;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web;
 using System.Web.UI;
+using System.Web.UI.WebControls;
+using System.Xml;
 using System.Xml.Linq;
 
-public partial class HO_ExamVenueViaExcelUpload : BasePage
+/// <summary>
+/// Exam venue upload via Excel.
+///  - Upload workbook must contain exactly one sheet named "Sheet1"; row 1 = column headings, data from row 2.
+///  - "Download Excel Sheet" gives a template with two sheets: Format (headings) and Map (column -> database column).
+///  - Rows are validated and saved by dbo.usp_ExamVenueViaExcelUpload_InsertFromXml.
+///    Invalid rows are not saved and are listed with Excel row number and column name.
+///  - No third-party library: .xlsx is read/written with System.IO.Compression (add the assembly reference
+///    in web.config if your site does not already have it - see notes delivered with this file).
+/// </summary>
+public partial class HO_ExamVenueViaExcelUpload : System.Web.UI.Page
 {
-    private readonly string connectionString = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
-    private const string UploadProcedureName = "dbo.usp_ExamVenueViaExcelUpload_InsertFromXml";
+    // ---------- Settings (adjust to your project) ----------
+    private const string ConnectionStringName = "ConnectionString";   // name in web.config <connectionStrings>
+    private const string SessionUserKey = "UserID";                  // Session key holding the logged-in user id
+    private const string StoredProcName = "dbo.usp_ExamVenueViaExcelUpload_InsertFromXml";
+    private const string UploadSheetName = "Sheet1";
+    private const int MaxFileSizeBytes = 5 * 1024 * 1024;            // 5 MB
+    private const int MaxDataRows = 5000;
+    // true  = valid rows are saved, invalid rows are listed
+    // false = if any row is invalid nothing is saved
+    private const bool SaveValidRowsWhenOthersFail = true;
 
-    private static readonly Dictionary<string, ColumnDefinition> AllowedColumns =
-        new Dictionary<string, ColumnDefinition>(StringComparer.OrdinalIgnoreCase)
+    // ---------- Column definitions (order = Format sheet order) ----------
+    private class ColumnDef
+    {
+        public string Name;
+        public bool Required;
+        public string Rule;
+        public string Example;
+        public ColumnDef(string name, bool required, string rule, string example)
         {
-            { "ES_Name", new ColumnDefinition("ES_Name", SqlDbType.NVarChar, false) },
-            { "ES_Phone", new ColumnDefinition("ES_Phone", SqlDbType.NVarChar, false) },
-            { "ES_Mail", new ColumnDefinition("ES_Mail", SqlDbType.NVarChar, false) },
-            { "Venue_Name", new ColumnDefinition("Venue_Name", SqlDbType.NVarChar, true) },
-            { "District_Name", new ColumnDefinition("District_Name", SqlDbType.NVarChar, false) },
-            { "Exam_Month", new ColumnDefinition("Exam_Month", SqlDbType.Int, true) },
-            { "Exam_Year", new ColumnDefinition("Exam_Year", SqlDbType.Int, true) },
-            { "Final_Capacity", new ColumnDefinition("Final_Capacity", SqlDbType.Int, false) },
-            { "Tent_Capacity", new ColumnDefinition("Tent_Capacity", SqlDbType.Int, false) },
-            { "State_Id", new ColumnDefinition("State_Id", SqlDbType.Int, false) },
-            { "Is_Finalized", new ColumnDefinition("Is_Finalized", SqlDbType.Int, true) },
-            { "City", new ColumnDefinition("City", SqlDbType.NVarChar, true) },
-            { "District_Id", new ColumnDefinition("District_Id", SqlDbType.Int, false) },
-            { "Exam_Centre_Type_Id", new ColumnDefinition("Exam_Centre_Type_Id", SqlDbType.Int, false) },
-            { "Exam_Centre_ID", new ColumnDefinition("Exam_Centre_ID", SqlDbType.Int, true) },
-            { "Venue_Add1", new ColumnDefinition("Venue_Add1", SqlDbType.NVarChar, false) },
-            { "Venue_Add2", new ColumnDefinition("Venue_Add2", SqlDbType.NVarChar, false) },
-            { "Venue_Add3", new ColumnDefinition("Venue_Add3", SqlDbType.NVarChar, false) },
-            { "RC_Allowed_Level", new ColumnDefinition("RC_Allowed_Level", SqlDbType.NVarChar, false) }
-        };
+            Name = name; Required = required; Rule = rule; Example = example;
+        }
+    }
+
+    private static readonly ColumnDef[] Columns = new ColumnDef[]
+    {
+        new ColumnDef("ES_Name",             false, "Text",                              "Rajesh Kumar"),
+        new ColumnDef("ES_Phone",            false, "Text",                              "9876543210"),
+        new ColumnDef("ES_Mail",             false, "Text",                              "name@example.com"),
+        new ColumnDef("Venue_Name",          true,  "Text. Unique per Exam_Centre_ID, Exam_Month and Exam_Year within the file", "ABC Public School"),
+        new ColumnDef("District_Name",       false, "Text",                              "New Delhi"),
+        new ColumnDef("Exam_Month",          true,  "Whole number: 1 (January) or 7 (July)", "7"),
+        new ColumnDef("Exam_Year",           true,  "Whole number between 2000 and 2100", "2026"),
+        new ColumnDef("Final_Capacity",      false, "Whole number",                      "500"),
+        new ColumnDef("Tent_Capacity",       false, "Whole number",                      "100"),
+        new ColumnDef("State_Id",            false, "Whole number",                      "7"),
+        new ColumnDef("Is_Finalized",        true,  "Whole number: 0, 1 or 2",           "0"),
+        new ColumnDef("City",                true,  "Text",                              "New Delhi"),
+        new ColumnDef("District_Id",         false, "Whole number",                      "110"),
+        new ColumnDef("Exam_Centre_Type_Id", false, "Whole number",                      "1"),
+        new ColumnDef("Exam_Centre_ID",      true,  "Whole number",                      "101"),
+        new ColumnDef("Venue_Add1",          false, "Text",                              "Plot 5, Sector 3"),
+        new ColumnDef("Venue_Add2",          false, "Text",                              ""),
+        new ColumnDef("Venue_Add3",          false, "Text",                              ""),
+        new ColumnDef("RC_Allowed_Level",    false, "Text",                              "")
+    };
+
+    private static readonly XNamespace MainNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    private static readonly XNamespace OfficeRelNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    private static readonly XNamespace PkgRelNs = "http://schemas.openxmlformats.org/package/2006/relationships";
+
+    private class ExcelRowData
+    {
+        public int Number;
+        public Dictionary<int, string> Cells = new Dictionary<int, string>();
+    }
+
+    /// <summary>Problem with the workbook itself (wrong sheet, bad headings...). Shown as a message.</summary>
+    private class UploadFormatException : Exception
+    {
+        public UploadFormatException(string message) : base(message) { }
+    }
 
     protected void Page_Load(object sender, EventArgs e)
     {
-        if (!IsSessionAlive())
-        {
-            Response.Redirect("../Index.aspx");
-            return;
-        }
     }
 
+    // =====================================================================
+    //  Download template
+    // =====================================================================
     protected void btnDownloadFormat_Click(object sender, EventArgs e)
     {
-        string templatePath = Server.MapPath("~/HO/ExamVenueViaExcelUpload-Format.xlsx");
-        if (!File.Exists(templatePath))
-        {
-            ShowResult("Excel format file was not found.", false);
-            return;
-        }
+        byte[] file = BuildTemplateWorkbook();
 
         Response.Clear();
-        Response.Buffer = true;
         Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-        Response.AppendHeader("Content-Disposition", "attachment; filename=\"ExamVenueViaExcelUpload-Format.xlsx\"");
-        Response.TransmitFile(templatePath);
+        Response.AddHeader("Content-Disposition", "attachment; filename=ExamVenueUploadFormat.xlsx");
+        Response.AddHeader("Content-Length", file.Length.ToString(CultureInfo.InvariantCulture));
+        Response.BinaryWrite(file);
+        Response.Flush();
         Response.End();
     }
 
+    // =====================================================================
+    //  Upload
+    // =====================================================================
     protected void btnUpload_Click(object sender, EventArgs e)
     {
-        ClearResult();
+        HideResults();
 
         if (!fuExamVenues.HasFile)
         {
-            ShowResult("Please select the Excel file.", false);
+            ShowMessage("Please select the Excel file (.xlsx) to upload.", true);
             return;
         }
 
-        if (!Path.GetExtension(fuExamVenues.FileName).Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+        string ext = Path.GetExtension(fuExamVenues.FileName);
+        if (!string.Equals(ext, ".xlsx", StringComparison.OrdinalIgnoreCase))
         {
-            ShowResult("Only .xlsx workbooks are supported.", false);
+            ShowMessage("Only .xlsx files are supported.", true);
             return;
         }
+
+        if (fuExamVenues.PostedFile.ContentLength > MaxFileSizeBytes)
+        {
+            ShowMessage("File is too large. Maximum allowed size is " + (MaxFileSizeBytes / (1024 * 1024)) + " MB.", true);
+            return;
+        }
+
+        string rowsXml;
+        int rowCount;
+        DataTable fileErrors = CreateErrorTable();
 
         try
         {
-            using (MemoryStream stream = new MemoryStream())
+            List<ExcelRowData> rows = ReadUploadSheet(fuExamVenues.FileBytes);
+            rowsXml = BuildRowsXml(rows, fileErrors, out rowCount);
+        }
+        catch (UploadFormatException ex)
+        {
+            ShowMessage(ex.Message, true);
+            return;
+        }
+        catch (InvalidDataException)
+        {
+            ShowMessage("The selected file is not a valid .xlsx workbook.", true);
+            return;
+        }
+        catch (XmlException)
+        {
+            ShowMessage("The selected file is not a valid .xlsx workbook.", true);
+            return;
+        }
+
+        if (fileErrors.Rows.Count > 0)
+        {
+            ShowMessage("The column headings in row 1 of " + UploadSheetName + " do not match the Excel format. Nothing was uploaded.", true);
+            ShowErrors(fileErrors);
+            return;
+        }
+
+        if (rowCount == 0)
+        {
+            ShowMessage("No data found. Enter data from row 2 of " + UploadSheetName + ".", true);
+            return;
+        }
+
+        SaveToDatabase(rowsXml);
+    }
+
+    private void SaveToDatabase(string rowsXml)
+    {
+        DataTable errors = new DataTable();
+        int inserted = 0;
+
+        try
+        {
+            string cs = ConfigurationManager.ConnectionStrings[ConnectionStringName].ConnectionString;
+            using (SqlConnection con = new SqlConnection(cs))
+            using (SqlCommand cmd = new SqlCommand(StoredProcName, con))
             {
-                fuExamVenues.PostedFile.InputStream.CopyTo(stream);
-                stream.Position = 0;
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.CommandTimeout = 120;
+                cmd.Parameters.Add("@RowsXml", SqlDbType.Xml).Value = rowsXml;
 
-                using (XLWorkbook workbook = new XLWorkbook(stream))
+                int? userId = GetCurrentUserId();
+                cmd.Parameters.Add("@CreatedBy", SqlDbType.Int).Value = userId.HasValue ? (object)userId.Value : DBNull.Value;
+                cmd.Parameters.Add("@SkipInvalidRows", SqlDbType.Bit).Value = SaveValidRowsWhenOthersFail;
+
+                SqlParameter pCount = cmd.Parameters.Add("@InsertedCount", SqlDbType.Int);
+                pCount.Direction = ParameterDirection.Output;
+
+                con.Open();
+                using (SqlDataReader rdr = cmd.ExecuteReader())
                 {
-                    IXLWorksheet formatSheet = FindWorksheet(workbook, "Format");
-                    IXLWorksheet mapSheet = FindWorksheet(workbook, "Map");
-                    if (formatSheet == null || mapSheet == null)
-                    {
-                        ShowResult("The workbook must contain sheets named 'Format' and 'Map'.", false);
-                        return;
-                    }
+                    errors.Load(rdr);   // reader must be fully read before the output parameter is available
+                }
 
-                    List<ColumnMapping> mappings = ReadMappings(mapSheet);
-                    List<UploadRow> rows;
-                    List<ValidationError> errors = ReadAndValidateRows(formatSheet, mappings, out rows);
-                    if (errors.Count > 0)
-                    {
-                        BindErrors(errors);
-                        ShowResult("No records were uploaded. Correct the errors shown below and upload the file again.", false);
-                        return;
-                    }
-
-                    if (rows.Count == 0)
-                    {
-                        ShowResult("The Format sheet does not contain any data rows.", false);
-                        return;
-                    }
-
-                    int inserted = InsertRowsThroughProcedure(rows, mappings, GetLoginUserNo());
-                    ShowResult(inserted + " exam venue record(s) uploaded successfully.", true);
+                if (pCount.Value != null && pCount.Value != DBNull.Value)
+                {
+                    inserted = Convert.ToInt32(pCount.Value, CultureInfo.InvariantCulture);
                 }
             }
         }
-        catch (InvalidDataException ex)
+        catch (SqlException ex)
         {
-            ShowResult(ex.Message, false);
-        }
-        catch (FormatException ex)
-        {
-            ShowResult(ex.Message, false);
-        }
-        catch (Exception ex)
-        {
-            ShowResult("Upload failed and no records were saved. " + ex.Message, false);
-        }
-    }
-
-    private static IXLWorksheet FindWorksheet(XLWorkbook workbook, string name)
-    {
-        return workbook.Worksheets.FirstOrDefault(ws =>
-            ws.Name.Trim().Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static List<ColumnMapping> ReadMappings(IXLWorksheet sheet)
-    {
-        IXLRow lastRow = sheet.LastRowUsed();
-        if (lastRow == null || lastRow.RowNumber() < 2)
-            throw new InvalidDataException("The Map sheet is empty.");
-
-        List<ColumnMapping> mappings = new List<ColumnMapping>();
-        HashSet<string> dbNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        HashSet<string> formatNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        for (int rowNumber = 2; rowNumber <= lastRow.RowNumber(); rowNumber++)
-        {
-            string sourceName = CellText(sheet.Cell(rowNumber, 1));
-            string formatName = CellText(sheet.Cell(rowNumber, 2));
-            if (sourceName.Length == 0 && formatName.Length == 0)
-                continue;
-
-            if (sourceName.Length == 0 || formatName.Length == 0)
-                throw new InvalidDataException("Map row " + rowNumber + " must contain both the actual column name and format name.");
-
-            string dbName = sourceName.Equals("Exam_Centre_For_Id", StringComparison.OrdinalIgnoreCase)
-                ? "Exam_Centre_ID"
-                : sourceName;
-
-            ColumnDefinition definition;
-            if (!AllowedColumns.TryGetValue(dbName, out definition))
-                throw new InvalidDataException("Map row " + rowNumber + " contains unsupported Exam_Venues column '" + sourceName + "'.");
-
-            if (!dbNames.Add(dbName) || !formatNames.Add(formatName))
-                throw new InvalidDataException("Map row " + rowNumber + " contains a duplicate mapping.");
-
-            mappings.Add(new ColumnMapping(definition, formatName));
+            ShowMessage("Upload failed: " + ex.Message, true);
+            return;
         }
 
-        HashSet<string> requiredMappings = new HashSet<string>(AllowedColumns.Keys, StringComparer.OrdinalIgnoreCase);
-        foreach (ColumnMapping mapping in mappings)
-            requiredMappings.Remove(mapping.Definition.Name);
-
-        if (requiredMappings.Count > 0)
-            throw new InvalidDataException("The Map sheet is missing mapping(s) for: " + string.Join(", ", requiredMappings));
-
-        return mappings;
-    }
-
-    private static List<ValidationError> ReadAndValidateRows(
-        IXLWorksheet sheet, List<ColumnMapping> mappings, out List<UploadRow> rows)
-    {
-        rows = new List<UploadRow>();
-        List<ValidationError> errors = new List<ValidationError>();
-        IXLRow lastRow = sheet.LastRowUsed();
-        if (lastRow == null || lastRow.RowNumber() < 1)
-            return errors;
-
-        IXLRow headerRow = sheet.Row(1);
-        int lastColumn = sheet.LastColumnUsed().ColumnNumber();
-        Dictionary<string, int> headerColumns = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (int column = 1; column <= lastColumn; column++)
+        if (errors.Rows.Count == 0)
         {
-            string header = CellText(headerRow.Cell(column));
-            if (header.Length == 0)
-                continue;
-            if (!headerColumns.ContainsKey(header))
-                headerColumns.Add(header, column);
+            ShowMessage(inserted + " record(s) uploaded successfully.", false);
         }
-
-        foreach (ColumnMapping mapping in mappings)
+        else
         {
-            if (!headerColumns.ContainsKey(mapping.FormatName))
-                errors.Add(new ValidationError(1, "Missing Format column '" + mapping.FormatName + "'."));
-        }
-
-        if (errors.Count > 0)
-            return errors;
-
-        for (int rowNumber = 2; rowNumber <= lastRow.RowNumber(); rowNumber++)
-        {
-            if (IsRowEmpty(sheet.Row(rowNumber), lastColumn))
-                continue;
-
-            UploadRow row = new UploadRow(rowNumber);
-            foreach (ColumnMapping mapping in mappings)
+            int badRows = errors.AsEnumerable().Select(r => Convert.ToInt32(r["RowNumber"], CultureInfo.InvariantCulture)).Distinct().Count();
+            string text = inserted + " record(s) saved. " + badRows + " row(s) failed validation and were not saved.";
+            if (!SaveValidRowsWhenOthersFail)
             {
-                int formatColumn;
-                if (!headerColumns.TryGetValue(mapping.FormatName, out formatColumn))
-                {
-                    formatColumn = 0;
-                }
-
-                string text = formatColumn > 0
-                    ? CellText(sheet.Cell(rowNumber, formatColumn))
-                    : string.Empty;
-                object value;
-                string error;
-                if (!TryConvertValue(mapping.Definition, text, out value, out error))
-                {
-                    errors.Add(new ValidationError(rowNumber, mapping.FormatName + ": " + error));
-                }
-                else
-                {
-                    row.Values.Add(mapping.Definition.Name, value);
-                }
+                text = "No records were saved because " + badRows + " row(s) failed validation. Correct them and upload again.";
             }
-
-            rows.Add(row);
+            ShowMessage(text, true);
+            ShowErrors(errors);
         }
-
-        return errors;
     }
 
-    private static bool TryConvertValue(ColumnDefinition column, string text, out object value, out string error)
+    private int? GetCurrentUserId()
     {
-        value = null;
-        error = null;
-
-        if (text.Length == 0)
+        object v = Session[SessionUserKey];
+        int id;
+        if (v != null && int.TryParse(v.ToString(), out id))
         {
-            if (column.Required)
-            {
-                error = "value is required.";
-                return false;
-            }
-
-            value = DBNull.Value;
-            return true;
+            return id;
         }
-
-        if (column.Type == SqlDbType.Int)
-        {
-            int number;
-            if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
-            {
-                error = "a whole number is required.";
-                return false;
-            }
-
-            if ((column.Name.Equals("Exam_Month", StringComparison.OrdinalIgnoreCase) && number != 1 && number != 7) ||
-                (column.Name.Equals("Exam_Year", StringComparison.OrdinalIgnoreCase) && (number < 2000 || number > 2100)) ||
-                ((column.Name.Equals("Final_Capacity", StringComparison.OrdinalIgnoreCase) ||
-                  column.Name.Equals("Tent_Capacity", StringComparison.OrdinalIgnoreCase)) && number < 0) ||
-                (column.Name.Equals("Is_Finalized", StringComparison.OrdinalIgnoreCase) && (number < 0 || number > 2)))
-            {
-                error = "value is outside the allowed range.";
-                return false;
-            }
-
-            value = number;
-            return true;
-        }
-
-        value = text;
-        return true;
+        return null;
     }
 
-    private int InsertRowsThroughProcedure(List<UploadRow> rows, List<ColumnMapping> mappings, int createdBy)
-    {
-        XDocument payload = BuildRowsXml(rows, mappings);
-
-        using (SqlConnection connection = new SqlConnection(connectionString))
-        using (SqlCommand command = new SqlCommand(UploadProcedureName, connection))
-        {
-            command.CommandType = CommandType.StoredProcedure;
-            command.CommandTimeout = 180;
-            command.Parameters.Add("@RowsXml", SqlDbType.Xml).Value = payload.ToString(SaveOptions.DisableFormatting);
-            command.Parameters.Add("@CreatedBy", SqlDbType.Int).Value = createdBy > 0 ? (object)createdBy : DBNull.Value;
-
-            SqlParameter insertedCount = new SqlParameter("@InsertedCount", SqlDbType.Int);
-            insertedCount.Direction = ParameterDirection.Output;
-            command.Parameters.Add(insertedCount);
-
-            connection.Open();
-            command.ExecuteNonQuery();
-
-            return insertedCount.Value == DBNull.Value ? 0 : Convert.ToInt32(insertedCount.Value, CultureInfo.InvariantCulture);
-        }
-    }
-
-    private static XDocument BuildRowsXml(List<UploadRow> rows, List<ColumnMapping> mappings)
-    {
-        return new XDocument(
-            new XElement("Rows",
-                rows.Select(row => new XElement("Row",
-                    mappings.Select(mapping =>
-                    {
-                        object value = row.Values[mapping.Definition.Name];
-                        string text = value == DBNull.Value ? string.Empty : Convert.ToString(value, CultureInfo.InvariantCulture);
-                        return new XElement(mapping.Definition.Name, text);
-                    })
-                ))));
-    }
-
-    private int GetLoginUserNo()
-    {
-        object raw = Session["UserID"];
-        if (raw == null)
-            return 0;
-
-        int userId;
-        return int.TryParse(Convert.ToString(raw, CultureInfo.InvariantCulture), out userId) ? userId : 0;
-    }
-
-    private void BindErrors(List<ValidationError> errors)
-    {
-        gvErrors.DataSource = errors;
-        gvErrors.DataBind();
-        gvErrors.Visible = true;
-    }
-
-    private void ClearResult()
+    // =====================================================================
+    //  UI helpers
+    // =====================================================================
+    private void HideResults()
     {
         lblMessage.Visible = false;
-        lblMessage.Text = string.Empty;
         gvErrors.Visible = false;
         gvErrors.DataSource = null;
         gvErrors.DataBind();
     }
 
-    private void ShowResult(string message, bool success)
+    private void ShowMessage(string text, bool isError)
     {
-        lblMessage.Text = message;
-        lblMessage.ForeColor = success ? System.Drawing.Color.Green : System.Drawing.Color.Red;
+        lblMessage.Text = Server.HtmlEncode(text);
+        lblMessage.CssClass = isError ? "error" : "success";
+        lblMessage.ForeColor = isError ? System.Drawing.Color.Red : System.Drawing.Color.Green;
         lblMessage.Visible = true;
     }
 
-    private static string CellText(IXLCell cell)
+    private void ShowErrors(DataTable errors)
     {
-        if (cell == null || cell.IsEmpty())
-            return string.Empty;
-        return Convert.ToString(cell.Value, CultureInfo.InvariantCulture).Trim();
+        gvErrors.DataSource = errors;     // columns: RowNumber, ColumnName, Message
+        gvErrors.DataBind();
+        gvErrors.Visible = true;
     }
 
-    private static bool IsRowEmpty(IXLRow row, int lastColumn)
+    private static DataTable CreateErrorTable()
     {
-        for (int column = 1; column <= lastColumn; column++)
-        {
-            if (CellText(row.Cell(column)).Length > 0)
-                return false;
-        }
-        return true;
+        DataTable t = new DataTable();
+        t.Columns.Add("RowNumber", typeof(int));
+        t.Columns.Add("ColumnName", typeof(string));
+        t.Columns.Add("Message", typeof(string));
+        return t;
     }
 
-    private sealed class ColumnDefinition
+    // =====================================================================
+    //  Read .xlsx (Sheet1) without third-party libraries
+    // =====================================================================
+    private static List<ExcelRowData> ReadUploadSheet(byte[] fileBytes)
     {
-        public ColumnDefinition(string name, SqlDbType type, bool required)
+        using (MemoryStream ms = new MemoryStream(fileBytes))
+        using (ZipArchive zip = new ZipArchive(ms, ZipArchiveMode.Read))
         {
-            Name = name;
-            Type = type;
-            Required = required;
-        }
+            XDocument workbook = LoadEntry(zip, "xl/workbook.xml");
+            if (workbook == null)
+            {
+                throw new InvalidDataException();
+            }
 
-        public string Name { get; private set; }
-        public SqlDbType Type { get; private set; }
-        public bool Required { get; private set; }
+            List<XElement> sheets = workbook.Root.Elements(MainNs + "sheets").Elements(MainNs + "sheet").ToList();
+            if (sheets.Count != 1 || !string.Equals((string)sheets[0].Attribute("name"), UploadSheetName, StringComparison.OrdinalIgnoreCase))
+            {
+                string found = sheets.Count == 0 ? "none" : string.Join(", ", sheets.Select(s => (string)s.Attribute("name")).ToArray());
+                throw new UploadFormatException("The workbook must contain only one sheet named '" + UploadSheetName + "'. Sheets found: " + found + ".");
+            }
+
+            string relId = (string)sheets[0].Attribute(OfficeRelNs + "id");
+            XDocument rels = LoadEntry(zip, "xl/_rels/workbook.xml.rels");
+            if (rels == null)
+            {
+                throw new InvalidDataException();
+            }
+
+            XElement rel = rels.Root.Elements(PkgRelNs + "Relationship").FirstOrDefault(r => (string)r.Attribute("Id") == relId);
+            if (rel == null)
+            {
+                throw new InvalidDataException();
+            }
+
+            string target = (string)rel.Attribute("Target");
+            string sheetPath = target.StartsWith("/") ? target.TrimStart('/') : "xl/" + target;
+
+            XDocument sheetDoc = LoadEntry(zip, sheetPath);
+            if (sheetDoc == null)
+            {
+                throw new InvalidDataException();
+            }
+
+            List<string> sharedStrings = ReadSharedStrings(zip);
+            return ReadRows(sheetDoc, sharedStrings);
+        }
     }
 
-    private sealed class ColumnMapping
+    private static XDocument LoadEntry(ZipArchive zip, string path)
     {
-        public ColumnMapping(ColumnDefinition definition, string formatName)
+        ZipArchiveEntry entry = zip.GetEntry(path);
+        if (entry == null)
         {
-            Definition = definition;
-            FormatName = formatName;
+            return null;
         }
-
-        public ColumnDefinition Definition { get; private set; }
-        public string FormatName { get; private set; }
+        using (Stream s = entry.Open())
+        {
+            return XDocument.Load(s);
+        }
     }
 
-    private sealed class UploadRow
+    private static List<string> ReadSharedStrings(ZipArchive zip)
     {
-        public UploadRow(int rowNumber)
+        List<string> list = new List<string>();
+        XDocument doc = LoadEntry(zip, "xl/sharedStrings.xml");
+        if (doc == null)
         {
-            RowNumber = rowNumber;
-            Values = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            return list;
         }
-
-        public int RowNumber { get; private set; }
-        public Dictionary<string, object> Values { get; private set; }
+        foreach (XElement si in doc.Root.Elements(MainNs + "si"))
+        {
+            // plain <t> or rich text <r><t>; phonetic runs (rPh) are ignored
+            StringBuilder sb = new StringBuilder();
+            foreach (XElement t in si.Elements(MainNs + "t"))
+            {
+                sb.Append(t.Value);
+            }
+            foreach (XElement r in si.Elements(MainNs + "r"))
+            {
+                foreach (XElement t in r.Elements(MainNs + "t"))
+                {
+                    sb.Append(t.Value);
+                }
+            }
+            list.Add(sb.ToString());
+        }
+        return list;
     }
 
-    public sealed class ValidationError
+    private static List<ExcelRowData> ReadRows(XDocument sheetDoc, List<string> sharedStrings)
     {
-        public ValidationError(int rowNumber, string message)
+        List<ExcelRowData> result = new List<ExcelRowData>();
+        XElement sheetData = sheetDoc.Root.Element(MainNs + "sheetData");
+        if (sheetData == null)
         {
-            RowNumber = rowNumber;
-            Message = message;
+            return result;
         }
 
-        public int RowNumber { get; private set; }
-        public string Message { get; private set; }
+        int fallbackRowNo = 0;
+        foreach (XElement rowEl in sheetData.Elements(MainNs + "row"))
+        {
+            fallbackRowNo++;
+            ExcelRowData row = new ExcelRowData();
+            int rn;
+            row.Number = int.TryParse((string)rowEl.Attribute("r"), out rn) ? rn : fallbackRowNo;
+            fallbackRowNo = row.Number;
+
+            int fallbackCol = -1;
+            foreach (XElement c in rowEl.Elements(MainNs + "c"))
+            {
+                fallbackCol++;
+                string cellRef = (string)c.Attribute("r");
+                int colIndex = string.IsNullOrEmpty(cellRef) ? fallbackCol : ColumnIndexFromRef(cellRef);
+                fallbackCol = colIndex;
+
+                string value = ReadCellValue(c, sharedStrings);
+                if (value != null)
+                {
+                    row.Cells[colIndex] = value;
+                }
+            }
+            result.Add(row);
+        }
+        return result;
+    }
+
+    private static string ReadCellValue(XElement c, List<string> sharedStrings)
+    {
+        string type = (string)c.Attribute("t");
+
+        if (type == "inlineStr")
+        {
+            XElement isEl = c.Element(MainNs + "is");
+            return isEl == null ? null : string.Concat(isEl.Descendants(MainNs + "t").Select(t => t.Value).ToArray());
+        }
+
+        XElement v = c.Element(MainNs + "v");
+        if (v == null)
+        {
+            return null;
+        }
+        string raw = v.Value;
+
+        if (type == "s")
+        {
+            int idx;
+            if (int.TryParse(raw, out idx) && idx >= 0 && idx < sharedStrings.Count)
+            {
+                return sharedStrings[idx];
+            }
+            return null;
+        }
+        if (type == "b")
+        {
+            return raw == "1" ? "1" : "0";
+        }
+        if (type == null || type == "n")
+        {
+            return NormalizeNumber(raw);
+        }
+        return raw;   // "str" (formula text), "e" (error) etc.
+    }
+
+    /// <summary>Turns 9.87654321E9 / 2026.0 style values back into plain whole numbers.</summary>
+    private static string NormalizeNumber(string raw)
+    {
+        if (raw.IndexOf('E') >= 0 || raw.IndexOf('e') >= 0 || raw.IndexOf('.') >= 0)
+        {
+            double d;
+            if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out d)
+                && d == Math.Floor(d) && Math.Abs(d) < 1e15)
+            {
+                return d.ToString("F0", CultureInfo.InvariantCulture);
+            }
+        }
+        return raw;
+    }
+
+    private static int ColumnIndexFromRef(string cellRef)
+    {
+        int idx = 0;
+        foreach (char ch in cellRef)
+        {
+            if (ch >= 'A' && ch <= 'Z') { idx = idx * 26 + (ch - 'A' + 1); }
+            else if (ch >= 'a' && ch <= 'z') { idx = idx * 26 + (ch - 'a' + 1); }
+            else { break; }
+        }
+        return idx - 1;
+    }
+
+    private static string ColumnLetter(int index)
+    {
+        string s = "";
+        index++;
+        while (index > 0)
+        {
+            int rem = (index - 1) % 26;
+            s = (char)('A' + rem) + s;
+            index = (index - 1) / 26;
+        }
+        return s;
+    }
+
+    // =====================================================================
+    //  Build the XML payload for the stored procedure
+    // =====================================================================
+    private static string BuildRowsXml(List<ExcelRowData> rows, DataTable errors, out int rowCount)
+    {
+        rowCount = 0;
+
+        ExcelRowData header = rows.FirstOrDefault(r => r.Number == 1);
+        if (header == null)
+        {
+            throw new UploadFormatException("Row 1 of " + UploadSheetName + " must contain the column headings given in the Format sheet.");
+        }
+
+        // heading text -> Excel column index
+        Dictionary<string, int> headingIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (KeyValuePair<int, string> cell in header.Cells)
+        {
+            string h = (cell.Value ?? "").Trim();
+            if (h.Length > 0)
+            {
+                headingIndex[h] = cell.Key;
+            }
+        }
+
+        foreach (ColumnDef col in Columns)
+        {
+            if (!headingIndex.ContainsKey(col.Name))
+            {
+                errors.Rows.Add(1, col.Name, "Column heading '" + col.Name + "' was not found in row 1.");
+            }
+        }
+        if (errors.Rows.Count > 0)
+        {
+            return null;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        XmlWriterSettings settings = new XmlWriterSettings();
+        settings.OmitXmlDeclaration = true;
+        settings.CheckCharacters = false;
+
+        using (XmlWriter w = XmlWriter.Create(sb, settings))
+        {
+            w.WriteStartElement("Rows");
+
+            foreach (ExcelRowData row in rows.Where(r => r.Number >= 2).OrderBy(r => r.Number))
+            {
+                bool blank = true;
+                foreach (ColumnDef col in Columns)
+                {
+                    string val;
+                    if (row.Cells.TryGetValue(headingIndex[col.Name], out val) && !string.IsNullOrWhiteSpace(val))
+                    {
+                        blank = false;
+                        break;
+                    }
+                }
+                if (blank)
+                {
+                    continue;   // completely empty row
+                }
+
+                rowCount++;
+                if (rowCount > MaxDataRows)
+                {
+                    throw new UploadFormatException("The file has more than " + MaxDataRows + " data rows. Please split it into smaller files.");
+                }
+
+                w.WriteStartElement("Row");
+                w.WriteAttributeString("ExcelRow", row.Number.ToString(CultureInfo.InvariantCulture));
+                foreach (ColumnDef col in Columns)
+                {
+                    string val;
+                    if (row.Cells.TryGetValue(headingIndex[col.Name], out val) && !string.IsNullOrWhiteSpace(val))
+                    {
+                        w.WriteElementString(col.Name, CleanXmlText(val.Trim()));
+                    }
+                }
+                w.WriteEndElement();
+            }
+
+            w.WriteEndElement();
+        }
+
+        return sb.ToString();
+    }
+
+    private static readonly Regex InvalidXmlChars = new Regex("[^\\u0009\\u000A\\u000D\\u0020-\\uD7FF\\uE000-\\uFFFD]", RegexOptions.Compiled);
+
+    private static string CleanXmlText(string s)
+    {
+        return InvalidXmlChars.Replace(s, "");
+    }
+
+    // =====================================================================
+    //  Build the downloadable template (sheets: Format, Map) without libraries
+    // =====================================================================
+    private static byte[] BuildTemplateWorkbook()
+    {
+        // Format sheet: headings only
+        List<string[]> formatRows = new List<string[]>();
+        formatRows.Add(Columns.Select(c => c.Name).ToArray());
+
+        // Map sheet: which Excel column maps to which database column
+        List<string[]> mapRows = new List<string[]>();
+        mapRows.Add(new string[] { "Excel Column", "Database Column", "Required", "Rule", "Example" });
+        for (int i = 0; i < Columns.Length; i++)
+        {
+            mapRows.Add(new string[]
+            {
+                ColumnLetter(i), Columns[i].Name, Columns[i].Required ? "Yes" : "No", Columns[i].Rule, Columns[i].Example
+            });
+        }
+
+        using (MemoryStream ms = new MemoryStream())
+        {
+            using (ZipArchive zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
+            {
+                AddEntry(zip, "[Content_Types].xml",
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                    "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+                    "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+                    "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+                    "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" +
+                    "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" +
+                    "<Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" +
+                    "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>" +
+                    "</Types>");
+
+                AddEntry(zip, "_rels/.rels",
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                    "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>" +
+                    "</Relationships>");
+
+                AddEntry(zip, "xl/workbook.xml",
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                    "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">" +
+                    "<sheets>" +
+                    "<sheet name=\"Format\" sheetId=\"1\" r:id=\"rId1\"/>" +
+                    "<sheet name=\"Map\" sheetId=\"2\" r:id=\"rId2\"/>" +
+                    "</sheets></workbook>");
+
+                AddEntry(zip, "xl/_rels/workbook.xml.rels",
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                    "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>" +
+                    "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/>" +
+                    "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
+                    "</Relationships>");
+
+                // style 0 = normal, style 1 = bold (headings)
+                AddEntry(zip, "xl/styles.xml",
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                    "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" +
+                    "<fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>" +
+                    "<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills>" +
+                    "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>" +
+                    "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" +
+                    "<cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>" +
+                    "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/></cellXfs>" +
+                    "</styleSheet>");
+
+                AddEntry(zip, "xl/worksheets/sheet1.xml", BuildSheetXml(formatRows, 22));
+                AddEntry(zip, "xl/worksheets/sheet2.xml", BuildSheetXml(mapRows, 30));
+            }
+            return ms.ToArray();
+        }
+    }
+
+    private static string BuildSheetXml(List<string[]> rows, int columnWidth)
+    {
+        int colCount = rows.Max(r => r.Length);
+        StringBuilder sb = new StringBuilder();
+        sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
+        sb.Append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
+        sb.Append("<cols><col min=\"1\" max=\"" + colCount + "\" width=\"" + columnWidth + "\" customWidth=\"1\"/></cols>");
+        sb.Append("<sheetData>");
+
+        for (int r = 0; r < rows.Count; r++)
+        {
+            sb.Append("<row r=\"" + (r + 1) + "\">");
+            for (int c = 0; c < rows[r].Length; c++)
+            {
+                string text = SecurityElement.Escape(CleanXmlText(rows[r][c] ?? "")) ?? "";
+                string style = r == 0 ? " s=\"1\"" : "";
+                sb.Append("<c r=\"" + ColumnLetter(c) + (r + 1) + "\" t=\"inlineStr\"" + style + "><is><t>" + text + "</t></is></c>");
+            }
+            sb.Append("</row>");
+        }
+
+        sb.Append("</sheetData></worksheet>");
+        return sb.ToString();
+    }
+
+    private static void AddEntry(ZipArchive zip, string name, string content)
+    {
+        ZipArchiveEntry entry = zip.CreateEntry(name);
+        using (Stream s = entry.Open())
+        {
+            byte[] bytes = new UTF8Encoding(false).GetBytes(content);
+            s.Write(bytes, 0, bytes.Length);
+        }
     }
 }

@@ -2,10 +2,25 @@ IF OBJECT_ID('dbo.usp_ExamVenueViaExcelUpload_InsertFromXml', 'P') IS NOT NULL
 	DROP PROCEDURE dbo.usp_ExamVenueViaExcelUpload_InsertFromXml;
 GO
 
+/*
+	Payload format:
+	<Rows>
+	  <Row ExcelRow="2"> <ES_Name>..</ES_Name> ... </Row>
+	  ...
+	</Rows>
+	ExcelRow attribute is optional. If missing, row number = position in payload + 1
+	(data starts at row 2 of Sheet1).
+
+	@SkipInvalidRows = 1 (default): valid rows are saved, invalid rows are reported.
+	@SkipInvalidRows = 0           : if any row is invalid, nothing is saved.
+
+	Always returns ONE result set (may be empty): RowNumber, ColumnName, Message
+*/
 CREATE PROCEDURE dbo.usp_ExamVenueViaExcelUpload_InsertFromXml
 	@RowsXml XML,
 	@CreatedBy INT = NULL,
-	@InsertedCount INT OUTPUT
+	@InsertedCount INT OUTPUT,
+	@SkipInvalidRows BIT = 1
 AS
 BEGIN
 	SET NOCOUNT ON;
@@ -22,6 +37,7 @@ BEGIN
 	DECLARE @Raw TABLE
 	(
 		RowNo INT IDENTITY(1,1),
+		ExcelRowAttr INT NULL,
 		ES_Name NVARCHAR(MAX) NULL,
 		ES_Phone NVARCHAR(MAX) NULL,
 		ES_Mail NVARCHAR(MAX) NULL,
@@ -45,11 +61,12 @@ BEGIN
 
 	INSERT INTO @Raw
 	(
-		ES_Name, ES_Phone, ES_Mail, Venue_Name, District_Name, Exam_Month, Exam_Year,
+		ExcelRowAttr, ES_Name, ES_Phone, ES_Mail, Venue_Name, District_Name, Exam_Month, Exam_Year,
 		Final_Capacity, Tent_Capacity, State_Id, Is_Finalized, City, District_Id,
 		Exam_Centre_Type_Id, Exam_Centre_ID, Venue_Add1, Venue_Add2, Venue_Add3, RC_Allowed_Level
 	)
 	SELECT
+		X.R.value('@ExcelRow', 'INT'),
 		NULLIF(LTRIM(RTRIM(X.R.value('(ES_Name/text())[1]', 'NVARCHAR(MAX)'))), ''),
 		NULLIF(LTRIM(RTRIM(X.R.value('(ES_Phone/text())[1]', 'NVARCHAR(MAX)'))), ''),
 		NULLIF(LTRIM(RTRIM(X.R.value('(ES_Mail/text())[1]', 'NVARCHAR(MAX)'))), ''),
@@ -81,6 +98,7 @@ BEGIN
 	DECLARE @Parsed TABLE
 	(
 		RowNo INT,
+		ExcelRow INT,
 		ES_Name NVARCHAR(MAX) NULL,
 		ES_Phone NVARCHAR(MAX) NULL,
 		ES_Mail NVARCHAR(MAX) NULL,
@@ -104,7 +122,8 @@ BEGIN
 
 	INSERT INTO @Parsed
 	SELECT
-		RowNo, ES_Name, ES_Phone, ES_Mail, Venue_Name, District_Name,
+		RowNo, ISNULL(ExcelRowAttr, RowNo + 1),
+		ES_Name, ES_Phone, ES_Mail, Venue_Name, District_Name,
 		CASE WHEN Exam_Month NOT LIKE '%[^0-9]%' AND LEN(Exam_Month) <= 9 THEN CONVERT(INT, Exam_Month) END,
 		CASE WHEN Exam_Year NOT LIKE '%[^0-9]%' AND LEN(Exam_Year) <= 9 THEN CONVERT(INT, Exam_Year) END,
 		CASE WHEN Final_Capacity NOT LIKE '%[^0-9]%' AND LEN(Final_Capacity) <= 9 THEN CONVERT(INT, Final_Capacity) END,
@@ -118,63 +137,118 @@ BEGIN
 		Venue_Add1, Venue_Add2, Venue_Add3, RC_Allowed_Level
 	FROM @Raw;
 
-	-- Validation (also rejects non-numeric text that converted to NULL in required/numeric fields)
-	IF EXISTS
+	-- Stage 3: validation, one error per row + column
+	DECLARE @Errors TABLE
 	(
-		SELECT 1
-		FROM @Parsed P
-		JOIN @Raw R ON R.RowNo = P.RowNo
-		WHERE P.Venue_Name IS NULL
-		   OR P.City IS NULL
-		   OR P.Exam_Centre_ID IS NULL
-		   OR ISNULL(P.Exam_Month, -1) NOT IN (1, 7)
-		   OR ISNULL(P.Exam_Year, -1) NOT BETWEEN 2000 AND 2100
-		   OR ISNULL(P.Is_Finalized, -1) NOT BETWEEN 0 AND 2
-		   OR (R.Final_Capacity IS NOT NULL AND P.Final_Capacity IS NULL)
-		   OR (R.Tent_Capacity IS NOT NULL AND P.Tent_Capacity IS NULL)
-		   OR (R.State_Id IS NOT NULL AND P.State_Id IS NULL)
-		   OR (R.District_Id IS NOT NULL AND P.District_Id IS NULL)
-		   OR (R.Exam_Centre_Type_Id IS NOT NULL AND P.Exam_Centre_Type_Id IS NULL)
-	)
-	BEGIN
-		RAISERROR('One or more rows contain invalid or missing values.', 16, 1);
-		RETURN;
-	END
+		RowNo INT NOT NULL,
+		ExcelRow INT NOT NULL,
+		ColumnName NVARCHAR(100) NOT NULL,
+		ErrorMessage NVARCHAR(500) NOT NULL
+	);
 
-	IF EXISTS
-	(
-		SELECT 1
-		FROM @Parsed
-		GROUP BY Venue_Name, Exam_Centre_ID, Exam_Month, Exam_Year
-		HAVING COUNT(*) > 1
-	)
-	BEGIN
-		RAISERROR('Duplicate venue rows are not allowed for the same exam centre and cycle.', 16, 1);
-		RETURN;
-	END
+	-- 3a. Required text columns
+	INSERT INTO @Errors (RowNo, ExcelRow, ColumnName, ErrorMessage)
+	SELECT P.RowNo, P.ExcelRow, N'Venue_Name', N'Venue_Name is required.'
+	FROM @Parsed P WHERE P.Venue_Name IS NULL;
 
-	BEGIN TRANSACTION;
+	INSERT INTO @Errors (RowNo, ExcelRow, ColumnName, ErrorMessage)
+	SELECT P.RowNo, P.ExcelRow, N'City', N'City is required.'
+	FROM @Parsed P WHERE P.City IS NULL;
 
-	DECLARE @StartVenueId INT;
-	SELECT @StartVenueId = ISNULL(MAX(Venue_ID), 0)
-	FROM dbo.Exam_Venues WITH (UPDLOCK, HOLDLOCK);
-
-	INSERT INTO dbo.Exam_Venues
-	(
-		Venue_ID, RC_IsActive, Created_By, ES_Name, ES_Phone, ES_Mail, Venue_Name,
-		District_Name, Exam_Month, Exam_Year, Final_Capacity, Tent_Capacity, State_Id,
-		Is_Finalized, City, District_Id, Exam_Centre_Type_Id, Exam_Centre_ID,
-		Venue_Add1, Venue_Add2, Venue_Add3, RC_Allowed_Level
-	)
+	-- 3b. Numeric columns: missing (if required) or not a whole number
+	INSERT INTO @Errors (RowNo, ExcelRow, ColumnName, ErrorMessage)
 	SELECT
-		@StartVenueId + P.RowNo, 1, @CreatedBy, P.ES_Name, P.ES_Phone, P.ES_Mail, P.Venue_Name,
-		P.District_Name, P.Exam_Month, P.Exam_Year, P.Final_Capacity, P.Tent_Capacity, P.State_Id,
-		P.Is_Finalized, P.City, P.District_Id, P.Exam_Centre_Type_Id, P.Exam_Centre_ID,
-		P.Venue_Add1, P.Venue_Add2, P.Venue_Add3, P.RC_Allowed_Level
-	FROM @Parsed P;
+		P.RowNo, P.ExcelRow, V.ColumnName,
+		CASE WHEN V.RawVal IS NULL
+			 THEN V.ColumnName + N' is required.'
+			 ELSE V.ColumnName + N' must be a whole number (digits only, up to 9 digits).'
+		END
+	FROM @Parsed P
+	JOIN @Raw R ON R.RowNo = P.RowNo
+	CROSS APPLY (VALUES
+		(N'Exam_Centre_ID',      R.Exam_Centre_ID,      P.Exam_Centre_ID,      1),
+		(N'Exam_Month',          R.Exam_Month,          P.Exam_Month,          1),
+		(N'Exam_Year',           R.Exam_Year,           P.Exam_Year,           1),
+		(N'Is_Finalized',        R.Is_Finalized,        P.Is_Finalized,        1),
+		(N'Final_Capacity',      R.Final_Capacity,      P.Final_Capacity,      0),
+		(N'Tent_Capacity',       R.Tent_Capacity,       P.Tent_Capacity,       0),
+		(N'State_Id',            R.State_Id,            P.State_Id,            0),
+		(N'District_Id',         R.District_Id,         P.District_Id,         0),
+		(N'Exam_Centre_Type_Id', R.Exam_Centre_Type_Id, P.Exam_Centre_Type_Id, 0)
+	) V(ColumnName, RawVal, ParsedVal, IsRequired)
+	WHERE (V.RawVal IS NULL AND V.IsRequired = 1)
+	   OR (V.RawVal IS NOT NULL AND V.ParsedVal IS NULL);
 
-	SET @InsertedCount = @@ROWCOUNT;
+	-- 3c. Range checks (only for values that parsed correctly)
+	INSERT INTO @Errors (RowNo, ExcelRow, ColumnName, ErrorMessage)
+	SELECT P.RowNo, P.ExcelRow, N'Exam_Month', N'Exam_Month must be 1 (January) or 7 (July).'
+	FROM @Parsed P WHERE P.Exam_Month IS NOT NULL AND P.Exam_Month NOT IN (1, 7);
 
-	COMMIT TRANSACTION;
+	INSERT INTO @Errors (RowNo, ExcelRow, ColumnName, ErrorMessage)
+	SELECT P.RowNo, P.ExcelRow, N'Exam_Year', N'Exam_Year must be between 2000 and 2100.'
+	FROM @Parsed P WHERE P.Exam_Year IS NOT NULL AND P.Exam_Year NOT BETWEEN 2000 AND 2100;
+
+	INSERT INTO @Errors (RowNo, ExcelRow, ColumnName, ErrorMessage)
+	SELECT P.RowNo, P.ExcelRow, N'Is_Finalized', N'Is_Finalized must be 0, 1 or 2.'
+	FROM @Parsed P WHERE P.Is_Finalized IS NOT NULL AND P.Is_Finalized NOT BETWEEN 0 AND 2;
+
+	-- 3d. Duplicates inside the file (2nd and later occurrences are flagged)
+	;WITH D AS
+	(
+		SELECT
+			P.RowNo, P.ExcelRow,
+			FirstExcelRow = FIRST_VALUE(P.ExcelRow) OVER
+				(PARTITION BY P.Venue_Name, P.Exam_Centre_ID, P.Exam_Month, P.Exam_Year ORDER BY P.RowNo),
+			Rn = ROW_NUMBER() OVER
+				(PARTITION BY P.Venue_Name, P.Exam_Centre_ID, P.Exam_Month, P.Exam_Year ORDER BY P.RowNo)
+		FROM @Parsed P
+		WHERE P.Venue_Name IS NOT NULL AND P.Exam_Centre_ID IS NOT NULL
+		  AND P.Exam_Month IS NOT NULL AND P.Exam_Year IS NOT NULL
+	)
+	INSERT INTO @Errors (RowNo, ExcelRow, ColumnName, ErrorMessage)
+	SELECT
+		D.RowNo, D.ExcelRow, N'Venue_Name',
+		N'Duplicate of Excel row ' + CONVERT(NVARCHAR(20), D.FirstExcelRow)
+		+ N' (same Venue_Name, Exam_Centre_ID, Exam_Month and Exam_Year).'
+	FROM D
+	WHERE D.Rn > 1;
+
+	-- Stage 4: save
+	IF NOT (EXISTS (SELECT 1 FROM @Errors) AND @SkipInvalidRows = 0)
+	   AND EXISTS (SELECT 1 FROM @Parsed P WHERE NOT EXISTS (SELECT 1 FROM @Errors E WHERE E.RowNo = P.RowNo))
+	BEGIN
+		BEGIN TRANSACTION;
+
+		DECLARE @StartVenueId INT;
+		SELECT @StartVenueId = ISNULL(MAX(Venue_ID), 0)
+		FROM dbo.Exam_Venues WITH (UPDLOCK, HOLDLOCK);
+
+		INSERT INTO dbo.Exam_Venues
+		(
+			Venue_ID, RC_IsActive, Created_By, ES_Name, ES_Phone, ES_Mail, Venue_Name,
+			District_Name, Exam_Month, Exam_Year, Final_Capacity, Tent_Capacity, State_Id,
+			Is_Finalized, City, District_Id, Exam_Centre_Type_Id, Exam_Centre_ID,
+			Venue_Add1, Venue_Add2, Venue_Add3, RC_Allowed_Level
+		)
+		SELECT
+			@StartVenueId + ROW_NUMBER() OVER (ORDER BY P.RowNo), 1, @CreatedBy, P.ES_Name, P.ES_Phone, P.ES_Mail, P.Venue_Name,
+			P.District_Name, P.Exam_Month, P.Exam_Year, P.Final_Capacity, P.Tent_Capacity, P.State_Id,
+			P.Is_Finalized, P.City, P.District_Id, P.Exam_Centre_Type_Id, P.Exam_Centre_ID,
+			P.Venue_Add1, P.Venue_Add2, P.Venue_Add3, P.RC_Allowed_Level
+		FROM @Parsed P
+		WHERE NOT EXISTS (SELECT 1 FROM @Errors E WHERE E.RowNo = P.RowNo);
+
+		SET @InsertedCount = @@ROWCOUNT;
+
+		COMMIT TRANSACTION;
+	END
+
+	-- Result set for the page: rows to mark, with row number and column name
+	SELECT
+		E.ExcelRow    AS RowNumber,
+		E.ColumnName  AS ColumnName,
+		E.ErrorMessage AS [Message]
+	FROM @Errors E
+	ORDER BY E.ExcelRow, E.ColumnName;
 END
 GO
