@@ -530,8 +530,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             float h = float.Parse(p[1], CultureInfo.InvariantCulture) * scale;
             iTextSharp.text.Image img = iTextSharp.text.Image.GetInstance(Convert.FromBase64String(p[2]));
             img.ScaleAbsolute(w, h);
-            img.ScaleToFitLineWhenOverflow = false;       // wrap to the next line like a word, never shrink
-            img.ScaleToFitHeight = false;                 // never shrink the picture to fit the cell height
+            //img.ScaleToFitLineWhenOverflow = false;       // wrap to the next line like a word, never shrink
+            //img.ScaleToFitHeight = false;                 // never shrink the picture to fit the cell height
             // iText would shrink a picture that does not fit at the end of a line, so the line break is decided here.
             if (x > 0f && x + w > lineWidth - 3f)
             {

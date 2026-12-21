@@ -1,4 +1,4 @@
-<%@ Page Language="C#" AutoEventWireup="true" CodeFile="ExamCentreConsent.aspx.cs" Inherits="ExamCentreConsent" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true" CodeFile="ExamCentreConsent.aspx.cs" Inherits="ExamCentreConsent" %>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head runat="server">
@@ -162,7 +162,6 @@
         .otp-digit:focus { outline: none; border-color: #0b3d66; box-shadow: 0 0 0 3px rgba(11,61,102,0.18); }
         .otp-err { color: #c0392b; font-weight: 600; display: none; margin-top: 6px; font-size: 0.9rem; }
         .link-resend { display: inline-block; margin-top: 10px; font-size: 0.9rem; }
-        .otp-timer { display: inline-block; margin-top: 10px; font-size: 0.9rem; color: #5a6672; }
 
         @media (max-width: 576px) {
             .consent-header, .consent-intro, .consent-body { padding-left: 18px; padding-right: 18px; }
@@ -361,7 +360,6 @@
                                     OnClientClick="return collectOtp('otpEmailBoxes', 'Verifying OTP, please wait...');" />
                             </div>
                             <asp:LinkButton ID="lnkResendEmail" runat="server" CssClass="link-resend" CausesValidation="false"
-                                OnClientClick="return showOtpLoader('Sending a new OTP, please wait...');"
                                 OnClick="lnkResendEmail_Click">Did not get the OTP? Get a new one</asp:LinkButton>
                         </asp:Panel>
 
@@ -405,7 +403,6 @@
                                     OnClientClick="return collectOtp('otpMobileBoxes', 'Verifying OTP, please wait...');" />
                             </div>
                             <asp:LinkButton ID="lnkResendSms" runat="server" CssClass="link-resend" CausesValidation="false"
-                                OnClientClick="return showOtpLoader('Sending a new OTP, please wait...');"
                                 OnClick="lnkResendSms_Click">Did not get the OTP? Get a new one</asp:LinkButton>
                         </asp:Panel>
 

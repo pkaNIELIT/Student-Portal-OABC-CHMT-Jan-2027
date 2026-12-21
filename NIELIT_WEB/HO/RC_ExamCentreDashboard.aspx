@@ -9,7 +9,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="chpHeading" runat="Server">
-    &nbsp;&nbsp;&nbsp;
     Exam Centre Identification &mdash;<asp:Literal ID="litRCName" runat="server" />
 </asp:Content>
 <%--<asp:Content ID="Content3" ContentPlaceHolderID="cphAddNew" runat="Server">
@@ -687,6 +686,23 @@
     </div>
 
     <asp:Label ID="lblFreezeMsg" runat="server" SkinID="CaptionLabel" Font-Bold="true" Visible="false" />
+
+    <%-- Exceptional freeze cases: the RC can only see them and send them to HQ --%>
+    <asp:Panel ID="pnlCases" runat="server" Visible="false" OnLoad="pnlCases_Load"
+        style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:99998;background:rgba(0,0,0,.55);padding:20px;overflow:auto;">
+        <div style="background:#fff;color:#222;max-width:960px;margin:20px auto;padding:16px;border-radius:6px;font-size:13px;">
+            <b style="font-size:15px;">Pending freeze cases</b>
+            <asp:Literal ID="litCases" runat="server" />
+            <div style="text-align:right;margin-top:12px;">
+                <input type="button" value="Close" onclick="this.parentNode.parentNode.parentNode.style.display='none';" />
+                <asp:Button ID="btnSendHq" runat="server" Text="Send to HQ" CausesValidation="false" OnClick="btnSendHq_Click"
+                    OnClientClick="return confirmBusy('Send all these cases to HQ?', 'Sending, please wait...');"
+                    style="background:#1565c0;color:#fff;border:1px solid #0d47a1;font-weight:bold;padding:5px 18px;" />
+            </div>
+        </div>
+    </asp:Panel>
+
+    <asp:Label ID="lblHqStatus" runat="server" Font-Bold="true" EnableViewState="false" Visible="false" style="display:block;margin:6px 0;" />
 
     <asp:Label ID="lblNoData" runat="server" SkinID="CaptionLabel" Text="No city preference data found for this RC." Visible="false" />
 

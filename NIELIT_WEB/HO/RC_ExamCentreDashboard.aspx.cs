@@ -12,6 +12,7 @@ using System.Data.SqlClient;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web;
+//using System.Web.Hosting;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 // The project also references DocumentFormat.OpenXml, which has its own "ListItem" and "TableCell": tell the compiler which ones this page means.
@@ -646,9 +647,9 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(
-            @"SELECT TOP 1 v.ID FROM Exam_Venues v
+                    @"SELECT TOP 1 v.ID FROM Exam_Venues v
               WHERE v.is_old = 1 AND v.Rc_ID = @rc AND v.State_Id = @st
-                AND UPPER(LTRIM(RTRIM(v.City))) = @city
+                AND UPPER(LTRIM(RTRIM(v.City))) IN (@city, @cityFull)
                 AND LTRIM(RTRIM(v.Venue_Code)) = @code
                 AND (v.Venue_ID IS NULL OR ISNULL(v.Exam_Month, 0) <> @m OR ISNULL(v.Exam_Year, 0) <> @y)
               ORDER BY v.ID DESC", conn))
@@ -656,6 +657,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             cmd.Parameters.AddWithValue("@rc", rcId.Value);
             cmd.Parameters.AddWithValue("@st", stateId.Value);
             cmd.Parameters.AddWithValue("@city", cityName.Trim().ToUpperInvariant());
+            cmd.Parameters.AddWithValue("@cityFull", (cityName.Trim() + " (" + cityCode.Trim() + ")").ToUpperInvariant());
             cmd.Parameters.AddWithValue("@code", venueCode.Trim());
             cmd.Parameters.AddWithValue("@m", examMonth);
             cmd.Parameters.AddWithValue("@y", examYear);
@@ -706,13 +708,14 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                 // codes already used by this city in the current exam cycle (active or deleted)
                 using (SqlCommand cmd = new SqlCommand(
                     @"SELECT DISTINCT LTRIM(RTRIM(venue_code)) FROM Exam_Venues
-                      WHERE Rc_ID = @rc AND State_Id = @st AND UPPER(LTRIM(RTRIM(City))) = @city
+                                          WHERE Rc_ID = @rc AND State_Id = @st AND UPPER(LTRIM(RTRIM(City))) IN (@city, @cityFull)
                         AND exam_month = @m AND exam_year = @y AND Venue_ID IS NOT NULL
                         AND ISNULL(LTRIM(RTRIM(venue_code)), '') <> ''", conn))
                 {
                     cmd.Parameters.AddWithValue("@rc", rcId.Value);
                     cmd.Parameters.AddWithValue("@st", stateId.Value);
                     cmd.Parameters.AddWithValue("@city", cityName.Trim().ToUpperInvariant());
+                    cmd.Parameters.AddWithValue("@cityFull", (cityName.Trim() + " (" + cityCode + ")").ToUpperInvariant());
                     cmd.Parameters.AddWithValue("@m", examMonth);
                     cmd.Parameters.AddWithValue("@y", examYear);
                     using (SqlDataReader r = cmd.ExecuteReader())
@@ -722,13 +725,15 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                 // old pool of this city: is_old = 1 ; FirstFill = 1 marks the first code
                 using (SqlCommand cmd = new SqlCommand(
                     @"SELECT LTRIM(RTRIM(Venue_Code)), ISNULL(FirstFill, 0) FROM Exam_Venues
-                      WHERE is_old = 1 AND Rc_ID = @rc AND State_Id = @st AND UPPER(LTRIM(RTRIM(City))) = @city
+                        WHERE is_old = 1 AND Rc_ID = @rc AND State_Id = @st AND UPPER(LTRIM(RTRIM(City))) IN (@city, @cityFull)
                         AND ISNULL(LTRIM(RTRIM(Venue_Code)), '') <> ''
                       ORDER BY ID", conn))
                 {
                     cmd.Parameters.AddWithValue("@rc", rcId.Value);
                     cmd.Parameters.AddWithValue("@st", stateId.Value);
                     cmd.Parameters.AddWithValue("@city", cityName.Trim().ToUpperInvariant());
+                    cmd.Parameters.AddWithValue("@cityFull", (cityName.Trim() + " (" + cityCode + ")").ToUpperInvariant());
+                   
                     using (SqlDataReader r = cmd.ExecuteReader())
                         while (r.Read())
                         {
@@ -769,6 +774,9 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         // 3) no old code left -> GenerateVenueCode: 3 letters of city code + 2 random letters of city name (5 letters)
         existing.UnionWith(oldCodes);
         existing.UnionWith(allCodes);
+
+        if (cityCode.Length == 5 && !existing.Contains(cityCode))
+            return cityCode;
 
         if (pf.Length == 5 && pf.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !existing.Contains(pf))
             return pf;   // a step-3 code shown earlier that is still unused
@@ -1492,14 +1500,14 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         _sendErr = "";
 
         string esName = "", esMobile = "", esMail = "", consentLink = "", venueName = "";
-        int examMonth = 0, examYear = 0, rcId = 0;
+        int examMonth = 0, examYear = 0, rcId = 0, rcLoginUserNo = 0;
 
         // ---- Read venue + Consent_Link from Exam_Venues for the clicked venue_id ----
         using (SqlConnection conn = new SqlConnection(connStr))
         {
             string sql =
                 @"SELECT ES_Name, ES_Phone, ES_Mail, Consent_Link, Venue_Name,
-                         Exam_Month, Exam_Year, Rc_ID
+                         Exam_Month, Exam_Year, Rc_ID, RC_Login_User_No
                   FROM Exam_Venues
                   WHERE Venue_ID = @venue_id AND RC_IsActive = 1";
             using (SqlCommand cmd = new SqlCommand(sql, conn))
@@ -1518,6 +1526,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                     if (rdr["Exam_Month"] != DBNull.Value) int.TryParse(rdr["Exam_Month"].ToString(), out examMonth);
                     if (rdr["Exam_Year"] != DBNull.Value) int.TryParse(rdr["Exam_Year"].ToString(), out examYear);
                     if (rdr["Rc_ID"] != DBNull.Value) int.TryParse(rdr["Rc_ID"].ToString(), out rcId);
+                    if (rdr["RC_Login_User_No"] != DBNull.Value) int.TryParse(rdr["RC_Login_User_No"].ToString(), out rcLoginUserNo);
                 }
             }
         }
@@ -1571,11 +1580,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         }
 
         // ---- SMS with the consent link (ES and RC): DLT template id and text come from web.config (SmsLinkTemplateId / SmsLinkText) ----
-        //string smsLinkTemplateId = ConfigurationManager.AppSettings["SmsLinkTemplateId"];
-        //string smsLinkText = ConfigurationManager.AppSettings["SmsLinkText"];
-
-        string smsLinkTemplateId = "1714050371887359002";
-        string smsLinkText = "{levels} Level {cycle} Exam. cycle is to be conducted as per schedule. Kindly provide your Consent form available at the Link {link} - NIELIT";
+        string smsLinkTemplateId = ConfigurationManager.AppSettings["SmsLinkTemplateId"];
+        string smsLinkText = ConfigurationManager.AppSettings["SmsLinkText"];
         bool linkSmsReady = !string.IsNullOrWhiteSpace(smsLinkTemplateId) && !string.IsNullOrWhiteSpace(smsLinkText);
         string smsEsWhy = "", smsRcWhy = "";
         if (!linkSmsReady)
@@ -1610,7 +1616,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         }
 
         string rcName, rcMobile, rcMail;
-        bool rcFound = GetRcContact(rcId, out rcName, out rcMobile, out rcMail);
+        bool rcFound = GetRcContact(rcId, rcLoginUserNo, out rcName, out rcMobile, out rcMail);
 
         // ---- Email to RC (copy) ----
         bool emailRcSent = false;
@@ -1784,13 +1790,45 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     /// If several RC users exist, the one having both email and mobile is preferred (then lowest USER_NO).
     /// Returns false if no RC user exists for that id.
     /// </summary>
-    private bool GetRcContact(int rcId, out string rcName, out string rcMobile, out string rcMail)
+    private bool GetRcContact(int rcId, int rcLoginUserNo, out string rcName, out string rcMobile, out string rcMail)
     {
         rcName = ""; rcMobile = ""; rcMail = "";
         if (rcId <= 0) return false;
 
         using (SqlConnection conn = new SqlConnection(connStr))
         {
+            conn.Open();
+
+            // NEW: the RC login user who created / saved the venue (Exam_Venues.RC_Login_User_No) - used first when present.
+            // USER_REF_NO = @rc_id keeps it safe: the user must belong to the same RC.
+            if (rcLoginUserNo > 0)
+            {
+                string sqlNew =
+                    @"SELECT TOP 1 USER_NAME, EMAIL_ID, Mobile_no
+                      FROM URM_USER_MASTER
+                      WHERE USER_NO = @user_no
+                        AND USER_TYPE = @user_type
+                        AND USER_REF_NO = @rc_id";
+                using (SqlCommand cmd = new SqlCommand(sqlNew, conn))
+                {
+                    cmd.Parameters.AddWithValue("@user_no", rcLoginUserNo);
+                    cmd.Parameters.AddWithValue("@user_type", UserTypeRC);
+                    cmd.Parameters.AddWithValue("@rc_id", rcId);
+                    using (SqlDataReader rdr = cmd.ExecuteReader())
+                    {
+                        if (rdr.Read())
+                        {
+                            rcName = rdr["USER_NAME"] == DBNull.Value ? "" : rdr["USER_NAME"].ToString().Trim();
+                            rcMail = rdr["EMAIL_ID"] == DBNull.Value ? "" : rdr["EMAIL_ID"].ToString().Trim();
+                            rcMobile = rdr["Mobile_no"] == DBNull.Value ? "" : rdr["Mobile_no"].ToString().Trim();
+                            if (rcMobile == "0") rcMobile = "";
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            // OLD: RC_Login_User_No is NULL / user not found -> the original query, unchanged
             string sql =
                 @"SELECT TOP 1 USER_NAME, EMAIL_ID, Mobile_no
                   FROM URM_USER_MASTER
@@ -1804,7 +1842,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             {
                 cmd.Parameters.AddWithValue("@user_type", UserTypeRC);
                 cmd.Parameters.AddWithValue("@rc_id", rcId);
-                conn.Open();
                 using (SqlDataReader rdr = cmd.ExecuteReader())
                 {
                     if (!rdr.Read()) return false;
@@ -1825,12 +1862,22 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     // IMPORTANT: this path rule must stay the same as in HO\ConsentUploadPanel.ascx.cs (TryGetTarget):
     //   <ConsentRootPath>\<Year>\<Month 01-12>\<RC name>\<City code>\<Venue code>\<Venue code>.pdf
+    //   private static string ConsentRoot()
+    // {
+    //   string root = ConfigurationManager.AppSettings["ConsentRootPath"];
+    //string root = ConfigurationManager.AppSettings["ConsentRootPath"];
+    //   return string.IsNullOrWhiteSpace(root) ? "" : root.Trim();
+    // }
+
+
     private static string ConsentRoot()
     {
-        string root = ConfigurationManager.AppSettings["ConsentRootPath"];
-        return string.IsNullOrWhiteSpace(root) ? "" : root.Trim();
-    }
 
+        //string root = @"E:\NIELIT_Live_Application\NIELIT_WEB_2012\NIELIT_WEB\download\ESConsentForm";
+        string root = @"E:\NIELIT_Live_Application\NIELIT_WEB_2012\NIELIT_WEB\download\ESConsentForm";
+        return string.IsNullOrWhiteSpace(root) ? "" : root.Trim();
+
+    }
     private static string CleanName(string s, string fallback)
     {
         s = (s ?? "").Trim();
@@ -1857,23 +1904,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             CleanName(Convert.ToString(cityCodeObj), "CITY"),
             code);
         return System.IO.Path.Combine(folder, code + ".pdf");
-    }
-    // Newest upload no. = highest <code>_v<N>.pdf next to the latest <code>.pdf (0 = none / uploaded before versioning).
-    private static int LatestUploadNo(string pdfPath)
-    {
-        try
-        {
-            string folder = System.IO.Path.GetDirectoryName(pdfPath);
-            string code = System.IO.Path.GetFileNameWithoutExtension(pdfPath);
-            int max = 0;
-            foreach (string p in System.IO.Directory.GetFiles(folder, code + "_v*.pdf"))
-            {
-                int v;
-                if (int.TryParse(System.IO.Path.GetFileNameWithoutExtension(p).Substring(code.Length + 2), out v) && v > max) max = v;
-            }
-            return max;
-        }
-        catch { return 0; }
     }
 
     // Looks the venue up again (so the file is always found from the database values, not from the page).
@@ -2084,7 +2114,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                 return false;
             }
 
-            try { LogVenueAction("RC_HQ_INACTIVE", venueId, "2", backTo.ToString(), "RC unfinalized the venue (HQ can no longer see it)"); } catch { }
+            try { LogVenueAction("RC_HQ_INACTIVE", venueId, "2", backTo.ToString(), "RC unfinalized the venue (HQ can no longer see it)"); }
+            catch { }
             msg = "Venue unfinalized. HQ can no longer see it. (It still cannot be deleted, because it was finalized once.)";
             return true;
         }
@@ -2135,7 +2166,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             return false;
         }
 
-        try { LogVenueAction("RC_VIEW_BY_HQ", venueId, fin.ToString(), "2", "RC finalized the venue (HQ can now see it)"); } catch { }
+        try { LogVenueAction("RC_VIEW_BY_HQ", venueId, fin.ToString(), "2", "RC finalized the venue (HQ can now see it)"); }
+        catch { }
         msg = "Venue finalized. HQ can now see it. This venue can no longer be deleted.";
         return true;
     }
@@ -2294,10 +2326,12 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         }
         if (rows == 0) { msg = "Venue could not be deleted (its status changed in the meantime)."; return false; }
 
-        try { LogVenueAction("VENUE_INACTIVE", venueId, "1", "0", "RC deleted the venue (moved to Deleted Venues)"); } catch { }
+        try { LogVenueAction("VENUE_INACTIVE", venueId, "1", "0", "RC deleted the venue (moved to Deleted Venues)"); }
+        catch { }
 
         // close the gap in the priority of the city; the deleted venue keeps its old Pref_Id
-        try { ApplyNewVenuePriority(cityCode, centre, m, y, 0, 0); } catch { }
+        try { ApplyNewVenuePriority(cityCode, centre, m, y, 0, 0); }
+        catch { }
 
         msg = "Venue deleted. You can restore it from \"Deleted Venues\" of this city.";
         return true;
@@ -2358,10 +2392,12 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         }
         if (rows == 0) { msg = "Venue could not be restored (its status changed in the meantime)."; return false; }
 
-        try { LogVenueAction("VENUE_ACTIVE", venueId, "0", "1", "RC restored the venue from Deleted Venues"); } catch { }
+        try { LogVenueAction("VENUE_ACTIVE", venueId, "0", "1", "RC restored the venue from Deleted Venues"); }
+        catch { }
 
         int newPos = 0;
-        try { newPos = ApplyNewVenuePriority(cityCode, centre, m, y, venueId, reqPos); } catch { newPos = 0; }
+        try { newPos = ApplyNewVenuePriority(cityCode, centre, m, y, venueId, reqPos); }
+        catch { newPos = 0; }
 
         msg = newPos > 0 ? "Venue restored to priority " + newPos.ToString("00") + "." : "Venue restored.";
         return true;
@@ -2676,7 +2712,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         Label lblPdfNA = e.Row.FindControl("lblPdfNA") as Label;
 
         bool hasPdf = false;
-        int signedUploadNo = 0;                        // number of the newest upload (<code>_v<N>.pdf)
         DateTime signedFileTime = DateTime.MinValue;   // fallback date for signed PDFs uploaded before Signed_Uploaded_On existed
         {
             string pdfPath = BuildConsentPdfPath(
@@ -2688,8 +2723,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                 {
                     hasPdf = true;
                     signedFileTime = new System.IO.FileInfo(pdfPath).LastWriteTime;
-                    signedUploadNo = LatestUploadNo(pdfPath);
-                    string tip = "Uploaded on " + signedFileTime.ToString("dd-MMM-yyyy hh:mm tt") + (signedUploadNo > 0 ? " (upload no. " + signedUploadNo + ")" : "");
+                    string tip = "Uploaded on " + signedFileTime.ToString("dd-MMM-yyyy hh:mm tt");
                     if (lnkPdf != null) lnkPdf.ToolTip = tip;
                     if (imgPdf != null) imgPdf.ToolTip = "Download signed consent PDF - " + tip;
                 }
@@ -2735,7 +2769,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         {
             DateTime signedOn = drv["signed_on"] == DBNull.Value ? signedFileTime : Convert.ToDateTime(drv["signed_on"]);
             lblSignedInfo.Visible = hasPdf && signedOn != DateTime.MinValue;
-            lblSignedInfo.Text = signedOn.ToString("dd-MMM-yyyy") + (sysSignedVer > 0 ? " (v" + sysSignedVer + ")" : "") + (signedUploadNo > 0 ? " | Upload #" + signedUploadNo : "");
+            lblSignedInfo.Text = signedOn.ToString("dd-MMM-yyyy") + (sysSignedVer > 0 ? " (v" + sysSignedVer + ")" : "");
             lblSignedInfo.CssClass = "pdf-ver" + (signedOutdated ? " pdf-ver-old" : "");
         }
 
@@ -3126,10 +3160,12 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             cityCode = hdnCityCode.Value.Trim();
 
         string cityName = "";
-        if (lblActiveCityCode != null && !string.IsNullOrEmpty(lblActiveCityCode.Text))
-            cityName = lblActiveCityCode.Text.Trim();
-        if (string.IsNullOrEmpty(cityName) && !string.IsNullOrEmpty(cityCode))
-            cityName = GetCityNameByCode(cityCode);
+        // if (lblActiveCityCode != null && !string.IsNullOrEmpty(lblActiveCityCode.Text))
+        //    cityName = lblActiveCityCode.Text.Trim();
+        // if (string.IsNullOrEmpty(cityName) && !string.IsNullOrEmpty(cityCode))
+        //    cityName = GetCityNameByCode(cityCode);
+
+         cityName = string.IsNullOrEmpty(cityCode) ? "" : GetCityNameByCode(cityCode);
 
         if (string.IsNullOrEmpty(cityCode))
         {
@@ -3272,9 +3308,11 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                     venue_code = @venue_code,
                     exam_centre_type_id = @exam_centre_type_id,
                     RC_Allowed_Level = @allowed,
+                    Finalized_Level = @allowed,
                     Exam_Centre_ID = @exam_centre_id,
                     Rc_ID = @regional_center_id,
-                    City = @city
+                    City = @city,
+                    RC_Login_User_No = ISNULL(RC_Login_User_No, @rc_login_user_no)
                 WHERE venue_id = @venue_id
                   AND Exam_Centre_ID IN (SELECT id FROM Exam_Center WHERE Regional_Center_ID = @regional_center_id)";
                 }
@@ -3300,12 +3338,14 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                     Exam_Month = @exam_month,
                     Exam_Year = @exam_year,
                     RC_IsActive = 1,
+                    Freeze_Status = 0,
                     Created_By = @created_by,
+                    RC_Login_User_No = @rc_login_user_no,
                     Is_Finalized = 0,
                     RC_Ever_Finalized = 0,
                     Link_Sent_Count = 0,
                     Link_Last_Sent_On = NULL,
-                    Finalized_Level = NULL,
+                    Finalized_Level = @allowed,
                     Final_Capacity = NULL,
                     Consent_Link = NULL
                 WHERE ID = @venue_id AND is_old = 1
@@ -3315,14 +3355,16 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                 {
                     sql = @"INSERT INTO Exam_Venues
                 (venue_id, pref_id, es_name, es_phone, es_mail, venue_name, district_name, district_id, state_id,
-                 Tent_Capacity, venue_code, exam_centre_type_id, RC_Allowed_Level,
-                 exam_month, exam_year, RC_IsActive, created_by, Exam_Centre_ID, Rc_ID, City, Is_Finalized)
+                 Tent_Capacity, venue_code, exam_centre_type_id, RC_Allowed_Level, Finalized_Level,
+                 exam_month, exam_year, RC_IsActive, created_by, Exam_Centre_ID, Rc_ID, City, Is_Finalized,
+                 RC_Login_User_No)
                 VALUES
                 (
                     (SELECT ISNULL(MAX(venue_id), 0) + 1 FROM Exam_Venues WITH (UPDLOCK, HOLDLOCK)),
                     @pref_id, @es_name, @es_phone, @es_mail, @centre_name, @district_name, @district_id, @state_id,
-                    @capacity, @venue_code, @exam_centre_type_id, @allowed,
-                    @exam_month, @exam_year, 1, @created_by, @exam_centre_id, @regional_center_id, @city, 0
+                    @capacity, @venue_code, @exam_centre_type_id, @allowed, @allowed,
+                    @exam_month, @exam_year, 1, @created_by, @exam_centre_id, @regional_center_id, @city, 0,
+                    @rc_login_user_no
                 )";
                 }
 
@@ -3352,6 +3394,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                         regionalCenterId.HasValue ? (object)regionalCenterId.Value : DBNull.Value);
                     cmd.Parameters.AddWithValue("@city",
                         string.IsNullOrWhiteSpace(cityName) ? (object)DBNull.Value : cityName);
+                    cmd.Parameters.AddWithValue("@rc_login_user_no", loginUserNo);   // RC login user who saved this venue
 
                     if (venueId > 0)
                     {
@@ -3613,15 +3656,13 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         StringBuilder detailRows = new StringBuilder();
         HashSet<string> pendingCities = new HashSet<string>();
         int pendingTotal = 0;
-        // venues whose signed consent PDF is not uploaded (result set 5 of the check procedure) - these block the freeze of their city
-        StringBuilder pdfRows = new StringBuilder();
-        HashSet<string> pdfCities = new HashSet<string>();
-        int pdfTotal = 0;
+        StringBuilder venueRows = new StringBuilder();   // PDF not uploaded / not finalized
+        int venueIssues = 0;
         const string tdStyle = "border:1px solid #c3d0db;padding:4px 8px;";
         try
         {
             using (SqlConnection conn = new SqlConnection(connStr))
-            using (SqlCommand cmd = new SqlCommand("dbo.usp_RC_Freeze_My_Venues_Check_A14_A5101", conn))
+            using (SqlCommand cmd = new SqlCommand("dbo.usp_RC_Freeze_My_Venues_Check_A14_A510", conn))
             {
                 cmd.CommandType = CommandType.StoredProcedure;
                 cmd.CommandTimeout = 120;
@@ -3649,20 +3690,18 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                             .Append("<td style='" + tdStyle + "text-align:center;font-weight:bold;color:#b71c1c;'>").Append(pend).Append("</td>")
                             .Append("</tr>");
                     }
-                    r.NextResult();   // result set 3 (module wise) - not needed here
-                    r.NextResult();   // result set 4 (venues counted) - not needed here
-                    r.NextResult();   // result set 5 = venues without a signed consent PDF
-                    while (r.Read())
+                    r.NextResult(); r.NextResult();   // skip result sets 3 and 4
+                    foreach (string problem in new[] { "Signed PDF not uploaded", "Not finalized" })   // result sets 5 and 6
                     {
-                        pdfTotal++;
-                        string pCity = Convert.ToString(r["City"]);
-                        pdfCities.Add(pCity);
-                        pdfRows.Append("<tr>")
-                            .Append("<td style='" + tdStyle + "'>").Append(HttpUtility.HtmlEncode(pCity)).Append("</td>")
-                            .Append("<td style='" + tdStyle + "'>").Append(HttpUtility.HtmlEncode(Convert.ToString(r["Venue_Code"]))).Append("</td>")
-                            .Append("<td style='" + tdStyle + "'>").Append(HttpUtility.HtmlEncode(Convert.ToString(r["Venue_Name"]))).Append("</td>")
-                            .Append("<td style='" + tdStyle + "text-align:center;font-weight:bold;color:#b71c1c;'>Signed PDF not uploaded</td>")
-                            .Append("</tr>");
+                        if (!r.NextResult()) break;
+                        while (r.Read())
+                        {
+                            venueIssues++;
+                            venueRows.Append("<tr>");
+                            foreach (string v in new[] { Convert.ToString(r["City"]), Convert.ToString(r["Venue_Code"]), Convert.ToString(r["Venue_Name"]), problem })
+                                venueRows.Append("<td style='" + tdStyle + "'>").Append(HttpUtility.HtmlEncode(v)).Append("</td>");
+                            venueRows.Append("</tr>");
+                        }
                     }
                 }   // the reader must be closed before the output parameter can be read
                 checkOk = ok.Value != DBNull.Value && Convert.ToBoolean(ok.Value);
@@ -3674,55 +3713,58 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             ShowFreezeMsg("Could not check the venue capacity right now. Nothing was frozen. Please try again.", false);
             return;
         }
+        int caseCount = 0;
         if (!checkOk)
         {
+            try { caseCount = ShowFreezeCases(rcId.Value, m, y); }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceError("ShowFreezeCases: " + ex); }
+            if (caseCount > 0 && pendingCities.Count == 0 && venueIssues == 0)
+            {
+                ShowFreezeMsg("Cannot freeze yet: " + caseCount + " exceptional case(s) must be sent to HQ.", false);
+                return;
+            }
+
             string openJs = "document.getElementById('freezeDetailBox').style.display='block';return false;";
             string closeJs = "document.getElementById('freezeDetailBox').style.display='none';return false;";
 
             StringBuilder sbMsg = new StringBuilder();
-            sbMsg.Append("Cannot freeze yet. ");
-            if (pendingCities.Count > 0)
-                sbMsg.Append(pendingCities.Count).Append(" city(ies) still need more venue capacity. ");
-            if (pdfTotal > 0)
-                sbMsg.Append("The signed consent PDF is not uploaded for ").Append(pdfTotal)
-                     .Append(" venue(s) in ").Append(pdfCities.Count)
-                     .Append(" city(ies), so those cities cannot be frozen. ");
-            sbMsg.Append("Fix these and try again. ");
+            sbMsg.Append("Cannot freeze yet: ").Append(pendingCities.Count)
+                 .Append(" city(ies) need more venue capacity, ").Append(venueIssues).Append(" venue issue(s) (PDF / finalize)");
+            if (caseCount > 0) sbMsg.Append(", ").Append(caseCount).Append(" case(s) to send to HQ");
+            sbMsg.Append(". ");
             sbMsg.Append("<a href='#' onclick=\"" + openJs + "\" style='color:#0b4f8a;font-weight:bold;text-decoration:underline;'>See details</a>");
 
             // popup (hidden until "See details" is clicked)
             sbMsg.Append("<div id='freezeDetailBox' style='display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:rgba(0,0,0,.55);padding:20px;overflow:auto;'>");
             sbMsg.Append("<div style='background:#fff;color:#222;max-width:860px;margin:20px auto;padding:16px 18px;border-radius:6px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:normal;box-shadow:0 4px 18px rgba(0,0,0,.35);'>");
             sbMsg.Append("<div style='display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #2c5d86;padding-bottom:8px;margin-bottom:10px;'>");
-            // sbMsg.Append("<b style='font-size:15px;'>Venues needed before freezing (").Append(pendingTotal).Append(" level(s) in ").Append(pendingCities.Count).Append(" city(ies))</b>");
-            sbMsg.Append("<b style='font-size:15px;'>Why you cannot freeze yet</b>");
+            sbMsg.Append("<b style='font-size:15px;'>Pending before freezing (").Append(pendingTotal).Append(" capacity, ").Append(venueIssues).Append(" venue issue(s))</b>");
+            if (caseCount > 0)   // opens the Pending freeze cases popup, which has the Send to HQ button
+                sbMsg.Append("<input type='button' value='Send to HQ (" + caseCount + ")' style='margin-left:auto;margin-right:8px;padding:5px 16px;cursor:pointer;background:#1565c0;color:#fff;border:1px solid #0d47a1;font-weight:bold;' " +
+                             "onclick=\"document.getElementById('freezeDetailBox').style.display='none';document.getElementById('" + pnlCases.ClientID + "').style.display='block';return false;\" />");
             sbMsg.Append("<input type='button' value='Close' style='padding:5px 16px;cursor:pointer;' onclick=\"" + closeJs + "\" /></div>");
-            if (pendingTotal > 0)
+            int tablesStart = sbMsg.Length;
+            sbMsg.Append("<table style='border-collapse:collapse;width:100%;'>");
+            sbMsg.Append("<tr style='background:#e6eef5;'>")
+                 .Append("<th style='" + tdStyle + "text-align:left;'>City</th>")
+                 .Append("<th style='" + tdStyle + "text-align:left;'>Level</th>")
+                 .Append("<th style='" + tdStyle + "'>Students applied (max)</th>")
+                 .Append("<th style='" + tdStyle + "text-align:left;'>Busiest module</th>")
+                 .Append("<th style='" + tdStyle + "'>Capacity available</th>")
+                 .Append("<th style='" + tdStyle + "'>Add venue of at least</th></tr>");
+            sbMsg.Append(detailRows.ToString());
+            sbMsg.Append("</table>");
+            if (venueIssues > 0)
             {
-                sbMsg.Append("<div style='margin-bottom:6px;'><b>Venues needed before freezing (").Append(pendingTotal).Append(" level(s) in ").Append(pendingCities.Count).Append(" city(ies))</b></div>");
-                sbMsg.Append("<table style='border-collapse:collapse;width:100%;'>");
-                sbMsg.Append("<tr style='background:#e6eef5;'>")
-                     .Append("<th style='" + tdStyle + "text-align:left;'>City</th>")
-                     .Append("<th style='" + tdStyle + "text-align:left;'>Level</th>")
-                     .Append("<th style='" + tdStyle + "'>Students applied (max)</th>")
-                     .Append("<th style='" + tdStyle + "text-align:left;'>Busiest module</th>")
-                     .Append("<th style='" + tdStyle + "'>Capacity available</th>")
-                     .Append("<th style='" + tdStyle + "'>Add venue of at least</th></tr>");
-                sbMsg.Append(detailRows.ToString());
-                sbMsg.Append("</table>");
+                sbMsg.Append("<div style='margin:14px 0 6px;font-weight:bold;'>Venues to complete before freezing</div>");
+                sbMsg.Append("<table style='border-collapse:collapse;width:100%;'><tr style='background:#e6eef5;'>");
+                foreach (string h in new[] { "City", "Venue code", "Venue", "Problem" })
+                    sbMsg.Append("<th style='" + tdStyle + "text-align:left;'>" + h + "</th>");
+                sbMsg.Append("</tr>").Append(venueRows.ToString()).Append("</table>");
             }
-            if (pdfTotal > 0)
-            {
-                sbMsg.Append("<div style='margin-top:14px;margin-bottom:6px;'><b>Venues without a signed consent PDF (").Append(pdfTotal).Append(")</b> - ask the Exam Superintendent / RC to upload the signed PDF, then try again.</div>");
-                sbMsg.Append("<table style='border-collapse:collapse;width:100%;'>");
-                sbMsg.Append("<tr style='background:#e6eef5;'>")
-                     .Append("<th style='" + tdStyle + "text-align:left;'>City</th>")
-                     .Append("<th style='" + tdStyle + "text-align:left;'>Venue code</th>")
-                     .Append("<th style='" + tdStyle + "text-align:left;'>Venue name</th>")
-                     .Append("<th style='" + tdStyle + "'>Reason</th></tr>");
-                sbMsg.Append(pdfRows.ToString());
-                sbMsg.Append("</table>");
-            }
+            if (caseCount > 0)   // one popup: show the same tables under the cases, above Close / Send to HQ
+                litCases.Text += "<div style='margin:18px 0 6px;font-weight:bold;'>Also pending before freezing</div>" +
+                                 sbMsg.ToString(tablesStart, sbMsg.Length - tablesStart);
             sbMsg.Append("</div></div>");
 
             lblFreezeMsg.Text = sbMsg.ToString();
@@ -3730,6 +3772,20 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             lblFreezeMsg.Visible = true;
             return;
         }
+        int waiting, moved, toSend;
+        try { HqCaseCounts(rcId.Value, m, y, out waiting, out moved, out toSend); }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("HqCaseCounts: " + ex);
+            ShowFreezeMsg("Could not check the cases sent to HQ. Nothing was frozen. Please try again.", false);
+            return;
+        }
+        if (waiting > 0)
+        {
+            ShowFreezeMsg("Please wait. HQ has not yet resolved " + waiting + " exception case(s), so you can not freeze.", false);
+            return;
+        }
+
         int changed = 0;
         try
         {
@@ -3771,6 +3827,140 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         if (phVenuePanel.Visible) BindVenues();
 
         ShowFreezeMsg("Your venues are frozen for " + period + ". You can only view the data now. HO has been informed (it shows on the HO page) and the consent links of your venues are closed.", true);
+    }
+
+    // ---- EXCEPTIONAL CASES: view only for the RC; only HQ can move a student ----
+    protected void pnlCases_Load(object sender, EventArgs e)
+    {
+        pnlCases.Visible = false;   // shown again only by the Freeze button
+    }
+
+    private int ShowFreezeCases(int rcId, int m, int y)
+    {
+        DataTable t = new DataTable();
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand("dbo.usp_RC_FreezeCase_List", conn))
+        {
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@Rc_ID", rcId);
+            cmd.Parameters.AddWithValue("@Exam_Month", m);
+            cmd.Parameters.AddWithValue("@Exam_Year", y);
+            conn.Open();
+            using (SqlDataReader r = cmd.ExecuteReader()) t.Load(r);
+        }
+        if (t.Rows.Count == 0) return 0;
+
+        string[] titles = { "Case 1: can go to the 2nd choice city", "Case 2: can go to another city of your RC", "Case 3: needs a city outside your RC" };
+        const string td = "<td style='border:1px solid #c3d0db;padding:4px 8px;'>";
+        StringBuilder sb = new StringBuilder();
+        int shown = 0;
+        foreach (DataRow r in t.Rows)
+        {
+            int c = Math.Max(1, Math.Min(3, Convert.ToInt32(r["Case_No"])));
+            if (c != shown)
+            {
+                if (shown > 0) sb.Append("</table>");
+                shown = c;
+                sb.Append("<div style='margin-top:12px;color:#b71c1c;font-weight:bold;'>You do not have the right to move these students. Please send them to HQ.</div>");
+                sb.Append("<div style='font-weight:bold;'>" + titles[c - 1] + "</div><table style='border-collapse:collapse;width:100%;'>");
+                sb.Append("<tr style='background:#e6eef5;'>" + td + "Reg. No.</td>" + td + "Student</td>" + td + "Level</td>" + td + "Current city</td>" + td + "2nd choice</td>" + td + "Action</td></tr>");
+            }
+            sb.Append("<tr>");
+            foreach (string v in new[] { Convert.ToString(r["Reg_No"]), Convert.ToString(r["Cand_Name"]), Convert.ToString(r["Level_Names"]),
+                                         Convert.ToString(r["From_City_Name"]), Convert.ToString(r["Cntr_Cd2_Name"]) })
+                sb.Append(td + HttpUtility.HtmlEncode(v) + "</td>");
+            sb.Append(td + "<button type='button' disabled='disabled' title='You do not have the right to move students'>Move</button></td></tr>");
+        }
+        sb.Append("</table>");
+        litCases.Text = sb.ToString();
+        pnlCases.Visible = true;
+        return t.Rows.Count;
+    }
+
+    protected void btnSendHq_Click(object sender, EventArgs e)
+    {
+        int m, y;
+        if (!TryGetExamSession(out m, out y)) { ShowFreezeMsg("Please select the exam and click Show first.", false); return; }
+        if (IsSittingFrozen(m, y)) { ShowFreezeMsg(FrozenText(), false); return; }
+        string rcCode = GetRcCodeByUserId(loginUserNo);
+        int? rcId = GetRegionalCenterId(rcCode);
+        if (!rcId.HasValue) { ShowFreezeMsg("Your Regional Center could not be found. Please contact HO.", false); return; }
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand("dbo.usp_RC_FreezeCase_Send", conn))
+            {
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.CommandTimeout = 120;
+                cmd.Parameters.AddWithValue("@Rc_ID", rcId.Value);
+                cmd.Parameters.AddWithValue("@Exam_Month", m);
+                cmd.Parameters.AddWithValue("@Exam_Year", y);
+                cmd.Parameters.AddWithValue("@By_User_ID", loginUserNo);
+                cmd.Parameters.AddWithValue("@By_User_Name", GetRegionalCenterName(rcCode) ?? "RC user");
+                conn.Open();
+                int sent = Convert.ToInt32(cmd.ExecuteScalar());
+                ShowFreezeMsg(sent + " case(s) sent to HQ. Please wait until HQ resolves them.", true);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("btnSendHq_Click: " + ex);
+            ShowFreezeMsg("Could not send to HQ right now. Nothing was sent. Please try again.", false);
+        }
+    }
+
+    // waiting = sent to HQ and not moved yet, moved = resolved by HQ, toSend = still with the RC
+    private void HqCaseCounts(int rcId, int m, int y, out int waiting, out int moved, out int toSend)
+    {
+        waiting = 0; moved = 0; toSend = 0;
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            "SELECT Status, COUNT(*) FROM dbo.RC_Student_Shift_Notification " +
+            "WHERE Rc_ID = @rc AND Exam_Month = @m AND Exam_Year = @y GROUP BY Status", conn))
+        {
+            cmd.Parameters.AddWithValue("@rc", rcId);
+            cmd.Parameters.AddWithValue("@m", m);
+            cmd.Parameters.AddWithValue("@y", y);
+            conn.Open();
+            using (SqlDataReader r = cmd.ExecuteReader())
+                while (r.Read())
+                {
+                    string st = Convert.ToString(r[0]).Trim();
+                    int n = Convert.ToInt32(r[1]);
+                    if (st == "HQ_TRANSFER") waiting = n;
+                    else if (st == "HQ_MOVED") moved = n;
+                    else if (st == "PENDING") toSend = n;
+                }
+        }
+    }
+
+    // banner under the Freeze button: "please wait" / "ready to freeze"
+    private void ShowHqStatus()
+    {
+        lblHqStatus.Visible = false;
+        int m, y;
+        if (!TryGetExamSession(out m, out y) || IsCurrentSittingFrozen()) return;
+        try
+        {
+            string rcCode = GetRcCodeByUserId(loginUserNo);
+            int? rcId = GetRegionalCenterId(rcCode);
+            if (!rcId.HasValue) return;
+            int waiting, moved, toSend;
+            HqCaseCounts(rcId.Value, m, y, out waiting, out moved, out toSend);
+            if (waiting > 0)
+            {
+                lblHqStatus.Text = Server.HtmlEncode("Please wait: HQ has not yet resolved " + waiting + " exception case(s). You can freeze after HQ resolves all of them.");
+                lblHqStatus.ForeColor = System.Drawing.Color.DarkOrange;
+            }
+            else if (moved > 0 && toSend == 0)
+            {
+                lblHqStatus.Text = Server.HtmlEncode(GetRegionalCenterName(rcCode) + ": HQ has resolved all exception cases. You are ready to click Freeze now.");
+                lblHqStatus.ForeColor = System.Drawing.Color.Green;
+            }
+            else return;
+            lblHqStatus.Visible = true;
+        }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceError("ShowHqStatus: " + ex); }
     }
 
     private void ShowFreezeMsg(string text, bool ok)
@@ -3856,6 +4046,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         btnFreezeRc.Visible = TryGetExamSession(out pm, out py) && !IsCurrentSittingFrozen() &&
                               GetRegionalCenterId(GetRcCodeByUserId(loginUserNo)).HasValue;
 
+        ShowHqStatus();
+
         if (!IsCurrentSittingFrozen()) return;
 
         btnSaveVenue.Visible = false;
@@ -3907,8 +4099,10 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(
-            "SELECT COUNT(1) FROM Exam_Venues " +
-            "WHERE Rc_ID = @rc AND Exam_Month = @m AND Exam_Year = @y AND Freeze_Status = 1", conn))
+            "SELECT (SELECT COUNT(1) FROM Exam_Venues " +
+  "        WHERE Rc_ID = @rc AND Exam_Month = @m AND Exam_Year = @y AND Freeze_Status = 1) " +
+  "     + (SELECT COUNT(1) FROM OABC_RC_Freeze " +
+  "        WHERE Rc_ID = @rc AND Exam_Month = @m AND Exam_Year = @y AND Is_Frozen = 1)", conn))
         {
             cmd.Parameters.AddWithValue("@rc", _myRcIdCache);
             cmd.Parameters.AddWithValue("@m", examMonth);

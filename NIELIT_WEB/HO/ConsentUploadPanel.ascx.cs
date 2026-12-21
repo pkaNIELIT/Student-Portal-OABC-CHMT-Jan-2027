@@ -132,7 +132,12 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
                   ELSE
                       INSERT INTO dbo.Exam_Venue_Consent_Submit (Venue_ID, Last_Acceptance_ID, Form_Version, Signed_Version, Signed_Uploaded_On,
                                                                  Upload_On, Upload_Count, Upload_File_Path, Upload_File_KB, Upload_IP)
-                      VALUES (@v, NULL, 1, 1, GETDATE(), GETDATE(), @n, @p, @kb, @ip);", conn))
+                                            VALUES (@v, NULL, 1, 1, GETDATE(), GETDATE(), @n, @p, @kb, @ip);
+
+                  -- ES uploaded the signed PDF -> mark the venue as 1 (only if still 0 / NULL;
+                  -- 2, 3, 4 and -3 are never changed by an upload)
+                  UPDATE dbo.Exam_Venues SET Is_Finalized = 1
+                  WHERE Venue_ID = @v AND ISNULL(Is_Finalized, 0) = 0;", conn))
             {
                 cmd.Parameters.AddWithValue("@v", venueId);
                 cmd.Parameters.AddWithValue("@n", uploadNo);
@@ -244,10 +249,14 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
 
     #region Path building
 
+    //private static string RootPath()
+    //{
+    //    string root = ConfigurationManager.AppSettings["ConsentRootPath"];
+    //    return string.IsNullOrWhiteSpace(root) ? "" : root.Trim();
+    //}
     private static string RootPath()
     {
-        string root = ConfigurationManager.AppSettings["ConsentRootPath"];
-        return string.IsNullOrWhiteSpace(root) ? "" : root.Trim();
+        return @"E:\StudentPortalPayment\NIELIT_WEB\download\ESConsentForm";
     }
 
     // Removes everything that is not allowed in a folder / file name.

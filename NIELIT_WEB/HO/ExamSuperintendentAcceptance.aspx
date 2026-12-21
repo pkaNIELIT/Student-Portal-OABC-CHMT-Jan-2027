@@ -229,9 +229,82 @@
     <%-- "Download Blank Form": opens the blank form (same layout as the filled PDF) in a new tab. It is made by
          ExamSuperintendentAcceptance_Pdf.aspx?mode=blank; City Name, Centre Code and NIELIT Regional Centre come prefilled. --%>
     <div style="text-align: right; margin: 6px 0 10px 0;">
-        <a id="lnkBlankForm" href="ExamSuperintendentAcceptance_Pdf.aspx?mode=blank" target="_blank"
+        <a id="lnkBlankForm" href="ExamSuperintendentAcceptance_Pdf.aspx?mode=blank" target="_blank" onclick="return confirmBlankForm(this);"
             style="display: inline-block; padding: 7px 16px; background-color: #003366; color: #fff; font-weight: bold; text-decoration: none; border-radius: 3px;">&#11015; Download Blank Form / खाली प्रपत्र डाउनलोड करें</a>
     </div>
+    <%-- ===== Warning pop-ups (Download Blank Form / Upload PDF) ===== --%>
+    <style type="text/css">
+        .wm-overlay { display: none; position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,.55); z-index: 99999; align-items: center; justify-content: center; }
+        .wm-box { background: #fff; width: 92%; max-width: 520px; border-radius: 6px; border-top: 8px solid #b30000; box-shadow: 0 8px 28px rgba(0,0,0,.4); padding: 20px 22px 18px 22px; font-family: Arial, Helvetica, sans-serif; }
+        .wm-box.wm-amber { border-top-color: #c75a00; }
+        .wm-title { margin: 0 0 10px 0; font-size: 18px; font-weight: bold; color: #b30000; }
+        .wm-box.wm-amber .wm-title { color: #c75a00; }
+        .wm-msg { margin: 0 0 8px 0; font-size: 14px; line-height: 1.5; color: #b30000; font-weight: bold; }
+        .wm-box.wm-amber .wm-msg { color: #333; }
+        .wm-msg-hi { margin: 0 0 14px 0; font-size: 13px; line-height: 1.5; color: #444; }
+        .wm-actions { text-align: right; margin-top: 14px; }
+        .wm-btn { display: inline-block; padding: 8px 18px; margin-left: 8px; border: 0; border-radius: 3px; font-size: 14px; font-weight: bold; cursor: pointer; }
+        .wm-btn-ok { background: #b30000; color: #fff; }
+        .wm-box.wm-amber .wm-btn-ok { background: #c75a00; }
+        .wm-btn-cancel { background: #003366; color: #fff; }
+    </style>
+    <div id="wmOverlay" class="wm-overlay" role="dialog" aria-modal="true" aria-labelledby="wmTitle">
+        <div id="wmBox" class="wm-box">
+            <h3 id="wmTitle" class="wm-title"></h3>
+            <p id="wmMsg" class="wm-msg"></p>
+            <p id="wmMsgHi" class="wm-msg-hi"></p>
+            <div class="wm-actions">
+                <button type="button" id="wmCancel" class="wm-btn wm-btn-cancel"></button>
+                <button type="button" id="wmOk" class="wm-btn wm-btn-ok"></button>
+            </div>
+        </div>
+    </div>
+    <script type="text/javascript">
+        var WarnModal = (function () {
+            var onOk = null;
+            function $(id) { return document.getElementById(id); }
+            function close() { $('wmOverlay').style.display = 'none'; onOk = null; }
+            function show(o) {
+                $('wmTitle').textContent = o.title;
+                $('wmMsg').textContent = o.msg;
+                $('wmMsgHi').textContent = o.msgHi || '';
+                $('wmOk').textContent = o.okText;
+                $('wmCancel').textContent = o.cancelText;
+                $('wmBox').className = 'wm-box' + (o.amber ? ' wm-amber' : '');
+                onOk = o.onOk;
+                $('wmOverlay').style.display = 'flex';
+                $('wmCancel').focus();
+            }
+            document.addEventListener('DOMContentLoaded', function () {
+                $('wmCancel').onclick = close;
+                $('wmOk').onclick = function () { var f = onOk; close(); if (f) f(); };
+                $('wmOverlay').onclick = function (e) { if (e.target === this) close(); };
+            });
+            document.addEventListener('keydown', function (e) {
+                var ov = $('wmOverlay');
+                if (e.key === 'Escape' && ov && ov.style.display === 'flex') close();
+            });
+            return { show: show };
+        })();
+
+        // Download Blank Form: show the emergency-use warning first.
+        function confirmBlankForm(link) {
+            var url = link.getAttribute('href');
+            WarnModal.show({
+                title: 'WARNING / चेतावनी',
+                msg: 'This blank form is provided strictly for EMERGENCY use, to accommodate last-minute changes only. ' +
+                     'It must NOT be used as an alternative to the online form submission process. ' +
+                     'All details must be submitted through the online form.',
+                msgHi: 'यह रिक्त प्रपत्र केवल आपातकालीन स्थिति में, अंतिम क्षण के परिवर्तनों हेतु उपलब्ध कराया गया है। ' +
+                       'यह ऑनलाइन प्रपत्र जमा करने की प्रक्रिया का विकल्प नहीं है।',
+                okText: 'Download Anyway',
+                cancelText: 'Cancel',
+                onOk: function () { window.open(url, '_blank'); }
+            });
+            return false;
+        }
+
+    </script>
     <h2 style="text-align: center;">ANNEXURE 13 &ndash; PROFORMA FOR ACCEPTANCE BY EXAMINATION SUPERINTENDENT (ES) / अनुलग्नक 13 &ndash; परीक्षा अधीक्षक (ES) द्वारा स्वीकृति का प्रपत्र</h2>
     <h4 style="text-align: center;">NIELIT O | A | B | C &amp; CHMT - O LEVEL EXAMINATION / नाइलिट ओ | ए | बी | सी और सीएचएमटी - ओ लेवल परीक्षा</h4>
     <%-- Signed consent form: hidden until "Submit and Generate PDF" was clicked once; then Upload, or Replace + Download --%>
