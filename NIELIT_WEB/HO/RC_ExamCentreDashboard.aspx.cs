@@ -733,7 +733,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                     cmd.Parameters.AddWithValue("@st", stateId.Value);
                     cmd.Parameters.AddWithValue("@city", cityName.Trim().ToUpperInvariant());
                     cmd.Parameters.AddWithValue("@cityFull", (cityName.Trim() + " (" + cityCode + ")").ToUpperInvariant());
-                   
+
                     using (SqlDataReader r = cmd.ExecuteReader())
                         while (r.Read())
                         {
@@ -1872,11 +1872,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     private static string ConsentRoot()
     {
-
-        //string root = @"E:\NIELIT_Live_Application\NIELIT_WEB_2012\NIELIT_WEB\download\ESConsentForm";
-        string root = @"E:\NIELIT_Live_Application\NIELIT_WEB_2012\NIELIT_WEB\download\ESConsentForm";
+        string root = ConfigurationManager.AppSettings["ConsentRootPath"];
         return string.IsNullOrWhiteSpace(root) ? "" : root.Trim();
-
     }
     private static string CleanName(string s, string fallback)
     {
@@ -1935,7 +1932,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     private void OpenSystemPdf(int venueId)
     {
         int accId, latestVer, signedVer;
-        ConsentUploadPanel.GetConsentInfo(venueId, out accId, out latestVer, out signedVer);
+        ConsentUploadService.GetConsentInfo(venueId, out accId, out latestVer, out signedVer);
         if (accId > 0)
         {
             Session["PdfGrant_" + accId] = "1";
@@ -2130,8 +2127,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             if (TryGetConsentPdf(venueId, out cPath, out cName) && System.IO.File.Exists(cPath))
             {
                 int accId, latestVer, signedVer;
-                ConsentUploadPanel.GetConsentInfo(venueId, out accId, out latestVer, out signedVer);
-                consentComplete = !ConsentUploadPanel.IsOutdated(latestVer, signedVer);
+                ConsentUploadService.GetConsentInfo(venueId, out accId, out latestVer, out signedVer);
+                consentComplete = !ConsentUploadService.IsOutdated(latestVer, signedVer);
             }
         }
         catch (Exception ex)
@@ -2741,7 +2738,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         int sysAccId = ToInt(drv["acc_id"]);
         int sysLatestVer = ToInt(drv["form_ver"]);
         int sysSignedVer = ToInt(drv["signed_ver"]);
-        bool signedOutdated = hasPdf && ConsentUploadPanel.IsOutdated(sysLatestVer, sysSignedVer);
+        bool signedOutdated = hasPdf && ConsentUploadService.IsOutdated(sysLatestVer, sysSignedVer);
 
         // ---- system generated (unsigned) PDF + "Re-upload needed" when the form changed after the signed PDF ----
         LinkButton lnkSysPdf = e.Row.FindControl("lnkSysPdf") as LinkButton;

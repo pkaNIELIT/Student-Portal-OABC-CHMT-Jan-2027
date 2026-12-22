@@ -2,8 +2,6 @@
     Inherits="RC_ExamCentreDashboard" MasterPageFile="~/MasterPages/FullInfo.master" Debug="false" MaintainScrollPositionOnPostBack="true" %>
 
 <%@ Register Src="../UserControl/BreadCrumb.ascx" TagName="BreadCrumb" TagPrefix="uc1" %>
-<%-- the code-behind calls ConsentUploadPanel.GetConsentInfo(): this makes the ascx class available to this page --%>
-<%@ Reference Control="~/HO/ConsentUploadPanel.ascx" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
     <meta name="viewport" content="width=device-width, initial-scale=1" />

@@ -16,6 +16,19 @@ using System.Web.UI.WebControls;
 /// </summary>
 public partial class ConsentUploadPanel : System.Web.UI.UserControl
 {
+    protected Panel pnlSystem;
+    protected Label lblSysInfo;
+    protected HyperLink hlSystemPdf;
+    protected Label lblStatus;
+    protected Label lblOutdated;
+    protected Panel pnlExisting;
+    protected Panel pnlUpload;
+    protected FileUpload fuPdf;
+    protected Button btnUpload;
+    protected Button btnCancelReplace;
+    protected Literal litMaxMb;
+    protected Label lblMsg;
+
     private readonly string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
 
     private const int MaxFileMb = 1;
@@ -116,8 +129,8 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
         }
     }
 
-    // Saves which form version the uploaded signed PDF belongs to (+ upload time). Never throws.
-    private static void RecordSigned(int venueId, int uploadNo, string filePath, int fileKb, string ip)
+    // Saves which form version the uploaded signed PDF belongs to (+ upload time).
+    private static bool RecordSigned(int venueId, int uploadNo, string filePath, int fileKb, string ip)
     {
         try
         {
@@ -146,11 +159,13 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
                 cmd.Parameters.AddWithValue("@ip", string.IsNullOrEmpty(ip) ? (object)DBNull.Value : (ip.Length > 50 ? ip.Substring(0, 50) : ip));
                 conn.Open();
                 cmd.ExecuteNonQuery();
+                return true;
             }
         }
         catch (Exception ex)
         {
             System.Diagnostics.Trace.TraceError("ConsentUploadPanel.RecordSigned: " + ex);
+            return false;
         }
     }
 
@@ -249,14 +264,10 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
 
     #region Path building
 
-    //private static string RootPath()
-    //{
-    //    string root = ConfigurationManager.AppSettings["ConsentRootPath"];
-    //    return string.IsNullOrWhiteSpace(root) ? "" : root.Trim();
-    //}
     private static string RootPath()
     {
-        return @"E:\StudentPortalPayment\NIELIT_WEB\download\ESConsentForm";
+        string root = ConfigurationManager.AppSettings["ConsentRootPath"];
+        return string.IsNullOrWhiteSpace(root) ? "" : root.Trim();
     }
 
     // Removes everything that is not allowed in a folder / file name.
@@ -544,8 +555,14 @@ public partial class ConsentUploadPanel : System.Web.UI.UserControl
             return;
         }
 
-        RecordSigned(VenueId, newVer, Path.Combine(t.Folder, t.VenueCode + "_v" + newVer + ".pdf"), (int)savedKb,
+        bool recorded = RecordSigned(VenueId, newVer, Path.Combine(t.Folder, t.VenueCode + "_v" + newVer + ".pdf"), (int)savedKb,
             Request.UserHostAddress);
+        if (!recorded)
+        {
+            Msg("The PDF was saved, but upload details could not be recorded in the database. Please retry the upload.", false);
+            return;
+        }
+
         ReplaceMode = false;
         Msg("Consent form uploaded successfully (upload no. " + newVer + ").", true);
     }
