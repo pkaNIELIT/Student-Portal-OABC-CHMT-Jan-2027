@@ -1,4 +1,4 @@
-﻿        // new rc dashboard code for flag method to feeze the venue
+﻿// new rc dashboard code for flag method to feeze the venue
 using EConnect.Utils.Data;
 using Org.BouncyCastle.Asn1.Ocsp;
 using System;

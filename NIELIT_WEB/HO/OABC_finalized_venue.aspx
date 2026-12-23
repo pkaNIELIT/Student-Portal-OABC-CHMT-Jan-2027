@@ -2146,6 +2146,7 @@
             <input type="text" id="hqLogQ" placeholder="Search reg. no / name / phone / email / city / user" style="width:320px;padding:4px;" />
             <input type="button" value="Export CSV" id="hqLogCsv" />
             <input type="button" value="Close" onclick="document.getElementById('hqLogBox').style.display='none';" />
+            <input type="button" value="Send Emails" onclick="window.open('OABC_SendEmail.aspx', '_blank');" />
             <span id="hqLogNote" style="margin-left:10px;font-weight:bold;"></span>
         </div>
         <div style="overflow:auto;max-height:70vh;"><table id="hqLogTbl" style="border-collapse:collapse;width:100%;"></table></div>
