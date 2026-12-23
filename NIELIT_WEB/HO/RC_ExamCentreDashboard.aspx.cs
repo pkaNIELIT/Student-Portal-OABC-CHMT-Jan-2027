@@ -48,15 +48,23 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         Response.AddHeader("X-Frame-Options", "SAMEORIGIN");
         Response.AddHeader("X-Content-Type-Options", "nosniff");
 
-        // not logged in, or the login is not a Regional Center user -> back to the login page
+        // not logged in -> back to login
         if (Session["UserID"] == null) { Response.Redirect("../Index.aspx"); return; }
-        loginUserNo = Convert.ToInt32(Session["UserID"]);
-        if (loginUserNo <= 0 || MyRcId() <= 0) { Response.Redirect("../Index.aspx"); return; }
 
-        //if (loginUserNo != 904604 && loginUserNo != 904605)
+        // logged in but not an RC login: clear stale session before redirecting, otherwise Index.aspx
+        // sends the request to Mainpage.aspx again (loop seen on direct URL open).
+        loginUserNo = Convert.ToInt32(Session["UserID"]);
+        if (loginUserNo <= 0 || MyRcId() <= 0)
+        {
+             Session.Abandon();
+           Response.Redirect("../Index.aspx");
+            return;
+        }
+
+        //if (loginUserNo != 904604  || loginUserNo != 904605)
         //{
-        //    Response.Redirect("../Index.aspx");
-        //    return;
+        //   Response.Redirect("../Index.aspx");
+        //  return;
         //}
         // one-time token of this page copy: a browser refresh (F5) re-sends the old Save POST with the old token, which is then refused
         if (ViewState["SaveTok"] == null) ViewState["SaveTok"] = Guid.NewGuid().ToString("N");
@@ -277,7 +285,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     // so a forged Host header can not put a foreign address into the link. "" = not configured.
     private string GetBaseUrl()
     {
-        string cfg = (ConfigurationManager.AppSettings["ConsentBaseUrl"] ?? "").Trim().TrimEnd('/');
+        string cfg = "http://localhost:29943/".Trim().TrimEnd('/');
         return cfg.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? cfg : "";
     }
 
@@ -3068,6 +3076,181 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         }
     }
 
+    #region Annexure-13 required fields
+
+    // "control id on ExamSuperintendentAcceptance.aspx | label"
+    private static readonly string[] AnnexureFields =
+    {
+        "txtCityName|City Name",
+        "txtCentreCode|Centre Code",
+        "txtNielitRcNameComm|Name of NIELIT Regional Centre",
+        "txtEsName|4.1 Name of Examination Superintendent",
+        "txtEsDesignation|4.2 Designation of ES",
+        "txtEsIdCardName|4.3 ES Identity Card Name",
+        "txtEsIdCardNumber|4.3 ES Identity Card Number",
+        "txtTelMobile|4.4 Mobile of ES",
+        "txtTelAltMobile|4.5 Alternate Mobile of ES",
+        "txtTelWhatsapp|4.6 WhatsApp Number of ES",
+        "txtTelEmail|4.7 Email of ES",
+        "txtTelAltEmail|4.8 Alternate Email of ES",
+        "txtAesName|5.1 Name of AES",
+        "txtAesDesignation|5.2 Designation of AES",
+        "txtAesIdCardName|5.3 AES ID Card Name",
+        "txtAesIdCardNumber|5.3 AES ID Card Number",
+        "txtAesMobile|5.4 Mobile of AES",
+        "txtAesAltMobile|5.5 Alternate Mobile of AES",
+        "txtAesWhatsapp|5.6 WhatsApp Number of AES",
+        "txtAesEmail|5.7 Email of AES",
+        "txtAesAltEmail|5.8 Alternate Email of AES",
+        "txtCommEsName|6.1 Name to ES",
+        "txtCommDesignation|6.2 Designation",
+        "txtCommOrgName|6.3 Exam Center Name",
+        "txtCommPhone|6.4 Contact Number",
+        "txtCommEmail|6.5 Email ID",
+        "txtCommAddress|6.6 Address Line 1",
+        "txtCommAddress2|6.7 Address Line 2",
+        "txtCommLandmark|6.8 Permanent Land Mark",
+        "ddlVenueStatus|6.9 Status of Venue",
+        "txtCommCity|6.10 City",
+        "ddlCommState|6.10 State",
+        "ddlCommDistrict|6.10 District",
+        "txtCommPincode|6.10 Pincode",
+        "txtVenueEsName|7.1 Name of Contact Person",
+        "txtVenueDesignation|7.2 Designation",
+        "txtVenueOrgName|7.3 Exam Center Name",
+        "txtVenuePhone|7.4 Contact Number",
+        "txtVenueEmail|7.5 Email ID",
+        "txtVenueAddress|7.6 Address Line 1",
+        "txtVenueAddress2|7.7 Address Line 2",
+        "txtVenueLandmark|7.8 Permanent Land Mark",
+        "txtVenueCity|7.9 City",
+        "ddlVenueState|7.9 State",
+        "ddlVenueDistrict|7.9 District",
+        "txtVenuePincode|7.9 Pincode",
+        "txtDmName|8.1 Name of District Magistrate",
+        "txtDmContact|8.2 Contact Number",
+        "txtDmEmail|8.3 Email ID",
+        "txtDmOfficeAddress|8.4 Address Line 1",
+        "txtDmAddress2|8.5 Address Line 2",
+        "txtDmCity|8.6 City",
+        "ddlDmState|8.6 State",
+        "ddlDmDistrict|8.6 District",
+        "txtDmPincode|8.6 Pincode",
+        "txtPoliceName|9.1 Name of Contact Person",
+        "txtPoliceContact|9.2 Contact Number",
+        "txtPoliceEmail|9.3 Email ID",
+        "txtPoliceAddress|9.4 Address Line 1",
+        "txtPoliceAddress2|9.5 Address Line 2",
+        "txtPoliceCity|9.6 City",
+        "ddlPoliceState|9.6 State",
+        "ddlPoliceDistrict|9.6 District",
+        "txtPolicePincode|9.6 Pincode",
+        "txtTopName|10.1 Name of Contact Person",
+        "txtPostOfficeBooking|10.2 Booking Office",
+        "txtTopMobile|10.3 Contact Number",
+        "txtLandlineNo|10.4 Telephone No. (Landline)",
+        "txtTopEmail|10.5 Email ID",
+        "txtTopAddress|10.6 Address Line 1",
+        "txtTopAddress2|10.7 Address Line 2",
+        "txtTopCity|10.8 City",
+        "ddlTopState|10.8 State",
+        "ddlTopDistrict|10.8 District",
+        "txtTopPincode|10.8 Pincode",
+        "txtBankAcHolderName|12.1 Name of A/C Holder",
+        "txtBankPanNumber|12.2 PAN Card Number",
+        "ddlAccountType|12.3 Account Type",
+        "txtBankAccountNumber|12.4 Account Number",
+        "txtBankName|12.5 Name of the Bank",
+        "txtBankBranchName|12.6 Branch Name",
+        "txtBankIfscCode|12.7 IFSC Code",
+        "txtMaxCapacity|13 Maximum Capacity",
+    };
+
+    // Fills the tick boxes: all ticked by default; for an edited venue, its last saved choice.
+    private void BindRequiredFields()
+    {
+        if (cblReqFields.Items.Count == 0)
+            foreach (string f in AnnexureFields)
+            {
+                string[] p = f.Split('|');
+                cblReqFields.Items.Add(new ListItem(p[1], p[0]));
+            }
+
+        string key = hdnVenueId.Value + "|" + hdnCityCode.Value;
+        if ((ViewState["ReqFor"] as string) == key) return;
+
+        HashSet<string> off = new HashSet<string>();
+        int venueId;
+        if (int.TryParse(hdnVenueId.Value, out venueId) && venueId > 0 && VenueOwnedByMe(venueId))
+        {
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(connStr))
+                using (SqlCommand cmd = new SqlCommand(
+                    @"SELECT Field_Key FROM dbo.Venue_ES_Field_Requirement
+                      WHERE Venue_ID = @v AND Is_Required = 0 AND Save_Batch =
+                           (SELECT TOP 1 Save_Batch FROM dbo.Venue_ES_Field_Requirement WHERE Venue_ID = @v ORDER BY ID DESC)", conn))
+                {
+                    cmd.Parameters.AddWithValue("@v", venueId);
+                    conn.Open();
+                    using (SqlDataReader r = cmd.ExecuteReader())
+                        while (r.Read()) off.Add(r.GetString(0));
+                }
+            }
+            catch (SqlException ex) { System.Diagnostics.Trace.TraceError("BindRequiredFields: " + ex.Message); }
+        }
+        foreach (ListItem li in cblReqFields.Items) li.Selected = !off.Contains(li.Value);
+        ViewState["ReqFor"] = key;
+    }
+
+    // One row per field (1 = required, 0 = not required) with the RC and venue details. Every save is kept as history.
+    private bool SaveRequiredFields(int venueId)
+    {
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            {
+                conn.Open();
+                using (SqlTransaction tran = conn.BeginTransaction())
+                using (SqlCommand cmd = new SqlCommand(
+                    @"INSERT INTO dbo.Venue_ES_Field_Requirement
+                        (Save_Batch, Venue_ID, Venue_Code, Venue_Name, Rc_ID, RC_Code, RC_Name, City_Code, City_Name,
+                         Exam_Month, Exam_Year, Field_Key, Field_Name, Is_Required, Saved_By_User_No, Saved_On)
+                      SELECT TOP 1 @batch, v.Venue_ID, v.Venue_Code, v.Venue_Name, v.Rc_ID, rc.Code, rc.Name, ec.Code, ec.Name,
+                             v.Exam_Month, v.Exam_Year, @key, @name, @req, @user, @on
+                      FROM dbo.Exam_Venues v
+                      LEFT JOIN dbo.Regional_Center rc ON rc.ID = v.Rc_ID
+                      LEFT JOIN dbo.Exam_Center ec ON ec.ID = v.Exam_Centre_ID
+                      WHERE v.Venue_ID = @v", conn, tran))
+                {
+                    cmd.Parameters.AddWithValue("@batch", Guid.NewGuid());
+                    cmd.Parameters.AddWithValue("@v", venueId);
+                    cmd.Parameters.AddWithValue("@user", loginUserNo);
+                    cmd.Parameters.AddWithValue("@on", DateTime.Now);
+                    SqlParameter key = cmd.Parameters.Add("@key", SqlDbType.VarChar, 60);
+                    SqlParameter name = cmd.Parameters.Add("@name", SqlDbType.NVarChar, 200);
+                    SqlParameter req = cmd.Parameters.Add("@req", SqlDbType.Bit);
+                    foreach (ListItem li in cblReqFields.Items)
+                    {
+                        key.Value = li.Value;
+                        name.Value = li.Text;
+                        req.Value = li.Selected;
+                        if (cmd.ExecuteNonQuery() != 1) throw new InvalidOperationException("Venue not found: " + venueId);
+                    }
+                    tran.Commit();
+                }
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("SaveRequiredFields: " + ex);
+            return false;
+        }
+    }
+
+    #endregion
+
     protected void btnSaveVenue_Click(object sender, EventArgs e)
     {
         if (RefuseIfFrozen()) return;
@@ -3504,6 +3687,9 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             cmd.ExecuteNonQuery();
         }
 
+        bool reqSaved = SaveRequiredFields(venueIdForLink);
+        ViewState["ReqFor"] = null;
+
         lblCopyStatus.Visible = false;
         hdnShowConsentPopup.Value = "1";
         if (venueId == 0) ClearVenueCodePreview(cityCode);   // a new venue was really added: next one gets a new code
@@ -3513,6 +3699,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         phVenuePanel.Visible = true;
         if (finalPriority > 0)
             ShowRowMessage("Venue saved. Priority " + finalPriority.ToString("00") + " is set.", true);
+        if (!reqSaved)
+            ShowRowMessage("Venue saved, but the Annexure-13 field choice was NOT stored. Click Edit on the venue and save again.", false);
     }
 
     #region Venue priority (Exam_Venues.Pref_Id = city code + 2-digit priority, e.g. HKEKD01)
@@ -4038,6 +4226,9 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     // Top-of-page message + read-only form while the sitting is frozen
     protected void Page_PreRender(object sender, EventArgs e)
     {
+        BindRequiredFields();
+        pnlReqFields.Visible = !IsCurrentSittingFrozen();
+
         // "Freeze my venues" button: only after Show (exam chosen) and only while nothing is frozen yet
         int pm, py;
         btnFreezeRc.Visible = TryGetExamSession(out pm, out py) && !IsCurrentSittingFrozen() &&

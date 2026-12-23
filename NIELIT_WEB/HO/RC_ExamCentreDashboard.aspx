@@ -990,6 +990,31 @@
   </div>
         <asp:Label ID="lblNoVenues" runat="server" SkinID="CaptionLabel" Text="No venues added yet for this city code." Visible="false" />
 
+        <%-- Annexure-13: the RC chooses which fields are required (saved with "Save Venue") --%>
+        <asp:Panel ID="pnlReqFields" runat="server">
+            <div style="margin:12px 0 6px;">
+                <input type="button" value="Set Annexure-13 Required Fields" onclick="document.getElementById('reqOverlay').style.display='block';" />
+            </div>
+            <div id="reqOverlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:9998;background:rgba(0,0,0,.5);overflow:auto;padding:20px;text-align:left;white-space:normal;">
+                <div style="background:#fff;color:#222;max-width:900px;margin:0 auto;padding:16px;border-radius:6px;">
+                    <b>Annexure-13: required fields</b>
+                    <p>Ticked = required, unticked = not required. Your choice is stored when you click <b>Save Venue</b>.</p>
+                    <input type="button" value="Tick all" onclick="setReqTicks(true);" />
+                    <input type="button" value="Untick all" onclick="setReqTicks(false);" />
+                    <div id="reqList" style="columns:2 320px;margin:10px 0;line-height:1.9;">
+                        <asp:CheckBoxList ID="cblReqFields" runat="server" RepeatLayout="Flow" />
+                    </div>
+                    <div style="text-align:right;"><input type="button" value="Done" onclick="document.getElementById('reqOverlay').style.display='none';" /></div>
+                </div>
+            </div>
+            <script type="text/javascript">
+                function setReqTicks(on) {
+                    var b = document.querySelectorAll('#reqList input[type=checkbox]');
+                    for (var i = 0; i < b.length; i++) b[i].checked = on;
+                }
+            </script>
+        </asp:Panel>
+
         <div class="rc-form-title"><asp:Label ID="litFormTitle" runat="server" SkinID="CaptionLabel" Text="Add Venue" Font-Bold="true" /></div>
 
         <div class="rc-form-grid">

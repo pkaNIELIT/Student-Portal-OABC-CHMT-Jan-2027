@@ -459,8 +459,67 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         // The consent-PDF box needs the venue on EVERY request (it hides itself until the first submit).
         int panelVenueId;
         if (int.TryParse(hdnVenueId.Value, out panelVenueId))
+        {
             ucConsentUpload.VenueId = panelVenueId;
+            ApplyFieldRequirements(panelVenueId);
+        }
     }
+
+    #region Annexure-13 required fields (chosen by the RC on RC_ExamCentreDashboard)
+
+    private HashSet<string> notRequired = new HashSet<string>();
+
+    // true = the RC marked it "not required" AND it is empty (a value that IS typed is still format-checked)
+    private bool Skip(Control c)
+    {
+        return notRequired.Contains(c.ID) && IsBlank((WebControl)c);
+    }
+
+    private void ApplyFieldRequirements(int venueId)
+    {
+        notRequired.Clear();
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString))
+            using (SqlCommand cmd = new SqlCommand(
+                @"SELECT Field_Key FROM dbo.Venue_ES_Field_Requirement
+                  WHERE Venue_ID = @v AND Is_Required = 0 AND Save_Batch =
+                       (SELECT TOP 1 Save_Batch FROM dbo.Venue_ES_Field_Requirement WHERE Venue_ID = @v ORDER BY ID DESC)", conn))
+            {
+                cmd.Parameters.AddWithValue("@v", venueId);
+                conn.Open();
+                using (SqlDataReader r = cmd.ExecuteReader())
+                    while (r.Read()) notRequired.Add(r.GetString(0));
+            }
+        }
+        catch (SqlException ex) { System.Diagnostics.Trace.TraceError("ApplyFieldRequirements: " + ex.Message); }   // all stay required
+
+        // switch off the "required" validators (the confirm box follows its main box)
+        List<string> ids = new List<string>();
+        foreach (IValidator val in Page.Validators)
+        {
+            RequiredFieldValidator rfv = val as RequiredFieldValidator;
+            if (rfv == null) continue;
+            string field = rfv.ControlToValidate.Replace("Confirm", "");
+            if (field == "txtFnCandidates" || field == "txtAnCandidates") field = "txtMaxCapacity";
+            rfv.Enabled = !notRequired.Contains(field);
+            if (!rfv.Enabled)
+            {
+                Control box = rfv.NamingContainer.FindControl(rfv.ControlToValidate);
+                if (box != null) ids.Add(box.ClientID);
+            }
+        }
+
+        // hide the red * of a row when every box in that row is optional
+        ClientScript.RegisterStartupScript(GetType(), "optionalStars",
+            "(function(o){var s=document.querySelectorAll('td.field-label .required');" +
+            "for(var i=0;i<s.length;i++){var tr=s[i].closest('tr');" +
+            "var f=tr.querySelectorAll('input[type=text],select,textarea');var all=f.length>0;" +
+            "for(var j=0;j<f.length;j++){if(o.indexOf(f[j].id)<0)all=false;}" +
+            "if(all)s[i].style.display='none';}})(" + new JavaScriptSerializer().Serialize(ids) + ");", true);
+    }
+
+    #endregion
 
     #region Submit / Clear
 
@@ -1869,7 +1928,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         {
             if (IsBlank(r.Control))
             {
-                if (r.Optional) continue;
+                if (r.Optional || notRequired.Contains(r.Control.ID)) continue;
                 return r.Label + " is required. / आवश्यक है।";
             }
 
@@ -1880,7 +1939,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         // Section 13 - Maximum Capacity (FN / AN are mirrored from it)
         SyncCapacityFromMax();
-        if (string.IsNullOrEmpty(txtMaxCapacity.Text) || !IsValidDigitsMax(txtMaxCapacity.Text, 4))
+        if (!Skip(txtMaxCapacity) && (string.IsNullOrEmpty(txtMaxCapacity.Text) || !IsValidDigitsMax(txtMaxCapacity.Text, 4)))
             return "Maximum Capacity is required and must be a number (maximum 4 digits). / अधिकतम क्षमता आवश्यक है और संख्या होनी चाहिए (अधिकतम 4 अंक).";
 
         // Section 14 - BOTH undertaking checkboxes must be ticked
@@ -1925,12 +1984,13 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         {
             string first = ((TextBox)cp[q][0]).Text.Trim();
             string again = ((TextBox)cp[q][1]).Text.Trim();
+            if (first == "" && again == "" && Skip(cp[q][0])) continue;
             if (again == "") return confirmLabels[q] + ": please re-enter it in the confirm box.";
             if (!string.Equals(first, again, StringComparison.Ordinal)) return confirmLabels[q] + ": the two entries do not match.";
         }
 
         // 5. PAN Card - 10 characters in the format AAAAA9999A
-        if (!Regex.IsMatch(txtBankPanNumber.Text.Trim(), "^[A-Z]{5}[0-9]{4}[A-Z]{1}$"))
+        if (!Skip(txtBankPanNumber) && !Regex.IsMatch(txtBankPanNumber.Text.Trim(), "^[A-Z]{5}[0-9]{4}[A-Z]{1}$"))
             return "Enter a valid PAN Card number (e.g. AAAAA0000A).";
 
         // 6. Account Number - maximum 30 characters
@@ -1938,7 +1998,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             return "Account Number cannot exceed 30 characters.";
 
         // 7. IFSC Code - exactly 11 characters
-        if (!IsValidAlphaNumericMax(txtBankIfscCode.Text, 11) || txtBankIfscCode.Text.Trim().Length != 11)
+        if (!Skip(txtBankIfscCode) && (!IsValidAlphaNumericMax(txtBankIfscCode.Text, 11) || txtBankIfscCode.Text.Trim().Length != 11))
             return "IFSC Code must be exactly 11 characters (letters and digits only).";
 
         // 8. Email - must contain @ in the middle
@@ -1953,9 +2013,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         if (!IsValidEmail(txtTopEmail.Text)) return "10.5 Email ID must contain @ in the middle.";
 
         // 9. Email and Alternate Email must not be the same (not case sensitive) - ES and AES
-        if (string.Equals(txtTelEmail.Text.Trim(), txtTelAltEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (!Skip(txtTelAltEmail) && string.Equals(txtTelEmail.Text.Trim(), txtTelAltEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase))
             return "4.8 Alternate Email of ES must be different from Email of ES.";
-        if (string.Equals(txtAesEmail.Text.Trim(), txtAesAltEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (!Skip(txtAesAltEmail) && string.Equals(txtAesEmail.Text.Trim(), txtAesAltEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase))
             return "5.8 Alternate Email of AES must be different from Email of AES.";
 
         return "";

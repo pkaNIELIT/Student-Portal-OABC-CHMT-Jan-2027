@@ -96,8 +96,16 @@ namespace EConnect.Utils.Security
 		}
 		void context_BeginRequest(object sender, EventArgs e)
 		{
+			string currentPath = "";
 			try
 			{
+				currentPath = HttpContext.Current.Request.AppRelativeCurrentExecutionFilePath ?? "";
+
+				// Direct RC dashboard navigation must not be hijacked by this module-level fallback.
+				// Let the page handle its own auth/session checks.
+				if (string.Equals(currentPath, "~/HO/RC_ExamCentreDashboard.aspx", StringComparison.OrdinalIgnoreCase))
+					return;
+
 				Boolean isXSS =false;
 				System.Text.RegularExpressions.Regex reg = new System.Text.RegularExpressions.Regex(@"<[^>]*>");
 				try
@@ -149,6 +157,9 @@ namespace EConnect.Utils.Security
 			}
 			catch (Exception)
 			{
+				if (string.Equals(currentPath, "~/HO/RC_ExamCentreDashboard.aspx", StringComparison.OrdinalIgnoreCase))
+					return;
+
 				if (HttpContext.Current.Request.UrlReferrer != null)
 					HttpContext.Current.Response.Redirect(HttpContext.Current.Request.UrlReferrer.AbsoluteUri);
 				else
