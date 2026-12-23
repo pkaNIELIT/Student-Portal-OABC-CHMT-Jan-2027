@@ -31,7 +31,7 @@
     <div class="cup-hint">Print this PDF, sign / stamp it, write the name, place and date, then upload it below as the signed consent form.</div>
 </asp:Panel>
 <div class="cup-box cup-box-sign">
-    <div class="cup-title">Signed Consent Form (PDF)</div>
+    <div class="cup-title">Upload the Duly Signed PDF Copy of the Annexure-13 Form at the earliest / &#2325;&#2371;&#2346;&#2351;&#2366; &#2361;&#2360;&#2381;&#2340;&#2366;&#2325;&#2381;&#2359;&#2352;&#2367;&#2340; &#2309;&#2344;&#2369;&#2354;&#2327;&#2381;&#2344;&#2325;-13 (Annexure-13) &#2346;&#2381;&#2352;&#2346;&#2340;&#2381;&#2352; &#2325;&#2368; &#2360;&#2381;&#2325;&#2376;&#2344; &#2325;&#2368; &#2327;&#2312; &#2346;&#2368;&#2337;&#2368;&#2319;&#2347; (PDF) &#2346;&#2381;&#2352;&#2340;&#2367; &#2351;&#2341;&#2366;&#2358;&#2368;&#2328;&#2381;&#2352; &#2309;&#2346;&#2354;&#2379;&#2337;  &#2325;&#2352;&#2375;&#2306;</div>
 
     <asp:Panel ID="pnlMain" runat="server">
         <asp:Label ID="lblStatus" runat="server" />

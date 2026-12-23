@@ -459,67 +459,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         // The consent-PDF box needs the venue on EVERY request (it hides itself until the first submit).
         int panelVenueId;
         if (int.TryParse(hdnVenueId.Value, out panelVenueId))
-        {
             ucConsentUpload.VenueId = panelVenueId;
-            ApplyFieldRequirements(panelVenueId);
-        }
     }
-
-    #region Annexure-13 required fields (chosen by the RC on RC_ExamCentreDashboard)
-
-    private HashSet<string> notRequired = new HashSet<string>();
-
-    // true = the RC marked it "not required" AND it is empty (a value that IS typed is still format-checked)
-    private bool Skip(Control c)
-    {
-        return notRequired.Contains(c.ID) && IsBlank((WebControl)c);
-    }
-
-    private void ApplyFieldRequirements(int venueId)
-    {
-        notRequired.Clear();
-        try
-        {
-            using (SqlConnection conn = new SqlConnection(ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString))
-            using (SqlCommand cmd = new SqlCommand(
-                @"SELECT Field_Key FROM dbo.Venue_ES_Field_Requirement
-                  WHERE Venue_ID = @v AND Is_Required = 0 AND Save_Batch =
-                       (SELECT TOP 1 Save_Batch FROM dbo.Venue_ES_Field_Requirement WHERE Venue_ID = @v ORDER BY ID DESC)", conn))
-            {
-                cmd.Parameters.AddWithValue("@v", venueId);
-                conn.Open();
-                using (SqlDataReader r = cmd.ExecuteReader())
-                    while (r.Read()) notRequired.Add(r.GetString(0));
-            }
-        }
-        catch (SqlException ex) { System.Diagnostics.Trace.TraceError("ApplyFieldRequirements: " + ex.Message); }   // all stay required
-
-        // switch off the "required" validators (the confirm box follows its main box)
-        List<string> ids = new List<string>();
-        foreach (IValidator val in Page.Validators)
-        {
-            RequiredFieldValidator rfv = val as RequiredFieldValidator;
-            if (rfv == null) continue;
-            string field = rfv.ControlToValidate.Replace("Confirm", "");
-            if (field == "txtFnCandidates" || field == "txtAnCandidates") field = "txtMaxCapacity";
-            rfv.Enabled = !notRequired.Contains(field);
-            if (!rfv.Enabled)
-            {
-                Control box = rfv.NamingContainer.FindControl(rfv.ControlToValidate);
-                if (box != null) ids.Add(box.ClientID);
-            }
-        }
-
-        // hide the red * of a row when every box in that row is optional
-        ClientScript.RegisterStartupScript(GetType(), "optionalStars",
-            "(function(o){var s=document.querySelectorAll('td.field-label .required');" +
-            "for(var i=0;i<s.length;i++){var tr=s[i].closest('tr');" +
-            "var f=tr.querySelectorAll('input[type=text],select,textarea');var all=f.length>0;" +
-            "for(var j=0;j<f.length;j++){if(o.indexOf(f[j].id)<0)all=false;}" +
-            "if(all)s[i].style.display='none';}})(" + new JavaScriptSerializer().Serialize(ids) + ");", true);
-    }
-
-    #endregion
 
     #region Submit / Clear
 
@@ -1815,8 +1756,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         }
 
         // ---------------------------------------------------------------------------------------
-        // NOTE POINT 1: the WHOLE form is mandatory, except SIGNATURE, NAME, PLACE and DATE of
-        // section 14. ADDRESS LINE 2 of sections 6, 7, 8, 9 and 10 is MANDATORY.
+        // Made non mandatory: sections 8-10 (8.1 through 10.8). Section 14 signature, name, place and date remain optional.
         // CITY: free text - enter anything, MAX LENGTH IS 100.
         // ---------------------------------------------------------------------------------------
         List<ReqField> req = new List<ReqField>();
@@ -1881,43 +1821,43 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtVenuePincode, "7.9 Pincode / 7.9 पिनकोड", 6);
 
         // Section 8 - District Magistrate
-        Req(req, txtDmName, "8.1 Name of District Magistrate / 8.1 जिला मजिस्ट्रेट का नाम", 100);
-        Req(req, txtDmContact, "8.2 Contact Number / 8.2 संपर्क नंबर", 15);
-        Req(req, txtDmEmail, "8.3 Email ID / 8.3 ईमेल आईडी", 150);
-        Req(req, txtDmOfficeAddress, "8.4 Address Line 1 / 8.4 पता पंक्ति 1", 250);
-        Req(req, txtDmAddress2, "8.5 Address Line 2 / 8.5 पता पंक्ति 2", 250);                     // now mandatory
-        Req(req, txtDmCity, "8.6 City / 8.6 शहर", 100);
-        Req(req, ddlDmState, "8.6 State / 8.6 राज्य", 0);
-        Req(req, ddlDmDistrict, "8.6 District / 8.6 जिला", 0);
-        Req(req, txtDmPincode, "8.6 Pincode / 8.6 पिनकोड", 6);
+        Opt(req, txtDmName, "8.1 Name of District Magistrate / 8.1 जिला मजिस्ट्रेट का नाम", 100); // Made non mandatory
+        Opt(req, txtDmContact, "8.2 Contact Number / 8.2 संपर्क नंबर", 15); // Made non mandatory
+        Opt(req, txtDmEmail, "8.3 Email ID / 8.3 ईमेल आईडी", 150); // Made non mandatory
+        Opt(req, txtDmOfficeAddress, "8.4 Address Line 1 / 8.4 पता पंक्ति 1", 250); // Made non mandatory
+        Opt(req, txtDmAddress2, "8.5 Address Line 2 / 8.5 पता पंक्ति 2", 250); // Made non mandatory
+        Opt(req, txtDmCity, "8.6 City / 8.6 शहर", 100); // Made non mandatory
+        Opt(req, ddlDmState, "8.6 State / 8.6 राज्य", 0); // Made non mandatory
+        Opt(req, ddlDmDistrict, "8.6 District / 8.6 जिला", 0); // Made non mandatory
+        Opt(req, txtDmPincode, "8.6 Pincode / 8.6 पिनकोड", 6); // Made non mandatory
 
         // Section 9 - Police Station
-        Req(req, txtPoliceName, "9.1 Name of Contact Person / 9.1 संपर्क व्यक्ति का नाम", 100);
-        Req(req, txtPoliceContact, "9.2 Contact Number / 9.2 संपर्क नंबर", 15);
-        Req(req, txtPoliceEmail, "9.3 Email ID / 9.3 ईमेल आईडी", 150);
-        Req(req, txtPoliceAddress, "9.4 Address Line 1 / 9.4 पता पंक्ति 1", 250);
-        Req(req, txtPoliceAddress2, "9.5 Address Line 2 / 9.5 पता पंक्ति 2", 250);                  // now mandatory
-        Req(req, txtPoliceCity, "9.6 City / 9.6 शहर", 100);
-        Req(req, ddlPoliceState, "9.6 State / 9.6 राज्य", 0);
-        Req(req, ddlPoliceDistrict, "9.6 District / 9.6 जिला", 0);
-        Req(req, txtPolicePincode, "9.6 Pincode / 9.6 पिनकोड", 6);
+        Opt(req, txtPoliceName, "9.1 Name of Contact Person / 9.1 संपर्क व्यक्ति का नाम", 100); // Made non mandatory
+        Opt(req, txtPoliceContact, "9.2 Contact Number / 9.2 संपर्क नंबर", 15); // Made non mandatory
+        Opt(req, txtPoliceEmail, "9.3 Email ID / 9.3 ईमेल आईडी", 150); // Made non mandatory
+        Opt(req, txtPoliceAddress, "9.4 Address Line 1 / 9.4 पता पंक्ति 1", 250); // Made non mandatory
+        Opt(req, txtPoliceAddress2, "9.5 Address Line 2 / 9.5 पता पंक्ति 2", 250); // Made non mandatory
+        Opt(req, txtPoliceCity, "9.6 City / 9.6 शहर", 100); // Made non mandatory
+        Opt(req, ddlPoliceState, "9.6 State / 9.6 राज्य", 0); // Made non mandatory
+        Opt(req, ddlPoliceDistrict, "9.6 District / 9.6 जिला", 0); // Made non mandatory
+        Opt(req, txtPolicePincode, "9.6 Pincode / 9.6 पिनकोड", 6); // Made non mandatory
 
         // Section 10 - Post Office
-        Req(req, txtTopName, "10.1 Name of Contact Person / 10.1 संपर्क व्यक्ति का नाम", 100);
-        Req(req, txtPostOfficeBooking, "10.2 Booking Office / 10.2 बुकिंग कार्यालय", 300);
-        Req(req, txtTopMobile, "10.3 Contact Number / 10.3 संपर्क नंबर", 15);
-        Req(req, txtLandlineNo, "10.4 Telephone No. (Landline) / 10.4 टेलीफोन नंबर (लैंडलाइन)", 15);
-        Req(req, txtTopEmail, "10.5 Email ID / 10.5 ईमेल आईडी", 150);
-        Req(req, txtTopAddress, "10.6 Address Line 1 / 10.6 पता पंक्ति 1", 250);
-        Req(req, txtTopAddress2, "10.7 Address Line 2 / 10.7 पता पंक्ति 2", 250);                    // now mandatory
-        Req(req, txtTopCity, "10.8 City / 10.8 शहर", 100);
-        Req(req, ddlTopState, "10.8 State / 10.8 राज्य", 0);
-        Req(req, ddlTopDistrict, "10.8 District / 10.8 जिला", 0);
-        Req(req, txtTopPincode, "10.8 Pincode / 10.8 पिनकोड", 6);
+        Opt(req, txtTopName, "10.1 Name of Contact Person / 10.1 संपर्क व्यक्ति का नाम", 100); // Made non mandatory
+        Opt(req, txtPostOfficeBooking, "10.2 Booking Office / 10.2 बुकिंग कार्यालय", 300); // Made non mandatory
+        Opt(req, txtTopMobile, "10.3 Contact Number / 10.3 संपर्क नंबर", 15); // Made non mandatory
+        Opt(req, txtLandlineNo, "10.4 Telephone No. (Landline) / 10.4 टेलीफोन नंबर (लैंडलाइन)", 15); // Made non mandatory
+        Opt(req, txtTopEmail, "10.5 Email ID / 10.5 ईमेल आईडी", 150); // Made non mandatory
+        Opt(req, txtTopAddress, "10.6 Address Line 1 / 10.6 पता पंक्ति 1", 250); // Made non mandatory
+        Opt(req, txtTopAddress2, "10.7 Address Line 2 / 10.7 पता पंक्ति 2", 250); // Made non mandatory
+        Opt(req, txtTopCity, "10.8 City / 10.8 शहर", 100); // Made non mandatory
+        Opt(req, ddlTopState, "10.8 State / 10.8 राज्य", 0); // Made non mandatory
+        Opt(req, ddlTopDistrict, "10.8 District / 10.8 जिला", 0); // Made non mandatory
+        Opt(req, txtTopPincode, "10.8 Pincode / 10.8 पिनकोड", 6); // Made non mandatory
 
         // Section 12 - Bank
         Req(req, txtBankAcHolderName, "12.1 Name of A/C Holder / 12.1 खाताधारक का नाम", 200);
-        Req(req, txtBankPanNumber, "12.2 PAN Card Number / 12.2 पैन कार्ड नंबर", 10);
+        Opt(req, txtBankPanNumber, "12.2 PAN Card Number / 12.2 पैन कार्ड नंबर", 10); // Made non mandatory
         Req(req, ddlAccountType, "12.3 Account Type / 12.3 खाते का प्रकार (बचत/चालू)", 0);
         Req(req, txtBankAccountNumber, "12.4 Account Number / 12.4 खाता संख्या", 30);
         Req(req, txtBankName, "12.5 Name of the Bank / 12.5 बैंक का नाम", 150);
@@ -1928,7 +1868,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         {
             if (IsBlank(r.Control))
             {
-                if (r.Optional || notRequired.Contains(r.Control.ID)) continue;
+                if (r.Optional) continue;
                 return r.Label + " is required. / आवश्यक है।";
             }
 
@@ -1939,7 +1879,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         // Section 13 - Maximum Capacity (FN / AN are mirrored from it)
         SyncCapacityFromMax();
-        if (!Skip(txtMaxCapacity) && (string.IsNullOrEmpty(txtMaxCapacity.Text) || !IsValidDigitsMax(txtMaxCapacity.Text, 4)))
+        if (string.IsNullOrEmpty(txtMaxCapacity.Text) || !IsValidDigitsMax(txtMaxCapacity.Text, 4))
             return "Maximum Capacity is required and must be a number (maximum 4 digits). / अधिकतम क्षमता आवश्यक है और संख्या होनी चाहिए (अधिकतम 4 अंक).";
 
         // Section 14 - BOTH undertaking checkboxes must be ticked
@@ -1965,17 +1905,17 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         // 2. Pincode - numeric only, exactly 6 digits (all 5 address blocks)
         if (!IsValidDigits(txtCommPincode.Text, 6)) return "6.10 Pincode must contain exactly 6 digits (numbers only).";
         if (!IsValidDigits(txtVenuePincode.Text, 6)) return "7.9 Pincode must contain exactly 6 digits (numbers only).";
-        if (!IsValidDigits(txtDmPincode.Text, 6)) return "8.6 Pincode must contain exactly 6 digits (numbers only).";
-        if (!IsValidDigits(txtPolicePincode.Text, 6)) return "9.6 Pincode must contain exactly 6 digits (numbers only).";
-        if (!IsValidDigits(txtTopPincode.Text, 6)) return "10.8 Pincode must contain exactly 6 digits (numbers only).";
+        if (!IsBlank(txtDmPincode) && !IsValidDigits(txtDmPincode.Text, 6)) return "8.6 Pincode must contain exactly 6 digits (numbers only).";
+        if (!IsBlank(txtPolicePincode) && !IsValidDigits(txtPolicePincode.Text, 6)) return "9.6 Pincode must contain exactly 6 digits (numbers only).";
+        if (!IsBlank(txtTopPincode) && !IsValidDigits(txtTopPincode.Text, 6)) return "10.8 Pincode must contain exactly 6 digits (numbers only).";
 
         // 3. Telephone / contact numbers - up to 14 digits and ONE hyphen in between (hyphen optional)
         if (!IsValidPhone(txtCommPhone.Text)) return "6.4 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
         if (!IsValidPhone(txtVenuePhone.Text)) return "7.4 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
-        if (!IsValidPhone(txtDmContact.Text)) return "8.2 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
-        if (!IsValidPhone(txtPoliceContact.Text)) return "9.2 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
-        if (!IsValidPhone(txtTopMobile.Text)) return "10.3 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
-        if (!IsValidPhone(txtLandlineNo.Text)) return "10.4 Telephone No. (Landline): maximum 14 digits, one hyphen (-) allowed in between.";
+        if (!IsBlank(txtDmContact) && !IsValidPhone(txtDmContact.Text)) return "8.2 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
+        if (!IsBlank(txtPoliceContact) && !IsValidPhone(txtPoliceContact.Text)) return "9.2 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
+        if (!IsBlank(txtTopMobile) && !IsValidPhone(txtTopMobile.Text)) return "10.3 Contact Number: maximum 14 digits, one hyphen (-) allowed in between.";
+        if (!IsBlank(txtLandlineNo) && !IsValidPhone(txtLandlineNo.Text)) return "10.4 Telephone No. (Landline): maximum 14 digits, one hyphen (-) allowed in between.";
 
         // 4. Every email / phone / mobile / telephone must be re-entered and both entries must match
         string[] confirmLabels = ConfirmLabels();
@@ -1984,13 +1924,14 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         {
             string first = ((TextBox)cp[q][0]).Text.Trim();
             string again = ((TextBox)cp[q][1]).Text.Trim();
-            if (first == "" && again == "" && Skip(cp[q][0])) continue;
+            // Made non mandatory: skip blank confirmations for optional fields only.
+            if (again == "" && req.Exists(r => r.Optional && r.Control == cp[q][0])) continue;
             if (again == "") return confirmLabels[q] + ": please re-enter it in the confirm box.";
             if (!string.Equals(first, again, StringComparison.Ordinal)) return confirmLabels[q] + ": the two entries do not match.";
         }
 
-        // 5. PAN Card - 10 characters in the format AAAAA9999A
-        if (!Skip(txtBankPanNumber) && !Regex.IsMatch(txtBankPanNumber.Text.Trim(), "^[A-Z]{5}[0-9]{4}[A-Z]{1}$"))
+        // 5. PAN Card - optional; if entered, 10 characters in the format AAAAA9999A
+        if (!IsBlank(txtBankPanNumber) && !Regex.IsMatch(txtBankPanNumber.Text.Trim(), "^[A-Z]{5}[0-9]{4}[A-Z]{1}$"))
             return "Enter a valid PAN Card number (e.g. AAAAA0000A).";
 
         // 6. Account Number - maximum 30 characters
@@ -1998,7 +1939,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             return "Account Number cannot exceed 30 characters.";
 
         // 7. IFSC Code - exactly 11 characters
-        if (!Skip(txtBankIfscCode) && (!IsValidAlphaNumericMax(txtBankIfscCode.Text, 11) || txtBankIfscCode.Text.Trim().Length != 11))
+        if (!IsValidAlphaNumericMax(txtBankIfscCode.Text, 11) || txtBankIfscCode.Text.Trim().Length != 11)
             return "IFSC Code must be exactly 11 characters (letters and digits only).";
 
         // 8. Email - must contain @ in the middle
@@ -2008,14 +1949,14 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         if (!IsValidEmail(txtAesAltEmail.Text)) return "5.8 Alternate Email of AES must contain @ in the middle.";
         if (!IsValidEmail(txtCommEmail.Text)) return "6.5 Email ID must contain @ in the middle.";
         if (!IsValidEmail(txtVenueEmail.Text)) return "7.5 Email ID must contain @ in the middle.";
-        if (!IsValidEmail(txtDmEmail.Text)) return "8.3 Email ID must contain @ in the middle.";
-        if (!IsValidEmail(txtPoliceEmail.Text)) return "9.3 Email ID must contain @ in the middle.";
-        if (!IsValidEmail(txtTopEmail.Text)) return "10.5 Email ID must contain @ in the middle.";
+        if (!IsBlank(txtDmEmail) && !IsValidEmail(txtDmEmail.Text)) return "8.3 Email ID must contain @ in the middle.";
+        if (!IsBlank(txtPoliceEmail) && !IsValidEmail(txtPoliceEmail.Text)) return "9.3 Email ID must contain @ in the middle.";
+        if (!IsBlank(txtTopEmail) && !IsValidEmail(txtTopEmail.Text)) return "10.5 Email ID must contain @ in the middle.";
 
         // 9. Email and Alternate Email must not be the same (not case sensitive) - ES and AES
-        if (!Skip(txtTelAltEmail) && string.Equals(txtTelEmail.Text.Trim(), txtTelAltEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(txtTelEmail.Text.Trim(), txtTelAltEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase))
             return "4.8 Alternate Email of ES must be different from Email of ES.";
-        if (!Skip(txtAesAltEmail) && string.Equals(txtAesEmail.Text.Trim(), txtAesAltEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(txtAesEmail.Text.Trim(), txtAesAltEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase))
             return "5.8 Alternate Email of AES must be different from Email of AES.";
 
         return "";
