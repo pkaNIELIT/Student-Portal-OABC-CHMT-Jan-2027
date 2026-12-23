@@ -83,6 +83,7 @@ public partial class OABC_SendEmail : BasePage
 
     private static string Fill(string text, DataRow r, string email)
     {
+        if (r == null) return text;   // not in the table: send exactly as typed
         string toCity = Convert.ToString(r["To_City_Name"]);
         return text.Replace("#StudentName", Convert.ToString(r["Cand_Name"]))
                    .Replace("#StudentRegistrationNumber", Convert.ToString(r["Reg_No"]))
@@ -117,12 +118,17 @@ public partial class OABC_SendEmail : BasePage
         if (!HasText()) return;
         try
         {
-            DataTable t = LogRows().Clone();   // same columns, sample values
-            DataRow r = t.NewRow();
-            r["Reg_No"] = "1234567"; r["Cand_Name"] = "Test Student"; r["Level_Names"] = "B Level";
-            r["From_City_Name"] = "JAIPUR"; r["To_City_Name"] = "AJMER";
+            string to = txtTest.Text.Trim();
+            DataTable rows = LogRows();
+            DataRow r = null;   // stays null if the address is not in the table
+            foreach (DataRow x in rows.Rows)
+                if (string.Equals(Convert.ToString(x["Email"]), to, StringComparison.OrdinalIgnoreCase))
+                {
+                    r = Latest(rows)[Convert.ToString(x["Reg_No"])];
+                    break;
+                }
             using (SmtpClient smtp = new SmtpClient())
-                Send(smtp, txtTest.Text.Trim(), r);
+                Send(smtp, to, r);
             lblMsg.Text = "Test mail sent.";
         }
         catch (Exception ex)
