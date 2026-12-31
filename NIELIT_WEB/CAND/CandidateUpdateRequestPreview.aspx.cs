@@ -8,6 +8,7 @@ using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
 using System.Collections.Generic;
+using EConnectContext = LocalWebFixes.CandidateUpdateContext;
 
 public partial class CAND_CandidateUpdateRequestPreview : BasePage
 {

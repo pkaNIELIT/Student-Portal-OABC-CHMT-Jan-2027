@@ -8,6 +8,7 @@ using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
 using System.Data;
+using EConnectContext = LocalWebFixes.CandidateUpdateContext;
 using System.Net;
 using System.IO;
 using System.Web;
@@ -477,7 +478,7 @@ public partial class CAND_CandidateUpdateRequestDocUpload : BasePage
                                             courseid = item.courseID;
                                             item.feeAmount = feeAmount; //feeAmtTot;
                                             item.paymentStatusID = Convert.ToInt32(enmPaymentStatus.Pending);
-                                            item.feeTypeID = Convert.ToInt32(enmFeeType.UpdationinCandidateData);
+                                            item.feeTypeID = 24;
                                             //item.demandNoteID = demandID; 
                                             context.SaveChanges();
 
@@ -505,7 +506,7 @@ public partial class CAND_CandidateUpdateRequestDocUpload : BasePage
                                                     demand.CreatedBy = Convert.ToInt32(entityID);//candFinalSubmit.enterBy.Value;                             
                                                     demand.CourseCategoryID = 1;
                                                     demand.CourseID = item.courseID;
-                                                    demand.ServiceID = item.Course.UpdationServiceID;
+                                                    demand.ServiceID = item.UpdationServiceID.HasValue ? item.UpdationServiceID.Value : 0;
                                                     context.UpdateRequestDemandNotes.Add(demand);
                                                     context.SaveChanges();
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
@@ -396,7 +396,7 @@ public partial class BatchItems : BasePage
                 #endregion-----End-CourseExamApplication----------------
 
                 #region------Mercy Case Registration Application------------added by Komal
-                if (applicationType == enmApplicationType.SpecialRegistration)
+                if (applicationType == (enmApplicationType)7)
                 {
                     using (TransactionScope scope = new TransactionScope())
                     {
@@ -499,7 +499,7 @@ public partial class BatchItems : BasePage
                     BreadCrumb1.AddNewBreadCrumbItem(new BreadCrumbItem(cr.Name, "", ""));
 
                 }
-                if (ApplTypeID == Convert.ToInt32(enmApplicationType.SpecialRegistration))  // Mercy Case Registration
+                if (ApplTypeID == Convert.ToInt32((enmApplicationType)7))  // Mercy Case Registration
                 {
                     Int64 ApplNo = Convert.ToInt64(Request.QueryString["Appno"]);
                     var cr = context.CourseRegistrationApplications.Find(ApplNo);
@@ -580,7 +580,7 @@ public partial class BatchItems : BasePage
                     var cr = context.CertificateExamApplications.Find(ApplNo);
                     BreadCrumb1.AddNewBreadCrumbItem(new BreadCrumbItem(cr.Name, "", ""));
                 }
-                if (ApplTypeID == Convert.ToInt32(enmApplicationType.SpecialRegistration))  // Mercy Case Registration
+                if (ApplTypeID == Convert.ToInt32((enmApplicationType)7))  // Mercy Case Registration
                 {
                     Int64 ApplNo = Convert.ToInt64(Request.QueryString["ID"]);
                     var cr = context.CourseRegistrationApplications.Find(ApplNo);
@@ -707,9 +707,9 @@ public partial class BatchItems : BasePage
                     uPnlNavigation1.Update();
                     UpnlShow.Update();
                 }
-                if (batch.enmApplicationType == enmApplicationType.SpecialRegistration)  // Mercy Case Registration
+                if (batch.enmApplicationType == (enmApplicationType)7)  // Mercy Case Registration
                 {
-                    applTypeID = Convert.ToInt32(enmApplicationType.SpecialRegistration);
+                    applTypeID = Convert.ToInt32((enmApplicationType)7);
                     statusI = Convert.ToInt32(enmCourseApplicationStatus.ApplicationDispatchedByTheInstituteToNIELIT);
                     statusD = Convert.ToInt32(enmCourseApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT);
                     var fillApplicantitem = from s in context.CourseRegistrationApplications.AsNoTracking()
@@ -872,9 +872,9 @@ public partial class BatchItems : BasePage
                     gbbatch.Columns[7].Visible = false;
                     gbbatch.Columns[8].Visible = false;
                 }
-                if (batch.enmApplicationType == enmApplicationType.SpecialRegistration)  // Mercy Case Registration
+                if (batch.enmApplicationType == (enmApplicationType)7)  // Mercy Case Registration
                 {
-                    applTypeID = Convert.ToInt32(enmApplicationType.SpecialRegistration);
+                    applTypeID = Convert.ToInt32((enmApplicationType)7);
                     statusID = Convert.ToInt32(Request.QueryString["status"]);
                     status = (enmCourseApplicationStatus)statusID;
                     var fillBatchitem = from s in context.BatchItems
@@ -924,7 +924,7 @@ public partial class BatchItems : BasePage
                     btnKeepInAbeyance.Visible = true;
                     BreadCrumb1.AddNewBreadCrumbItem(new BreadCrumbItem(batch.Course.Code + ":  " + enmCourseApplicationStatus.PaymentVerificationPending.ToString(), "HO/BatchItems.aspx?" + Request.QueryString.ToString(), ""));
                 }
-                else if ((enmCourseApplicationStatus)status == enmCourseApplicationStatus.PaymentVerificationPending && applTypeID == Convert.ToInt32(enmApplicationType.SpecialRegistration)) // Mercy Case
+                else if ((enmCourseApplicationStatus)status == enmCourseApplicationStatus.PaymentVerificationPending && applTypeID == Convert.ToInt32((enmApplicationType)7)) // Mercy Case
                 {
                     //btnReject.Visible = true;
                     btnDelete.Visible = true;
@@ -1460,7 +1460,7 @@ public partial class BatchItems : BasePage
                                     context.Entry(batchItem).State = System.Data.Entity.EntityState.Modified;
                                     //context.SaveChanges();
                                 }
-                               else if (applicationType == enmApplicationType.SpecialRegistration)  // Mercy Case
+                               else if (applicationType == (enmApplicationType)7)  // Mercy Case
                                 {
                                     Int32 ApplicationVerifiedByNIELITAndForwardedToRegistrationWing = Convert.ToInt32(enmCourseApplicationStatus.ApplicationVerifiedByNIELITAndForwardedToRegistrationWing);
                                     batchItem.StatusID = ApplicationVerifiedByNIELITAndForwardedToRegistrationWing;
@@ -1565,7 +1565,7 @@ public partial class BatchItems : BasePage
                                         batchItem.CourseRegistrationApplication.DemandNote.PaymentStatusID = batchItem.CourseRegistrationApplication.PaymentStatusID.Value;
                                     }
                                 }
-                                else if (applicationType == enmApplicationType.SpecialRegistration)    // Mercy Case
+                                else if (applicationType == (enmApplicationType)7)    // Mercy Case
                                 {
                                     if (batchItem.CourseRegistrationApplication.DemandNote.PaymentModeID == paymentModeType)
                                     {
@@ -1905,7 +1905,7 @@ public partial class BatchItems : BasePage
                     //hlkreceived.CommandArgument = Convert.ToInt16(ApplicationReceivedByNIELIT).ToString();
 
                 }
-                else if ((enmApplicationType)applTypeID == enmApplicationType.SpecialRegistration)  // Mercy Case
+                else if ((enmApplicationType)applTypeID == (enmApplicationType)7)  // Mercy Case
                 {
                     var receivedCount = (from b in context.BatchItems
                                          where b.BatchID == BatchId &&
@@ -1970,7 +1970,7 @@ public partial class BatchItems : BasePage
                     hlkprocess.Text = verifiedCount.ToString();
                     //hlkprocess.CommandArgument = Convert.ToInt16(ApplicationVerifiedByNIELITAndForwardedToRegistrationWing).ToString();
                 }
-                else if ((enmApplicationType)applTypeID == enmApplicationType.SpecialRegistration)  // Mercy Case
+                else if ((enmApplicationType)applTypeID == (enmApplicationType)7)  // Mercy Case
                 {
                     var verifiedCount = (from b in context.BatchItems
                                          where b.BatchID == BatchId &&
@@ -2057,7 +2057,7 @@ public partial class BatchItems : BasePage
                                         context.SaveChanges();
                                     }
                                 }
-                                else if (applicationType == enmApplicationType.SpecialRegistration)   // Mercy case
+                                else if (applicationType == (enmApplicationType)7)   // Mercy case
                                 {
                                     CourseRegistrationApplication cr = context.CourseRegistrationApplications.Find(batchItem.CourseRegistrationApplicationID);
                                     if (batch.ApplicantTypeID == Convert.ToInt32(enmApplicantType.Direct))

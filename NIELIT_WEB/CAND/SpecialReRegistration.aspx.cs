@@ -1887,7 +1887,7 @@ public partial class SpecialReRegistration : BasePage
             cmd.Parameters.AddWithValue("@Extension", Path.GetExtension(fileName));
             cmd.Parameters.Add("@Uploaded_File", SqlDbType.VarBinary).Value = fu.FileBytes;
             cmd.Parameters.AddWithValue("@Doc_Type", docType);
-            cmd.Parameters.AddWithValue("@CourseID", CourseID);
+            cmd.Parameters.AddWithValue("@CourseID", courseId);
             SqlParameter outputMsg = new SqlParameter("@ResultMessage", SqlDbType.VarChar, 100);
             outputMsg.Direction = ParameterDirection.Output;
 

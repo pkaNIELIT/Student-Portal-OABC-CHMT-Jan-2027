@@ -188,24 +188,20 @@ public partial class HO_RetotalingRefundProcessing : BasePage
     {
         try
         {
-            int retActivityId = Convert.ToInt32(enmActivity.LastDateOfSubmissionOfOnlineRetotalingApplicationForm);
-            int discActivityId = Convert.ToInt32(enmActivity.LastDateOfSubmissionOfOnlineDisclosureApplicationForm);
-
             using (SqlConnection conn = new SqlConnection(_connectionString))
             {
                 string sql = @"
-                    SELECT MAX(Efferctive_Date) 
-                    FROM Cut_Off_Date 
-                    WHERE Exam_ID = @ExamId 
-                      AND (@CourseId = 0 OR Course_ID = @CourseId OR Course_ID IS NULL)
-                      AND Activity_ID IN (@RetActivityId, @DiscActivityId);";
+                    SELECT MAX(c.Efferctive_Date)
+                    FROM Cut_Off_Date c
+                    INNER JOIN Activity a ON a.ID = c.Activity_ID
+                    WHERE c.Exam_ID = @ExamId
+                      AND (@CourseId = 0 OR c.Course_ID = @CourseId OR c.Course_ID IS NULL)
+                      AND (a.Name LIKE '%Retotaling%' OR a.Name LIKE '%Disclosure%');";
 
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
                     cmd.Parameters.AddWithValue("@ExamId", examId);
                     cmd.Parameters.AddWithValue("@CourseId", courseId);
-                    cmd.Parameters.AddWithValue("@RetActivityId", retActivityId);
-                    cmd.Parameters.AddWithValue("@DiscActivityId", discActivityId);
 
                     conn.Open();
                     object result = cmd.ExecuteScalar();
@@ -345,12 +341,11 @@ public partial class HO_RetotalingRefundProcessing : BasePage
                 if (onlineTx == null) return false;
 
                 Int64 demandID = onlineTx.DemandNoteID;
-                var postExam = context.CoursePostExamApplications.Where(s => s.DemandNoteID == demandID).ToList();
+                var demandNote = context.DemandNotes.Find(demandID);
+                bool isPostExamApplication = demandNote != null && demandNote.ApplicationTypeID == 8;
 
-                if (postExam.Count() > 0)
-                {
-                    var demandNote = context.DemandNotes.Find(demandID);
-                    Int64 primaryTxnId = (demandNote != null && demandNote.OnlineTransactionID.HasValue && demandNote.OnlineTransactionID.Value > 0)
+                if (isPostExamApplication)
+                {                    Int64 primaryTxnId = (demandNote.OnlineTransactionID.HasValue && demandNote.OnlineTransactionID.Value > 0)
                         ? demandNote.OnlineTransactionID.Value
                         : context.OnlineTransaction.Where(t => t.DemandNoteID == demandID && (t.ResponseStatusCode == "0300" || t.ResponseStatusCode == "E000" || t.ResponseStatusMessage == "Success")).OrderBy(t => t.ID).Select(t => t.ID).FirstOrDefault();
 

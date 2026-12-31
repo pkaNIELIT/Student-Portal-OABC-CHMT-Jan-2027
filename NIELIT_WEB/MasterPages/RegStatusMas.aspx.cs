@@ -82,16 +82,16 @@ public partial class HO_RegStatusMas : BasePage
             tblNavLinks.Visible = true;
             lblHeading.Text = "Reg Status Details";
             
-            RegStatusMas objRegstatus = context.reqStatusMass.Find(Convert.ToInt32(Request.QueryString["Key"]));
+            RegistrationStatus objRegstatus = context.RegistrationStatus.Find(Convert.ToInt32(Request.QueryString["Key"]));
             //objRegstatus.reqStatusName = txtRegSt.Text.Trim();
             //objRegstatus.reqStatusDesc = txtRegDesc.Text.Trim();
-            txtRegSt.Text = objRegstatus.reqStatusName.ToString();
-            txtRegDesc.Text = objRegstatus.reqStatusDesc.ToString();
+            txtRegSt.Text = objRegstatus.Name ?? string.Empty;
+            txtRegDesc.Text = objRegstatus.Description ?? string.Empty;
             txtEntDt.Enabled = false;
-            txtEntDt.Text = objRegstatus.enterDate.ToString("dd-MMM-yyyy");
+            txtEntDt.Text = DateTime.UtcNow.ToString("dd-MMM-yyyy");
 
 
-            BreadCrumb1.AddNewBreadCrumbItem(new BreadCrumbItem(objRegstatus.reqStatusName, "RegStatusMas.aspx?" + Request.QueryString.ToString(), ""));
+            BreadCrumb1.AddNewBreadCrumbItem(new BreadCrumbItem(objRegstatus.Name, "RegStatusMas.aspx?" + Request.QueryString.ToString(), ""));
         }
         catch (Exception ex)
         {
@@ -115,15 +115,15 @@ public partial class HO_RegStatusMas : BasePage
             string sortOrder = ViewState["SortOrder"].ToString();
             string sortField = ViewState["SortField"].ToString();
 
-            var reg = from s in context.reqStatusMass
+            var reg = from s in context.RegistrationStatus
                       select new
                       {
                           ID = s.ID,
-                          reqStatusName = s.reqStatusName,
-                          reqStatusDesc = s.reqStatusDesc,
-                           enterDate = s.enterDate
+                          reqStatusName = s.Name,
+                          reqStatusDesc = s.Description,
+                           enterDate = DateTime.UtcNow.Date
                           //enterBy = s.enterBy,
-                         
+
 
                       };
 
@@ -272,29 +272,29 @@ public partial class HO_RegStatusMas : BasePage
         {
             context = new EConnectContext();
             //create and object 
-            RegStatusMas objRegstatus;
+            RegistrationStatus objRegstatus;
             if (String.IsNullOrEmpty(Request.QueryString["Key"]))
             {
-                objRegstatus = new EConnect.NIELIT.RegStatusMas();
-                objRegstatus.reqStatusName = txtRegSt.Text.Trim();
-                objRegstatus.reqStatusDesc = txtRegDesc.Text.Trim();
-                objRegstatus.enterDate = Convert.ToDateTime(txtEntDt.Text);
-                objRegstatus.enterBy = Convert.ToInt32("1");
+                objRegstatus = new EConnect.NIELIT.RegistrationStatus();
+                objRegstatus.Name = txtRegSt.Text.Trim();
+                objRegstatus.Description = txtRegDesc.Text.Trim();
+                objRegstatus.Code = !String.IsNullOrEmpty(objRegstatus.Name) ? objRegstatus.Name.Substring(0, 1).ToUpper() : null;
 
-               
-                context.reqStatusMass.Add(objRegstatus);
+
+                context.RegistrationStatus.Add(objRegstatus);
                 context.SaveChanges();
                 strMessage = "Record saved Successfully..";
             }
             else
             {
                 ////Initialize current object by loading it and get its current modified date
-                objRegstatus = context.reqStatusMass.Find(Convert.ToInt32(Request.QueryString["Key"]));
+                objRegstatus = context.RegistrationStatus.Find(Convert.ToInt32(Request.QueryString["Key"]));
 
-                objRegstatus.reqStatusName = txtRegSt.Text;
-                objRegstatus.reqStatusDesc = txtRegDesc.Text;
-                objRegstatus.enterDate = Convert.ToDateTime(txtEntDt.Text);
-                              
+                objRegstatus.Name = txtRegSt.Text;
+                objRegstatus.Description = txtRegDesc.Text;
+                if (String.IsNullOrEmpty(objRegstatus.Code) && !String.IsNullOrEmpty(objRegstatus.Name))
+                    objRegstatus.Code = objRegstatus.Name.Substring(0, 1).ToUpper();
+
 
                 context.SaveChanges();
                 strMessage = "Record updated.";

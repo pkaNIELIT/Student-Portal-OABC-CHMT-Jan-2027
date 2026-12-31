@@ -453,7 +453,7 @@ public partial class hoCoursesRegStatus : BasePage
                         hlkreceived.CommandArgument = Convert.ToInt16(ApplicationReceivedByNIELIT).ToString();
                         lnkNewScan.CommandArgument = hlkreceived.CommandArgument;
                     }
-                    else if ((enmApplicationType)applTypeID == enmApplicationType.SpecialRegistration)   // Mercy Case
+                    else if ((enmApplicationType)applTypeID == (enmApplicationType)7)   // Mercy Case
                     {
                         var receivedCount = (from b in context.BatchItems
                                              where b.BatchID == BatchId &&
@@ -518,7 +518,7 @@ public partial class hoCoursesRegStatus : BasePage
                         hlkprocess.Text = verifiedCount.ToString();
                         hlkprocess.CommandArgument = Convert.ToInt16(ApplicationVerifiedByNIELITAndForwardedToRegistrationWing).ToString();
                     }
-                  else if ((enmApplicationType)applTypeID == enmApplicationType.SpecialRegistration)   // Mercy Case
+                  else if ((enmApplicationType)applTypeID == (enmApplicationType)7)   // Mercy Case
                     {
                         var verifiedCount = (from b in context.BatchItems
                                              where b.BatchID == BatchId &&
@@ -964,7 +964,7 @@ public partial class hoCoursesRegStatus : BasePage
                     {
                         status = Convert.ToInt16(enmCertificateExamApplicationStatus.ApplicationReceivedByRegionalCentre).ToString();
                     }
-                    if (batch.enmApplicationType == enmApplicationType.SpecialRegistration)
+                    if (batch.enmApplicationType == (enmApplicationType)7)
                     {
                         status = Convert.ToInt16(enmCourseApplicationStatus.ApplicationReceivedByNIELIT).ToString();
                     }
@@ -1061,7 +1061,7 @@ public partial class hoCoursesRegStatus : BasePage
                     EConnect.Utils.Common.ControlUtility.BindListObject(ddlExamName, ExamName, new ListItem("--Select One--", "0"));
 
                 }
-                else if (Convert.ToInt32(ddlApplicationType.SelectedValue) == (Int32)enmApplicationType.SpecialRegistration)   // Mercy case
+                else if (Convert.ToInt32(ddlApplicationType.SelectedValue) == 7)   // Mercy case
                 {
                     var ExamName = (from c in context.Exams
                                     join p in context.CourseRegistrationApplications

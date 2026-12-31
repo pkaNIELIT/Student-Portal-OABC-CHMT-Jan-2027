@@ -1291,7 +1291,7 @@ public partial class ReportPgae : BasePage
 
                 #region------Special Registration Application------------
 
-                else if (TypeId == Convert.ToInt32(enmApplicationType.SpecialRegistration))
+                else if (TypeId == 7)
                 {
                     if (StatusId == 0)
                         strHead += "</br> <b>Application Status :</b> All ";

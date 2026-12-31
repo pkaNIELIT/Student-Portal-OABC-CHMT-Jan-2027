@@ -3,6 +3,7 @@ using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
+using EConnectContext = LocalWebFixes.CandidateUpdateContext;
 using iTextSharp.text;
 using iTextSharp.text.pdf;
 using Org.BouncyCastle.Asn1.Ocsp;
@@ -869,7 +870,7 @@ public partial class HO_UpdationRequestDocVerification : BasePage
             {
                 bool allowSendingEmail = false;
 
-                var evnt = context.NotificationEvent.Find(Convert.ToInt32(enmNotificationEvents.AftersubmittingtheRegistrationUpdationCorrectionform));
+                var evnt = context.NotificationEvent.Find(Convert.ToInt32((enmNotificationEvents)19));
 
                 if (evnt != null && evnt.SendEmail)
                     allowSendingEmail = true;
@@ -1085,7 +1086,7 @@ public partial class HO_UpdationRequestDocVerification : BasePage
                 foreach (var record in records)
                 {
                     record.sentForApproval = true;
-                    record.requestStatusID = Convert.ToInt32(enmCandidateUpdateRequestStatus.ApplicationsentforApproval);
+                    record.requestStatusID = Convert.ToInt32(enmCandidateUpdateRequestStatus.ApplicationVerified);
                 }
 
                 db.SaveChanges();                
@@ -1214,7 +1215,7 @@ public partial class HO_UpdationRequestDocVerification : BasePage
             long requestNo = Convert.ToInt64(Request.QueryString["Key"]);
 
             int sentForApprovalStatus = Convert.ToInt32(
-                enmCandidateUpdateRequestStatus.ApplicationsentforApproval);
+                enmCandidateUpdateRequestStatus.ApplicationVerified);
 
             using (EConnectContext db = new EConnectContext())
             {

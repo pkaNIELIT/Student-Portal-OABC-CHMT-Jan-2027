@@ -10,6 +10,7 @@ using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
+using EConnectContext = LocalWebFixes.CandidateUpdateContext;
 
 //
 using System.Data;

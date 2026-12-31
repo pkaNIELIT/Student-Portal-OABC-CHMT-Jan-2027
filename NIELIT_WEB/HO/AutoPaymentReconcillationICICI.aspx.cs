@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.Objects;
@@ -199,9 +199,7 @@ public partial class HO_AutoPaymentReconcillationICICI : System.Web.UI.Page
                                          ExaminationServiceID = r.ExaminationServiceID,
                                          CertificateServiceID = r.CertificateServiceID,
                                          VafAcfServiceID = r.VAFACFServiceID,
-                                         projectServiceID = r.ProjectServiceID,
-                                         retotalingServiceID = r.RetotalingServiceID,
-                                         disclosureServiceID = r.DisclosureServiceID
+                                         projectServiceID = r.ProjectServiceID
                                      }).ToList();
 
                     foreach (var service in ServiceID)
@@ -211,8 +209,6 @@ public partial class HO_AutoPaymentReconcillationICICI : System.Web.UI.Page
                         refernce3.Add(service.CertificateServiceID);
                         refernce3.Add(service.VafAcfServiceID);
                         refernce3.Add(service.projectServiceID);
-                        refernce3.Add(service.retotalingServiceID);
-                        refernce3.Add(service.disclosureServiceID);
                     }
                     int cnt = Convert.ToInt32(ds.Tables[0].Rows.Count);
                     totalRecordsCount = 0;
@@ -269,7 +265,7 @@ public partial class HO_AutoPaymentReconcillationICICI : System.Web.UI.Page
 
                                 if (online != null)
                                 {
-                                    if (online.ApplicationTypeID == Convert.ToInt32(enmApplicationType.CoursePostExamApplication))
+                                    if (online.ApplicationTypeID == Convert.ToInt32((enmApplicationType)8))
                                     {
                                         continue;
                                     }
@@ -371,7 +367,7 @@ public partial class HO_AutoPaymentReconcillationICICI : System.Web.UI.Page
                                                                         context.SaveChanges();
                                                                     }
                                                                 }
-                                                                else if ((demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.CourseRegistrationApplication)) || (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.SpecialRegistration)) || (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.SpecialExtension)))
+                                                                else if ((demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.CourseRegistrationApplication)) || (demandNote.ApplicationTypeID == Convert.ToInt32((enmApplicationType)7)) || (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.SpecialExtension)))
                                                                 {
 
                                                                     var application = context.CourseRegistrationApplications.Where(s => s.DemandNoteID == demandNote.ID);
@@ -831,7 +827,7 @@ public partial class HO_AutoPaymentReconcillationICICI : System.Web.UI.Page
                         DemandNote demandNote = context.DemandNotes.Find(online.DemandNoteID);
                         if (demandNote != null)
                         {
-                            if (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.CoursePostExamApplication))
+                            if (demandNote.ApplicationTypeID == Convert.ToInt32((enmApplicationType)8))
                             {
                                 return;
                             }
@@ -910,7 +906,7 @@ public partial class HO_AutoPaymentReconcillationICICI : System.Web.UI.Page
                                              + ", Payment_Status_ID = " + Convert.ToInt32(enmPaymentStatus.Paid) + " where Demand_Note_ID = " + objdemandnote.ID);*/
                                         context.SaveChanges();
                                     }
-                                    else if ((objdemandnote.enmApplicationType == enmApplicationType.CourseRegistrationApplication) || (objdemandnote.enmApplicationType == enmApplicationType.SpecialRegistration) || (objdemandnote.enmApplicationType == enmApplicationType.SpecialExtension))
+                                    else if ((objdemandnote.enmApplicationType == enmApplicationType.CourseRegistrationApplication) || (objdemandnote.enmApplicationType == (enmApplicationType)7) || (objdemandnote.enmApplicationType == enmApplicationType.SpecialExtension))
                                     {
                                         if (objdemandnote.enmDemandNoteType == enmDemandNoteType.Single)
                                             statusID = Convert.ToInt32(enmCourseApplicationStatus.FeeDepositedByCandidateButApplicationNotReceivedByNIELIT);
@@ -1087,7 +1083,7 @@ public partial class HO_AutoPaymentReconcillationICICI : System.Web.UI.Page
                 OnlineRefund refund;
                 var online = context.OnlineTransaction.Find(OnlineTransactionId);
                 var demandnote = context.DemandNotes.Find(online.DemandNoteID);
-                if (demandnote != null && demandnote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.CoursePostExamApplication))
+                if (demandnote != null && demandnote.ApplicationTypeID == Convert.ToInt32((enmApplicationType)8))
                 {
                     return;
                 }

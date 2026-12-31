@@ -127,6 +127,24 @@ public class utility
     }
 
 
+    public static DataSet getICICIPendingPayments(DateTime dateFrom, DateTime dateTo)
+    {
+        DataSet ds = new DataSet();
+
+        using (SqlConnection con = new SqlConnection(
+             ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString))
+        using (SqlCommand cmd = new SqlCommand("sp_GetICICIPendingPayments", con))
+        using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+        {
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.Add("@DateFrom", SqlDbType.DateTime).Value = dateFrom;
+            cmd.Parameters.Add("@DateTo", SqlDbType.DateTime).Value = dateTo;
+            da.Fill(ds);
+        }
+
+        return ds;
+    }
+
     public static int checkprojectduplicate(string vname, string vfathername, string vgender ,DateTime vDOB, Int64 vcourseID, Int64 vprojectID, String vnumber, Int32 isHO)
     {
         try

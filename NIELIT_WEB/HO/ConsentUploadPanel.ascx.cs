@@ -16,19 +16,6 @@ using System.Web.UI.WebControls;
 /// </summary>
 public partial class ConsentUploadPanel : System.Web.UI.UserControl
 {
-    protected Panel pnlSystem;
-    protected Label lblSysInfo;
-    protected HyperLink hlSystemPdf;
-    protected Label lblStatus;
-    protected Label lblOutdated;
-    protected Panel pnlExisting;
-    protected Panel pnlUpload;
-    protected FileUpload fuPdf;
-    protected Button btnUpload;
-    protected Button btnCancelReplace;
-    protected Literal litMaxMb;
-    protected Label lblMsg;
-
     private readonly string connStr = ConfigurationManager.ConnectionStrings["EConnectContext"].ConnectionString;
 
     private const int MaxFileMb = 1;

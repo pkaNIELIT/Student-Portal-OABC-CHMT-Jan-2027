@@ -2,6 +2,7 @@
 using EConnect.DAL;
 using EConnect.NIELIT;
 using EConnect.URM;
+using EConnectContext = LocalWebFixes.CandidateUpdateContext;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -178,17 +179,14 @@ public partial class HO_UpdateReqPaymentReconcillation : BasePage
             {
                 using (EConnectContext context = new EConnectContext())
                 {
-                    var ServiceID = (from r in context.Courses
-                                     where r.UpdationServiceID  !=null
-                                     select new
-                                     {
-                                         UpdationServiceID = r.UpdationServiceID
-                                        
-                                     }).ToList();
+                    var ServiceID = context.candidateUpdateRequest
+                        .Where(r => r.UpdationServiceID.HasValue)
+                        .Select(r => r.UpdationServiceID.Value)
+                        .Distinct()
+                        .ToList();
                     foreach (var service in ServiceID)
                     {
-                        refernce3.Add(service.UpdationServiceID);
-                        
+                        refernce3.Add(service.ToString());
                     }
                     while (dr.Read())
                     {
@@ -313,10 +311,8 @@ public partial class HO_UpdateReqPaymentReconcillation : BasePage
                                                                 onlinetransaction.SettledOn = DateTime.Now;
                                                                 onlinetransaction.SettledFileName = DateTime.Now.ToString("yyyyMMddHHmmss") + "_" + flUpload.FileName;
                                                                 //22-12-2022
-                                                                if (demandNote.ApplicationTypeID == Convert.ToInt32(enmApplicationType.UpdateRegistrationApplication))
-                                                                {
-                                                                    var application = context.candidateUpdateRequest.Where(s => s.demandNoteID == demandNote.ID);
-                                                                    if (application != null)
+                                                                var application = context.candidateUpdateRequest.Where(s => s.demandNoteID == demandNote.ID);
+                                                                if (application.Any())
                                                                     {
                                                                         Int32 statusID = 0; 
                                                                         statusID = Convert.ToInt32(enmCandidateUpdateRequestStatus.Feesverifiedbyaccounts);                                                                               
@@ -341,8 +337,7 @@ public partial class HO_UpdateReqPaymentReconcillation : BasePage
                                                                                                             demandNote.ID);
                                                                         context.SaveChanges();
                                                                     }
-                                                                }
-                                                               //saving demand note 
+                                                                //saving demand note 
                                                                context.Entry(demandNote).State = System.Data.Entity.EntityState.Modified;
                                                                context.SaveChanges();
 
@@ -563,7 +558,7 @@ public partial class HO_UpdateReqPaymentReconcillation : BasePage
                                     objdemandnote.PaymentModeID = Convert.ToInt32(enmPaymentMode.Online);
                                     Int32 statusID = 0;
                                   
-                                        if (objdemandnote.enmApplicationType == enmApplicationType.UpdateRegistrationApplication)
+                                        if (context.candidateUpdateRequest.Any(s => s.demandNoteID == objdemandnote.ID))
                                         {
                                           if (objdemandnote.enmDemandNoteType == enmDemandNoteType.Single)
                                           {
@@ -652,11 +647,10 @@ public partial class HO_UpdateReqPaymentReconcillation : BasePage
                         //Int32 latedateOfRegistrationformfee = Convert.ToInt32(enmActivity.LastDateOfSubmissionOfOnlineRegistrationApplication);
                         if (demandNote.PaymentStatusID == Convert.ToInt32(enmPaymentStatus.Pending))
                         {
-                            if (demandNote.FeeTypeID == Convert.ToInt32(enmFeeType.UpdationinCandidateData))
+                            var UpdatationRequestReg = context.candidateUpdateRequest.Where(s => s.demandNoteID == demandNote.ID).ToList();
+                            if (UpdatationRequestReg.Count > 0)
                             {
-                                var UpdatationRequestReg = context.candidateUpdateRequest.Where(s => s.demandNoteID == demandNote.ID).ToList();
                                 courseID = UpdatationRequestReg.FirstOrDefault().courseID;
-                                                            
                             }
                         }
                         else
