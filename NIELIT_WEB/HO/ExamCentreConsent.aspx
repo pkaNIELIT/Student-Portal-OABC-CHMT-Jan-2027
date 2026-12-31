@@ -1,4 +1,4 @@
-﻿<%@ Page Language="C#" AutoEventWireup="true" CodeFile="ExamCentreConsent.aspx.cs" Inherits="ExamCentreConsent" %>
+﻿ee<%@ Page Language="C#" AutoEventWireup="true" CodeFile="ExamCentreConsent.aspx.cs" Inherits="ExamCentreConsent" %>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head runat="server">
@@ -189,7 +189,7 @@
     </div>
 </div>
 <script type="text/javascript">
-    function showOtpLoader(msg = '') {
+    function showOtpLoader(msg) {
         var t = document.getElementById('otpLoaderText');
         if (t && msg) t.innerHTML = msg;
         var l = document.getElementById('otpLoader');
@@ -200,29 +200,24 @@
         var l = document.getElementById('otpLoader');
         if (l) l.style.display = 'none';
     }
-    function guardedLoader(group = '', msg = '') {
-        var clientValidate = Reflect.get(window, 'Page_ClientValidate');
-        if (typeof clientValidate === 'function' && !clientValidate(group))
+    function guardedLoader(group, msg) {
+        if (typeof (Page_ClientValidate) === 'function' && !Page_ClientValidate(group))
             return false;
         return showOtpLoader(msg);
     }
-    function refreshCaptcha(imgId = '', type = '') {
+    function refreshCaptcha(imgId, type) {
         var i = document.getElementById(imgId);
-        if (i instanceof HTMLImageElement) i.src = 'Captcha.ashx?type=' + type + '&r=' + new Date().getTime();
+        if (i) i.src = 'Captcha.ashx?type=' + type + '&r=' + new Date().getTime();
         return false;
     }
     function initOtpBoxes() {
         var groups = document.querySelectorAll('.otp-boxes');
-        for (var g = 0; g < groups.length; g++) {
-            var group = groups[g];
-            if (group instanceof HTMLElement) buildOtpBoxes(group);
-        }
+        for (var g = 0; g < groups.length; g++) buildOtpBoxes(groups[g]);
     }
-    function buildOtpBoxes(box = document.body) {
-        var len = parseInt(box.getAttribute('data-len') || '6', 10) || 6;
+    function buildOtpBoxes(box) {
+        var len = parseInt(box.getAttribute('data-len'), 10) || 6;
         box.innerHTML = '';
-        var inputs = [document.createElement('input')];
-        inputs.pop();
+        var inputs = [];
         for (var i = 0; i < len; i++) {
             var inp = document.createElement('input');
             inp.type = 'text';
@@ -234,7 +229,7 @@
             box.appendChild(inp);
             inputs.push(inp);
         }
-        function fillFrom(start = 0, text = '') {
+        function fillFrom(start, text) {
             var d = (text || '').replace(/\D/g, '');
             for (var k = 0; k < d.length && start + k < len; k++) inputs[start + k].value = d.charAt(k);
             var next = Math.min(start + d.length, len - 1);
@@ -251,27 +246,22 @@
                 if (e.key === 'Backspace' && !inp.value && idx > 0) { inputs[idx - 1].focus(); inputs[idx - 1].value = ''; e.preventDefault(); }
                 else if (e.key === 'ArrowLeft' && idx > 0) { inputs[idx - 1].focus(); e.preventDefault(); }
                 else if (e.key === 'ArrowRight' && idx < len - 1) { inputs[idx + 1].focus(); e.preventDefault(); }
-                else if (e.key === 'Enter') {
-                    e.preventDefault();
-                    var buttonId = box.getAttribute('data-button');
-                    var b = buttonId ? document.getElementById(buttonId) : null;
-                    if (b) b.click();
-                }
+                else if (e.key === 'Enter') { e.preventDefault(); var b = document.getElementById(box.getAttribute('data-button')); if (b) b.click(); }
             });
             inp.addEventListener('paste', function (e) {
                 e.preventDefault();
-                fillFrom(idx, e.clipboardData ? e.clipboardData.getData('text') : '');
+                var t = (e.clipboardData || window.clipboardData).getData('text');
+                fillFrom(idx, t);
             });
             inp.addEventListener('focus', function () { inp.select(); });
         });
         inputs[0].focus();
     }
-    function collectOtp(boxId = '', msg = '') {
+    function collectOtp(boxId, msg) {
         var box = document.getElementById(boxId);
         if (!box) return false;
-        var len = parseInt(box.getAttribute('data-len') || '6', 10) || 6;
-        var ins = box.getElementsByTagName('input');
-        var v = '';
+        var len = parseInt(box.getAttribute('data-len'), 10) || 6;
+        var ins = box.querySelectorAll('.otp-digit'), v = '';
         for (var i = 0; i < ins.length; i++) v += ins[i].value;
         var err = document.getElementById(boxId + 'Err');
         if (v.length !== len || !/^\d+$/.test(v)) {
@@ -280,10 +270,7 @@
             return false;
         }
         if (err) err.style.display = 'none';
-        var hiddenId = box.getAttribute('data-hidden');
-        var hidden = hiddenId ? document.getElementById(hiddenId) : null;
-        if (!(hidden instanceof HTMLInputElement)) return false;
-        hidden.value = v;
+        document.getElementById(box.getAttribute('data-hidden')).value = v;
         return showOtpLoader(msg);
     }
     document.addEventListener('DOMContentLoaded', initOtpBoxes);

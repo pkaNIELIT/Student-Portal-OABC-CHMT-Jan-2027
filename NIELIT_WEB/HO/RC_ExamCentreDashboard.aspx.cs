@@ -48,23 +48,15 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         Response.AddHeader("X-Frame-Options", "SAMEORIGIN");
         Response.AddHeader("X-Content-Type-Options", "nosniff");
 
-        // not logged in -> back to login
+        // not logged in, or the login is not a Regional Center user -> back to the login page
         if (Session["UserID"] == null) { Response.Redirect("../Index.aspx"); return; }
-
-        // logged in but not an RC login: clear stale session before redirecting, otherwise Index.aspx
-        // sends the request to Mainpage.aspx again (loop seen on direct URL open).
         loginUserNo = Convert.ToInt32(Session["UserID"]);
-        if (loginUserNo <= 0 || MyRcId() <= 0)
-        {
-             Session.Abandon();
-           Response.Redirect("../Index.aspx");
-            return;
-        }
+        if (loginUserNo <= 0 || MyRcId() <= 0) { Response.Redirect("../Index.aspx"); return; }
 
-        //if (loginUserNo != 904604  || loginUserNo != 904605)
+        //if (loginUserNo != 904604 && loginUserNo != 904605)
         //{
-        //   Response.Redirect("../Index.aspx");
-        //  return;
+        //    Response.Redirect("../Index.aspx");
+        //    return;
         //}
         // one-time token of this page copy: a browser refresh (F5) re-sends the old Save POST with the old token, which is then refused
         if (ViewState["SaveTok"] == null) ViewState["SaveTok"] = Guid.NewGuid().ToString("N");
@@ -285,7 +277,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     // so a forged Host header can not put a foreign address into the link. "" = not configured.
     private string GetBaseUrl()
     {
-        string cfg = "http://localhost:29943/".Trim().TrimEnd('/');
+        string cfg = (ConfigurationManager.AppSettings["ConsentBaseUrl"] ?? "").Trim().TrimEnd('/');
         return cfg.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? cfg : "";
     }
 
@@ -741,7 +733,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                     cmd.Parameters.AddWithValue("@st", stateId.Value);
                     cmd.Parameters.AddWithValue("@city", cityName.Trim().ToUpperInvariant());
                     cmd.Parameters.AddWithValue("@cityFull", (cityName.Trim() + " (" + cityCode + ")").ToUpperInvariant());
-
+                   
                     using (SqlDataReader r = cmd.ExecuteReader())
                         while (r.Read())
                         {
@@ -1452,11 +1444,14 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                 "       ISNULL(v.Is_Finalized, 0) AS is_finalized, " +
                 "       v.Consent_Link AS consent_link, ISNULL(v.RC_Ever_Finalized, 0) AS rc_ever_finalized, " +
                 "       ISNULL(v.Link_Sent_Count, 0) AS link_sent_count, v.Link_Last_Sent_On AS link_last_sent_on, " +
+                "       dr.Status AS delreq_status, dr.HO_Remark AS delreq_remark, " +
                 "       ISNULL(cs.Last_Acceptance_ID, (SELECT MAX(a.ID) FROM dbo.Venue_ES_Acceptance a WHERE a.venue_id = v.venue_id)) AS acc_id, " +
                 "       ISNULL(cs.Form_Version, 0) AS form_ver, ISNULL(cs.Signed_Version, 0) AS signed_ver, cs.Signed_Uploaded_On AS signed_on " +
                 "FROM Exam_Venues v " +
                 "OUTER APPLY (SELECT TOP 1 s.Last_Acceptance_ID, s.Form_Version, s.Signed_Version, s.Signed_Uploaded_On " +
                 "             FROM dbo.Exam_Venue_Consent_Submit s WHERE s.Venue_ID = v.venue_id ORDER BY s.Last_Submit_On DESC) cs " +
+                "OUTER APPLY (SELECT TOP 1 q.Status, q.HO_Remark FROM dbo.OABC_Venue_Delete_Request q " +
+                "             WHERE q.Venue_ID = v.venue_id AND q.Exam_Month = v.Exam_Month AND q.Exam_Year = v.Exam_Year ORDER BY q.ID DESC) dr " +
                 "LEFT JOIN Location loc ON loc.ID = v.state_id " +
                 "LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID " +
                 "LEFT JOIN Regional_Center rc ON rc.ID = v.Rc_ID " +
@@ -1880,8 +1875,11 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
     private static string ConsentRoot()
     {
-        string root = ConfigurationManager.AppSettings["ConsentRootPath"];
+
+        //string root = @"E:\NIELIT_Live_Application\NIELIT_WEB_2012\NIELIT_WEB\download\ESConsentForm";
+        string root = @"E:\NIELIT_Live_Application\NIELIT_WEB_2012\NIELIT_WEB\download\ESConsentForm";
         return string.IsNullOrWhiteSpace(root) ? "" : root.Trim();
+
     }
     private static string CleanName(string s, string fallback)
     {
@@ -1940,7 +1938,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     private void OpenSystemPdf(int venueId)
     {
         int accId, latestVer, signedVer;
-        ConsentUploadService.GetConsentInfo(venueId, out accId, out latestVer, out signedVer);
+        ConsentUploadPanel.GetConsentInfo(venueId, out accId, out latestVer, out signedVer);
         if (accId > 0)
         {
             Session["PdfGrant_" + accId] = "1";
@@ -2135,8 +2133,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             if (TryGetConsentPdf(venueId, out cPath, out cName) && System.IO.File.Exists(cPath))
             {
                 int accId, latestVer, signedVer;
-                ConsentUploadService.GetConsentInfo(venueId, out accId, out latestVer, out signedVer);
-                consentComplete = !ConsentUploadService.IsOutdated(latestVer, signedVer);
+                ConsentUploadPanel.GetConsentInfo(venueId, out accId, out latestVer, out signedVer);
+                consentComplete = !ConsentUploadPanel.IsOutdated(latestVer, signedVer);
             }
         }
         catch (Exception ex)
@@ -2433,6 +2431,81 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         ShowRowMessage(msg, ok);
     }
 
+    // ===================== Delete request to HO (finalized venues) =====================
+    // Saved in OABC_Venue_Delete_Request (Status 0 = pending). The venue stays active until HO accepts.
+    private bool SendDeleteRequest(int venueId, string cityCode, string reason, out string msg)
+    {
+        int centre, m, y, active, fin; string pref;
+        // also checks: venue belongs to this RC's city + exam cycle, and the sitting / RC is not frozen
+        if (!LoadVenueForChange(venueId, cityCode, out centre, out m, out y, out active, out fin, out pref, out msg)) return false;
+
+        if (active != 1) { msg = "This venue is already deleted."; return false; }
+        if (fin < 2 && !WasEverFinalized(venueId)) { msg = "This venue was never finalized, so you can delete it directly."; return false; }
+
+        reason = (reason ?? "").Trim();
+        if (reason.Length == 0) { msg = "Please enter the reason for deleting this venue."; return false; }
+        if (reason.Length > 500) reason = reason.Substring(0, 500);
+
+        string rcName = GetRegionalCenterName(GetRcCodeByUserId(loginUserNo));
+
+        int rows;
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand(
+                "INSERT INTO dbo.OABC_Venue_Delete_Request " +
+                "  (Venue_ID, Rc_ID, Exam_Centre_ID, Exam_Month, Exam_Year, RC_Reason, Requested_By, Requested_By_Name) " +
+                "SELECT @venue, @rc, @centre, @m, @y, @reason, @uid, @uname " +
+                "WHERE NOT EXISTS (SELECT 1 FROM dbo.OABC_Venue_Delete_Request WHERE Venue_ID = @venue AND Status = 0)", conn))
+            {
+                cmd.Parameters.AddWithValue("@venue", venueId);
+                cmd.Parameters.AddWithValue("@rc", MyRcId());
+                cmd.Parameters.AddWithValue("@centre", centre);
+                cmd.Parameters.AddWithValue("@m", m);
+                cmd.Parameters.AddWithValue("@y", y);
+                cmd.Parameters.AddWithValue("@reason", reason);
+                cmd.Parameters.AddWithValue("@uid", loginUserNo);
+                cmd.Parameters.AddWithValue("@uname", string.IsNullOrEmpty(rcName) ? "RC user" : rcName);
+                conn.Open();
+                rows = cmd.ExecuteNonQuery();
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("SendDeleteRequest: " + ex);
+            msg = "The request could not be sent right now. Please try again.";
+            return false;
+        }
+        if (rows == 0) { msg = "A delete request for this venue is already pending at HO."; return false; }
+
+        try { LogVenueAction("DELREQ_SENT", venueId, "1", "1", "RC sent a delete request to HO"); }
+        catch { }
+
+        msg = "Delete request sent to HO. The venue will be deleted only after HO accepts it.";
+        return true;
+    }
+
+    protected void btnSendDeleteRequest_Click(object sender, EventArgs e)
+    {
+        if (RefuseIfFrozen()) return;
+
+        int venueId;
+        int.TryParse(hdnReqVenueId.Value, out venueId);
+        string reason = hdnReqReason.Value;
+        hdnReqVenueId.Value = "0";
+        hdnReqReason.Value = "";
+
+        string cityCode = hdnCityCode != null ? hdnCityCode.Value : lblActiveCityCode.Text.Trim();
+
+        string msg;
+        bool ok = SendDeleteRequest(venueId, cityCode, reason, out msg);
+
+        BindVenues();
+        phVenuePanel.Visible = true;
+        phDeletedPanel.Visible = false;
+        ShowRowMessage(msg, ok);
+    }
+
     private void ShowDeletedPanel(string cityCode, string msg, bool ok)
     {
         lblDeletedCityCode.Text = GetCityNameByCode(cityCode) + " (" + cityCode + ")";
@@ -2478,9 +2551,13 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
 
             using (SqlCommand cmd = new SqlCommand(
                 "SELECT v.venue_id, v.venue_code, v.es_name, v.es_phone, v.venue_name AS centre_name, v.Tent_Capacity, v.pref_id, " +
-                "       ISNULL(ec.Name, '') + ' (' + ISNULL(ec.Code, '') + ')' AS city_name " +
+                "       ISNULL(ec.Name, '') + ' (' + ISNULL(ec.Code, '') + ')' AS city_name, " +
+                "       CASE WHEN dr.Status = 1 THEN 'HO approved on ' + CONVERT(varchar(11), dr.Decided_On, 106) + ' - ' + dr.RC_Reason " +
+                "            ELSE 'Deleted by RC' END AS delreq_text " +
                 "FROM Exam_Venues v " +
                 "LEFT JOIN Exam_Center ec ON ec.id = v.Exam_Centre_ID " +
+                "OUTER APPLY (SELECT TOP 1 q.Status, q.Decided_On, q.RC_Reason FROM dbo.OABC_Venue_Delete_Request q " +
+                "             WHERE q.Venue_ID = v.venue_id AND q.Exam_Month = v.exam_month AND q.Exam_Year = v.exam_year ORDER BY q.ID DESC) dr " +
                 "WHERE ISNULL(v.RC_IsActive, 0) = 0 AND v.Venue_ID IS NOT NULL " +
                 "  AND v.exam_month = @m AND v.exam_year = @y AND v.Exam_Centre_ID = @centre " +
                 "ORDER BY ec.Name, v.venue_id", conn))
@@ -2664,6 +2741,31 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             }
         }
 
+        // ---- Venue that cannot be deleted directly (finalized once) -> "Request Delete" to HO ----
+        Literal litDelReq = e.Row.FindControl("litDelReq") as Literal;
+        if (litDelReq != null && (finalized >= 2 || everFinalized))
+        {
+            if (imgDelete != null) imgDelete.Visible = false;
+
+            int reqStatus = drv["delreq_status"] == DBNull.Value ? -1 : Convert.ToInt32(drv["delreq_status"]);   // 0 pending, 1 accepted, 2 rejected
+            string html = "";
+            if (reqStatus == 0)
+                html = "<span class=\"delreq-wait\">Request pending at HO</span>";
+            else
+            {
+                if (reqStatus == 2)
+                    html = "<span class=\"delreq-no\">HO rejected: " + HttpUtility.HtmlEncode(Convert.ToString(drv["delreq_remark"])) + "</span>";
+                if (!IsCurrentSittingFrozen())
+                {
+                    string name = Convert.ToString(drv["venue_code"]) + " - " + Convert.ToString(drv["centre_name"]);
+                    html += "<button type=\"button\" class=\"delreq-btn\" data-id=\"" + venueId + "\" data-name=\"" +
+                            HttpUtility.HtmlAttributeEncode(name) + "\" onclick=\"openDelReqModal(this);\">&#128465; Request Delete</button>";
+                }
+                else html += "<span class=\"delreq-no\">Frozen</span>";
+            }
+            litDelReq.Text = html;
+        }
+
         // ---- Edit / Send: always shown ----
         LinkButton lnkEdit = e.Row.FindControl("lnkEdit") as LinkButton;
         if (lnkEdit != null) lnkEdit.Visible = true;          // always shown, Active or Inactive
@@ -2746,7 +2848,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         int sysAccId = ToInt(drv["acc_id"]);
         int sysLatestVer = ToInt(drv["form_ver"]);
         int sysSignedVer = ToInt(drv["signed_ver"]);
-        bool signedOutdated = hasPdf && ConsentUploadService.IsOutdated(sysLatestVer, sysSignedVer);
+        bool signedOutdated = hasPdf && ConsentUploadPanel.IsOutdated(sysLatestVer, sysSignedVer);
 
         // ---- system generated (unsigned) PDF + "Re-upload needed" when the form changed after the signed PDF ----
         LinkButton lnkSysPdf = e.Row.FindControl("lnkSysPdf") as LinkButton;
@@ -3075,181 +3177,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             ShowRowMessage(toggleMsg, toggleOk);
         }
     }
-
-    #region Annexure-13 required fields
-
-    // "control id on ExamSuperintendentAcceptance.aspx | label"
-    private static readonly string[] AnnexureFields =
-    {
-        "txtCityName|City Name",
-        "txtCentreCode|Centre Code",
-        "txtNielitRcNameComm|Name of NIELIT Regional Centre",
-        "txtEsName|4.1 Name of Examination Superintendent",
-        "txtEsDesignation|4.2 Designation of ES",
-        "txtEsIdCardName|4.3 ES Identity Card Name",
-        "txtEsIdCardNumber|4.3 ES Identity Card Number",
-        "txtTelMobile|4.4 Mobile of ES",
-        "txtTelAltMobile|4.5 Alternate Mobile of ES",
-        "txtTelWhatsapp|4.6 WhatsApp Number of ES",
-        "txtTelEmail|4.7 Email of ES",
-        "txtTelAltEmail|4.8 Alternate Email of ES",
-        "txtAesName|5.1 Name of AES",
-        "txtAesDesignation|5.2 Designation of AES",
-        "txtAesIdCardName|5.3 AES ID Card Name",
-        "txtAesIdCardNumber|5.3 AES ID Card Number",
-        "txtAesMobile|5.4 Mobile of AES",
-        "txtAesAltMobile|5.5 Alternate Mobile of AES",
-        "txtAesWhatsapp|5.6 WhatsApp Number of AES",
-        "txtAesEmail|5.7 Email of AES",
-        "txtAesAltEmail|5.8 Alternate Email of AES",
-        "txtCommEsName|6.1 Name to ES",
-        "txtCommDesignation|6.2 Designation",
-        "txtCommOrgName|6.3 Exam Center Name",
-        "txtCommPhone|6.4 Contact Number",
-        "txtCommEmail|6.5 Email ID",
-        "txtCommAddress|6.6 Address Line 1",
-        "txtCommAddress2|6.7 Address Line 2",
-        "txtCommLandmark|6.8 Permanent Land Mark",
-        "ddlVenueStatus|6.9 Status of Venue",
-        "txtCommCity|6.10 City",
-        "ddlCommState|6.10 State",
-        "ddlCommDistrict|6.10 District",
-        "txtCommPincode|6.10 Pincode",
-        "txtVenueEsName|7.1 Name of Contact Person",
-        "txtVenueDesignation|7.2 Designation",
-        "txtVenueOrgName|7.3 Exam Center Name",
-        "txtVenuePhone|7.4 Contact Number",
-        "txtVenueEmail|7.5 Email ID",
-        "txtVenueAddress|7.6 Address Line 1",
-        "txtVenueAddress2|7.7 Address Line 2",
-        "txtVenueLandmark|7.8 Permanent Land Mark",
-        "txtVenueCity|7.9 City",
-        "ddlVenueState|7.9 State",
-        "ddlVenueDistrict|7.9 District",
-        "txtVenuePincode|7.9 Pincode",
-        "txtDmName|8.1 Name of District Magistrate",
-        "txtDmContact|8.2 Contact Number",
-        "txtDmEmail|8.3 Email ID",
-        "txtDmOfficeAddress|8.4 Address Line 1",
-        "txtDmAddress2|8.5 Address Line 2",
-        "txtDmCity|8.6 City",
-        "ddlDmState|8.6 State",
-        "ddlDmDistrict|8.6 District",
-        "txtDmPincode|8.6 Pincode",
-        "txtPoliceName|9.1 Name of Contact Person",
-        "txtPoliceContact|9.2 Contact Number",
-        "txtPoliceEmail|9.3 Email ID",
-        "txtPoliceAddress|9.4 Address Line 1",
-        "txtPoliceAddress2|9.5 Address Line 2",
-        "txtPoliceCity|9.6 City",
-        "ddlPoliceState|9.6 State",
-        "ddlPoliceDistrict|9.6 District",
-        "txtPolicePincode|9.6 Pincode",
-        "txtTopName|10.1 Name of Contact Person",
-        "txtPostOfficeBooking|10.2 Booking Office",
-        "txtTopMobile|10.3 Contact Number",
-        "txtLandlineNo|10.4 Telephone No. (Landline)",
-        "txtTopEmail|10.5 Email ID",
-        "txtTopAddress|10.6 Address Line 1",
-        "txtTopAddress2|10.7 Address Line 2",
-        "txtTopCity|10.8 City",
-        "ddlTopState|10.8 State",
-        "ddlTopDistrict|10.8 District",
-        "txtTopPincode|10.8 Pincode",
-        "txtBankAcHolderName|12.1 Name of A/C Holder",
-        "txtBankPanNumber|12.2 PAN Card Number",
-        "ddlAccountType|12.3 Account Type",
-        "txtBankAccountNumber|12.4 Account Number",
-        "txtBankName|12.5 Name of the Bank",
-        "txtBankBranchName|12.6 Branch Name",
-        "txtBankIfscCode|12.7 IFSC Code",
-        "txtMaxCapacity|13 Maximum Capacity",
-    };
-
-    // Fills the tick boxes: all ticked by default; for an edited venue, its last saved choice.
-    private void BindRequiredFields()
-    {
-        if (cblReqFields.Items.Count == 0)
-            foreach (string f in AnnexureFields)
-            {
-                string[] p = f.Split('|');
-                cblReqFields.Items.Add(new ListItem(p[1], p[0]));
-            }
-
-        string key = hdnVenueId.Value + "|" + hdnCityCode.Value;
-        if ((ViewState["ReqFor"] as string) == key) return;
-
-        HashSet<string> off = new HashSet<string>();
-        int venueId;
-        if (int.TryParse(hdnVenueId.Value, out venueId) && venueId > 0 && VenueOwnedByMe(venueId))
-        {
-            try
-            {
-                using (SqlConnection conn = new SqlConnection(connStr))
-                using (SqlCommand cmd = new SqlCommand(
-                    @"SELECT Field_Key FROM dbo.Venue_ES_Field_Requirement
-                      WHERE Venue_ID = @v AND Is_Required = 0 AND Save_Batch =
-                           (SELECT TOP 1 Save_Batch FROM dbo.Venue_ES_Field_Requirement WHERE Venue_ID = @v ORDER BY ID DESC)", conn))
-                {
-                    cmd.Parameters.AddWithValue("@v", venueId);
-                    conn.Open();
-                    using (SqlDataReader r = cmd.ExecuteReader())
-                        while (r.Read()) off.Add(r.GetString(0));
-                }
-            }
-            catch (SqlException ex) { System.Diagnostics.Trace.TraceError("BindRequiredFields: " + ex.Message); }
-        }
-        foreach (ListItem li in cblReqFields.Items) li.Selected = !off.Contains(li.Value);
-        ViewState["ReqFor"] = key;
-    }
-
-    // One row per field (1 = required, 0 = not required) with the RC and venue details. Every save is kept as history.
-    private bool SaveRequiredFields(int venueId)
-    {
-        try
-        {
-            using (SqlConnection conn = new SqlConnection(connStr))
-            {
-                conn.Open();
-                using (SqlTransaction tran = conn.BeginTransaction())
-                using (SqlCommand cmd = new SqlCommand(
-                    @"INSERT INTO dbo.Venue_ES_Field_Requirement
-                        (Save_Batch, Venue_ID, Venue_Code, Venue_Name, Rc_ID, RC_Code, RC_Name, City_Code, City_Name,
-                         Exam_Month, Exam_Year, Field_Key, Field_Name, Is_Required, Saved_By_User_No, Saved_On)
-                      SELECT TOP 1 @batch, v.Venue_ID, v.Venue_Code, v.Venue_Name, v.Rc_ID, rc.Code, rc.Name, ec.Code, ec.Name,
-                             v.Exam_Month, v.Exam_Year, @key, @name, @req, @user, @on
-                      FROM dbo.Exam_Venues v
-                      LEFT JOIN dbo.Regional_Center rc ON rc.ID = v.Rc_ID
-                      LEFT JOIN dbo.Exam_Center ec ON ec.ID = v.Exam_Centre_ID
-                      WHERE v.Venue_ID = @v", conn, tran))
-                {
-                    cmd.Parameters.AddWithValue("@batch", Guid.NewGuid());
-                    cmd.Parameters.AddWithValue("@v", venueId);
-                    cmd.Parameters.AddWithValue("@user", loginUserNo);
-                    cmd.Parameters.AddWithValue("@on", DateTime.Now);
-                    SqlParameter key = cmd.Parameters.Add("@key", SqlDbType.VarChar, 60);
-                    SqlParameter name = cmd.Parameters.Add("@name", SqlDbType.NVarChar, 200);
-                    SqlParameter req = cmd.Parameters.Add("@req", SqlDbType.Bit);
-                    foreach (ListItem li in cblReqFields.Items)
-                    {
-                        key.Value = li.Value;
-                        name.Value = li.Text;
-                        req.Value = li.Selected;
-                        if (cmd.ExecuteNonQuery() != 1) throw new InvalidOperationException("Venue not found: " + venueId);
-                    }
-                    tran.Commit();
-                }
-            }
-            return true;
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Trace.TraceError("SaveRequiredFields: " + ex);
-            return false;
-        }
-    }
-
-    #endregion
 
     protected void btnSaveVenue_Click(object sender, EventArgs e)
     {
@@ -3687,9 +3614,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             cmd.ExecuteNonQuery();
         }
 
-        bool reqSaved = SaveRequiredFields(venueIdForLink);
-        ViewState["ReqFor"] = null;
-
         lblCopyStatus.Visible = false;
         hdnShowConsentPopup.Value = "1";
         if (venueId == 0) ClearVenueCodePreview(cityCode);   // a new venue was really added: next one gets a new code
@@ -3699,8 +3623,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         phVenuePanel.Visible = true;
         if (finalPriority > 0)
             ShowRowMessage("Venue saved. Priority " + finalPriority.ToString("00") + " is set.", true);
-        if (!reqSaved)
-            ShowRowMessage("Venue saved, but the Annexure-13 field choice was NOT stored. Click Edit on the venue and save again.", false);
     }
 
     #region Venue priority (Exam_Venues.Pref_Id = city code + 2-digit priority, e.g. HKEKD01)
@@ -3836,6 +3758,29 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         }
         string rcName = GetRegionalCenterName(rcCode);
         string period = (m == 1 ? "January" : m == 7 ? "July" : m.ToString()) + " " + y;
+        // Find the exception students first: this saves them as PENDING, which the capacity check and the case list read
+        try
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand("dbo.usp_RC_Shift_Detect", conn))
+            {
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.CommandTimeout = 120;
+                cmd.Parameters.AddWithValue("@Rc_ID", rcId.Value);
+                cmd.Parameters.AddWithValue("@Exam_Month", m);
+                cmd.Parameters.AddWithValue("@Exam_Year", y);
+                cmd.Parameters.AddWithValue("@By_User_ID", loginUserNo);
+                cmd.Parameters.AddWithValue("@By_User_Name", string.IsNullOrEmpty(rcName) ? "RC user" : rcName);
+                conn.Open();
+                cmd.ExecuteNonQuery();
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("usp_RC_Shift_Detect: " + ex);
+            ShowFreezeMsg("Could not find the exception students. Nothing was frozen. Please contact HQ.", false);
+            return;
+        }
         // stop the freeze while a city still needs a venue (short message + "See details" popup with every city / level)
         bool checkOk;
         StringBuilder detailRows = new StringBuilder();
@@ -3902,7 +3847,12 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         if (!checkOk)
         {
             try { caseCount = ShowFreezeCases(rcId.Value, m, y); }
-            catch (Exception ex) { System.Diagnostics.Trace.TraceError("ShowFreezeCases: " + ex); }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError("ShowFreezeCases: " + ex);
+                ShowFreezeMsg("Could not check the exception cases. Nothing was frozen. Please try again.", false);
+                return;
+            }
             if (caseCount > 0 && pendingCities.Count == 0 && venueIssues == 0)
             {
                 ShowFreezeMsg("Cannot freeze yet: " + caseCount + " exceptional case(s) must be sent to HQ.", false);
@@ -3916,6 +3866,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             sbMsg.Append("Cannot freeze yet: ").Append(pendingCities.Count)
                  .Append(" city(ies) need more venue capacity, ").Append(venueIssues).Append(" venue issue(s) (PDF / finalize)");
             if (caseCount > 0) sbMsg.Append(", ").Append(caseCount).Append(" case(s) to send to HQ");
+            else sbMsg.Append(", no exception case found for HQ"); 
             sbMsg.Append(". ");
             sbMsg.Append("<a href='#' onclick=\"" + openJs + "\" style='color:#0b4f8a;font-weight:bold;text-decoration:underline;'>See details</a>");
 
@@ -4148,6 +4099,83 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         catch (Exception ex) { System.Diagnostics.Trace.TraceError("ShowHqStatus: " + ex); }
     }
 
+    // ---- HO MOVED CANDIDATES: every move / revert by HO (Pending Freeze Cases and Bulk City Change), read from RC_HQ_Move_Log.
+    // Shown to the RC that lost the candidate and to the RC that received him.
+    private void ShowHoMovedMsg()
+    {
+        lblHoMoved.Visible = false;
+        int m, y;
+        if (!TryGetExamSession(out m, out y)) return;
+
+        // REVERTED: the candidate is removed from the city of his last MOVED row and goes back to To_City
+        const string sql = @"
+            SELECT TOP 200 g.Done_On, g.Action, g.Source, g.Reg_No, g.Cand_Name,
+                   x.From_Name, x.From_Code, g.To_City_Name, g.To_City_Code,
+                   CASE WHEN f.Rc = @rc THEN 1 ELSE 0 END AS Is_Out,
+                   CASE WHEN t.Rc = @rc THEN 1 ELSE 0 END AS Is_In
+            FROM dbo.RC_HQ_Move_Log g
+            OUTER APPLY (SELECT TOP 1 p.To_City_Code, p.To_City_Name FROM dbo.RC_HQ_Move_Log p
+                          WHERE g.Action = 'REVERTED' AND p.Notif_ID = g.Notif_ID AND p.Action = 'MOVED' AND p.Log_ID < g.Log_ID
+                          ORDER BY p.Log_ID DESC) p
+            CROSS APPLY (SELECT CASE WHEN g.Action = 'REVERTED' THEN p.To_City_Code ELSE g.From_City_Code END AS From_Code,
+                                CASE WHEN g.Action = 'REVERTED' THEN p.To_City_Name ELSE g.From_City_Name END AS From_Name) x
+            OUTER APPLY (SELECT TOP 1 e.Regional_Center_ID AS Rc FROM dbo.Exam_Center e
+                          WHERE e.Code = x.From_Code COLLATE DATABASE_DEFAULT AND e.Course_Category_ID = 1 ORDER BY e.ID) f
+            OUTER APPLY (SELECT TOP 1 e.Regional_Center_ID AS Rc FROM dbo.Exam_Center e
+                          WHERE e.Code = g.To_City_Code COLLATE DATABASE_DEFAULT AND e.Course_Category_ID = 1 ORDER BY e.ID) t
+            WHERE g.Exam_Month = @m AND g.Exam_Year = @y AND g.Action IN ('MOVED', 'REVERTED')
+              AND (f.Rc = @rc OR t.Rc = @rc)
+            ORDER BY g.Log_ID DESC;";
+
+        try
+        {
+            int? rc = GetRegionalCenterId(GetRcCodeByUserId(loginUserNo));
+            if (!rc.HasValue) return;
+
+            DataTable dt = new DataTable();
+            using (SqlConnection conn = new SqlConnection(connStr))
+            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            {
+                cmd.Parameters.AddWithValue("@rc", rc.Value);
+                cmd.Parameters.AddWithValue("@m", m);
+                cmd.Parameters.AddWithValue("@y", y);
+                new SqlDataAdapter(cmd).Fill(dt);
+            }
+            if (dt.Rows.Count == 0) return;
+
+            const string td = "<td style='border:1px solid #c3d0db;padding:3px 8px;'>";
+            StringBuilder rows = new StringBuilder();
+            foreach (DataRow r in dt.Rows)
+            {
+                bool isOut = Convert.ToInt32(r["Is_Out"]) == 1, isIn = Convert.ToInt32(r["Is_In"]) == 1;
+                string what = Convert.ToString(r["Action"]) == "REVERTED" ? "Move reverted"
+                            : isOut && isIn ? "Moved within your RC"
+                            : isOut ? "Removed from your RC" : "Added to your RC";
+                rows.Append("<tr>");
+                foreach (string v in new[] {
+                    Convert.ToDateTime(r["Done_On"]).ToString("dd-MMM-yyyy HH:mm"), what,
+                    Convert.ToString(r["Reg_No"]), Convert.ToString(r["Cand_Name"]),
+                    Convert.ToString(r["From_Name"]) + " (" + Convert.ToString(r["From_Code"]) + ")",
+                    Convert.ToString(r["To_City_Name"]) + " (" + Convert.ToString(r["To_City_Code"]) + ")",
+                    Convert.ToString(r["Source"]) })
+                    rows.Append(td).Append(Server.HtmlEncode(v)).Append("</td>");
+                rows.Append("</tr>");
+            }
+
+            StringBuilder html = new StringBuilder("<b>HO has changed the city of candidates of your Regional Center.</b>");
+            html.Append("<div style='max-height:220px;overflow:auto;margin:6px 0;'><table style='border-collapse:collapse;width:100%;font-weight:normal;'><tr style='background:#e6eef5;'>");
+            foreach (string h in new[] { "Date & time", "Change", "Reg. No.", "Student", "From", "To", "By button" })
+                html.Append(td).Append("<b>").Append(Server.HtmlEncode(h)).Append("</b></td>");
+            html.Append("</tr>").Append(rows.ToString()).Append("</table></div>");
+            if (dt.Rows.Count == 200) html.Append("Only the latest 200 changes are shown. ");
+            if (!IsCurrentSittingFrozen()) html.Append("Please check your venues and capacity before you click Freeze.");
+
+            lblHoMoved.Text = html.ToString();
+            lblHoMoved.Visible = true;
+        }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceError("ShowHoMovedMsg: " + ex); }
+    }
+
     private void ShowFreezeMsg(string text, bool ok)
     {
         lblFreezeMsg.Text = Server.HtmlEncode(text);
@@ -4226,15 +4254,13 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     // Top-of-page message + read-only form while the sitting is frozen
     protected void Page_PreRender(object sender, EventArgs e)
     {
-        BindRequiredFields();
-        pnlReqFields.Visible = !IsCurrentSittingFrozen();
-
         // "Freeze my venues" button: only after Show (exam chosen) and only while nothing is frozen yet
         int pm, py;
         btnFreezeRc.Visible = TryGetExamSession(out pm, out py) && !IsCurrentSittingFrozen() &&
                               GetRegionalCenterId(GetRcCodeByUserId(loginUserNo)).HasValue;
 
         ShowHqStatus();
+        ShowHoMovedMsg();
 
         if (!IsCurrentSittingFrozen()) return;
 

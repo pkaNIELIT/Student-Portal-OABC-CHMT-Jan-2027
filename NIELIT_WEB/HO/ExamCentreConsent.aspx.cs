@@ -230,9 +230,8 @@ public partial class ExamCentreConsent : System.Web.UI.Page
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(
             @"SELECT es_name, es_mail, es_phone, Rc_ID,
-                     CASE WHEN ISNULL(Exam_Venues.is_old, 0) = 0
-                              AND EXISTS (SELECT 1 FROM dbo.HQ_Auth_RC_to_find_Venue_in_Exam_Cycle h
-                                          WHERE h.HQAuthRC = 1
+            CASE WHEN EXISTS (SELECT 1 FROM dbo.HQ_Auth_RC_to_find_Venue_in_Exam_Cycle h                             
+  WHERE h.HQAuthRC = 1
                                             AND h.Exam_Month = Exam_Venues.Exam_Month
                                             AND h.Exam_Year  = Exam_Venues.Exam_Year)
                               THEN TRY_CAST(Exam_Venues.Created_By AS INT) ELSE NULL END AS Cycle_Created_By
@@ -254,7 +253,7 @@ public partial class ExamCentreConsent : System.Web.UI.Page
                 esPhone = rdr["es_phone"] == DBNull.Value ? "" : rdr["es_phone"].ToString().Trim();
                 if (rdr["Rc_ID"] != DBNull.Value)
                     int.TryParse(rdr["Rc_ID"].ToString(), out rcId);
-                // RC user who created the venue - only for a current-cycle (HQAuthRC = 1), non-old (is_old <> 1) venue
+                // RC user who created the venue - only for a current-cycle (HQAuthRC = 1) venue
                 if (rdr["Cycle_Created_By"] != DBNull.Value)
                     int.TryParse(rdr["Cycle_Created_By"].ToString(), out createdBy);
             }
@@ -265,8 +264,6 @@ public partial class ExamCentreConsent : System.Web.UI.Page
         txtVerifyMobile.Text = MaskMobile(esPhone);
 
         string rcName = "Regional Centre";
-        string personName = "";
-        string personMobile = "";
 
         if (rcId > 0)
         {
@@ -279,32 +276,11 @@ public partial class ExamCentreConsent : System.Web.UI.Page
                 if (o != null && o != DBNull.Value && !string.IsNullOrWhiteSpace(o.ToString()))
                     rcName = o.ToString().Trim();
             }
-
-            using (SqlConnection conn = new SqlConnection(connStr))
-            using (SqlCommand cmd = new SqlCommand(
-                @"SELECT TOP 1 ISNULL(USER_NAME, '') AS user_name, ISNULL(mobile_no, '') AS mobile_no
-                  FROM urm_user_master
-                  WHERE user_ref_no = @rc_id
-                    AND user_type = @user_type
-                  ORDER BY CASE WHEN user_no = @created_by THEN 0 ELSE 1 END,
-                           user_no", conn))
-            {
-                // the venue creator (same RC, type 5) comes first; if there is none, the old order (lowest user_no) is used
-                cmd.Parameters.AddWithValue("@rc_id", rcId);
-                cmd.Parameters.AddWithValue("@user_type", UserTypeRC);
-                cmd.Parameters.AddWithValue("@created_by", createdBy);
-                conn.Open();
-                using (SqlDataReader rdr = cmd.ExecuteReader())
-                {
-                    if (rdr.Read())
-                    {
-                        personName = rdr["user_name"].ToString().Trim();
-                        personMobile = rdr["mobile_no"].ToString().Trim();
-                        if (personMobile == "0" || personMobile == "00") personMobile = "";
-                    }
-                }
-            }
         }
+        // yellow box: the same RC user who receives the OTP
+        int rcUserNo;
+        string personName, personMobile, personMail;
+        GetRcContact(rcId, createdBy, out rcUserNo, out personName, out personMobile, out personMail);
 
         lblCorrectionNote.Text = HttpUtility.HtmlEncode(
             "If any correction is required in the below details, please contact NIELIT " + rcName +
@@ -526,8 +502,7 @@ public partial class ExamCentreConsent : System.Web.UI.Page
         using (SqlConnection conn = new SqlConnection(connStr))
         using (SqlCommand cmd = new SqlCommand(
             @"SELECT ID, Rc_ID, venue_name, Consent_Link, Exam_Month, Exam_Year, es_name, es_mail, es_phone,
-                   CASE WHEN ISNULL(Exam_Venues.is_old, 0) = 0
-                              AND EXISTS (SELECT 1 FROM dbo.HQ_Auth_RC_to_find_Venue_in_Exam_Cycle h
+            CASE WHEN EXISTS (SELECT 1 FROM dbo.HQ_Auth_RC_to_find_Venue_in_Exam_Cycle h
                                           WHERE h.HQAuthRC = 1
                                             AND h.Exam_Month = Exam_Venues.Exam_Month
                                             AND h.Exam_Year  = Exam_Venues.Exam_Year)
@@ -755,65 +730,30 @@ public partial class ExamCentreConsent : System.Web.UI.Page
     private bool GetRcContact(int rcId, int createdBy, out int rcUserNo, out string rcName, out string rcMobile, out string rcMail)
     {
         rcUserNo = 0; rcName = ""; rcMobile = ""; rcMail = "";
-        if (rcId <= 0) return false;
+        if (rcId <= 0 || createdBy <= 0) return false;
 
         using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand(
+            @"SELECT TOP 1 USER_NO, USER_NAME, EMAIL_ID, Mobile_no
+              FROM URM_USER_MASTER
+              WHERE USER_NO = @created_by
+                AND USER_TYPE = @user_type
+                AND USER_REF_NO = @rc_id", conn))
         {
+            cmd.Parameters.AddWithValue("@created_by", createdBy);
+            cmd.Parameters.AddWithValue("@user_type", UserTypeRC);
+            cmd.Parameters.AddWithValue("@rc_id", rcId);
             conn.Open();
-
-            // NEW: the RC user who created the venue (Exam_Venues.Created_By). createdBy is > 0 only when the venue is
-            // in the current cycle (HQAuthRC = 1) and is_old is not 1 (checked in the venue SELECT).
-            // The user must be a type-5 user of the SAME RC, otherwise the old query below is used.
-            if (createdBy > 0)
+            using (SqlDataReader rdr = cmd.ExecuteReader())
             {
-                using (SqlCommand cmd = new SqlCommand(
-                    @"SELECT TOP 1 USER_NO, USER_NAME, EMAIL_ID, Mobile_no
-                      FROM URM_USER_MASTER
-                      WHERE USER_NO = @user_no
-                        AND USER_TYPE = @user_type
-                        AND USER_REF_NO = @rc_id", conn))
-                {
-                    cmd.Parameters.AddWithValue("@user_no", createdBy);
-                    cmd.Parameters.AddWithValue("@user_type", UserTypeRC);
-                    cmd.Parameters.AddWithValue("@rc_id", rcId);
-                    using (SqlDataReader rdr = cmd.ExecuteReader())
-                    {
-                        if (rdr.Read())
-                        {
-                            if (rdr["USER_NO"] != DBNull.Value) int.TryParse(rdr["USER_NO"].ToString(), out rcUserNo);
-                            rcName = rdr["USER_NAME"] == DBNull.Value ? "" : rdr["USER_NAME"].ToString().Trim();
-                            rcMail = rdr["EMAIL_ID"] == DBNull.Value ? "" : rdr["EMAIL_ID"].ToString().Trim();
-                            rcMobile = rdr["Mobile_no"] == DBNull.Value ? "" : rdr["Mobile_no"].ToString().Trim();
-                            if (rcMobile == "0") rcMobile = "";
-                            return true;
-                        }
-                    }
-                }
-            }
+                if (!rdr.Read()) return false;
 
-            // OLD: not current cycle / is_old = 1 / Created_By empty or not an RC user of this RC -> original query, unchanged
-            using (SqlCommand cmd = new SqlCommand(
-                @"SELECT TOP 1 USER_NO, USER_NAME, EMAIL_ID, Mobile_no
-                  FROM URM_USER_MASTER
-                  WHERE USER_TYPE = @user_type AND USER_REF_NO = @rc_id
-                  ORDER BY CASE WHEN ISNULL(LTRIM(RTRIM(EMAIL_ID)), '') <> ''
-                                 AND ISNULL(LTRIM(RTRIM(Mobile_no)), '') NOT IN ('', '0')
-                                THEN 0 ELSE 1 END,
-                           USER_NO", conn))
-            {
-                cmd.Parameters.AddWithValue("@user_type", UserTypeRC);
-                cmd.Parameters.AddWithValue("@rc_id", rcId);
-                using (SqlDataReader rdr = cmd.ExecuteReader())
-                {
-                    if (!rdr.Read()) return false;
-
-                    if (rdr["USER_NO"] != DBNull.Value) int.TryParse(rdr["USER_NO"].ToString(), out rcUserNo);
-                    rcName = rdr["USER_NAME"] == DBNull.Value ? "" : rdr["USER_NAME"].ToString().Trim();
-                    rcMail = rdr["EMAIL_ID"] == DBNull.Value ? "" : rdr["EMAIL_ID"].ToString().Trim();
-                    rcMobile = rdr["Mobile_no"] == DBNull.Value ? "" : rdr["Mobile_no"].ToString().Trim();
-                    if (rcMobile == "0") rcMobile = "";
-                    return true;
-                }
+                if (rdr["USER_NO"] != DBNull.Value) int.TryParse(rdr["USER_NO"].ToString(), out rcUserNo);
+                rcName = rdr["USER_NAME"] == DBNull.Value ? "" : rdr["USER_NAME"].ToString().Trim();
+                rcMail = rdr["EMAIL_ID"] == DBNull.Value ? "" : rdr["EMAIL_ID"].ToString().Trim();
+                rcMobile = rdr["Mobile_no"] == DBNull.Value ? "" : rdr["Mobile_no"].ToString().Trim();
+                if (rcMobile == "0" || rcMobile == "00") rcMobile = "";
+                return true;
             }
         }
     }
@@ -963,7 +903,9 @@ public partial class ExamCentreConsent : System.Web.UI.Page
     private string BuildOtpSmsText(string name, string otp, long otpRef)
     {
         if (string.IsNullOrWhiteSpace(name)) name = "User";
-        return "Dear " + name.Trim() + ", " + otp +
+        name = name.Trim();
+        if (name.Length > 30) name = name.Substring(0, 30).Trim();   // DLT variable limit
+        return "Dear " + name + ", " + otp +
                " is One Time Password for login in https:\\\\student.nielit.gov.in. OTP Reference Number: " + otpRef;
     }
 
@@ -1088,29 +1030,30 @@ public partial class ExamCentreConsent : System.Web.UI.Page
 
             int thisLog;
             string dbEs, dbRc;
-            DateTime genOn;
+            int ageSec;
             int wrong;
 
             using (SqlCommand cmd = new SqlCommand(
-                @"SELECT TOP 1 Log_ID, OTP_ES, OTP_RC, OTP_Generated_On, Wrong_Attempts
+                @"SELECT TOP 1 Log_ID, OTP_ES, OTP_RC, Used_On, Wrong_Attempts,
+                         DATEDIFF(SECOND, OTP_Generated_On, GETDATE()) AS Age_Sec
                   FROM Exam_Venue_OTP_Log
-                  WHERE Venue_ID = @v AND Channel = @c AND Used_On IS NULL
+                  WHERE Venue_ID = @v AND Channel = @c
                   ORDER BY OTP_Generated_On DESC, Log_ID DESC", conn))
             {
                 cmd.Parameters.AddWithValue("@v", venueId);
                 cmd.Parameters.AddWithValue("@c", channel);
                 using (SqlDataReader rdr = cmd.ExecuteReader())
                 {
-                    if (!rdr.Read()) return "";
+                    if (!rdr.Read() || rdr["Used_On"] != DBNull.Value) return "";   // newest OTP already used
                     thisLog = Convert.ToInt32(rdr["Log_ID"]);
                     dbEs = rdr["OTP_ES"] == DBNull.Value ? "" : rdr["OTP_ES"].ToString().Trim();
                     dbRc = rdr["OTP_RC"] == DBNull.Value ? "" : rdr["OTP_RC"].ToString().Trim();
-                    genOn = rdr["OTP_Generated_On"] == DBNull.Value ? DateTime.MinValue : Convert.ToDateTime(rdr["OTP_Generated_On"]);
+                    ageSec = rdr["Age_Sec"] == DBNull.Value ? int.MaxValue : Convert.ToInt32(rdr["Age_Sec"]);
                     wrong = rdr["Wrong_Attempts"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["Wrong_Attempts"]);
                 }
             }
 
-            if (DateTime.Now.Subtract(genOn).TotalMinutes > OtpValidMinutes) return "";
+            if (ageSec > OtpValidMinutes * 60) return "";
             if (wrong >= MaxWrongAttempts) return "LOCKED";
 
             // ES and RC always have DIFFERENT OTPs (first and repeat visits), so the number tells who typed it.

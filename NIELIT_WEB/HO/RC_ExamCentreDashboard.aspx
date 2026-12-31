@@ -2,6 +2,8 @@
     Inherits="RC_ExamCentreDashboard" MasterPageFile="~/MasterPages/FullInfo.master" Debug="false" MaintainScrollPositionOnPostBack="true" %>
 
 <%@ Register Src="../UserControl/BreadCrumb.ascx" TagName="BreadCrumb" TagPrefix="uc1" %>
+<%-- the code-behind calls ConsentUploadPanel.GetConsentInfo(): this makes the ascx class available to this page --%>
+<%@ Reference Control="~/HO/ConsentUploadPanel.ascx" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="Server">
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -99,7 +101,7 @@
         // ---- overlays (loader / consent popup / delete popup) ----
         // Always pinned to the screen the RC is looking at. Each overlay is moved straight under <body>, so no parent
         // (table, div with transform / zoom / overflow from the site theme) can break position:fixed.
-        var RC_OVERLAYS = ['sendLoader', 'consentOverlay', 'deleteOverlay'];
+        var RC_OVERLAYS = ['sendLoader', 'consentOverlay', 'deleteOverlay', 'delReqOverlay'];
         function rcVisibleBand(w) {
             // The part of window w's viewport the user can really see, in w's own coordinates.
             // This page runs inside Mainpage.aspx (a frame that is as tall as the whole page), so the frame's own
@@ -247,8 +249,27 @@
             showLoader('Deleting venue, please wait...');
             b.click();
         }
+        // ---- delete REQUEST popup (finalized venue: HO has to accept) ----
+        function openDelReqModal(btn) {
+            document.querySelector("input[id$='hdnReqVenueId']").value = btn.getAttribute('data-id');
+            document.getElementById('reqVenueName').textContent = btn.getAttribute('data-name');
+            document.getElementById('reqReason').value = '';
+            rcOpenOverlay(document.getElementById('delReqOverlay'));
+        }
+        function closeDelReqModal() {
+            rcCloseOverlay(document.getElementById('delReqOverlay'));
+        }
+        function confirmDelReq() {
+            // < and > are removed: ASP.NET request validation rejects them
+            var reason = document.getElementById('reqReason').value.replace(/[<>]/g, ' ').trim();
+            if (!reason) { alert('Please enter the reason.'); return; }
+            document.querySelector("input[id$='hdnReqReason']").value = reason;
+            closeDelReqModal();
+            showLoader('Sending request to HO, please wait...');
+            document.querySelector("input[id$='btnSendDeleteRequest']").click();
+        }
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') { closeDeleteModal(); closeConsentModal(); }
+            if (e.key === 'Escape') { closeDeleteModal(); closeDelReqModal(); closeConsentModal(); }
         });
         // "View Detail" button inside the level table -> sets the city, clicks the hidden server button
         function openCandDetail(cityCode, level) {
@@ -401,6 +422,9 @@
         .rcx .t-venues td a.btn-act-light { color: #14344f !important; text-shadow: none; border-color: #9aaebf; background: linear-gradient(#f7fafc, #d3dde6); }
         .rcx .t-venues td a.btn-act-light:hover { color: #14344f !important; background: linear-gradient(#ffffff, #c5d3df); }
 
+        .rcx .delreq-btn { padding: 3px 6px; border: 1px solid #c62828; border-radius: 3px; background: #fff; color: #c62828; font-size: 11px; font-weight: bold; cursor: pointer; }
+        .rcx .delreq-wait { display: block; color: #b26a00; font-size: 11px; font-weight: bold; }
+        .rcx .delreq-no { display: block; color: #b71c1c; font-size: 11px; margin-bottom: 3px; }
         /* ---- PDF column ---- */
         .pdf-cell { display: inline-block; white-space: nowrap; }
         .rcx input.pdf-icon { width: 20px; height: 20px; vertical-align: middle; margin-right: 4px; border: 0; padding: 0; background: none; cursor: pointer; }
@@ -461,20 +485,20 @@
         #consentOverlay .rc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
         /* ---- delete-venue popup (moved to <body> when shown, so styled by id) ---- */
-     #deleteOverlay { font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #1c2b39; }
-#deleteOverlay .del-box { background: #fff; max-width: 440px; width: 90%; margin: auto; padding: 20px; border-radius: 4px;
+     #deleteOverlay, #delReqOverlay { font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #1c2b39; }
+#deleteOverlay .del-box, #delReqOverlay .del-box { background: #fff; max-width: 440px; width: 90%; margin: auto; padding: 20px; border-radius: 4px;
                           border-top: 4px solid #b71c1c; box-shadow: 0 8px 30px rgba(0,0,0,.3); box-sizing: border-box;
                           max-height: 100%; overflow-y: auto; }
-        #deleteOverlay .del-title { font-size: 15px; font-weight: bold; color: #8e1414; margin-bottom: 10px; }
-        #deleteOverlay .del-name { margin: 10px 0; padding: 8px 10px; background: #f4f8fb; border: 1px solid #cdd8e2; font-weight: bold; color: #12304d; word-wrap: break-word; }
-        #deleteOverlay .del-note { margin: 0 0 4px; color: #5b6b7a; font-size: 12px; }
-        #deleteOverlay .del-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
-        #deleteOverlay input[type="button"] {
+        #deleteOverlay .del-title, #delReqOverlay .del-title { font-size: 15px; font-weight: bold; color: #8e1414; margin-bottom: 10px; }
+        #deleteOverlay .del-name, #delReqOverlay .del-name { margin: 10px 0; padding: 8px 10px; background: #f4f8fb; border: 1px solid #cdd8e2; font-weight: bold; color: #12304d; word-wrap: break-word; }
+        #deleteOverlay .del-note, #delReqOverlay .del-note { margin: 0 0 4px; color: #5b6b7a; font-size: 12px; }
+        #deleteOverlay .del-actions, #delReqOverlay .del-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+        #deleteOverlay input[type="button"], #delReqOverlay input[type="button"] {
             padding: 7px 18px; border: 1px solid #9aaebf; border-radius: 3px; cursor: pointer; font-size: 13px; font-weight: bold;
             color: #14344f; background: linear-gradient(#f7fafc, #d3dde6); }
-        #deleteOverlay input[type="button"]:hover { background: linear-gradient(#ffffff, #c5d3df); }
-        #deleteOverlay input.btn-danger { color: #fff; border-color: #8e1414; text-shadow: 0 1px 0 rgba(0,0,0,.35); background: linear-gradient(#e25555, #b71c1c); }
-        #deleteOverlay input.btn-danger:hover { background: linear-gradient(#d94444, #9f1717); }
+        #deleteOverlay input[type="button"]:hover, #delReqOverlay input[type="button"]:hover { background: linear-gradient(#ffffff, #c5d3df); }
+        #deleteOverlay input.btn-danger, #delReqOverlay input.btn-danger { color: #fff; border-color: #8e1414; text-shadow: 0 1px 0 rgba(0,0,0,.35); background: linear-gradient(#e25555, #b71c1c); }
+        #deleteOverlay input.btn-danger:hover, #delReqOverlay input.btn-danger:hover { background: linear-gradient(#d94444, #9f1717); }
 
         /* ---- venue priority (drag & drop / swap) ---- */
         .pri-hint { margin: 8px 0; color: #555; }
@@ -701,6 +725,7 @@
     </asp:Panel>
 
     <asp:Label ID="lblHqStatus" runat="server" Font-Bold="true" EnableViewState="false" Visible="false" style="display:block;margin:6px 0;" />
+    <asp:Label ID="lblHoMoved" runat="server" EnableViewState="false" Visible="false" style="display:block;margin:8px 0;padding:10px 14px;background:#fff8e1;border:1px solid #f0a500;border-radius:3px;color:#5d4200;" />
 
     <asp:Label ID="lblNoData" runat="server" SkinID="CaptionLabel" Text="No city preference data found for this RC." Visible="false" />
 
@@ -779,6 +804,7 @@
                 <asp:BoundField HeaderText="Phone" DataField="es_phone" />
                 <asp:BoundField HeaderText="Venue Name" DataField="centre_name" />
                 <asp:BoundField HeaderText="Tentative Capacity By RC" DataField="Tent_Capacity" />
+                <asp:BoundField HeaderText="Deleted By" DataField="delreq_text" />
                 <asp:TemplateField HeaderText="Restore">
                     <ItemTemplate>
                         <asp:ImageButton ID="lnkRestore" runat="server"
@@ -982,6 +1008,7 @@
                     ImageUrl="~/images/delete.png" CssClass="del-icon"
                     AlternateText="Delete" ToolTip="Delete this venue"
                     CausesValidation="false" />
+                <asp:Literal ID="litDelReq" runat="server" />
             </ItemTemplate>
         </asp:TemplateField>
 
@@ -989,31 +1016,6 @@
 </asp:GridView>
   </div>
         <asp:Label ID="lblNoVenues" runat="server" SkinID="CaptionLabel" Text="No venues added yet for this city code." Visible="false" />
-
-        <%-- Annexure-13: the RC chooses which fields are required (saved with "Save Venue") --%>
-        <asp:Panel ID="pnlReqFields" runat="server">
-            <div style="margin:12px 0 6px;">
-                <input type="button" value="Set Annexure-13 Required Fields" onclick="document.getElementById('reqOverlay').style.display='block';" />
-            </div>
-            <div id="reqOverlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:9998;background:rgba(0,0,0,.5);overflow:auto;padding:20px;text-align:left;white-space:normal;">
-                <div style="background:#fff;color:#222;max-width:900px;margin:0 auto;padding:16px;border-radius:6px;">
-                    <b>Annexure-13: required fields</b>
-                    <p>Ticked = required, unticked = not required. Your choice is stored when you click <b>Save Venue</b>.</p>
-                    <input type="button" value="Tick all" onclick="setReqTicks(true);" />
-                    <input type="button" value="Untick all" onclick="setReqTicks(false);" />
-                    <div id="reqList" style="columns:2 320px;margin:10px 0;line-height:1.9;">
-                        <asp:CheckBoxList ID="cblReqFields" runat="server" RepeatLayout="Flow" />
-                    </div>
-                    <div style="text-align:right;"><input type="button" value="Done" onclick="document.getElementById('reqOverlay').style.display='none';" /></div>
-                </div>
-            </div>
-            <script type="text/javascript">
-                function setReqTicks(on) {
-                    var b = document.querySelectorAll('#reqList input[type=checkbox]');
-                    for (var i = 0; i < b.length; i++) b[i].checked = on;
-                }
-            </script>
-        </asp:Panel>
 
         <div class="rc-form-title"><asp:Label ID="litFormTitle" runat="server" SkinID="CaptionLabel" Text="Add Venue" Font-Bold="true" /></div>
 
@@ -1396,6 +1398,23 @@
             <div class="del-actions">
                 <input type="button" value="Close" onclick="closeDeleteModal();" />
                 <input type="button" value="Delete" class="btn-danger" onclick="confirmDeleteVenue();" />
+            </div>
+        </div>
+    </div>
+
+    <asp:HiddenField ID="hdnReqVenueId" runat="server" Value="0" />
+    <asp:HiddenField ID="hdnReqReason" runat="server" />
+    <asp:Button ID="btnSendDeleteRequest" runat="server" Text="Send" OnClick="btnSendDeleteRequest_Click" CausesValidation="false" style="display:none" />
+
+    <div id="delReqOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.45); z-index:9999;">
+        <div class="del-box">
+            <div class="del-title">Delete Request to HO</div>
+            <div>This venue is finalized. It will be deleted only after HO accepts your request.</div>
+            <div class="del-name" id="reqVenueName"></div>
+            <textarea id="reqReason" rows="4" maxlength="500" placeholder="Reason (required)" style="width:100%; box-sizing:border-box;"></textarea>
+            <div class="del-actions">
+                <input type="button" value="Close" onclick="closeDelReqModal();" />
+                <input type="button" value="Send Request" class="btn-danger" onclick="confirmDelReq();" />
             </div>
         </div>
     </div>
