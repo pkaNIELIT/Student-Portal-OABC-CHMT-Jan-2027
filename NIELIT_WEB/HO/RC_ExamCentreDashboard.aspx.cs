@@ -1,4 +1,4 @@
-using DocumentFormat.OpenXml.Wordprocessing;
+﻿using DocumentFormat.OpenXml.Wordprocessing;
 using EConnect;
 using EConnect.DAL;
 using EConnect.NIELIT;
@@ -896,20 +896,8 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
     private const string SpLastCyclesEnabled = "usp_GetMaxApplied_LastCycles_EnabledCentres";
     private const string SpCurrentCycleEnabled = "usp_GetMaxApplied_CurrentCycle_EnabledCentres";
 
-    // O, A (1-4), A (5-10), B, C and CHMTO come from ONE procedure, in two calls:
-    //   @Mode = 'LAST'    : max over the N exam cycles before the selected cycle (N = Last_Cycle_Count of the HQ setting)
-    //   @Mode = 'CURRENT' : the selected cycle itself (current filled)
-    private const string SpDashboardLevels = "usp_RC_Dashboard_ExamCenterLevelCounts";
-
     // Module-wise candidate detail (button "View Complete Candidate Detail"): one row per centre, one column per module.
     private const string SpModulePivot = "usp_GetModuleCountDynamicPivot";
-
-    // Column names returned by SpDashboardLevels, in the order of LevelPart.Idx (0..4) + CHMTO (index 5)
-    private static readonly string[] DashLevelCols =
-    {
-        "O Level", "A14( A level First 4 papers)", "A510( A level 5 to 10 papers)", "B Level", "C Level",
-        "CHMTO Level"
-    };
 
     // One line of the level table. Flag = the HQ flag column (O, A, B, C) that switches it on; A is shown as two parts.
     // Pivot = value of @level_code_re of usp_GetModuleCountDynamicPivot (O, a14, a510, B, C).
@@ -932,56 +920,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         new LevelPart("C",    "C",        "C Level",                     "C", 4, "C"),
         new LevelPart("CHMTO", "CHMT",    "CHMT 'O' Level",              "", 5, "CHMTO")
     };
-
-    // Reads usp_RC_Dashboard_ExamCenterLevelCounts: centre code -> { O, A14, A510, B, C, CHMTO }
-    private static void ReadDashboardLevels(SqlCommand cmd, Dictionary<string, int[]> into)
-    {
-        using (SqlDataReader r = cmd.ExecuteReader())
-            while (r.Read())
-            {
-                object codeObj = r["Candidate First City Choice Code"];
-                if (codeObj == null || codeObj == DBNull.Value) continue;
-                string code = Convert.ToString(codeObj).Trim();
-                if (code.Length == 0) continue;
-
-                int[] v;
-                if (!into.TryGetValue(code, out v)) { v = new int[DashLevelCols.Length]; into[code] = v; }
-                for (int i = 0; i < DashLevelCols.Length; i++)
-                    v[i] = Math.Max(v[i], ToInt(r[DashLevelCols[i]]));
-            }
-    }
-
-    private static void AppendLevelRow(StringBuilder sb, string label, int last, int cur, string detailHtml)
-    {
-        sb.Append("<tr class='lt-row'><td class='lvl-name'>").Append(HttpUtility.HtmlEncode(label))
-          .Append("</td><td>").Append(last)
-          .Append(cur > last ? "</td><td class='lvl-over'>" : "</td><td>").Append(cur)
-          .Append("</td><td>").Append(detailHtml).Append("</td></tr>");
-    }
-
-    // last / cur = 6 values: O, A (1-4), A (5-10), B, C, CHMT
-    private static string BuildLevelHtml(string levelColumns, int lastCycles, int[] last, int[] cur, string cityCode, string cycleText)
-    {
-        if (last == null) last = new int[6];
-        if (cur == null) cur = new int[6];
-
-        StringBuilder sb = new StringBuilder();
-        sb.Append("<table class='lvl-tbl'><tr><th>Level</th><th>Last ").Append(lastCycles)
-          .Append(" Exams (Max Capacity)</th><th>Current Per Session Max Capacity<br/>" + HttpUtility.HtmlEncode(cycleText) + "</th><th>Detail</th></tr>");
-        foreach (LevelPart p in LevelParts)
-        {
-            if (p.Pivot == "CHMTO") continue;   // CHMT is added below, it is always shown
-            if (("," + levelColumns + ",").IndexOf("," + p.Flag + ",", StringComparison.Ordinal) < 0) continue;
-            string det = "<a href='#' class='lvl-detail' title='View Complete Candidate Detail' onclick=\"return openCandDetail('" +
-                HttpUtility.HtmlAttributeEncode(HttpUtility.JavaScriptStringEncode(cityCode)) + "','" + p.Pivot + "');\">View Detail</a>";
-            AppendLevelRow(sb, p.ShortLabel, last[p.Idx], cur[p.Idx], det);
-        }
-        LevelPart chm = LevelParts[5];
-        string chmDet = "<a href='#' class='lvl-detail' title='View Complete Candidate Detail' onclick=\"return openCandDetail('" +
-            HttpUtility.HtmlAttributeEncode(HttpUtility.JavaScriptStringEncode(cityCode)) + "','" + chm.Pivot + "');\">View Detail</a>";
-        AppendLevelRow(sb, chm.ShortLabel, last[5], cur[5], chmDet);
-        return sb.Append("</table>").ToString();
-    }
 
     // Defaults for "Per Session (Max)", used only when HQ_Auth_RC_to_find_Venue_in_Exam_Cycle has no row for the month/year.
     private const string DefaultPerSessionMaxColumns = "A,B,C,O";
@@ -1090,8 +1028,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
         Dictionary<int, int> current = new Dictionary<int, int>();
         Dictionary<int, string> codeById = new Dictionary<int, string>();
         Dictionary<int, string> nameById = new Dictionary<int, string>();
-        Dictionary<string, int[]> dashLast = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);   // O, A14, A510, B, C, CHMTO
-        Dictionary<string, int[]> dashCur = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);
 
         using (SqlConnection conn = new SqlConnection(connStr))
         {
@@ -1118,30 +1054,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
                 ReadEnabledCentres(cmd, current, codeById);
             }
 
-            // O, A (1-4), A (5-10), B, C, CHMTO : last N cycles (N = Last_Cycle_Count of the HQ setting) and the current cycle
-            using (SqlCommand cmd = new SqlCommand(SpDashboardLevels, conn))
-            {
-                cmd.CommandType = CommandType.StoredProcedure;
-                cmd.CommandTimeout = 120;
-                cmd.Parameters.AddWithValue("@ExamYear", examYear);
-                cmd.Parameters.AddWithValue("@ExamMonth", examMonth);
-                cmd.Parameters.AddWithValue("@Mode", "LAST");
-                cmd.Parameters.AddWithValue("@TopCycles", lastCycles);
-                cmd.Parameters.AddWithValue("@RegionalCenterID", regionalCenterId);
-                ReadDashboardLevels(cmd, dashLast);
-            }
-
-            using (SqlCommand cmd = new SqlCommand(SpDashboardLevels, conn))
-            {
-                cmd.CommandType = CommandType.StoredProcedure;
-                cmd.CommandTimeout = 120;
-                cmd.Parameters.AddWithValue("@ExamYear", examYear);
-                cmd.Parameters.AddWithValue("@ExamMonth", examMonth);
-                cmd.Parameters.AddWithValue("@Mode", "CURRENT");
-                cmd.Parameters.AddWithValue("@RegionalCenterID", regionalCenterId);
-                ReadDashboardLevels(cmd, dashCur);
-            }
-
             // city names for the grid ("NAME (CODE)")
             using (SqlCommand cmd = new SqlCommand("SELECT id, Name FROM Exam_Center", conn))
             using (SqlDataReader r = cmd.ExecuteReader())
@@ -1162,13 +1074,6 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             string name;
             if (!nameById.TryGetValue(cityId, out name)) name = code;
             int v3, vc;
-            int[] x;
-
-            // 6 values per city: O, A (1-4), A (5-10), B, C, CHMTO (all from usp_RC_Dashboard_ExamCenterLevelCounts)
-            int[] la = new int[6];
-            int[] cu = new int[6];
-            if (dashLast.TryGetValue(code.Trim(), out x)) Array.Copy(x, la, 6);
-            if (dashCur.TryGetValue(code.Trim(), out x)) Array.Copy(x, cu, 6);
 
             DataRow row = dt.NewRow();
             row["pref_id"] = cityId;                 // grid key; real priority is set later via Set Priority
@@ -1177,7 +1082,7 @@ public partial class RC_ExamCentreDashboard : System.Web.UI.Page
             row["city_name"] = name;
             row["PerSessionMaxLast3"] = !noLevels && last3.TryGetValue(cityId, out v3) ? v3 : 0;
             row["PerSessionMaxCurrent"] = !noLevels && current.TryGetValue(cityId, out vc) ? vc : 0;
-            row["LevelHtml"] = BuildLevelHtml(levelColumns, lastCycles, la, cu, code.Trim(), ShortCycle(new DateTime(examYear, examMonth, 1)));
+            row["LevelHtml"] = "";             // level-wise counts are not shown
             dt.Rows.Add(row);
         }
 

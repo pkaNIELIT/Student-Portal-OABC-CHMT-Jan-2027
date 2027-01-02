@@ -321,11 +321,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             txtAesName, txtAesDesignation, txtAesIdCardName, txtAesIdCardNumber, txtAesMobile, txtAesAltMobile, txtAesWhatsapp, txtAesEmail, txtAesAltEmail,
             // 6 dispatch address
             txtCommEsName, txtCommDesignation, txtCommOrgName, txtCommPhone, txtCommEmail, txtCommAddress, txtCommAddress2, txtCommLandmark,
-            ddlVenueStatus, txtVenueStatusOther, txtCommCity, txtCommPincode, ddlCommState, ddlCommDistrict,
+            ddlVenueStatus, txtVenueStatusOther, txtCommPincode, ddlCommState, ddlCommDistrict, txtCommFullAddress,
             // 7 venue
             chkSameAsComm,
             txtVenueEsName, txtVenueDesignation, txtVenueOrgName, txtVenuePhone, txtVenueEmail, txtVenueAddress, txtVenueAddress2, txtVenueLandmark,
-            txtVenueCity, txtVenuePincode, ddlVenueState, ddlVenueDistrict,
+            txtVenuePincode, ddlVenueState, ddlVenueDistrict, txtVenueFullAddress,
             // 8 district magistrate
             txtDmName, txtDmContact, txtDmEmail, txtDmOfficeAddress, txtDmAddress2, txtDmCity, txtDmPincode, ddlDmState, ddlDmDistrict,
             // 9 police station
@@ -351,6 +351,9 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         bool others = ddlVenueStatus.SelectedValue == "Others";
         divVenueStatusOther.Style["display"] = others ? "block" : "none";
         if (!others) txtVenueStatusOther.Text = "";
+
+        // 6.11 / 7.10: on first load keep a restored (possibly edited) address; on postback rebuild if its source changed
+        SyncFullAddresses(!IsPostBack);
 
         Dictionary<string, string> v = new Dictionary<string, string>();
         Dictionary<string, string> c = new Dictionary<string, string>();
@@ -474,6 +477,8 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             CopyCommToVenue();
             SetVenueLock(true);
         }
+
+        SyncFullAddresses(false);
 
         string validationMessage = ValidateForm();
 
@@ -851,10 +856,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("dispatch_address2", EmptyToDbNull(txtCommAddress2.Text));
         add("dispatch_landmark", EmptyToDbNull(txtCommLandmark.Text));
         add("dispatch_venue_status", EmptyToDbNull(VenueStatusForSave()));   // "Others" is saved as "Others - <typed text>"
-        add("dispatch_city", EmptyToDbNull(txtCommCity.Text));
+        add("dispatch_city", "");                                    // City removed from 6.10 (sent empty so the procedure is unchanged)
         add("dispatch_state", EmptyToDbNull(SelText(ddlCommState)));
         add("dispatch_district", EmptyToDbNull(SelText(ddlCommDistrict)));
         add("dispatch_pincode", EmptyToDbNull(txtCommPincode.Text));
+        add("dispatch_complete_address", EmptyToDbNull(txtCommFullAddress.Text));   // 6.11
 
         // Section 7 - venue where the examination would be held
         add("venue_contact_person", EmptyToDbNull(txtVenueEsName.Text));
@@ -865,10 +871,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         add("venue_address1", EmptyToDbNull(txtVenueAddress.Text));
         add("venue_address2", EmptyToDbNull(txtVenueAddress2.Text));
         add("venue_landmark", EmptyToDbNull(txtVenueLandmark.Text));
-        add("venue_city", EmptyToDbNull(txtVenueCity.Text));
+        add("venue_city", "");                                       // City removed from 7.9
         add("venue_state", EmptyToDbNull(SelText(ddlVenueState)));
         add("venue_district", EmptyToDbNull(SelText(ddlVenueDistrict)));
         add("venue_pincode", EmptyToDbNull(txtVenuePincode.Text));
+        add("venue_complete_address", EmptyToDbNull(txtVenueFullAddress.Text));     // 7.10
 
         // Section 8 - District Magistrate
         add("dm_contact_person", EmptyToDbNull(txtDmName.Text));
@@ -937,7 +944,11 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             cmd.CommandType = CommandType.StoredProcedure;
 
             foreach (KeyValuePair<string, object> kv in values)
+            {
+                // 6.11 / 7.10 are not parameters of the procedure: they are saved by the UPDATE below
+                if (kv.Key == "dispatch_complete_address" || kv.Key == "venue_complete_address") continue;
                 cmd.Parameters.AddWithValue("@" + kv.Key, kv.Value);
+            }
 
             // who filled this version - saved by the stored procedure together with the row (one transaction)
             cmd.Parameters.AddWithValue("@filled_by_type", EmptyToDbNull(who.Type));
@@ -953,8 +964,27 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
             cmd.Parameters.Add(outParam);
 
             conn.Open();
-            cmd.ExecuteNonQuery();
-            return Convert.ToInt32(outParam.Value);
+            using (SqlTransaction tran = conn.BeginTransaction())
+            {
+                cmd.Transaction = tran;
+                cmd.ExecuteNonQuery();
+                int newId = Convert.ToInt32(outParam.Value);
+
+                if (newId > 0)
+                {
+                    using (SqlCommand upd = new SqlCommand(
+                        "UPDATE dbo.Venue_ES_Acceptance SET dispatch_complete_address = @d, venue_complete_address = @v WHERE " + AcceptancePkColumn + " = @id", conn, tran))
+                    {
+                        upd.Parameters.AddWithValue("@d", values.Find(x => x.Key == "dispatch_complete_address").Value);
+                        upd.Parameters.AddWithValue("@v", values.Find(x => x.Key == "venue_complete_address").Value);
+                        upd.Parameters.AddWithValue("@id", newId);
+                        upd.ExecuteNonQuery();
+                    }
+                }
+
+                tran.Commit();
+                return newId;
+            }
         }
     }
 
@@ -1218,10 +1248,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         {"txtAesWhatsapp","aes_whatsapp"}, {"txtAesEmail","aes_email"}, {"txtAesAltEmail","aes_alt_email"},
         {"txtCommEsName","dispatch_contact_person"}, {"txtCommDesignation","dispatch_designation"}, {"txtCommOrgName","dispatch_exam_center_name"},
         {"txtCommPhone","dispatch_contact_number"}, {"txtCommEmail","dispatch_email"}, {"txtCommAddress","dispatch_address1"}, {"txtCommAddress2","dispatch_address2"},
-        {"txtCommLandmark","dispatch_landmark"}, {"ddlVenueStatus","dispatch_venue_status"}, {"txtCommCity","dispatch_city"}, {"txtCommPincode","dispatch_pincode"},
+        {"txtCommLandmark","dispatch_landmark"}, {"ddlVenueStatus","dispatch_venue_status"}, {"txtCommPincode","dispatch_pincode"}, {"txtCommFullAddress","dispatch_complete_address"},
         {"txtVenueEsName","venue_contact_person"}, {"txtVenueDesignation","venue_designation"}, {"txtVenueOrgName","venue_exam_center_name"},
         {"txtVenuePhone","venue_contact_number"}, {"txtVenueEmail","venue_email"}, {"txtVenueAddress","venue_address1"}, {"txtVenueAddress2","venue_address2"},
-        {"txtVenueLandmark","venue_landmark"}, {"txtVenueCity","venue_city"}, {"txtVenuePincode","venue_pincode"},
+        {"txtVenueLandmark","venue_landmark"}, {"txtVenuePincode","venue_pincode"}, {"txtVenueFullAddress","venue_complete_address"},
         {"txtDmName","dm_contact_person"}, {"txtDmContact","dm_contact_number"}, {"txtDmEmail","dm_email"}, {"txtDmOfficeAddress","dm_address1"},
         {"txtDmAddress2","dm_address2"}, {"txtDmCity","dm_city"}, {"txtDmPincode","dm_pincode"},
         {"txtPoliceName","police_contact_person"}, {"txtPoliceContact","police_contact_number"}, {"txtPoliceEmail","police_email"}, {"txtPoliceAddress","police_address1"},
@@ -1293,7 +1323,7 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
         // "Same as section 6" is ticked only when the saved section 7 is identical to the saved section 6
         string[,] same = { {"dispatch_exam_center_name","venue_exam_center_name"}, {"dispatch_address1","venue_address1"}, {"dispatch_address2","venue_address2"},
-            {"dispatch_landmark","venue_landmark"}, {"dispatch_city","venue_city"}, {"dispatch_state","venue_state"}, {"dispatch_district","venue_district"},
+            {"dispatch_landmark","venue_landmark"}, {"dispatch_state","venue_state"}, {"dispatch_district","venue_district"},
             {"dispatch_pincode","venue_pincode"}, {"dispatch_designation","venue_designation"}, {"dispatch_email","venue_email"},
             {"dispatch_contact_person","venue_contact_person"}, {"dispatch_contact_number","venue_contact_number"} };
         bool isSame = true;
@@ -1624,6 +1654,36 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
 
     #endregion
 
+    #region 6.11 / 7.10 - complete address
+
+    // Exam Center Name, Address Line 1, Address Line 2, Landmark, District, State, Pincode (empty parts are skipped)
+    private string ComposeAddress(params string[] parts)
+    {
+        List<string> list = new List<string>();
+        foreach (string p in parts)
+        {
+            string v = Regex.Replace(p ?? "", @"\s+", " ").Trim(' ', ',');
+            if (v != "") list.Add(v);
+        }
+        return string.Join(", ", list.ToArray());
+    }
+
+    private void SyncFullAddress(TextBox box, HiddenField source, string auto, bool keepExisting)
+    {
+        if (string.IsNullOrWhiteSpace(box.Text) || (!keepExisting && auto != source.Value)) box.Text = auto;
+        source.Value = auto;
+    }
+
+    private void SyncFullAddresses(bool keepExisting)
+    {
+        SyncFullAddress(txtCommFullAddress, hdnCommAddressSource, ComposeAddress(txtCommOrgName.Text, txtCommAddress.Text,
+            txtCommAddress2.Text, txtCommLandmark.Text, SelText(ddlCommDistrict), SelText(ddlCommState), txtCommPincode.Text), keepExisting);
+        SyncFullAddress(txtVenueFullAddress, hdnVenueAddressSource, ComposeAddress(txtVenueOrgName.Text, txtVenueAddress.Text,
+            txtVenueAddress2.Text, txtVenueLandmark.Text, SelText(ddlVenueDistrict), SelText(ddlVenueState), txtVenuePincode.Text), keepExisting);
+    }
+
+    #endregion
+
     #region Section 7 - "Same as section 6"
 
     protected void chkSameAsComm_CheckedChanged(object sender, EventArgs e)
@@ -1645,7 +1705,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         txtVenueAddress.Text = txtCommAddress.Text;
         txtVenueAddress2.Text = txtCommAddress2.Text;
         txtVenueLandmark.Text = txtCommLandmark.Text;
-        txtVenueCity.Text = txtCommCity.Text;
         txtVenuePincode.Text = txtCommPincode.Text;
         txtVenueDesignation.Text = txtCommDesignation.Text;
         txtVenueEmail.Text = txtCommEmail.Text;
@@ -1665,7 +1724,6 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         txtVenueAddress.ReadOnly = locked;
         txtVenueAddress2.ReadOnly = locked;
         txtVenueLandmark.ReadOnly = locked;
-        txtVenueCity.ReadOnly = locked;
         txtVenuePincode.ReadOnly = locked;
         txtVenueDesignation.ReadOnly = locked;
         txtVenueEmail.ReadOnly = locked;
@@ -1801,10 +1859,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtCommLandmark, "6.8 Permanent Land Mark / 6.8 स्थायी लैंडमार्क (प्रमुख स्थल)", 250);
         Req(req, ddlVenueStatus, "6.9 Status of Venue / 6.9 स्थल की स्थिति", 0);
         if (ddlVenueStatus.SelectedValue == "Others") Req(req, txtVenueStatusOther, "6.9 Status of Venue (Others) / 6.9 स्थल की स्थिति (अन्य)", 100);
-        Req(req, txtCommCity, "6.10 City / 6.10 शहर", 100);
         Req(req, ddlCommState, "6.10 State / 6.10 राज्य", 0);
         Req(req, ddlCommDistrict, "6.10 District / 6.10 जिला", 0);
         Req(req, txtCommPincode, "6.10 Pincode / 6.10 पिनकोड", 6);
+        Req(req, txtCommFullAddress, "6.11 Examination Material Dispatch Complete Address / 6.11 परीक्षा सामग्री भेजने का पूरा पता", 1000);
 
         // Section 7 - venue
         Req(req, txtVenueEsName, "7.1 Name of Contact Person / 7.1 संपर्क व्यक्ति का नाम", 100);
@@ -1815,10 +1873,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         Req(req, txtVenueAddress, "7.6 Address Line 1 / 7.6 पता पंक्ति 1", 250);
         Req(req, txtVenueAddress2, "7.7 Address Line 2 / 7.7 पता पंक्ति 2", 250);                  // now mandatory
         Req(req, txtVenueLandmark, "7.8 Permanent Land Mark / 7.8 स्थायी लैंडमार्क (प्रमुख स्थल)", 250);
-        Req(req, txtVenueCity, "7.9 City / 7.9 शहर", 100);
         Req(req, ddlVenueState, "7.9 State / 7.9 राज्य", 0);
         Req(req, ddlVenueDistrict, "7.9 District / 7.9 जिला", 0);
         Req(req, txtVenuePincode, "7.9 Pincode / 7.9 पिनकोड", 6);
+        Req(req, txtVenueFullAddress, "7.10 Venue Complete Address / 7.10 परीक्षा स्थल का पूरा पता", 1000);
 
         // Section 8 - District Magistrate
         Opt(req, txtDmName, "8.1 Name of District Magistrate / 8.1 जिला मजिस्ट्रेट का नाम", 100); // Made non mandatory
@@ -2093,6 +2151,10 @@ public partial class ExamSuperintendentAcceptance : System.Web.UI.Page
         txtAesAltMobileConfirm.Text = DigitsOnly(txtAesAltMobileConfirm.Text, 10);
         txtAesWhatsapp.Text = DigitsOnly(txtAesWhatsapp.Text, 10);
         txtAesWhatsappConfirm.Text = DigitsOnly(txtAesWhatsappConfirm.Text, 10);
+
+        // 6.11 / 7.10: one line, no line breaks
+        txtCommFullAddress.Text = Regex.Replace(txtCommFullAddress.Text, @"\s+", " ").Trim();
+        txtVenueFullAddress.Text = Regex.Replace(txtVenueFullAddress.Text, @"\s+", " ").Trim();
 
         // 6-digit pincodes
         txtCommPincode.Text = DigitsOnly(txtCommPincode.Text, 6);

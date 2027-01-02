@@ -1,6 +1,6 @@
 <%@ Page Language="C#" AutoEventWireup="true" CodeFile="RC_ExamCentreDashboard.aspx.cs"
     Inherits="RC_ExamCentreDashboard" MasterPageFile="~/MasterPages/FullInfo.master" Debug="false" MaintainScrollPositionOnPostBack="true" %>
-
+<%@ Register Src="~/HO/AttendanceSheet.ascx" TagPrefix="uc" TagName="Attendance" %>
 <%@ Register Src="../UserControl/BreadCrumb.ascx" TagName="BreadCrumb" TagPrefix="uc1" %>
 <%-- the code-behind calls ConsentUploadPanel.GetConsentInfo(): this makes the ascx class available to this page --%>
 <%@ Reference Control="~/HO/ConsentUploadPanel.ascx" %>
@@ -17,9 +17,10 @@
     <uc1:BreadCrumb ID="BreadCrumb1" runat="server" />
 </asp:Content>
 <asp:Content ID="Content5" ContentPlaceHolderID="cphContents" runat="Server">
+<uc:Attendance ID="ucAttendance" runat="server" Mode="RC" />
+
 
     <script type="text/javascript" language="javascript">
-        // @ts-nocheck
         // ---- consent-link popup ----
         function getConsentBox() {
             var boxes = document.querySelectorAll("input[id$='txtConsentLink']");
@@ -1159,7 +1160,6 @@
     </asp:Panel>
 
     <script type="text/javascript">
-        // @ts-nocheck
         // VENUE PANEL INSIDE THE CITY: the panel (venue list + Add / Edit form) is rendered here, but the script puts it into a
         // new row directly under the city the RC clicked ("View / Add Venues"), like a dropdown of that city.
         // It stays in the same <form>, so Save / Edit / validators work exactly as before.
@@ -1205,7 +1205,6 @@
     </script>
 
     <script type="text/javascript">
-        // @ts-nocheck
         // SET PRIORITY INSIDE THE CITY: same idea as the venue panel above - the priority panel is rendered at the bottom,
         // the script puts it into a new row directly under the city whose "Set Priority" was clicked.
         (function () {
@@ -1243,7 +1242,6 @@
     </script>
 
     <script type="text/javascript">
-        // @ts-nocheck
         // DELETED VENUES INSIDE THE CITY: same idea as the venue panel above - the priority panel is rendered at the bottom,
         // the script puts it into a new row directly under the city whose "Deleted Venues" was clicked.
         (function () {
@@ -1282,7 +1280,6 @@
     </script>
 
     <script type="text/javascript">
-        // @ts-nocheck
         // VENUE PRIORITY: drag & drop + swap (browser side). The database is written by "Save Priority".
         (function () {
             var dragRow = null;

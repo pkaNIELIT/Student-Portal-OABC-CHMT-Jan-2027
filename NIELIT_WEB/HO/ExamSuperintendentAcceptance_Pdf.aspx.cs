@@ -188,6 +188,41 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             Response.Redirect("~/HO/ExamSuperintendentAcceptance_Pdf.aspx?id=" + acceptanceId + "&mode=download", false);
     }
 
+    // 6.11 / 7.10 are read straight from the table, so the stored procedure does not have to change
+    private void AddCompleteAddresses(DataRow row, int acceptanceId)
+    {
+        using (SqlConnection conn = new SqlConnection(connStr))
+        using (SqlCommand cmd = new SqlCommand("SELECT dispatch_complete_address, venue_complete_address FROM dbo.Venue_ES_Acceptance WHERE ID = @id", conn))
+        {
+            cmd.Parameters.AddWithValue("@id", acceptanceId);
+            conn.Open();
+            using (SqlDataReader rdr = cmd.ExecuteReader())
+            {
+                if (!rdr.Read()) return;
+                foreach (string col in new string[] { "dispatch_complete_address", "venue_complete_address" })
+                {
+                    if (!row.Table.Columns.Contains(col)) row.Table.Columns.Add(col, typeof(string));
+                    else row.Table.Columns[col].ReadOnly = false;
+                    row[col] = Convert.ToString(rdr[col]);
+                }
+            }
+        }
+    }
+
+    // saved address; for forms submitted before 6.11 / 7.10 existed it is built from the saved fields
+    private string CompleteAddress(DataRow row, string prefix)
+    {
+        string saved = V(row, prefix + "_complete_address");
+        if (blank || saved != "") return saved;
+        List<string> list = new List<string>();
+        foreach (string col in new string[] { "_exam_center_name", "_address1", "_address2", "_landmark", "_district", "_state", "_pincode" })
+        {
+            string v = V(row, prefix + col).Trim(' ', ',');
+            if (v != "") list.Add(v);
+        }
+        return string.Join(", ", list.ToArray());
+    }
+
     private DataTable GetRecord(int acceptanceId)
     {
         DataTable dt = new DataTable();
@@ -199,6 +234,7 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             using (SqlDataAdapter da = new SqlDataAdapter(cmd))
                 da.Fill(dt);
         }
+        if (dt.Rows.Count > 0) AddCompleteAddresses(dt.Rows[0], acceptanceId);
         return dt;
     }
 
@@ -346,7 +382,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             if (statusText == "Others" && !string.IsNullOrEmpty(V(row, "dispatch_venue_status_others")))
                 statusText += " (" + V(row, "dispatch_venue_status_others") + ")";
             AddRow(doc, "6.9. STATUS OF VENUE", "स्थल की स्थिति", statusText, fontLabel, fontValue, lightGray);
-            AddGeo(doc, "6.10.", V(row, "dispatch_city"), V(row, "dispatch_state"), V(row, "dispatch_district"), V(row, "dispatch_pincode"), fontLabel, fontValue, lightGray);
+            AddGeo(doc, "6.10.", null, V(row, "dispatch_state"), V(row, "dispatch_district"), V(row, "dispatch_pincode"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "6.11. EXAMINATION MATERIAL TO BE DISPATCHED COMPLETE ADDRESS AS SHOWN IN ADMIT CARD", "परीक्षा सामग्री भेजने का पूरा पता (प्रवेश पत्र में दर्शाए अनुसार)", CompleteAddress(row, "dispatch"), fontLabel, fontValue, lightGray);
 
             // ===== 7. VENUE WHERE THE EXAMINATION WOULD BE HELD =====
             AddBlueHeader(doc, "7. DETAILS OF VENUE WHERE THE EXAMINATION WOULD BE HELD (PERMANENT DETAILS)", "उस स्थल का विवरण जहाँ परीक्षा आयोजित की जाएगी (स्थायी विवरण)", navy, fontSectionHeader);
@@ -358,7 +395,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
             AddRow(doc, "7.6. ADDRESS LINE 1", "पता पंक्ति 1", V(row, "venue_address1"), fontLabel, fontValue, lightGray);
             AddRow(doc, "7.7. ADDRESS LINE 2", "पता पंक्ति 2", V(row, "venue_address2"), fontLabel, fontValue, lightGray);
             AddRow(doc, "7.8. PERMANENT LAND MARK", "स्थायी लैंडमार्क (प्रमुख स्थल)", V(row, "venue_landmark"), fontLabel, fontValue, lightGray);
-            AddGeo(doc, "7.9.", V(row, "venue_city"), V(row, "venue_state"), V(row, "venue_district"), V(row, "venue_pincode"), fontLabel, fontValue, lightGray);
+            AddGeo(doc, "7.9.", null, V(row, "venue_state"), V(row, "venue_district"), V(row, "venue_pincode"), fontLabel, fontValue, lightGray);
+            AddRow(doc, "7.10. VENUE COMPLETE ADDRESS AS SHOWN IN ADMIT CARD", "परीक्षा स्थल का पूरा पता (प्रवेश पत्र में दर्शाए अनुसार)", CompleteAddress(row, "venue"), fontLabel, fontValue, lightGray);
 
             // ===== 8. DISTRICT MAGISTRATE =====
             AddBlueHeader(doc, "8. DETAILS OF DISTRICT MAGISTRATE UNDER WHOSE JURISDICTION THE EXAM VENUE FALLS", "जिला मजिस्ट्रेट का विवरण, जिनके अधिकार क्षेत्र में परीक्षा स्थल आता है", navy, fontSectionHeader);
@@ -597,7 +635,8 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
         float minH = 0f;
         if (blank)
-            minH = (label.StartsWith("4.3.") || label.StartsWith("5.3.")) ? 36f : 21f;
+            minH = (label.StartsWith("6.11.") || label.StartsWith("7.10.")) ? 48f
+                 : (label.StartsWith("4.3.") || label.StartsWith("5.3.")) ? 36f : 21f;
 
         PdfPCell cL = LabelCell(label, hindi, fontLabel, gray, PageW * 0.38f);
         cL.MinimumHeight = minH;
@@ -615,23 +654,27 @@ public partial class ExamSuperintendentAcceptance_Pdf : System.Web.UI.Page
 
     // N. CITY | STATE | DISTRICT | PINCODE: a heading row (grey) and, under it, one wide entry box per field.
     // On the blank form the entry boxes are tall and wide enough to write comfortably by hand.
+    // city == null (sections 6 and 7): no City column, only STATE | DISTRICT | PINCODE
     private void AddGeo(Document doc, string number, string city, string state, string district, string pin,
         Font fontLabel, Font fontValue, BaseColor gray)
     {
-        PdfPTable tbl = new PdfPTable(4);
+        bool hasCity = city != null;
+        int n = hasCity ? 4 : 3;
+        PdfPTable tbl = new PdfPTable(n);
         tbl.WidthPercentage = 100;
-        tbl.SetWidths(new float[] { 29, 25, 28, 18 });
+        tbl.SetWidths(hasCity ? new float[] { 29, 25, 28, 18 } : new float[] { 38, 40, 22 });
         tbl.KeepTogether = true;
 
-        string[] en = { number + " CITY", "STATE", "DISTRICT", "PINCODE" };
-        string[] hi = { "शहर", "राज्य", "जिला", "पिनकोड" };
-        string[] vals = { city, state, district, pin };
-        float[] pct = { 29f, 25f, 28f, 18f };
+        string[] en = hasCity ? new string[] { number + " CITY", "STATE", "DISTRICT", "PINCODE" }
+                              : new string[] { number + " STATE", "DISTRICT", "PINCODE" };
+        string[] hi = hasCity ? new string[] { "शहर", "राज्य", "जिला", "पिनकोड" } : new string[] { "राज्य", "जिला", "पिनकोड" };
+        string[] vals = hasCity ? new string[] { city, state, district, pin } : new string[] { state, district, pin };
+        float[] pct = hasCity ? new float[] { 29f, 25f, 28f, 18f } : new float[] { 38f, 40f, 22f };
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < n; i++)
             tbl.AddCell(LabelCell(en[i], hi[i], fontLabel, gray, PageW * pct[i] / 100f));
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < n; i++)
         {
             PdfPCell c = new PdfPCell(new Phrase(vals[i] ?? "", fontValue));
             c.SetLeading(0f, L.Leading);
@@ -847,6 +890,10 @@ internal static class HindiArt
     private static Dictionary<string, string> Build()
     {
         Dictionary<string, string> m = new Dictionary<string, string>();
+        m.Add("B|परीक्षा सामग्री भेजने का पूरा पता (प्रवेश पत्र में दर्शाए अनुसार)",
+            "41.250;11.250;iVBORw0KGgoAAAANSUhEUgAAAKUAAAAtBAMAAAA95rZcAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAAAsFJREFUeNrtlr1rU2EUxn+5TdKkRXoRBzsUUoUOCrV1Evwgk4sfiCAiHZq6iWjzHxgcHUxaHZw0dRJcKu3iokWLX0uDFaootkuLLZZExNakyX0cbpPc3NwUUroIfab3zTnv874n5zwPF3bx3yH4wnrft52D17M/73lHWuYlFczmKU9K0phnqFeSNNU0pZGVpKJn7JFGjRtab5ozrHykZ15xr9jLEvjmS01ztisDXcoAGK5YzjBR2mj6DxXdsEK3F2eaBORomrNACIRvcxvQJrKqYsp4WIz7y7siwKBqUJIXih7vrODEUMudbY54Q84xCMR2lrMlkj9CbPtybNMCDCoKQLYASZlB/Q4rR4cShPSrmpstENAf+7cOpfDpL3BLJvMb5czad5qO2fAb5FyXR7ZRe+hjZVnMhT6RpsZNOmeb5zTedlaeqgQRa3TAKXzjTdj0HtzTtUbmd6wt0z85hOzNDBirNanWQmTyqhdl6/Mtao9xZgVb68az+rPDHP9CQIVya3MMy4KKeJycYi/0Ae8APtieYFrXZvQ14cydqz16qarLes4ibf2H4kA+AxsXALjI9IOjRk/KmbuRhh/p+imwvBxuRpIUhV7lI0BSZlKR0Leoaz67lIfKfPaqPJ+tEu75PFutLlD2PLh8cMJ19xLBaHX3ubLKn1uu69HiwMLquF2db7O2DLejBF2cpTiPHfaWqohicj8+jymztWlXl5S5R5Lybm2GVazWTvB736Y2gZtqoE0Wc0HbONYWgGX3xeuZlrTjoQcyVWscaehLVpz7dpnHMrCvrprzXPGUY+i1wxzcXveENltoy/1+wq/cZ5dywYQHpX+Opcac+fFylyildNd9uBSrMyvA9zRSOEyjHkG71UdSJkBott4/A2vVHgF2j06pFHXMZ/2dE152urWHtmtkx7/bjOndb9dd7GKH8Q/C0V2t8TaU7AAAAABJRU5ErkJggg==|29.250;11.250;iVBORw0KGgoAAAANSUhEUgAAAHUAAAAtBAMAAABi9zkVAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAAAepJREFUeNrtlL2LE1EUxX8zY5YkGo2NCtssFhaiMrWFZhtBbAbE2sVaUEE7wcXCeoVt1fwDkhT2KghbbOPaWKRIRNTChWQlMvmYmWMxmUkm+8DZdMqe6s19c+65797zHvyzsN6Yosu1PNyLkbs/aLe/5uFe0c7+oNMNqzm4TjeomjK+zyfcNGUck0t4aMy4kU/4vimjn0/4tzGjl0+4ZsrY/wvt8e5TGpIimfAOKMwHg8Q+UuQuwLWBh2CtL2BkG/DoUFvwImhUVo+Cpm2xNZisnmjG6JWJgYraS3R7aCFNG3j9Kf287nJMUmj48273M9gvdh/MxUuTmkuqU5YkDSh344666TCGFXWlcGW25inG3MTvxOtH2Yu1CUAV7OZszRS+c0IjIOgU0Ro7DrCSNZgXnj0PfLvAuczG8bi6PtyTR0l9WwOuSvVpn4v6BRVFrqVhpuaTaZaXPGeEA7A119MIwP8412d+wp61BOCzXI2wAEbr9GY8gAN32KZAkOEm7YGg7nw4FUvwrN2c7WJ59fIGPU7Tys7oUuqro5L0xeCrhiSpySutJeedqL9tTrhWQ5Jn4JZi7pLGZOcbrSbPg241ok3Ds4d/o9e6DWf4YdjMdxecdi3VPXJA/4fXWtkZHQQtFuce4hD/Kf4ALxo5MOJfYt4AAAAASUVORK5CYII=|26.250;11.250;iVBORw0KGgoAAAANSUhEUgAAAGkAAAAtBAMAAABfZVhzAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAAAaJJREFUeNrtlb9KI1EUxn83OmuMFiEgaKHETrYQfYNU26yFvYJ5AIs8gfoGgmgfENFKA1pLQBZlF3aDjaVREEGQUYjK5M98FhlJsrkZGAux8GtmmHO/8505/y584QufAo4CuGqhCCwF777aUQdi7xL6SBZAQmVYUgYAtwrrSgJw4IOjSnAsrkfieuzWSr4nwvh5j1OjrqQXOyt2OtZDbjfZW8tP9h+NoG5SXyYswiw/72hY+gB/0pjBTpZIwQxwBvC7ZXwwafoAQ7XcpVUnMfs9B3glqM23jEW2U7uAbGHzT5KUgWl5aVr1GpYkVXDkWeo190a/wGn39lRsPuudnwPWzUL5vgBQy5t8m1E/9vUHUN5k7YVsdtS4vLYIm3NUgQldhXQUNw/fbF5vGQ3reT/HpoVVy3c6+39S9kjMWGjLbIWxvEJHPt7wXBoIncpF2X5Mc79sKZz629gBwBzac2ybhQFJOom6BFYlyc9EIxnXm02t6DrqIi1A7LIabbMZSuDnnHQkrX6djxwypGy0EN1ouQiqvAYmHXn9OseNjU965b0CfGK9/izNn4oAAAAASUVORK5CYII=|37.500;11.250;iVBORw0KGgoAAAANSUhEUgAAAJYAAAAtBAMAAAC+Io9nAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAAAsNJREFUeNrtlk9rE1EUxX8zmSRVW5iqxUJRsxKKKFkLLUHBP+giGzeCJl0X2+InCH6BBnUjLlrFLlyUVKwbFyWiQhEkFQRBESsVrWAzQadt0jZzXWRmMkkngYHs7F29987cM+e+ufck8H/GQCLQ48p8a0z9uhKI65QVb4mFjKoehGtY3rcDXwbhChk7ehtwm2DC5lCftQSzwYRVOGW5H6yw2QhuBhQ2UZBv9ibqrhwwGUzYel3XMZloAs2Aws669zVl6SnxCatYLBaLxQTg4FYdzXuO5S9oAGq6UvJv6d4g6lSAKFudmD0VoI+Fjg3zuKQhZ0FYane+T0owLg+HxFTE7g8vDkyKvZAKHJeMoytJ3sN8xvgdB4gxuUg4YI1Kwlqun0Te6Id0gBIjFwn5fZHR4iM/Lg0IUfWcXHIWecbGUHanhF8kuL7QQlcjV4Zbh5cAFgFk99s/JYD7uj+X6s1Q49uTayWAypXSF3Z2Z8RYPUEkbW9zRESW6/eFACUlRghUNz3yvHeEuvvYOFv51cHP7riGmwb3gJhASl4dzImpyYbdE7k710Sybk/YOPTroImI7Qq1yNhc+8UEukVExFRlG4alRJeIyI7uctl4bXPS4VKNpv5CAdZrPWbltdtHnjq3PlOf03VPD/Z/cFZWprHGLtkACM+KiMlpEREpQUpkHlxdhGettzVdEUN+TomTXHZ0AUSkbB+LmIQMmytkyHcvF84MaQXZirkzdHPFW2O11t3aR34B1cHltVGA6jADab/+fhC3ztcH5e7RBtCwACUnlT7vbKMUpOynK2VNeGYbGu4+r8RgKGldaHREuUx02kfXk8fZ1v41RxLecS/fBP6Y5pxPTvlGG7PokSVQXzf5FxCVhE+Njf5Vr9FOafWzczWwrypG5/xesuFYxwy/J9gfiLahyZ8OsNT83Oouz7AXewHAP5F3exPczlPYAAAAAElFTkSuQmCC|45.750;11.250;iVBORw0KGgoAAAANSUhEUgAAALcAAAAtBAMAAAAeveeJAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAAA61JREFUeNrtlz1sG2UYx393Z1t2GlWHAAGhoQlfYiglrZBYUHAZQQKzUlCyIEbCgJBgyMGKUA0bU8zABFIiRLogJWkHmEoiIVSm2v0AgarabtM4/jr/Ge4j58u5mFqZ6Lv43uee93fv+3y9j+He+F+Mj2t/Hxj7kNQdnZJKFj/vPmkdGLzerRycyXOuffeLjdr2nd9vroywtTP/4q8jnRG2flQLwWNa0VGtVqvVak2S60t2fbW17oLZp6py/zRY0MzpcjJ8v64HNzelzpBwU01vzbBHfXEGUs5wur2NjP2fdl6WW9b2cDtnTvN9XxtTnYza95eVP6oFsrrJmCqw3gPAUmsqq9uMa8NfsKgZAGpt0tohq5sAHFYJHvO0+sxi0rrhUEg6qXvsw0oXIy6eikWw/3uDkyE8tSbtACLzgMNMoh1/K2LRiwkf+bV//rn/sS7pMP1PnwpkmeswKMDNd7ngWfAPX8X8KWfX7U6ocez9xwsGgIsV7NwoBmd3AOrJ7MPuF1y7bxr4IPh8r2L98HRE5TKvnipQD+EAGbV99dSauykn0aHns34sbLDkP81wPAgUz6GWJGkekIKdWzT93b71csamr6qk8gLg9AutUFaCrw3DAS7GvO4AbgmoYwdmCRw19tVT3021t6L63+IVoenMcyetomezn8O3nRL8VYo4FPiGEA6Q1S2YqC5wRpLOsWeWFrM6B/iRO676uDZgUUU/zifVgr04N2v60k+5AJ5Sx2ZJOyxKatshPCuVrN9t3y9NyPnw9KW8D7ekfATOnK54mRXCWdfFE5tqkpY6eUI4y+pEdOY5pEo8Q9/TlSg851+92suIZ32PM6teFJ6VbxRgUu0Tc1qJw3PqRuFGWUXAjFzv5rIXY5hlNSJwFuUGCW6WJamwr7ZsqhStLcfVANJqRZLvo0uSAxyRnAg8I10NdCYkNfcXrkm1ovC0lIesGrFOZRswltWOwHlNvXyg8Ur5emE/3KrJiVbFRV2FcW8SVsUWYzboTVLRwrVaN1aD57PTDybc2u58f734jAl4gvU+eHfLLAK7TiOaRO4suYE39YVPAM7uFqPCxsafUKDUr/q6Z6d0fzk3y8oPaD6krp1Q0x+dgbI71HX48CA4y9JeBxFr42L+HNyR9pLMUrtN7tOHtDJo0dZQcFPXksRLXcAYxHhp0Gnj4x07ebkDqTAs4xZrj9aoqvOG8baS+xjjx+9Ha4PXJWmUVvhOIytJ5w+qg3/ml97qvb+OdzX+ASNiv/3HZwBgAAAAAElFTkSuQmCC");
+        m.Add("B|परीक्षा स्थल का पूरा पता (प्रवेश पत्र में दर्शाए अनुसार)",
+            "48.000;11.250;iVBORw0KGgoAAAANSUhEUgAAAMAAAAAtBAMAAAAKKHloAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAAA25JREFUeNrtlk9sG0UYxX9eO47tYLFEiFRUIKPcWil1K04VVc2FA1TQG0IBmRw4IEABceIAinpECFv8EwcoruDArRblT0+NWwkJOLAGkRbJpfaBUkWl9UKJG8drPw7rtdcbW4ISn/A7zczOzPvmzXzvW5jg/4fomc636THuH65K2jLHR7AgSSqNj+AjvWW8oJvjI1htQ6ja3rkNjUDfNkxUMMyxERRYAZsdveUpdVFXHyXjuPNixOs5AFmvN/vG9S/Yp0Hk/Tv51hmjaB9YCr8+4tNTL9/xcOFWJerhBEw9PfxTHnjivxKEU819jCBg8y47+m+yPaEaZJUBoL4FOZlR3YjL5natENMffV41mNaGmdUKltMbPinfdkkVAbrrBk/QfzwiYmAHIkkB0CFRO0n6ViSK/dhrOnbsJwqD29x9DoBWGdhG3sXz9QtgfPj7S8MkMqwWyJWIZak9uyifREbVMSNqwNz3tcOeRIv1q0ss1j2JdkvNpOpSO9VdF/ERdczI50t051pgXBsIrmOnvnwPCK8fiFRwdd79CXww83Zvzjue0kYxPeSSD0tSA3IyDS/rfJe84OXPxbo2oerAqjfkvQHnvvmk9OteNXyXLGYhDXwD8B0AM2bnWUuVFf8RfvYa8ybvE09BJOMcOASdsmcKNKq/gI6cJzzgFc7+PVIGLLfY5GRmdRYIPNNVac2SpM7HsCyHmP6Euk54zzQhG5LaIKSm/3lbkqQMLKiZAnIyc0rFLmYCBPeq4fKchWnJIS6bKW318iCuG7CsElFt+PPgiMd0gSnPtuHx+VOBN/gb0yawzKGlO0+72WIQ4UpvQovEgwfz2MxR8efB5cXatSJAqxDquliZYxmiAQInb+SBNTt0/GpGNnSIsvlarj+haJz5GuAY+WCGuFZxj5quRElJagat4jZXoz2S9JnlEJJrMD2riEuSilG1hlsFl+2o63CNGrAejKJhx9LA+YPW9XcfBZTnq4HadPMRu5KFXT7ZBk9AVn+5mTxnSY1tZveYfui1LQdmpCup7WYXrmZGnIBPSbgpuL4/QvxcMIzT7B2IeKPAriG1p/1QaVQ9aBa9a6ad15vBlc1C+OjAwDNlykM8rzK64DypXpl5Za24beVzm4MBO/e/WoJLl/559QmdGlYe+jg6+X2fYIIJdh5/A9mC+I2hy2uTAAAAAElFTkSuQmCC|26.250;11.250;iVBORw0KGgoAAAANSUhEUgAAAGkAAAAtBAMAAABfZVhzAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAAAaJJREFUeNrtlb9KI1EUxn83OmuMFiEgaKHETrYQfYNU26yFvYJ5AIs8gfoGgmgfENFKA1pLQBZlF3aDjaVREEGQUYjK5M98FhlJsrkZGAux8GtmmHO/8505/y584QufAo4CuGqhCCwF777aUQdi7xL6SBZAQmVYUgYAtwrrSgJw4IOjSnAsrkfieuzWSr4nwvh5j1OjrqQXOyt2OtZDbjfZW8tP9h+NoG5SXyYswiw/72hY+gB/0pjBTpZIwQxwBvC7ZXwwafoAQ7XcpVUnMfs9B3glqM23jEW2U7uAbGHzT5KUgWl5aVr1GpYkVXDkWeo190a/wGn39lRsPuudnwPWzUL5vgBQy5t8m1E/9vUHUN5k7YVsdtS4vLYIm3NUgQldhXQUNw/fbF5vGQ3reT/HpoVVy3c6+39S9kjMWGjLbIWxvEJHPt7wXBoIncpF2X5Mc79sKZz629gBwBzac2ybhQFJOom6BFYlyc9EIxnXm02t6DrqIi1A7LIabbMZSuDnnHQkrX6djxwypGy0EN1ouQiqvAYmHXn9OseNjU965b0CfGK9/izNn4oAAAAASUVORK5CYII=|37.500;11.250;iVBORw0KGgoAAAANSUhEUgAAAJYAAAAtBAMAAAC+Io9nAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAAAsNJREFUeNrtlk9rE1EUxX8zmSRVW5iqxUJRsxKKKFkLLUHBP+giGzeCJl0X2+InCH6BBnUjLlrFLlyUVKwbFyWiQhEkFQRBESsVrWAzQadt0jZzXWRmMkkngYHs7F29987cM+e+ufck8H/GQCLQ48p8a0z9uhKI65QVb4mFjKoehGtY3rcDXwbhChk7ehtwm2DC5lCftQSzwYRVOGW5H6yw2QhuBhQ2UZBv9ibqrhwwGUzYel3XMZloAs2Aws669zVl6SnxCatYLBaLxQTg4FYdzXuO5S9oAGq6UvJv6d4g6lSAKFudmD0VoI+Fjg3zuKQhZ0FYane+T0owLg+HxFTE7g8vDkyKvZAKHJeMoytJ3sN8xvgdB4gxuUg4YI1Kwlqun0Te6Id0gBIjFwn5fZHR4iM/Lg0IUfWcXHIWecbGUHanhF8kuL7QQlcjV4Zbh5cAFgFk99s/JYD7uj+X6s1Q49uTayWAypXSF3Z2Z8RYPUEkbW9zRESW6/eFACUlRghUNz3yvHeEuvvYOFv51cHP7riGmwb3gJhASl4dzImpyYbdE7k710Sybk/YOPTroImI7Qq1yNhc+8UEukVExFRlG4alRJeIyI7uctl4bXPS4VKNpv5CAdZrPWbltdtHnjq3PlOf03VPD/Z/cFZWprHGLtkACM+KiMlpEREpQUpkHlxdhGettzVdEUN+TomTXHZ0AUSkbB+LmIQMmytkyHcvF84MaQXZirkzdHPFW2O11t3aR34B1cHltVGA6jADab/+fhC3ztcH5e7RBtCwACUnlT7vbKMUpOynK2VNeGYbGu4+r8RgKGldaHREuUx02kfXk8fZ1v41RxLecS/fBP6Y5pxPTvlGG7PokSVQXzf5FxCVhE+Njf5Vr9FOafWzczWwrypG5/xesuFYxwy/J9gfiLahyZ8OsNT83Oouz7AXewHAP5F3exPczlPYAAAAAElFTkSuQmCC|45.750;11.250;iVBORw0KGgoAAAANSUhEUgAAALcAAAAtBAMAAAAeveeJAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAAA61JREFUeNrtlz1sG2UYx393Z1t2GlWHAAGhoQlfYiglrZBYUHAZQQKzUlCyIEbCgJBgyMGKUA0bU8zABFIiRLogJWkHmEoiIVSm2v0AgarabtM4/jr/Ge4j58u5mFqZ6Lv43uee93fv+3y9j+He+F+Mj2t/Hxj7kNQdnZJKFj/vPmkdGLzerRycyXOuffeLjdr2nd9vroywtTP/4q8jnRG2flQLwWNa0VGtVqvVak2S60t2fbW17oLZp6py/zRY0MzpcjJ8v64HNzelzpBwU01vzbBHfXEGUs5wur2NjP2fdl6WW9b2cDtnTvN9XxtTnYza95eVP6oFsrrJmCqw3gPAUmsqq9uMa8NfsKgZAGpt0tohq5sAHFYJHvO0+sxi0rrhUEg6qXvsw0oXIy6eikWw/3uDkyE8tSbtACLzgMNMoh1/K2LRiwkf+bV//rn/sS7pMP1PnwpkmeswKMDNd7ngWfAPX8X8KWfX7U6ocez9xwsGgIsV7NwoBmd3AOrJ7MPuF1y7bxr4IPh8r2L98HRE5TKvnipQD+EAGbV99dSauykn0aHns34sbLDkP81wPAgUz6GWJGkekIKdWzT93b71csamr6qk8gLg9AutUFaCrw3DAS7GvO4AbgmoYwdmCRw19tVT3021t6L63+IVoenMcyetomezn8O3nRL8VYo4FPiGEA6Q1S2YqC5wRpLOsWeWFrM6B/iRO676uDZgUUU/zifVgr04N2v60k+5AJ5Sx2ZJOyxKatshPCuVrN9t3y9NyPnw9KW8D7ekfATOnK54mRXCWdfFE5tqkpY6eUI4y+pEdOY5pEo8Q9/TlSg851+92suIZ32PM6teFJ6VbxRgUu0Tc1qJw3PqRuFGWUXAjFzv5rIXY5hlNSJwFuUGCW6WJamwr7ZsqhStLcfVANJqRZLvo0uSAxyRnAg8I10NdCYkNfcXrkm1ovC0lIesGrFOZRswltWOwHlNvXyg8Ur5emE/3KrJiVbFRV2FcW8SVsUWYzboTVLRwrVaN1aD57PTDybc2u58f734jAl4gvU+eHfLLAK7TiOaRO4suYE39YVPAM7uFqPCxsafUKDUr/q6Z6d0fzk3y8oPaD6krp1Q0x+dgbI71HX48CA4y9JeBxFr42L+HNyR9pLMUrtN7tOHtDJo0dZQcFPXksRLXcAYxHhp0Gnj4x07ebkDqTAs4xZrj9aoqvOG8baS+xjjx+9Ha4PXJWmUVvhOIytJ5w+qg3/ml97qvb+OdzX+ASNiv/3HZwBgAAAAAElFTkSuQmCC");
         m.Add("B|AES का ईमेल",
             "45.000;11.250;iVBORw0KGgoAAAANSUhEUgAAALQAAAAtBAMAAAD1ilyKAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAABBlJREFUeNrtl11oHFUUx3+zSTZpTMoIVbSRZIoVRdRufdCHgo2SaFptswq+SbuKD1qlyWNAIRuhij5oED+wIg3FalU00VoonWBWtBBaMakUP4p0Y2t8UGG3uEma/Zi/DzOzM5sPA2nyIPS83Dt37v3tmXP/59y7cMX+N3bt/hdN4NGVJ1dlpBhc77SuOLpZUgyadGHeq+rLRG/mgx+BP1JbrYkV9rqr5LZN+mExrzdaDANV93rP32W55snNv+5fypVxw20nh3aY2YWnDEoWUC/PLKJpSYX4EugGeTPW6OuFZxiSkhVoY0ySlF9KIeVAHCjMZbpNdBZOx6B+yhvf8KfX60sCrIuF1phZKKa86D2zo8MQQPSF0S+cYNKw37lK0j+u17Zt27Zt9cp56/5X3VHYrTl2EWjw+o4WMNNHt0i65KItdyStC2AManbZ6IgLSlCipiJSFp+CdlG1bF164otzfFukNTXvdX5YAIz2APQ0PgcYLXWJwyeBfA9Q2/fzQeeWxOHxqn35Pk/kxkvF530lRqTHpf7KgJyf90NpTy+dCipGo4agU3FqlKOMmwEvIFEYTFGh4QlueNMMPUee/igO1a88EZ60x7Y/XyIsjSrQpVyg6xy7JZU+DLzbKfWniyNykoHXtZJU6fWec8dMtmumvK5T07RoNox2e85Rf08k9aclaSZAN8xD3yZpcotCAYlT4O9KiUx3ARjb+93HOgrvZYHj1FmhWSfa29uTGBYb2+4DOAKs/zbMyWiAqBQPeQ0PfCVP7UCnEpBWni4lyl7XeTt3j7+oTs47ackJAlItJTCkgZBCAO76zC30QK9MSGuIFiXL6EjG2ffuuYMM+uhGnWa99H6ArpdO2XZGv81Bw0NSt1t8BGRksSnktZukJfM16ZQ9rBwtSrJG+UiAbvbCMDUPXSX1e17HqFcBemUF6GhGkuJ3yNvGTUqyVqmQrh/2QKF9rJHiQCmLK+5xDq07gTC6i6HTIf9g9mQK65cgGWI00+1lgisQjxfkSAligGEyDoDNrX/FgFrzUjhlbr767iQTswO4eV2kjTPbxivOgS/b2to6pEQ40XPuLnjffsA9GLYqlDL1Uiu9aqX2LNQoR1SlWDnRAVd2YEhD5VNmqEt6Y0NHWkVfRWP6KZM3MkUzQLdIv1+nkh/CHIxp1gyjG+SYACO6GKD9XrlIGXeSzrPrfKg8rZWcjF+VapSD26WCFSpPN1LMAqSIBlGa8XZrrz+g7wEO7Q2FehYMk2dDI2eGqA5LrFdT3vcVA6/dE915/T+L6mOSviHkNTVpmaGALHZKPPXx249UjHxyzG232P4pfNOIJv3p9hGA6pchYh9dgdtTk9S3SndgY1BOYpXYUTnWat3dd04vdrG6bPTZqdEr/42u2HLsX8jFz3hGB2k9AAAAAElFTkSuQmCC");
         m.Add("B|AES का नाम",

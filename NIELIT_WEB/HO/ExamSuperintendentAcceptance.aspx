@@ -69,6 +69,11 @@
             margin: 0;
         }
         .form-table select.state-hidden { display: none !important; }
+        @media screen and (min-width: 1101px) {
+            .form-table .geo-grid.geo-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+        .address-msg { margin: 0 0 6px 0; padding: 8px 10px; background-color: #fffde7; border: 1px solid #e0d98a; font-weight: bold; color: #333; }
+        .form-table textarea.full-address { max-width: 100%; min-height: 70px; resize: vertical; }
 
         .cap-table { border-collapse: collapse; width: 100%; }
         .cap-table th, .cap-table td { border: 1px solid #999; padding: 8px; text-align: center; }
@@ -591,11 +596,9 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">6.10. CITY | STATE | DISTRICT | PINCODE / शहर | राज्य | जिला | पिनकोड <span class="required">*</span></td>
+            <td class="field-label">6.10. STATE | DISTRICT | PINCODE / राज्य | जिला | पिनकोड <span class="required">*</span></td>
             <td>
-                <div class="geo-grid">
-                <%-- CITY: free text, max length 100. --%>
-                <asp:TextBox ID="txtCommCity" runat="server" MaxLength="100" placeholder="City / शहर" CssClass="geo4 field-icon icon-city"></asp:TextBox>
+                <div class="geo-grid geo-3">
                 <%-- STATE: drop down from USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
                 <asp:DropDownList ID="ddlCommState" runat="server" CssClass="geo4" AutoPostBack="true"
                     OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
@@ -609,12 +612,22 @@
                     onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
                 </div>
                 <div>
-                    <asp:RequiredFieldValidator ID="rfvCommCity" runat="server" ControlToValidate="txtCommCity" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RequiredFieldValidator ID="rfvCommState" runat="server" ControlToValidate="ddlCommState" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RequiredFieldValidator ID="rfvCommDistrict" runat="server" ControlToValidate="ddlCommDistrict" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RequiredFieldValidator ID="rfvCommPincode" runat="server" ControlToValidate="txtCommPincode" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RegularExpressionValidator ID="revCommPincode" runat="server" ControlToValidate="txtCommPincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits / पिनकोड ठीक 6 अंकों का होना चाहिए" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 </div>
+            </td>
+        </tr>
+        <tr>
+            <td class="field-label">6.11. EXAMINATION MATERIAL TO BE DISPATCHED COMPLETE ADDRESS AS SHOWN IN ADMIT CARD / परीक्षा सामग्री भेजने का पूरा पता (प्रवेश पत्र में दर्शाए अनुसार) <span class="required">*</span></td>
+            <td>
+                <%-- Part 1: message --%>
+                <div class="address-msg">Complete Address where Examination Material is to be dispatched is below, kindly review and edit it.<br />परीक्षा सामग्री जहाँ भेजी जानी है, वहाँ का पूरा पता नीचे दिया गया है, कृपया इसकी जाँच करें और आवश्यक हो तो संपादित करें।</div>
+                <%-- Part 2: editable address, built from the fields above (rebuilt whenever one of them changes) --%>
+                <asp:TextBox ID="txtCommFullAddress" runat="server" TextMode="MultiLine" Rows="3" MaxLength="1000" maxlength="1000" CssClass="full-address"></asp:TextBox>
+                <asp:HiddenField ID="hdnCommAddressSource" runat="server" />
+                <asp:RequiredFieldValidator ID="rfvCommFullAddress" runat="server" ControlToValidate="txtCommFullAddress" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
     </table>
@@ -695,11 +708,9 @@
             </td>
         </tr>
         <tr>
-            <td class="field-label">7.9. CITY | STATE | DISTRICT | PINCODE / शहर | राज्य | जिला | पिनकोड <span class="required">*</span></td>
+            <td class="field-label">7.9. STATE | DISTRICT | PINCODE / राज्य | जिला | पिनकोड <span class="required">*</span></td>
             <td>
-                <div class="geo-grid">
-                <%-- CITY: free text, max length 100. --%>
-                <asp:TextBox ID="txtVenueCity" runat="server" MaxLength="100" placeholder="City / शहर" CssClass="geo4 field-icon icon-city"></asp:TextBox>
+                <div class="geo-grid geo-3">
                 <%-- STATE: drop down from USP_GetStatesByCourseRc. Changing it reloads the DISTRICT list. --%>
                 <asp:DropDownList ID="ddlVenueState" runat="server" CssClass="geo4" AutoPostBack="true"
                     OnSelectedIndexChanged="ddlState_SelectedIndexChanged">
@@ -713,12 +724,22 @@
                     onkeyup="keepDigitsOnly(this, 6);" onchange="keepDigitsOnly(this, 6);"></asp:TextBox>
                 </div>
                 <div>
-                    <asp:RequiredFieldValidator ID="rfvVenueCity" runat="server" ControlToValidate="txtVenueCity" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RequiredFieldValidator ID="rfvVenueState" runat="server" ControlToValidate="ddlVenueState" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RequiredFieldValidator ID="rfvVenueDistrict" runat="server" ControlToValidate="ddlVenueDistrict" InitialValue="" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RequiredFieldValidator ID="rfvVenuePincode" runat="server" ControlToValidate="txtVenuePincode" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
                     <asp:RegularExpressionValidator ID="revVenuePincode" runat="server" ControlToValidate="txtVenuePincode" ValidationExpression="^\d{6}$" ErrorMessage="Pincode must be exactly 6 digits / पिनकोड ठीक 6 अंकों का होना चाहिए" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RegularExpressionValidator>
                 </div>
+            </td>
+        </tr>
+        <tr>
+            <td class="field-label">7.10. VENUE COMPLETE ADDRESS AS SHOWN IN ADMIT CARD / परीक्षा स्थल का पूरा पता (प्रवेश पत्र में दर्शाए अनुसार) <span class="required">*</span></td>
+            <td>
+                <%-- Part 1: message --%>
+                <div class="address-msg">Complete Address shown to the candidate in the Admit Card is below, kindly review and edit it.<br />अभ्यर्थी के प्रवेश पत्र में दर्शाया जाने वाला पूरा पता नीचे दिया गया है, कृपया इसकी जाँच करें और आवश्यक हो तो संपादित करें।</div>
+                <%-- Part 2: editable address, built from the fields above (rebuilt whenever one of them changes) --%>
+                <asp:TextBox ID="txtVenueFullAddress" runat="server" TextMode="MultiLine" Rows="3" MaxLength="1000" maxlength="1000" CssClass="full-address"></asp:TextBox>
+                <asp:HiddenField ID="hdnVenueAddressSource" runat="server" />
+                <asp:RequiredFieldValidator ID="rfvVenueFullAddress" runat="server" ControlToValidate="txtVenueFullAddress" ErrorMessage="Required / आवश्यक" ForeColor="Red" Display="Dynamic" ValidationGroup="vgSubmit"></asp:RequiredFieldValidator>
             </td>
         </tr>
     </table>
@@ -1117,7 +1138,6 @@
                 ['<%= txtCommAddress.ClientID %>', '<%= txtVenueAddress.ClientID %>'],
                 ['<%= txtCommAddress2.ClientID %>', '<%= txtVenueAddress2.ClientID %>'],
                 ['<%= txtCommLandmark.ClientID %>', '<%= txtVenueLandmark.ClientID %>'],
-                ['<%= txtCommCity.ClientID %>', '<%= txtVenueCity.ClientID %>'],
                 ['<%= txtCommPincode.ClientID %>', '<%= txtVenuePincode.ClientID %>'],
                 ['<%= txtCommEsName.ClientID %>', '<%= txtVenueEsName.ClientID %>'],
                 ['<%= txtCommDesignation.ClientID %>', '<%= txtVenueDesignation.ClientID %>'],
@@ -1198,6 +1218,44 @@
                 var el = document.getElementById(confirmIds[i]);
                 if (el) guard(el);
             }
+        })();
+    </script>
+
+    <%-- 6.11 / 7.10: complete address built from the fields above. The box stays editable; it is rebuilt only when one of
+         its source fields changes. The hidden field remembers what it was last built from (same rule in the code-behind). --%>
+    <script type="text/javascript">
+        (function () {
+            var blocks = [
+                { box: '<%= txtCommFullAddress.ClientID %>', hid: '<%= hdnCommAddressSource.ClientID %>',
+                  src: ['<%= txtCommOrgName.ClientID %>', '<%= txtCommAddress.ClientID %>', '<%= txtCommAddress2.ClientID %>', '<%= txtCommLandmark.ClientID %>',
+                        '<%= ddlCommDistrict.ClientID %>', '<%= ddlCommState.ClientID %>', '<%= txtCommPincode.ClientID %>'] },
+                { box: '<%= txtVenueFullAddress.ClientID %>', hid: '<%= hdnVenueAddressSource.ClientID %>',
+                  src: ['<%= txtVenueOrgName.ClientID %>', '<%= txtVenueAddress.ClientID %>', '<%= txtVenueAddress2.ClientID %>', '<%= txtVenueLandmark.ClientID %>',
+                        '<%= ddlVenueDistrict.ClientID %>', '<%= ddlVenueState.ClientID %>', '<%= txtVenuePincode.ClientID %>'] }
+            ];
+            function part(id) {
+                var el = document.getElementById(id);
+                if (!el) return '';
+                var v = el.value;
+                if (el.tagName === 'SELECT') v = (el.value && el.selectedIndex >= 0) ? el.options[el.selectedIndex].text : '';
+                return v.replace(/\s+/g, ' ').replace(/^[ ,]+|[ ,]+$/g, '');
+            }
+            function rebuild(b) {
+                var box = document.getElementById(b.box), hid = document.getElementById(b.hid);
+                if (!box || !hid) return;
+                var auto = b.src.map(part).filter(function (x) { return x !== ''; }).join(', ');
+                if (auto !== hid.value) { box.value = auto; hid.value = auto; }
+            }
+            function rebuildAll() { blocks.forEach(rebuild); }
+            blocks.forEach(function (b) {
+                b.src.forEach(function (id) {
+                    var el = document.getElementById(id);
+                    if (!el) return;
+                    el.addEventListener('input', rebuildAll);
+                    el.addEventListener('keyup', rebuildAll);
+                    el.addEventListener('change', rebuildAll);
+                });
+            });
         })();
     </script>
 
